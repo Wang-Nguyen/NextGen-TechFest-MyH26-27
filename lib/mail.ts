@@ -1,0 +1,87 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import nodemailer from "nodemailer";
+import { verificationMinutes, type DeliveryMode } from "./registration";
+import { newToken } from "./store";
+import { accessContextParams, type AccessContext } from "./access-context";
+
+export const mailPreviewDirectory = resolve(".data/mail");
+
+export function appUrl() {
+  const url = new URL(process.env.APP_URL || "http://127.0.0.1:3000");
+  if (url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
+    throw new Error("APP_URL must contain only the site origin.");
+  }
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && ["127.0.0.1", "localhost"].includes(url.hostname))) {
+    throw new Error("APP_URL must use HTTPS outside localhost.");
+  }
+  return url;
+}
+
+export function isMailPreview() {
+  if (process.env.NODE_ENV !== "development" || !["127.0.0.1", "localhost"].includes(appUrl().hostname)) return false;
+  return process.env.MAIL_MODE === "preview";
+}
+
+export function getVerificationDelivery() {
+  if (isMailPreview()) return { mode: "preview" as const, from: "TechFest <no-reply@techfest.test>" };
+  const from = process.env.MAIL_FROM?.trim();
+  const smtp = URL.parse(process.env.SMTP_URL || "");
+  if (process.env.MAIL_MODE === "preview" || !from || !smtp?.hostname ||
+      (smtp.protocol !== "smtp:" && smtp.protocol !== "smtps:")) return null;
+
+  if (!smtp.searchParams.has("connectionTimeout")) smtp.searchParams.set("connectionTimeout", "12000");
+  if (!smtp.searchParams.has("greetingTimeout")) smtp.searchParams.set("greetingTimeout", "12000");
+  if (!smtp.searchParams.has("socketTimeout")) smtp.searchParams.set("socketTimeout", "12000");
+  if (!["127.0.0.1", "localhost"].includes(smtp.hostname)) {
+    smtp.searchParams.delete("ignoreTLS");
+    smtp.searchParams.delete("tls.rejectUnauthorized");
+    if (smtp.protocol === "smtp:") smtp.searchParams.set("requireTLS", "true");
+  }
+  return { mode: "smtp" as const, from, url: smtp.href };
+}
+
+export function verificationMode(): DeliveryMode {
+  return isMailPreview() ? "preview" : "smtp";
+}
+
+export async function sendVerification(delivery: NonNullable<ReturnType<typeof getVerificationDelivery>>, email: string, token: string, context?: AccessContext, managed = false) {
+  const link = new URL("/xac-nhan-email", appUrl());
+  link.searchParams.set("token", token);
+  for (const [key, value] of accessContextParams(context)) link.searchParams.set(key, value);
+  const introduction = managed ? "Ban tổ chức đã tạo tài khoản NEXTGEN TECHFEST 2027 cho bạn." : "Bạn vừa đăng ký tham gia NEXTGEN TECHFEST 2027.";
+  const instruction = managed ? "Mở liên kết sau và đồng ý xử lý thông tin để xác nhận tài khoản." : "Mở liên kết sau để xác nhận tài khoản.";
+  const expiry = `Liên kết có hiệu lực trong ${verificationMinutes} phút.`;
+  const ignore = "Nếu bạn không gửi yêu cầu này, bạn có thể bỏ qua email.";
+  const local = ["127.0.0.1", "localhost"].includes(link.hostname);
+  const localNote = "Với bản chạy thử, hãy mở liên kết trên máy đang chạy TechFest.";
+  const message = {
+    from: delivery.from,
+    to: email,
+    subject: "Xác nhận đăng ký NEXTGEN TECHFEST 2027",
+    text: `${introduction}\n\n${instruction}\n${link.href}\n\n${expiry} ${ignore}${local ? `\n\n${localNote}` : ""}`,
+  };
+
+  if (delivery.mode === "smtp") {
+    const htmlLink = link.href.replaceAll("&", "&amp;");
+    const result = await nodemailer.createTransport(delivery.url).sendMail({
+      ...message,
+      html: `<!doctype html><html lang="vi"><body style="font-family:Arial,sans-serif;color:#142c5e">
+        <h1>Xác nhận đăng ký TechFest</h1>
+        <p>${introduction} ${instruction}</p>
+        <p><a href="${htmlLink}" style="display:inline-block;background:#255cc7;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none">Xác nhận tài khoản</a></p>
+        <p>Nếu nút không mở được, sao chép toàn bộ địa chỉ sau vào thanh địa chỉ của trình duyệt:</p>
+        <p style="word-break:break-all">${htmlLink}</p>
+        <p>${expiry} ${ignore}</p>
+        ${local ? `<p>${localNote}</p>` : ""}
+      </body></html>`,
+    });
+    if (result.accepted.length !== 1) throw new Error("SMTP did not accept the recipient.");
+    return;
+  }
+
+  const preview = await nodemailer.createTransport({ streamTransport: true, buffer: true, newline: "windows" })
+    .sendMail({ ...message, textEncoding: "base64" });
+  await mkdir(mailPreviewDirectory, { recursive: true });
+  await writeFile(resolve(mailPreviewDirectory, `${Date.now()}-${newToken().slice(0, 16)}.eml`), preview.message, { flag: "wx" });
+}

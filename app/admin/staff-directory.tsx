@@ -1,0 +1,112 @@
+"use client";
+
+import { ChevronDown, Plus, Search, ShieldCheck, UsersRound, X } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
+import OperationForm from "./operation-form";
+
+export type StaffAccount = {
+  id: string;
+  name: string;
+  username: string;
+  role: string;
+  scope: string;
+  active: boolean;
+  canDisable: boolean;
+  signInLink?: string;
+};
+
+const fold = (value: string) => value.toLocaleLowerCase("vi").normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d");
+
+function SchoolLink({ url }: { url: string }) {
+  const [copied, setCopied] = useState(false);
+  const address = useRef<HTMLInputElement>(null);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+    } catch {
+      address.current?.select();
+    }
+  }
+  return <details className="admin-school-link">
+    <summary>Link đăng nhập riêng</summary>
+    <input type="url" aria-label="Link đăng nhập đầu mối trường" ref={address} value={url} readOnly onFocus={event => event.currentTarget.select()} />
+    <button type="button" className="festival-button outlined" onClick={copy}>{copied ? "Đã sao chép" : "Sao chép link"}</button>
+  </details>;
+}
+
+export default function StaffDirectory({ accounts, roleLabels, children }: {
+  accounts: StaffAccount[];
+  roleLabels: Record<string, string>;
+  children: ReactNode;
+}) {
+  const [query, setQuery] = useState("");
+  const [role, setRole] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const term = fold(query.trim());
+  const results = accounts.filter(account =>
+    (!role || account.role === role) &&
+    (!term || fold([account.name, account.username, account.scope].join(" ")).includes(term))
+  );
+
+  return <>
+    <section className="admin-page-intro ops-module-intro" data-color="violet">
+      <div className="admin-intro-copy">
+        <span className="admin-intro-icon"><UsersRound size={22} aria-hidden="true" /></span>
+        <div><h1>Quản lý tài khoản quản trị</h1>
+          <p className="supporting">Cấp tài khoản và phân quyền cho nhân sự TechFest.</p></div>
+      </div>
+      <button type="button" className="admin-primary" onClick={() => dialog.current?.showModal()}>
+        <Plus size={19} aria-hidden="true" />Thêm tài khoản
+      </button>
+    </section>
+    <div className="admin-directory-toolbar">
+      <label className="admin-directory-input">
+        <Search size={18} aria-hidden="true" />
+        <input type="search" aria-label="Tìm tài khoản" placeholder="Tìm tên, tài khoản, phạm vi…" value={query} onChange={event => setQuery(event.target.value)} />
+      </label>
+      <label className="admin-directory-input admin-role-filter">
+        <ShieldCheck size={18} aria-hidden="true" />
+        <select aria-label="Lọc vai trò" value={role} onChange={event => setRole(event.target.value)}>
+          <option value="">Tất cả vai trò</option>
+          {Object.entries(roleLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
+        <ChevronDown className="admin-select-chevron" size={16} aria-hidden="true" />
+      </label>
+      <p className="admin-result-count" role="status">Hiển thị <strong>{results.length}/{accounts.length}</strong> tài khoản</p>
+    </div>
+    <section className="admin-directory-panel" aria-label="Nhân sự đã cấp quyền">
+      <div className="table-scroll" role="region" aria-label="Danh sách tài khoản quản trị" tabIndex={0}>
+        <table className="admin-directory-table">
+          <thead><tr>{["Nhân sự", "Tên đăng nhập", "Vai trò", "Phạm vi", "Trạng thái", "Thao tác"].map(heading =>
+            <th key={heading} scope="col">{heading}</th>
+          )}</tr></thead>
+          <tbody>{results.map(account => <tr key={account.id}>
+            <td><div className="admin-account-cell">
+              <span className="admin-avatar" aria-hidden="true">{Array.from(account.name.trim())[0]?.toUpperCase() || "T"}</span>
+              <strong>{account.name}</strong>
+            </div></td>
+            <td>{account.username}</td>
+            <td><span className="admin-role-badge" data-role={account.role}>{roleLabels[account.role]}</span></td>
+            <td>{account.scope}</td>
+            <td><span className="admin-status" data-active={account.active}>{account.active ? "Đang hoạt động" : "Đã khóa"}</span></td>
+            <td>{account.signInLink && <SchoolLink url={account.signInLink} />}
+            {account.canDisable ? <div className="admin-lock-action">
+              <OperationForm module="staff" operation="disable" record={account.id} label="Khóa tài khoản" />
+            </div> : "—"}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+      {results.length === 0 && <p className="admin-directory-empty">Không tìm thấy tài khoản phù hợp.</p>}
+    </section>
+    <dialog ref={dialog} className="admin-staff-dialog" aria-labelledby="admin-add-title">
+      <div className="admin-dialog-heading">
+        <h2 id="admin-add-title">Thêm tài khoản quản trị</h2>
+        <button type="button" className="admin-icon-button" aria-label="Đóng biểu mẫu" onClick={() => dialog.current?.close()}>
+          <X size={20} aria-hidden="true" />
+        </button>
+      </div>
+      {children}
+    </dialog>
+  </>;
+}

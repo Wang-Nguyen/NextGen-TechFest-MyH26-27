@@ -1,0 +1,563 @@
+import Link from "next/link";
+import { Activity, CalendarDays, ClipboardCheck, ClipboardList, Download, Eye, FileText, Inbox, Plus, Ticket, Trophy, UsersRound, type LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import { canExportSupport, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolScope, schoolSignInPath, siteScope, type Module, type Viewer } from "@/lib/admin-operations";
+import { appUrl, verificationMode } from "@/lib/mail";
+import OperationForm from "./operation-form";
+import StaffDirectory, { type StaffAccount } from "./staff-directory";
+import ParticipantDirectory from "./participant-directory";
+import { todayInVietnam } from "@/lib/registration";
+import { listVerified } from "@/lib/store";
+import { contestFields, contestFormats, editorialData, eventFields, maxProgramCapacity, missingProgramFields, type ProgramKind } from "@/lib/program-editorial";
+import { ProgramEditor, ScheduleEditor } from "./program-editor";
+import ProgramPicker from "./program-picker";
+import ProgramTimeInput from "./program-time-input";
+import ProgramCoverInput from "./program-cover-input";
+import ProgramRegistrationEditor from "./program-registration-editor";
+import { OperationField, OperationFieldError } from "./operation-field-error";
+import IntegerInput from "./integer-input";
+import { registrationNamePattern } from "@/lib/registration";
+
+export const moduleTitles = {
+  events: "Ngày hội", sites: "Điểm và khung giờ", schools: "Trường và đoàn", attendance: "Check-in", tests: "Đánh giá",
+  contests: "Cuộc thi", content: "Nội dung", reports: "Báo cáo",
+  participants: "Tài khoản người tham gia", staff: "Tài khoản và quyền", audit: "Nhật ký",
+} satisfies Record<Module, string>;
+
+type DataRow = ReturnType<typeof rows>[number];
+type Option = { value: string; label: string };
+const ops = (v: Viewer) => v.role === "super" || v.role === "operations";
+const s = (v: unknown) => v == null ? "" : String(v);
+const statuses: Record<string,string> = {
+  draft: "Nháp", published: "Đã công bố", pending: "Chờ duyệt", approved: "Đã duyệt", review: "Chờ duyệt",
+  archived: "Đã lưu trữ", paper: "Phiếu giấy chờ nhập", done: "Hoàn tất", active: "Đang hoạt động",
+};
+const status = (value: unknown) => statuses[s(value)] || "Chưa ghi nhận";
+const trackLabel = (t: unknown) => t === "digital" ? "Năng lực số" : "Nghề nghiệp";
+const dateTime = new Intl.DateTimeFormat("vi-VN",{dateStyle:"short",timeStyle:"short",timeZone:"Asia/Ho_Chi_Minh"});
+const options = (data: DataRow[], label = "label"): Option[] => data.map(r => ({value:s(r.id),label:s(r[label])}));
+const fixed = (values: readonly (readonly [string,string])[]): Option[] => values.map(([value,label])=>({value,label}));
+const tests = fixed([["digital","Năng lực số"],["career","Nghề nghiệp"]]);
+
+function Block({ title, icon: Icon = ClipboardList, children }: {title:string; icon?:LucideIcon; children:ReactNode}) {
+  return <section className="ops-block"><h2 className="ops-block-heading"><span><Icon size={19} aria-hidden="true" /></span>{title}</h2>{children}</section>;
+}
+function Table({ heads, children, count }: {heads:string[];children:ReactNode;count:number}) {
+  return count ? <div className="table-scroll" role="region" aria-label={heads.join(", ")} tabIndex={0}><table>
+    <thead><tr>{heads.map(h=><th key={h} scope="col">{h}</th>)}</tr></thead><tbody>{children}</tbody>
+  </table></div> : <div className="ops-empty"><Inbox size={22} aria-hidden="true" /><p>Chưa có dữ liệu trong phạm vi của bạn.</p></div>;
+}
+function Input({label,name,type="text",value,min,max,maxLength=160,required=true,personalName=false}:{
+  label:string;name:string;type?:string;value?:string;min?:number;max?:number;maxLength?:number;required?:boolean;personalName?:boolean;
+}) {
+  if (type === "time") return <ProgramTimeInput label={label} name={name} value={value} required={required} />;
+  if (type === "date" || type === "datetime-local") {
+    return <ProgramPicker label={label} name={name} type={type} value={value} required={required} />;
+  }
+  return <OperationField required={required}><span>{label}</span>
+    {type === "number" ? <IntegerInput name={name} value={value} min={min} max={max} required={required} /> :
+      <input name={name} type={type} defaultValue={value} required={required} maxLength={maxLength}
+        pattern={personalName ? registrationNamePattern : type === "text" && required ? ".*\\S.*" : undefined}
+        title={personalName ? "Nhập ít nhất 2 chữ cái. Họ tên chỉ gồm chữ và khoảng trắng." : undefined}
+        autoComplete={type==="password"?"new-password":undefined} />}
+    <OperationFieldError name={name} />
+  </OperationField>;
+}
+function TextArea({label,name,value,maxLength=5000,required=true,placeholder}:{label:string;name:string;value?:string;maxLength?:number;required?:boolean;placeholder?:string}) {
+  return <OperationField required={required}><span>{label}</span><textarea required={required} name={name} defaultValue={value} maxLength={maxLength} rows={4} placeholder={placeholder} />
+    <OperationFieldError name={name} />
+  </OperationField>;
+}
+function Select({label,name,items,required=true,emptyLabel,value=""}:{label:string;name:string;items:Option[];required?:boolean;emptyLabel?:string;value?:string}) {
+  return <OperationField required={required}><span>{label}</span><select name={name} required={required} defaultValue={value}>
+    <option value="">{emptyLabel ?? (required ? "Chọn một mục" : "Toàn hệ thống")}</option>
+    {items.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}
+  </select><OperationFieldError name={name} /></OperationField>;
+}
+
+function ProgramFields({ row, contest=false }: { row?:DataRow; contest?:boolean }) {
+  const info=editorialData(row?.details);
+  const limits=new Map<string,number>(contest ? contestFields : eventFields);
+  const field=(name:string,label:string,type="text")=><Input name={name} label={label} type={type}
+    value={info[name] || ""} required={false} maxLength={limits.get(name)} min={type==="number"?1:undefined} max={type==="number"?999:undefined} />;
+  const paragraph=(name:string,label:string,placeholder?:string)=><TextArea name={name} label={label} value={info[name] || ""}
+    required={false} maxLength={limits.get(name)} placeholder={placeholder} />;
+  const localDeadline=row?.deadline ? new Date(Number(row.deadline)+7*3_600_000).toISOString().slice(0,16) : "";
+  return <ProgramEditor sections={[
+    { title:"Thông tin chung", content:<>
+      <div className="ops-grid">
+        {contest ? <>
+          <Input name="title" label="Tên hạng mục" value={s(row?.title)} />
+          <Input name="deadline" label="Hạn nộp (giờ Việt Nam)" type="datetime-local" value={localDeadline} />
+          <Input name="quota" label="Số suất chung kết" type="number" min={0} max={1000} value={s(row?.quota ?? 0)} />
+        </> : <>
+          <Input name="label" label="Tên ngày hội hoặc điểm tổ chức" value={s(row?.label)} />
+          <Input name="day" label="Ngày bắt đầu" type="date" value={s(row?.day)} />
+          {field("endDay","Ngày kết thúc (nếu kéo dài nhiều ngày)","date")}
+          <Input name="capacity" label="Sức chứa" type="number" min={1} max={maxProgramCapacity} value={s(row?.capacity)} />
+        </>}
+      </div>
+      {contest ? field("venue","Địa điểm hoặc hình thức tổ chức") :
+        <Input name="venue" label="Tên địa điểm và địa chỉ đầy đủ" maxLength={300} value={s(row?.venue)} />}
+      <div className="ops-grid ops-grid-two">{field("organizer","Đơn vị tổ chức")}{field("audience","Đối tượng tham gia")}</div>
+      {field("coorganizers","Đơn vị phối hợp, đối tác hoặc nhà tài trợ")}
+      {field("summary","Mô tả ngắn trên danh sách")}
+      {paragraph("description","Nội dung giới thiệu đầy đủ")}
+      {contest ? paragraph("theme","Chủ đề, mục tiêu và đề bài") : paragraph("highlights","Điểm nổi bật, khách mời và hoạt động trải nghiệm")}
+    </> },
+    { title:contest ? "Các vòng thi" : "Lịch hoạt động", content:<>
+      <ScheduleEditor value={contest ? info.rounds : info.agenda} contest={contest} />
+      {contest && paragraph("milestones","Ghi chú các mốc thời gian", "Ví dụ: thời gian thông báo kết quả, lịch tập huấn hoặc lịch dự kiến.")}
+    </> },
+    { title:contest ? "Thể lệ và bài nộp" : "Tham gia và di chuyển", content:contest ? <>
+        <div className="ops-grid">
+          <Select name="format" label="Hình thức dự thi" items={contestFormats} value={info.format} required={false} emptyLabel="Chọn hình thức" />
+          {field("teamMin","Số thành viên tối thiểu nếu thi đội","number")}
+          {field("teamMax","Số thành viên tối đa nếu thi đội","number")}
+        </div>
+        <TextArea name="rules" label="Thể lệ, điều kiện và cách xử lý đồng điểm" value={s(row?.rules)} required={false} />
+        {paragraph("submission","Yêu cầu bài nộp và cách nộp")}
+        {paragraph("rubric","Tiêu chí chấm và cách tính điểm")}
+        {paragraph("appeals","Quy trình phúc khảo và thời hạn tiếp nhận")}
+        {field("rulesUrl","Liên kết văn bản thể lệ","url")}
+    </> : <>
+      {paragraph("participation","Điều kiện và cách tham gia, check-in")}
+      {paragraph("preparation","Chuẩn bị, di chuyển và hỗ trợ tại điểm", "Ví dụ: giấy tờ cần mang, cổng vào, điểm đón và gửi xe.")}
+      {paragraph("accessibility","Hỗ trợ tiếp cận và lưu ý an toàn", "Ví dụ: lối đi xe lăn, hỗ trợ y tế, phương án khi thời tiết xấu.")}
+      {field("mapUrl","Liên kết bản đồ","url")}
+    </> },
+    { title:contest ? "Đăng ký và giải thưởng" : "Đăng ký và tài liệu", content:<>
+      <div className="ops-grid ops-grid-two">
+        {contest && field("registrationOpen","Mở đăng ký (giờ Việt Nam)","datetime-local")}
+        {field("registrationClose","Đóng đăng ký (giờ Việt Nam)","datetime-local")}
+        <Input name="fee" label="Phí tham gia (đồng, nhập 0 nếu miễn phí)" type="number" min={0} value={info.fee} required={false} />
+      </div>
+      <ProgramRegistrationEditor info={info} />
+      {contest && paragraph("prizes","Giải thưởng và quyền lợi", "Nêu cơ cấu giải, chứng nhận và quyền lợi nếu có.")}
+      {field("documentUrl","Liên kết tài liệu hoặc biểu mẫu","url")}
+      {paragraph("faq","Câu hỏi thường gặp", "Ghi từng câu hỏi và câu trả lời, cách nhau bằng một dòng trống.")}
+    </> },
+    { title:"Ảnh bìa và liên hệ", content:<>
+      <ProgramCoverInput current={info.coverUrl} alt={info.coverAlt} />
+      {paragraph("contact","Đầu mối hoặc kênh hỗ trợ công khai", "Ví dụ: tên bộ phận, email, số điện thoại và giờ hỗ trợ.")}
+    </> },
+  ]} />;
+}
+
+function ProgramReadiness({ missing }: { missing:string[] }) {
+  return <p className="ops-readiness" data-ready={missing.length===0}>
+    {missing.length ? <><strong>Cần bổ sung</strong> {missing.join(", ")}</> : "Đã điền các mục nội dung chính"}
+  </p>;
+}
+
+function ProgramResponses({ viewer, kind, id, internal }: {
+  viewer: Viewer; kind: ProgramKind; id: string; internal: boolean;
+}) {
+  const responses = programRegistrationResponses(viewer, kind, id);
+  if (!internal && !responses.length) return null;
+  return <details className="ops-edit">
+    <summary>Phản hồi đăng ký ({responses.length})</summary>
+    <Table heads={["Người đăng ký", "Thời gian gửi", "Câu trả lời"]} count={responses.length}>
+      {responses.map(response => <tr key={response.email}>
+        <td>{response.name}<br />{response.email}</td>
+        <td>{dateTime.format(response.submittedAt)}</td>
+        <td>{response.answers.length ? <dl className="ops-registration-answers">
+          {response.answers.map(({ label, answer }, index) => <div key={index}>
+            <dt>{label}</dt><dd>{answer || "—"}</dd>
+          </div>)}
+        </dl> : "—"}</td>
+      </tr>)}
+    </Table>
+  </details>;
+}
+
+function ProgramAction({ kind, id, title, action, version }: { kind: ProgramKind; id: string; title: string; action: "publish" | "end"; version?: number }) {
+  const ending = action === "end";
+  return <OperationForm module={kind} record={id} version={version}
+    operation={ending ? "end" : kind === "events" ? "publish" : "track-publish"}
+    label={ending ? "Kết thúc chương trình" : "Công khai chương trình"}
+    buttonTone={ending ? "danger" : "success"}
+    confirmation={{
+      actionLabel: ending ? "Kết thúc" : "Công khai",
+      message: ending
+        ? `Bạn có chắc chắn muốn kết thúc chương trình “${title}”? TechFest sẽ dừng tiếp nhận đăng ký cho chương trình này.`
+        : `Bạn có chắc chắn muốn công khai chương trình “${title}”? Chương trình sẽ hiển thị trên website TechFest.`,
+    }} />;
+}
+
+function Metrics({ items }: { items:{ label:string; value:number; icon:LucideIcon }[] }) {
+  return <dl className="ops-metrics">{items.map(({ label, value, icon: Icon }) =>
+    <div key={label}><Icon size={20} aria-hidden="true" /><div><dt>{label}</dt><dd>{value.toLocaleString("vi-VN")}</dd></div></div>)}</dl>;
+}
+
+function Events({v}:{v:Viewer}) {
+  const scope=siteScope(v);
+  const data=rows(`SELECT s.*,e.details,p.ended_at,v.version,v.author,a.submitted_by,a.approved_at,
+      EXISTS(SELECT 1 FROM ops_site_versions live WHERE live.site_id=s.id AND live.published_at IS NOT NULL) AS has_live
+    FROM ops_sites s JOIN ops_site_versions v ON v.site_id=s.id AND
+      v.version=(SELECT MAX(version) FROM ops_site_versions WHERE site_id=s.id)
+    LEFT JOIN ops_site_editorial e ON e.site_id=v.site_id AND e.version=v.version
+    LEFT JOIN ops_site_reviews a ON a.site_id=v.site_id AND a.version=v.version
+    LEFT JOIN ops_program_endings p ON p.site_id=s.id
+    WHERE ? IS NULL OR s.id=? ORDER BY s.day,s.label`,scope,scope);
+  const history=rows(`SELECT v.* FROM ops_site_versions v JOIN ops_sites s ON s.id=v.site_id
+    WHERE ? IS NULL OR s.id=? ORDER BY s.label,v.version DESC LIMIT 100`,scope,scope);
+  return <>
+    <Metrics items={[
+      {label:"Ngày hội trong phạm vi",value:data.length,icon:CalendarDays},
+      {label:"Đang hiển thị trên website",value:data.filter(row=>row.has_live).length,icon:Eye},
+      {label:"Bản nháp cần xử lý",value:data.filter(row=>row.status==="draft" && !row.ended_at).length,icon:FileText},
+    ]} />
+    {ops(v) && <details className="ops-create" id="tao-ngay-hoi">
+      <summary><Plus size={20} aria-hidden="true" /> Tạo ngày hội</summary>
+      <div className="ops-create-body">
+        <p className="supporting">Lưu bản nháp và gửi duyệt. Ban điều hành hoặc Super Admin khác người soạn và người gửi sẽ duyệt trước khi công bố.</p>
+        <OperationForm editorial module="events" operation="save" label="Lưu ngày hội nháp"><ProgramFields /></OperationForm>
+      </div>
+    </details>}
+    <Block title="Danh sách ngày hội" icon={CalendarDays}>
+      {data.length===0 ? <div className="ops-empty"><CalendarDays size={24} aria-hidden="true" /><p>Chưa có ngày hội trong phạm vi của bạn.</p></div> :
+      <div className="ops-program-list">{data.map(r=>{
+        const info=editorialData(r.details);
+        const missing=missingProgramFields(info,false);
+        const ended=Boolean(r.ended_at);
+        const draft=r.status==="draft";
+        const version=Number(r.version);
+        const reviewState=r.approved_at ? "approved" : r.submitted_by ? "review" : "draft";
+        const label=ended ? "Đã kết thúc" : draft ? status(reviewState) : status(r.status);
+        return <article className="ops-program-card" key={r.id}>
+        <div className="ops-program-head">
+          <div><h3>{r.label}</h3><p><CalendarDays size={16} aria-hidden="true" /> {r.day} <span>·</span> {r.venue}</p></div>
+          <span className="admin-status" data-program-state={ended ? "ended" : draft ? reviewState : "active"}>{label}</span>
+        </div>
+        {info.summary && <p className="ops-program-summary">{info.summary}</p>}
+        <p className="ops-program-meta"><UsersRound size={16} aria-hidden="true" /> Sức chứa {r.capacity} người · Phiên bản {version}</p>
+        {!ended && r.status==="draft" && <ProgramReadiness missing={missing} />}
+        {!ended && <details className="ops-edit"><summary>Chỉnh sửa nội dung</summary>
+          <OperationForm editorial module="events" operation="save" record={s(r.id)} label="Lưu bản nháp mới"><ProgramFields row={r} /></OperationForm>
+        </details>}
+        <ProgramResponses viewer={v} kind="events" id={s(r.id)} internal={info.registrationMode==="internal"} />
+        <div className="action-row" key={version}>
+          {draft && <Link className="festival-button outlined" prefetch={false} href={`/admin/xem-truoc/ngay-hoi/${r.id}`}><Eye size={16} aria-hidden="true" /> Xem trước bản nháp</Link>}
+          {r.has_live===1 && <Link className="festival-button outlined" href={`/ngay-hoi/${r.id}`}>Xem trang công khai</Link>}
+          {!ended && draft && reviewState==="draft" && !missing.length &&
+            <OperationForm module="events" operation="submit" record={s(r.id)} version={version} label="Gửi duyệt" />}
+          {ops(v) && !ended && draft && reviewState==="review" && r.author!==v.id && r.submitted_by!==v.id &&
+            <OperationForm module="events" operation="approve" record={s(r.id)} version={version} label="Duyệt phiên bản" />}
+          {ops(v) && !ended && draft && reviewState==="approved" &&
+            <ProgramAction kind="events" id={s(r.id)} title={s(r.label)} action="publish" version={version} />}
+          {ops(v) && !ended && r.has_live===1 && <ProgramAction kind="events" id={s(r.id)} title={s(r.label)} action="end" />}
+        </div>
+      </article>})}</div>}
+    </Block>
+    {history.length>0 && <Block title="Lịch sử phiên bản ngày hội">
+      <Table heads={["Điểm","Phiên bản","Ngày tổ chức","Địa chỉ","Sức chứa","Công bố"]} count={history.length}>
+        {history.map(r=><tr key={`${r.site_id}-${r.version}`}><td>{r.label}</td><td>{r.version}</td><td>{r.day}</td><td>{r.venue}</td><td>{r.capacity}</td>
+          <td>{r.published_at===null ? "Chưa công bố" : r.published_at===0 ? "Đã công bố trước đây" : dateTime.format(Number(r.published_at))}</td></tr>)}
+      </Table>
+    </Block>}
+  </>;
+}
+
+function Sites({v}:{v:Viewer}) {
+  const scope = siteScope(v);
+  const sites = rows("SELECT id,label FROM ops_sites WHERE ? IS NULL OR id=? ORDER BY day,label", scope, scope);
+  const slots = rows(`SELECT t.*,s.label FROM ops_slots t JOIN ops_sites s ON s.id=t.site_id
+    WHERE ? IS NULL OR s.id=? ORDER BY s.day,t.starts`, scope, scope);
+
+  return <Block title="Khung giờ theo cụm" icon={Ticket}>
+    {sites.length ? <>
+      <OperationForm module="sites" operation="slot" label="Thêm khung giờ"><div className="ops-grid">
+        <Select name="site" label="Điểm" items={options(sites)} />
+        <Select name="team" label="Cụm" items={fixed([["A","A"],["B","B"],["C","C"]])} />
+        <Input name="starts" label="Bắt đầu" type="time" />
+        <Input name="ends" label="Kết thúc" type="time" />
+        <Input name="capacity" label="Sức chứa" type="number" min={1} max={maxProgramCapacity} />
+      </div></OperationForm>
+      <Table heads={["Điểm","Cụm","Khung giờ","Sức chứa"]} count={slots.length}>
+        {slots.map(r=><tr key={r.id}><td>{r.label}</td><td>{r.team}</td><td>{r.starts}–{r.ends}</td><td>{r.capacity}</td></tr>)}
+      </Table>
+    </> : <div className="ops-empty">
+      <CalendarDays size={24} aria-hidden="true" />
+      <p>Chưa có điểm tổ chức trong phạm vi của bạn.</p>
+      {ops(v) && <Link className="festival-button outlined" href="/admin?m=events#tao-ngay-hoi">Đến phần Ngày hội</Link>}
+    </div>}
+  </Block>;
+}
+
+function Schools({v}:{v:Viewer}) {
+  const scope=siteScope(v); const school=schoolScope(v);
+  const sites=v.role==="school" ? publishedSites().filter(row=>!row.ended_at) :
+    rows(`SELECT s.id,s.label FROM ops_sites s LEFT JOIN ops_program_endings p ON p.site_id=s.id
+      WHERE p.ended_at IS NULL AND (? IS NULL OR s.id=?) ORDER BY s.day,s.label`,scope,scope);
+  const schools=rows("SELECT id,label FROM ops_schools WHERE ? IS NULL OR id=? ORDER BY label",school,school);
+  const groups=rows(`SELECT g.*,h.label AS school,s.label AS site,d.contact_name,d.contact_email,d.contact_phone,d.closed_at,p.ended_at
+    FROM ops_groups g JOIN ops_sites s ON s.id=g.site_id JOIN ops_schools h ON h.id=g.school_id
+    LEFT JOIN ops_group_details d ON d.group_id=g.id
+    LEFT JOIN ops_program_endings p ON p.site_id=g.site_id
+    WHERE (? IS NULL OR s.id=?) AND (? IS NULL OR h.id=?) ORDER BY s.day,h.label`,scope,scope,school,school);
+  const approved=groups.filter(r=>r.status==="approved" && r.closed_at===null && !r.ended_at).map(r=>({value:s(r.id),label:`${r.school} · ${r.site}`}));
+  return <>
+    {ops(v) && <Block title="Danh mục trường"><OperationForm module="schools" operation="school" label="Thêm trường"><Input name="label" label="Tên trường THPT" /></OperationForm></Block>}
+    {sites.length>0 && schools.length>0 && <Block title="Đăng ký đoàn">
+    <p className="supporting">Mỗi trường đăng ký một đoàn tại mỗi điểm. Nhập ít nhất một kênh liên hệ của đầu mối.</p>
+    <OperationForm module="schools" operation="group" label="Gửi yêu cầu"><div className="ops-grid">
+      <Select name="school" label="Trường" items={options(schools)} /><Select name="site" label="Điểm tổ chức" items={options(sites)} />
+      <Input name="expected" label="Số học sinh dự kiến" type="number" min={1} max={maxProgramCapacity} />
+      <Input name="contact" label="Họ tên đầu mối" maxLength={100} personalName />
+      <Input name="email" label="Email đầu mối" type="email" maxLength={254} required={false} />
+      <Input name="phone" label="Điện thoại đầu mối" type="tel" maxLength={24} required={false} />
+    </div></OperationForm></Block>}
+    <Block title="Đoàn theo trường và điểm"><Table heads={["Trường","Điểm","Đầu mối","Dự kiến","Trạng thái","Thao tác"]} count={groups.length}>
+      {groups.map(r=><tr key={r.id}><td>{r.school}</td><td>{r.site}</td><td>{r.contact_name || "—"}
+        {r.contact_email && <><br />{r.contact_email}</>}{r.contact_phone && <><br />{r.contact_phone}</>}</td>
+        <td>{r.expected}</td><td>{r.closed_at ? "Đã đóng" : r.status==="approved" ? "Đã xác nhận" : "Chờ duyệt"}</td>
+        <td>{ops(v) && r.status==="pending" && <OperationForm module="schools" operation="approve" record={s(r.id)} label="Duyệt đoàn" />}
+          {ops(v) && r.status==="approved" && !r.closed_at && <details><summary>Đóng cấp suất</summary>
+            <p className="supporting ops-wrap">Đoàn sẽ dừng nhận thêm học sinh. Suất đã cấp vẫn dùng được.</p>
+            <OperationForm module="schools" operation="close" record={s(r.id)} label="Xác nhận đóng đoàn" />
+          </details>}</td></tr>)}
+    </Table></Block>
+    {approved.length>0 && <Block title="Cấp suất từ tài khoản đã xác nhận">
+      <p className="supporting">Nhập tối đa 100 mục, mỗi dòng một mã số học sinh. Nếu học sinh chưa cung cấp mã, dùng email đã xác nhận. Ban điều hành hoặc Super Admin đối chiếu và gắn tài khoản với trường ở lần cấp suất đầu.</p>
+      <OperationForm module="schools" operation="enrol" label="Cấp suất"><Select name="group" label="Đoàn đã duyệt" items={approved} /><TextArea name="students" label="Danh sách mã số học sinh hoặc email" maxLength={26000} /></OperationForm>
+    </Block>}
+  </>;
+}
+
+function Attendance({v}:{v:Viewer}) {
+  const canCheck=["super","operations","coordinator","checkin"].includes(v.role);
+  const data=v.role==="checkin"?[]:rosterFor(v);
+  return <>
+    {canCheck && <Block title="Ghi nhận có mặt" icon={ClipboardCheck}><p className="supporting">Nhập mã tham gia hoặc quét QR bằng đầu đọc ở chế độ bàn phím.</p>
+      <OperationForm module="attendance" operation="check" label="Xác nhận check-in"><Input name="code" label="Mã tham gia" maxLength={40} /></OperationForm></Block>}
+    {v.role!=="checkin" && <Block title="Danh sách suất tham gia"><Table heads={["Mã tham gia","Trường","Điểm","Check-in","Bài số","Bài nghề"]} count={data.length}>
+      {data.map(r=><tr key={r.id}><td><code>{r.code}</code></td><td>{r.school}</td><td>{r.site}</td><td>{r.checked_at?dateTime.format(Number(r.checked_at)):"Chưa có mặt"}</td><td>{status(r.digital)}</td><td>{status(r.career)}</td></tr>)}
+    </Table></Block>}
+  </>;
+}
+
+function Tests({v}:{v:Viewer}) {
+  const data=rosterFor(v).filter(r=>r.checked_at);
+  const banks=ops(v)?rows("SELECT id,track,title,version,status,author,questions FROM ops_banks ORDER BY track,version DESC"):[];
+  const marked = data.filter(r=>r.digital==="done" && r.career==="done");
+  const review = ops(v)?rows("SELECT p.*,r.code FROM ops_profiles p JOIN ops_roster r ON r.id=p.member_id ORDER BY r.code"):[];
+  return <>
+    {v.role!=="school" && <Block title="Ghi nhận bài đánh giá"><p className="supporting">Phiếu giấy chờ nhập chưa được tính vào số hoàn thành. Nhập điểm bài số theo thang 100 khi ghi hoàn tất.</p>
+      <OperationForm module="tests" operation="progress" label="Lưu trạng thái"><div className="ops-grid">
+        <Select name="member" label="Suất đã check-in" items={data.map(r=>({value:s(r.id),label:`${r.code} · ${r.site}`}))} />
+        <Select name="track" label="Bài đánh giá" items={tests} /><Select name="status" label="Trạng thái" items={fixed([["paper","Phiếu giấy chờ nhập"],["done","Hoàn tất"]])} />
+        <Select name="source" label="Nguồn" items={fixed([["paper","Phiếu giấy"],["device","Thiết bị"]])} /><Input name="score" label="Điểm bài số (nếu hoàn tất)" type="number" min={0} max={100} required={false} />
+      </div><TextArea name="careerAnswers" label="Câu trả lời bài nghề trên giấy" required={false} maxLength={3700}
+        placeholder="Nếu ghi hoàn tất bài nghề từ phiếu giấy, nhập 12 câu trả lời theo thứ tự, mỗi câu một dòng." /></OperationForm></Block>}
+    <Block title="Tiến độ tại điểm"><Table heads={["Mã tham gia","Điểm","Bài số","Bài nghề"]} count={data.length}>
+      {data.map(r=><tr key={r.id}><td>{r.code}</td><td>{r.site}</td><td>{status(r.digital)}</td><td>{status(r.career)}</td></tr>)}</Table></Block>
+    {(ops(v) || v.role==="mentor") && marked.length>0 && <Block title="Soạn hồ sơ năng lực">
+      <OperationForm module="tests" operation="profile" label="Lưu bản nháp hồ sơ">
+        <Select name="member" label="Suất đủ hai bài" items={options(marked,"code")} /><TextArea name="summary" label="Nhận xét và gợi ý hướng khám phá" maxLength={4000} />
+      </OperationForm>
+    </Block>}
+    {ops(v) && <Block title="Duyệt và phát hành hồ sơ"><Table heads={["Mã tham gia","Nhận xét","Trạng thái","Thao tác"]} count={review.length}>
+      {review.map(r=><tr key={r.member_id}><td>{r.code}</td><td className="ops-wrap">{r.summary}</td><td>{r.released?"Đã phát hành":"Chờ duyệt"}</td>
+        <td>{!r.released && r.author!==v.id && <OperationForm module="tests" operation="release" record={s(r.member_id)} label="Duyệt và phát hành" />}</td></tr>)}
+    </Table></Block>}
+    {ops(v) && <Block title="Phiên bản bộ đề"><OperationForm module="tests" operation="bank" label="Tạo và gửi duyệt">
+      <div className="ops-grid"><Select name="track" label="Bài đánh giá" items={tests} /><Input name="title" label="Tên bộ đề" /></div>
+      <TextArea name="questions" label="Mỗi câu một dòng (20 câu bài số, 12 câu bài nghề)" maxLength={18000} />
+    </OperationForm>
+    <Table heads={["Bộ đề","Bài","Phiên bản","Trạng thái","Thao tác"]} count={banks.length}>{banks.map(r=><tr key={r.id}><td>{r.title}</td><td>{trackLabel(r.track)}</td><td>{r.version}</td><td>{status(r.status)}</td>
+      <td><details><summary>Đọc nội dung bộ đề</summary><p className="ops-wrap">{r.questions}</p></details>
+        {r.status==="review" && r.author!==v.id && <OperationForm module="tests" operation="approve" record={s(r.id)} label="Duyệt và khóa" />}</td></tr>)}</Table>
+    </Block>}
+  </>;
+}
+
+function Contests({v}:{v:Viewer}) {
+  const all=ops(v);
+  const now=Date.now();
+  const tracks=all?rows(`SELECT t.*,a.author,a.deadline,a.approved_at,e.details,e.published_at,p.ended_at
+    FROM ops_tracks t LEFT JOIN ops_track_approvals a ON a.track_id=t.id
+    LEFT JOIN ops_track_editorial e ON e.track_id=t.id
+    LEFT JOIN ops_program_endings p ON p.track_id=t.id ORDER BY t.title`):[];
+  const openTracks=tracks.filter(r=>!r.ended_at && r.approved_at!==null && Number(r.deadline)>now);
+  const entries=all?rows(`SELECT e.*,t.title,q.deadline,q.approved_at,p.ended_at,(SELECT COUNT(*) FROM ops_assignments a WHERE a.entry_id=e.id) AS assigned,
+    (SELECT COUNT(*) FROM ops_marks m WHERE m.entry_id=e.id) AS scored FROM ops_entries e JOIN ops_tracks t ON t.id=e.track_id
+    LEFT JOIN ops_track_approvals q ON q.track_id=e.track_id
+    LEFT JOIN ops_program_endings p ON p.track_id=e.track_id ORDER BY t.title,e.alias`):
+    rows(`SELECT e.id,e.alias,e.submission,e.status,t.title,t.rules,m.score FROM ops_assignments a
+      JOIN ops_entries e ON e.id=a.entry_id JOIN ops_tracks t ON t.id=e.track_id
+      LEFT JOIN ops_marks m ON m.entry_id=e.id AND m.judge_id=a.judge_id WHERE a.judge_id=? ORDER BY t.title,e.alias`,v.id);
+  const judges=all?rows("SELECT id,label FROM ops_staff WHERE role='judge' AND active=1 ORDER BY label"):[];
+  const versions=all?rows("SELECT entry_id,version,content,recorded FROM ops_contest_submissions ORDER BY entry_id,version DESC"):[];
+  const revisions=new Map<string,DataRow[]>();
+  for (const revision of versions) {
+    const key=s(revision.entry_id);
+    const previous=revisions.get(key) || [];
+    previous.push(revision);
+    revisions.set(key,previous);
+  }
+  return <>
+    {all && <>
+      <Metrics items={[
+        {label:"Hạng mục đã tạo",value:tracks.length,icon:Trophy},
+        {label:"Đang hiển thị trên website",value:tracks.filter(row=>row.published_at).length,icon:Eye},
+        {label:"Hồ sơ dự thi",value:entries.length,icon:FileText},
+      ]} />
+      <details className="ops-create" id="tao-hang-muc"><summary><Plus size={20} aria-hidden="true" /> Tạo hạng mục thi</summary>
+        <div className="ops-create-body">
+          <p className="supporting">Lưu bản nháp, xem trước rồi gửi duyệt. Một người khác duyệt thể lệ trước khi hạng mục có thể được công bố.</p>
+          <OperationForm editorial module="contests" operation="track" label="Lưu hạng mục nháp"><ProgramFields contest /></OperationForm>
+        </div>
+      </details>
+      <Block title="Hạng mục thi và thể lệ" icon={Trophy}>
+        {tracks.length===0 ? <div className="ops-empty"><Trophy size={24} aria-hidden="true" /><p>Chưa có hạng mục do Ban tổ chức tạo.</p></div> :
+        <div className="ops-program-list">{tracks.map(r=>{
+          const info=editorialData(r.details);
+          const draft=info.reviewState==="draft";
+          const ended=Boolean(r.ended_at);
+          const missing=missingProgramFields(info,true);
+          if (!r.rules) missing.push("thể lệ");
+          return <article className="ops-program-card" key={r.id}>
+          <div className="ops-program-head">
+            <div><h3>{r.title}</h3><p><CalendarDays size={16} aria-hidden="true" /> {r.deadline ? `Hạn nộp ${dateTime.format(Number(r.deadline))}` : "Chưa có hạn nộp"}</p></div>
+            <span className="admin-status" data-program-state={ended ? "ended" : r.published_at ? "active" : undefined}>{ended ? "Đã kết thúc" : r.published_at ? "Đã công bố" : r.approved_at ? "Đã duyệt · Chờ công bố" : draft ? "Nháp" : r.author ? "Chờ duyệt" : "Chưa gửi duyệt"}</span>
+          </div>
+          {info.summary && <p className="ops-program-summary">{info.summary}</p>}
+          <p className="ops-program-meta"><Trophy size={16} aria-hidden="true" /> {r.quota} suất chung kết</p>
+          {!ended && !r.approved_at && <ProgramReadiness missing={missing} />}
+          {r.approved_at ? <details><summary>Xem thể lệ đã duyệt</summary><p className="ops-wrap">{r.rules}</p></details> :
+            !ended && <details className="ops-edit"><summary>Chỉnh sửa nội dung và thể lệ</summary>
+              <OperationForm editorial module="contests" operation="track-edit" record={s(r.id)} label="Lưu bản nháp"><ProgramFields contest row={r} /></OperationForm>
+            </details>}
+          <ProgramResponses viewer={v} kind="contests" id={s(r.id)} internal={info.registrationMode==="internal"} />
+          <div className="action-row">
+            {!r.published_at && <Link className="festival-button outlined" prefetch={false} href={`/admin/xem-truoc/cuoc-thi/${r.id}`}><Eye size={16} /> Xem trước hạng mục</Link>}
+            {!ended && draft && !missing.length && Number(r.deadline)>now && <OperationForm module="contests" operation="track-submit" record={s(r.id)} label="Gửi duyệt" />}
+            {!ended && !draft && !missing.length && !r.approved_at && r.author && r.author!==v.id && Number(r.deadline)>now && <OperationForm module="contests" operation="track-approve" record={s(r.id)} label="Duyệt thể lệ" />}
+            {!ended && !r.published_at && <ProgramAction kind="contests" id={s(r.id)} title={s(r.title)} action="publish" />}
+            {r.published_at && <Link className="festival-button outlined" href={`/cuoc-thi/${r.id}`}>Xem trang công khai</Link>}
+            {!ended && Boolean(r.published_at) && <ProgramAction kind="contests" id={s(r.id)} title={s(r.title)} action="end" />}
+          </div>
+        </article>})}</div>}
+      </Block>
+    </>}
+    {all && openTracks.length>0 && <Block title="Tiếp nhận hồ sơ nội bộ"><OperationForm module="contests" operation="entry" label="Tạo hồ sơ">
+      <div className="ops-grid"><Select name="track" label="Hạng mục đã duyệt và còn hạn" items={options(openTracks,"title")} /><Input name="label" label="Tên đội hoặc tên hồ sơ nội bộ" /></div>
+      <TextArea name="submission" label="Mô tả hoặc mã tham chiếu bài nộp" maxLength={4000} />
+    </OperationForm></Block>}
+    {all && judges.length>0 && entries.some(r=>r.status==="review") && <Block title="Phân công chấm"><OperationForm module="contests" operation="assign" label="Phân công">
+      <div className="ops-grid"><Select name="entry" label="Hồ sơ" items={options(entries.filter(r=>r.status==="review"),"alias")} />
+      <Select name="judge" label="Giám khảo" items={options(judges)} /></div>
+    </OperationForm></Block>}
+    <Block title={all?"Hồ sơ và kết quả":"Bài được giao"}>
+      <Table heads={["Mã hồ sơ","Hạng mục","Trạng thái","Điểm","Thao tác"]} count={entries.length}>{entries.map(r=><tr key={r.id}>
+        <td>{r.alias}{all && <><br />{r.label}</>}</td><td>{r.title}</td><td>{status(r.status)}{all && r.status==="review" && <><br />{r.scored}/{r.assigned} đã chấm</>}</td><td>{all?r.result:r.score}</td>
+        <td><details><summary>Xem bài</summary><p className="ops-wrap">{r.submission}</p>{!all && <p className="ops-wrap">{r.rules}</p>}</details>
+          {all && (revisions.get(s(r.id))?.length ?? 0)>1 && <details><summary>Lịch sử phiên bản</summary>
+            {(revisions.get(s(r.id)) || []).map(item=><div key={item.version}><strong>Phiên bản {item.version}</strong>
+              <p className="ops-wrap">{item.content}</p></div>)}
+          </details>}
+          {all && !r.ended_at && r.status==="review" && r.approved_at!==null && Number(r.deadline)>now && r.assigned===0 &&
+            <details><summary>Bổ sung bài nộp</summary><OperationForm module="contests" operation="revise" record={s(r.id)} label="Lưu phiên bản mới">
+              <TextArea name="submission" label="Nội dung bài nộp" value={s(r.submission)} maxLength={4000} />
+            </OperationForm></details>}
+          {!all && r.status==="review" && <OperationForm module="contests" operation="mark" label="Lưu điểm"><input type="hidden" name="entry" value={s(r.id)} /><Input name="score" label="Điểm / 100" type="number" min={0} max={100} value={s(r.score)} /></OperationForm>}
+          {all && r.status==="review" && <OperationForm module="contests" operation="approve" label="Duyệt điểm"><input type="hidden" name="entry" value={s(r.id)} /></OperationForm>}
+          {all && r.status==="approved" && <OperationForm module="contests" operation="publish" label="Công bố theo mã"><input type="hidden" name="entry" value={s(r.id)} /><label className="check-option"><input type="checkbox" name="finalist" /> Chọn vào chung kết</label></OperationForm>}
+        </td></tr>)}</Table>
+    </Block>
+  </>;
+}
+
+function Content({v}:{v:Viewer}) {
+  const mayWrite=ops(v)||v.role==="editor";
+  const mayApprove=ops(v)||v.role==="approver";
+  const data=rows(`SELECT c.* FROM ops_content c LEFT JOIN ops_content_reviewers r ON r.content_id=c.id
+    WHERE (?=0 OR c.author=?) AND (?=0 OR r.reviewer_id=?) ORDER BY c.rowid DESC`,
+    v.role==="editor"?1:0,v.id,v.role==="approver"?1:0,v.id);
+  const reviewers=mayWrite?options(rows("SELECT id,label FROM ops_staff WHERE active=1 AND role='approver' ORDER BY label")):[];
+  return <>
+    {mayWrite && <Block title="Soạn thông báo" icon={FileText}><OperationForm module="content" operation="draft" label="Lưu nháp"><Input name="title" label="Tiêu đề" />
+      <TextArea name="body" label="Nội dung văn bản" maxLength={12000} /></OperationForm></Block>}
+    <Block title="Quy trình xuất bản"><Table heads={["Tiêu đề","Trạng thái","Thao tác"]} count={data.length}>{data.map(r=><tr key={r.id}>
+      <td>{r.title}<details><summary>Xem nội dung</summary><p className="ops-wrap">{r.body}</p></details></td><td>{status(r.status)}</td>
+      <td>
+        {r.status==="draft" && r.author===v.id && <>
+          <details><summary>Sửa nháp</summary><OperationForm module="content" operation="edit" record={s(r.id)} label="Lưu thay đổi"><Input name="title" label="Tiêu đề" value={s(r.title)} /><TextArea name="body" label="Nội dung" value={s(r.body)} maxLength={12000} /></OperationForm></details>
+          <OperationForm module="content" operation="review" record={s(r.id)} label="Gửi duyệt">
+            {reviewers.length>0 && <Select name="reviewer" label="Người duyệt" items={reviewers} required={false} emptyLabel="Ban điều hành" />}
+          </OperationForm>
+        </>}
+        {mayApprove && r.author!==v.id && r.status==="review" && <OperationForm module="content" operation="approve" record={s(r.id)} label="Duyệt" />}
+        {mayApprove && r.status==="approved" && <OperationForm module="content" operation="publish" record={s(r.id)} label="Xuất bản" />}
+        {mayApprove && r.status==="published" && <OperationForm module="content" operation="archive" record={s(r.id)} label="Lưu trữ" />}
+      </td></tr>)}</Table></Block>
+  </>;
+}
+
+function Staff({ v }: { v: Viewer }) {
+  const people=rows(`SELECT a.id,a.username,a.label,a.role,a.active,COALESCE(s.label,h.label) AS scope FROM ops_staff a
+    LEFT JOIN ops_sites s ON s.id=a.scope LEFT JOIN ops_schools h ON h.id=a.scope ORDER BY a.label`);
+  const scopes=[...options(rows("SELECT id,'Điểm · ' || label AS label FROM ops_sites ORDER BY label")),
+    ...options(rows("SELECT id,'Trường · ' || label AS label FROM ops_schools ORDER BY label"))];
+  const accounts: StaffAccount[] = people.map(r => ({
+    id: s(r.id), name: s(r.label), username: s(r.username), role: s(r.role),
+    scope: s(r.scope) || "Theo vai trò", active: Boolean(r.active), canDisable: Boolean(r.active),
+    signInLink: r.role === "school" && r.active ? new URL(schoolSignInPath(s(r.id)), appUrl()).href : undefined,
+  }));
+  if (v.role === "super") accounts.unshift({
+    id: v.id, name: v.name, username: v.name, role: v.role, scope: "Toàn hệ thống", active: true, canDisable: false,
+  });
+  return <StaffDirectory accounts={accounts} roleLabels={roles}>
+    <p className="supporting">Điều phối, check-in và mentor cần phạm vi điểm. Đầu mối trường cần phạm vi trường. Giám khảo nhận bài qua phân công.</p>
+    <OperationForm module="staff" operation="add" label="Tạo tài khoản"><div className="ops-grid">
+        <Input name="label" label="Tên hiển thị" /><Input name="username" label="Tên đăng nhập" maxLength={64} />
+        <Input name="password" label="Mật khẩu (ít nhất 15 ký tự)" type="password" maxLength={128} />
+        <Select name="role" label="Vai trò" items={fixed(Object.entries(roles).filter(([key])=>key!=="super"))} />
+        <Select name="scope" label="Phạm vi" items={scopes} required={false}/>
+    </div></OperationForm>
+  </StaffDirectory>;
+}
+
+function Reports({v}:{v:Viewer}) {
+  const data=reportFor(v);
+  return <><Metrics items={[
+    {label:"Đã cấp suất",value:data.reduce((total,row)=>total+Number(row.registered),0),icon:Ticket},
+    {label:"Đã check-in",value:data.reduce((total,row)=>total+Number(row.checked),0),icon:ClipboardCheck},
+    {label:"Đủ hai bài đánh giá",value:data.reduce((total,row)=>total+Number(row.complete),0),icon:Activity},
+  ]} />
+  <Block title="Đối soát theo điểm và trường" icon={Activity}><p className="supporting">Tỷ lệ đủ hai bài tính trên học sinh thực tế đã check-in. Bài giấy đếm theo từng bài đã nhập.</p>
+    <div className="action-row">
+      <Link className="festival-button outlined" href="/admin/bao-cao/csv" prefetch={false}><Download size={16} aria-hidden="true" /> Tải báo cáo tổng hợp</Link>
+      {canExportSupport(v) && <Link className="festival-button outlined" href="/admin/bao-cao/csv?loai=ho-tro" prefetch={false}><Download size={16} aria-hidden="true" /> Tải danh sách cần hỗ trợ</Link>}
+    </div>
+    <Table heads={["Điểm","Ngày","Trường","Đã cấp suất","Đã check-in","Đủ 2 bài","Tỷ lệ","Còn thiếu bài","Hồ sơ đã trả","Bài giấy đã nhập"]} count={data.length}>{data.map((r,i)=><tr key={i}>
+      <td>{r.site}</td><td>{r.day}</td><td>{r.school}</td><td>{r.registered}</td><td>{r.checked}</td><td>{r.complete}</td>
+      <td>{r.checked?`${(Number(r.complete)*100/Number(r.checked)).toFixed(1)}%`:"—"}</td>
+      <td>{Number(r.checked)-Number(r.complete)}</td><td>{r.released}</td><td>{r.paper}</td></tr>)}</Table>
+  </Block></>;
+}
+function Audit({v}:{v:Viewer}) {
+  const data=rows(`SELECT a.recorded,a.id,a.role,a.action,COALESCE(p.label,a.actor) AS label,
+    CASE WHEN ?=0 AND a.action LIKE 'participants.%' THEN NULL ELSE a.target END AS target
+    FROM ops_audit a LEFT JOIN ops_staff p ON p.id=a.actor ORDER BY a.id DESC LIMIT 150`, v.role==="super" ? 1 : 0);
+  return <Block title="150 thao tác gần nhất"><Table heads={["Thời điểm","Người thao tác","Vai trò","Hành động","Bản ghi"]} count={data.length}>
+    {data.map(r=><tr key={r.id}><td>{dateTime.format(Number(r.recorded))}</td><td>{r.label}</td><td>{roles[s(r.role) as keyof typeof roles]}</td><td>{r.action}</td><td><code>{r.target ?? "Đã ẩn"}</code></td></tr>)}
+  </Table></Block>;
+}
+
+export default function Panel({v,module}:{v:Viewer;module:Module}) {
+  switch(module) {
+    case "events": return <Events v={v}/>;
+    case "sites": return <Sites v={v}/>;
+    case "schools": return <Schools v={v}/>;
+    case "attendance": return <Attendance v={v}/>;
+    case "tests": return <Tests v={v}/>;
+    case "contests": return <Contests v={v}/>;
+    case "content": return <Content v={v}/>;
+    case "reports": return <Reports v={v}/>;
+    case "staff": return <Staff v={v}/>;
+    case "participants": return <ParticipantDirectory entries={listVerified(verificationMode()).map(entry => ({ ...entry }))} today={todayInVietnam()} />;
+    case "audit": return <Audit v={v}/>;
+  }
+}

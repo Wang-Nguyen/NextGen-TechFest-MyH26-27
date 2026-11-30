@@ -1,0 +1,200 @@
+"use server";
+
+import { timingSafeEqual } from "node:crypto";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { adminViewer, audit, endStaffSession, redeemTotp, schoolSignInPath, staffAccount, startStaffSession } from "@/lib/admin-operations";
+import { totpTick } from "@/lib/totp";
+import { appUrl, getVerificationDelivery, isMailPreview, sendVerification, verificationMode } from "@/lib/mail";
+import { accessContextFromFields, accessContextParams, accessDestination } from "@/lib/access-context";
+import { hashPassword, verifyPassword } from "@/lib/password";
+import {
+  isParticipantPassword, participantPasswordRule,
+  passwordMax, readRegistration, registrationPolicyVersion, type RegistrationState,
+} from "@/lib/registration";
+import {
+  adminCookieName, allowEmailRetry, allowParticipantLogin, allowRegistrationEmail, confirmRegistration, endAdminSession,
+  endParticipantSession, hash, legacyParticipantCookieName, participantCookieName, participantForSession, participantPassword, prepareVerification, recordAdminLoginAttempt,
+  sessionDuration, startAdminSession, startParticipantSession, verificationReceiptCookie,
+} from "@/lib/store";
+
+export async function register(_previous: RegistrationState, form: FormData): Promise<RegistrationState> {
+  const { data, errors, values } = readRegistration(form);
+  const password = form.get("password");
+  const consentAccepted = form.get("consent") === registrationPolicyVersion;
+  if (!consentAccepted) errors.consent = "Bạn cần đồng ý cho xử lý thông tin để tạo tài khoản.";
+  const validPassword = isParticipantPassword(password);
+  if (!validPassword) errors.password = participantPasswordRule;
+  if (!validPassword || Object.keys(errors).length) {
+    return { status: "error", values, errors, consentAccepted, message: "Vui lòng kiểm tra các mục được đánh dấu." };
+  }
+  let pending: ReturnType<typeof prepareVerification> = null;
+  try {
+    const mode = verificationMode();
+    if (participantPassword(data.email, mode)) return { status: "existing" };
+    const delivery = getVerificationDelivery();
+    if (!delivery) {
+      return { status: "error", values, consentAccepted, message: "Dịch vụ gửi email xác nhận chưa được cấu hình." };
+    }
+    const releaseUnusedAttempt = allowRegistrationEmail(data.email, delivery.mode);
+    if (!releaseUnusedAttempt) {
+      return { status: "error", values, consentAccepted, message: "Đã đạt giới hạn gửi email xác nhận. Vui lòng thử lại sau." };
+    }
+    pending = prepareVerification(data, delivery.mode, await hashPassword(password));
+    if (!pending) {
+      releaseUnusedAttempt();
+      if (participantPassword(data.email, delivery.mode)) return { status: "existing" };
+      return { status: "error", values, consentAccepted, message: "Lần này chưa gửi thêm thư xác nhận. Hãy kiểm tra email và mã số học sinh nếu bạn đã nhập, rồi thử lại sau một phút. Nếu đã xác nhận email, bạn có thể đăng nhập." };
+    }
+    await sendVerification(delivery, data.email, pending.token, accessContextFromFields(form));
+    return { status: delivery.mode === "preview" ? "preview" : "sent", email: data.email };
+  } catch (error) {
+    if (pending) allowEmailRetry(pending.tokenHash);
+    const detail = error instanceof Error ? error as Error & { code?: unknown; responseCode?: unknown } : undefined;
+    console.error("TechFest registration failed.", {
+      stage: pending ? "delivery" : "preparation",
+      code: typeof detail?.code === "string" && /^[A-Z0-9_]{1,32}$/.test(detail.code) ? detail.code : undefined,
+      smtpStatus: typeof detail?.responseCode === "number" ? detail.responseCode : undefined,
+    });
+    return { status: "error", values, consentAccepted, message: "Chưa thể gửi email xác nhận. Vui lòng thử lại sau." };
+  }
+}
+
+export async function verifyEmail(form: FormData) {
+  const token = form.get("token");
+  const params = accessContextParams(accessContextFromFields(form));
+  if (typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) {
+    params.set("ket-qua", "khong-hop-le");
+    redirect(`/xac-nhan-email?${params}`);
+  }
+  const result = confirmRegistration(token, verificationMode(), form.get("consent") === registrationPolicyVersion);
+  if (result === "consent") {
+    params.set("token", token);
+    redirect(`/xac-nhan-email?${params}`);
+  }
+  if (result !== "verified") {
+    params.set("ket-qua", result === "expired" ? "het-han" : "khong-hop-le");
+    redirect(`/xac-nhan-email?${params}`);
+  }
+  (await cookies()).set(verificationReceiptCookie, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: appUrl().protocol === "https:",
+    path: "/xac-nhan-email",
+    maxAge: 60,
+  });
+  params.set("ket-qua", "thanh-cong");
+  redirect(`/xac-nhan-email?${params}`);
+}
+
+export async function signIn(_previous: string, form: FormData) {
+  const expectedUser = process.env.ADMIN_USERNAME;
+  const expectedHash = process.env.ADMIN_PASSWORD_HASH;
+  const legacyPassword = process.env.ADMIN_PASSWORD;
+  if (!recordAdminLoginAttempt()) return "Bạn đã thử quá nhiều lần. Hãy đợi vài phút.";
+  const username = form.get("username");
+  const password = form.get("password");
+  if (typeof username !== "string" || username.length > 64 || typeof password !== "string" || password.length > passwordMax) {
+    return "Tên đăng nhập hoặc mật khẩu không đúng.";
+  }
+  const name = username.trim();
+  const schoolAccount = form.get("schoolAccount");
+  const secure = appUrl().protocol === "https:";
+  const isBootstrap = Boolean(expectedUser && timingSafeEqual(Buffer.from(hash(name), "hex"), Buffer.from(hash(expectedUser), "hex")));
+  let token: string;
+  if (isBootstrap) {
+    if (schoolAccount !== null) return "Tên đăng nhập hoặc mật khẩu không đúng.";
+    const valid = expectedHash ? await verifyPassword(password, expectedHash) :
+      Boolean(legacyPassword && timingSafeEqual(Buffer.from(hash(password), "hex"), Buffer.from(hash(legacyPassword), "hex")));
+    if (!valid) return "Tên đăng nhập hoặc mật khẩu không đúng.";
+    const secret = process.env.ADMIN_TOTP_SECRET;
+    if (secret || secure) {
+      if (!secret) return "Super Admin cần cấu hình mã xác thực hai lớp.";
+      const tick = totpTick(secret, form.get("otp"));
+      if (tick === undefined || !redeemTotp(hash(secret), tick)) return "Mã xác thực không đúng hoặc đã dùng.";
+    }
+    token = startAdminSession();
+    audit({ id: "bootstrap", name, role: "super", scope: null }, "auth.login", "bootstrap");
+  } else {
+    const staff = staffAccount(name);
+    if (!await verifyPassword(password, staff?.passwordHash) || !staff) return "Tên đăng nhập hoặc mật khẩu không đúng.";
+    if (staff.role === "school" ? staff.id !== schoolAccount : schoolAccount !== null) {
+      return staff.role === "school" && schoolAccount === null ? "Hãy dùng link đăng nhập riêng được Ban tổ chức cấp." : "Tên đăng nhập hoặc mật khẩu không đúng.";
+    }
+    token = startStaffSession(staff.id);
+  }
+  const jar = await cookies();
+  jar.set(adminCookieName, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure,
+    path: "/admin",
+    maxAge: sessionDuration / 1000,
+  });
+  if (schoolAccount) redirect("/admin?m=schools");
+  redirect(isBootstrap && form.get("returnTo") === "thu-thu" && isMailPreview() ? "/admin/thu-thu" : "/admin");
+}
+
+export async function signOut() {
+  const jar = await cookies();
+  const token = jar.get(adminCookieName)?.value;
+  const viewer = adminViewer(token);
+  endAdminSession(token);
+  endStaffSession(token);
+  jar.set(adminCookieName, "", { path: "/admin", maxAge: 0 });
+  redirect(viewer?.role === "school" ? schoolSignInPath(viewer.id) : "/admin");
+}
+
+export async function signInParticipant(_previous: string, form: FormData) {
+  const input = form.get("email");
+  const password = form.get("password");
+  const failure = "Email hoặc mật khẩu không đúng, hoặc tài khoản chưa xác nhận email.";
+  if (typeof input !== "string" || input.length > 254 || typeof password !== "string" || password.length > passwordMax) {
+    return failure;
+  }
+  const email = input.trim().toLowerCase();
+  if (!email || !password) return failure;
+  if (!allowParticipantLogin(email)) return "Bạn đã thử quá nhiều lần. Hãy đợi vài phút.";
+  const mode = verificationMode();
+  if (!await verifyPassword(password, participantPassword(email, mode))) return failure;
+
+  if (!await setParticipantSession(email, mode)) return failure;
+  const context = accessContextFromFields(form);
+  redirect(context ? accessDestination(context) : "/tai-khoan");
+}
+
+async function setParticipantSession(email: string, mode: ReturnType<typeof verificationMode>) {
+  const jar = await cookies();
+  endParticipantSession(jar.get(participantCookieName)?.value);
+  endParticipantSession(jar.get(legacyParticipantCookieName)?.value);
+  jar.set(legacyParticipantCookieName, "", { path: "/tai-khoan", maxAge: 0 });
+  const token = startParticipantSession(email, mode);
+  if (!token) return false;
+  jar.set(participantCookieName, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: appUrl().protocol === "https:",
+    path: "/",
+    maxAge: sessionDuration / 1000,
+  });
+  return true;
+}
+
+export async function continueRegistration(form: FormData) {
+  const context = accessContextFromFields(form);
+  const mode = verificationMode();
+  const jar = await cookies();
+  const participant = participantForSession((jar.get(participantCookieName) ?? jar.get(legacyParticipantCookieName))?.value, mode);
+  if (!context || !participant) redirect("/tai-khoan");
+  if (!await setParticipantSession(participant.email, mode)) redirect("/tai-khoan");
+  redirect(accessDestination(context));
+}
+
+export async function signOutParticipant() {
+  const jar = await cookies();
+  endParticipantSession(jar.get(participantCookieName)?.value);
+  endParticipantSession(jar.get(legacyParticipantCookieName)?.value);
+  jar.set(legacyParticipantCookieName, "", { path: "/tai-khoan", maxAge: 0 });
+  jar.set(participantCookieName, "", { path: "/", maxAge: 0 });
+  redirect("/tai-khoan");
+}

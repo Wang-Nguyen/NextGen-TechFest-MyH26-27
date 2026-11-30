@@ -1,0 +1,30 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { programId } from "@/lib/access-context";
+import { submitProgramRegistration } from "@/lib/admin-operations";
+import { currentParticipant } from "@/lib/participant-access";
+import type { ProgramKind } from "@/lib/program-editorial";
+
+export async function registerForProgram(kind: ProgramKind, id: string, schema: string, _state: {
+  ok: boolean; message: string; field?: string;
+}, form: FormData) {
+  if ((kind !== "events" && kind !== "contests") || !programId(id)) {
+    return { ok: false, message: "Chương trình không hợp lệ." };
+  }
+  const participant = await currentParticipant();
+  if (!participant) return { ok: false, message: "Vui lòng đăng nhập lại để gửi đăng ký." };
+  const result = submitProgramRegistration(kind, id, schema, participant, form);
+  if (result.ok) {
+    revalidatePath("/admin");
+    if (kind === "events") {
+      revalidatePath("/ngay-hoi");
+      revalidatePath(`/ngay-hoi/${id}`);
+    } else {
+      revalidatePath("/cuoc-thi");
+      revalidatePath(`/cuoc-thi/${id}`);
+      revalidatePath("/dang-ky-du-thi");
+    }
+  }
+  return result;
+}

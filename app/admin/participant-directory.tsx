@@ -1,0 +1,88 @@
+"use client";
+
+import { Plus, X } from "lucide-react";
+import { useRef, useState } from "react";
+import { fields, participantPasswordMax, participantPasswordMin, participantPasswordPattern, participantPasswordRule, type Registration } from "@/lib/registration";
+import OperationForm from "./operation-form";
+
+type Participant = Registration & { verifiedAt: number; lockedAt: number | null };
+const dateTime = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short",
+});
+
+export default function ParticipantDirectory({ entries, today }: { entries: Participant[]; today: string }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [editing, setEditing] = useState<Participant | null>(null);
+
+  function open(entry: Participant | null) {
+    setEditing(entry);
+    dialog.current?.showModal();
+  }
+
+  return <>
+    <div className="admin-directory-toolbar">
+      <button className="admin-primary" type="button" onClick={() => open(null)}><Plus size={19} aria-hidden="true" />Thêm tài khoản</button>
+      <p className="admin-result-count">{entries.length} tài khoản đã xác nhận email</p>
+    </div>
+    <section className="admin-directory-panel participant-directory" aria-label="Tài khoản người tham gia">
+      {entries.length ? <table className="admin-directory-table participant-table" role="table" aria-label="Danh sách tài khoản người tham gia">
+        <colgroup><col className="participant-account-col" /><col className="participant-contact-col" />
+          <col className="participant-dates-col" /><col className="participant-status-col" /><col className="participant-actions-col" /></colgroup>
+        <thead role="rowgroup"><tr role="row">{["Tài khoản", "Liên hệ", "Ngày sinh và xác nhận", "Trạng thái", "Thao tác"].map(label =>
+          <th key={label} scope="col" role="columnheader">{label}</th>)}</tr></thead>
+        <tbody role="rowgroup">{entries.map(entry => {
+          const verifiedAt = new Date(entry.verifiedAt);
+          return <tr key={entry.email} role="row">
+            <th scope="row" role="rowheader" className="participant-account">
+              <strong>{entry.lastName} {entry.firstName}</strong>
+              <span>{entry.email}</span>
+            </th>
+            <td role="cell"><dl className="participant-meta">
+              <div><dt>Điện thoại</dt><dd>{entry.phone}</dd></div>
+              <div><dt>Mã học sinh</dt><dd>{entry.studentId || "—"}</dd></div>
+            </dl></td>
+            <td role="cell"><dl className="participant-meta">
+              <div><dt>Ngày sinh</dt><dd><time dateTime={entry.birthDate}>{entry.birthDate.split("-").reverse().join("/")}</time></dd></div>
+              <div><dt>Xác nhận</dt><dd><time dateTime={verifiedAt.toISOString()}>{dateTime.format(verifiedAt)}</time></dd></div>
+            </dl></td>
+            <td role="cell"><span className="admin-status" data-active={!entry.lockedAt}>{entry.lockedAt ? "Đã khóa" : "Đang hoạt động"}</span></td>
+            <td role="cell"><div className="participant-row-actions">
+              <button className="festival-button outlined" type="button" onClick={() => open(entry)}>Sửa</button>
+              <OperationForm key={entry.lockedAt ? "unlock" : "lock"} module="participants"
+                operation={entry.lockedAt ? "unlock" : "lock"} record={entry.email} label={entry.lockedAt ? "Mở khóa" : "Khóa"} />
+            </div></td>
+          </tr>;
+        })}</tbody>
+      </table> : <p className="admin-directory-empty">Chưa có tài khoản nào xác nhận email.</p>}
+    </section>
+    <dialog ref={dialog} className="admin-staff-dialog" aria-labelledby="participant-dialog-title">
+      <div className="admin-dialog-heading">
+        <h2 id="participant-dialog-title">{editing ? "Sửa tài khoản" : "Thêm tài khoản người tham gia"}</h2>
+        <button type="button" className="admin-icon-button" aria-label="Đóng biểu mẫu" onClick={() => dialog.current?.close()}>
+          <X size={20} aria-hidden="true" />
+        </button>
+      </div>
+      <p className="supporting">{editing ? "Email xác nhận dùng để đăng nhập." :
+        "Người nhận cần mở email kích hoạt. Cấp mật khẩu ban đầu qua kênh riêng."}</p>
+      <OperationForm key={editing?.email ?? "new"} module="participants" operation={editing ? "edit" : "add"}
+        label={editing ? "Lưu thay đổi" : "Gửi email kích hoạt"} record={editing?.email} editorial={Boolean(editing)}>
+        <div className="ops-grid">
+          {fields.map(({ name, label, ...input }) => {
+            const value = name === "phone" ? editing?.phone.replace(/^\+84/, "") : editing?.[name];
+            const inputType = "type" in input ? input.type : "date";
+            return <label className="ops-field" key={name}>{label}
+              <input name={name} type={inputType} defaultValue={value} maxLength={input.maxLength}
+                max={name === "birthDate" ? today : undefined} required={name !== "studentId"}
+                readOnly={name === "email" && Boolean(editing)} />
+            </label>;
+          })}
+          {!editing && <label className="ops-field">Mật khẩu ban đầu
+            <input type="password" name="password" autoComplete="new-password" minLength={participantPasswordMin}
+              maxLength={participantPasswordMax} pattern={participantPasswordPattern} title={participantPasswordRule} required />
+            <small>{participantPasswordRule}</small>
+          </label>}
+        </div>
+      </OperationForm>
+    </dialog>
+  </>;
+}

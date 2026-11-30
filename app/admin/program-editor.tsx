@@ -1,0 +1,102 @@
+"use client";
+
+import { useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
+import { programSchedule, type ScheduleItem } from "@/lib/program-editorial";
+import ProgramPicker from "./program-picker";
+import ProgramTimeInput from "./program-time-input";
+import { OperationErrorContext, OperationField, OperationFieldError } from "./operation-field-error";
+
+export function ProgramEditor({ sections }: { sections: { title: string; content: ReactNode }[] }) {
+  const [active, setActive] = useState(0);
+  const id = useId();
+  const editor = useRef<HTMLDivElement>(null);
+  const invalidField = useRef<HTMLElement | null>(null);
+  const operationError = useContext(OperationErrorContext);
+
+  useEffect(() => {
+    if (!operationError) return;
+    const error = editor.current?.querySelector("[data-operation-field-error]");
+    const steps = editor.current?.querySelectorAll(".ops-editor-step");
+    const step = error?.closest(".ops-editor-step");
+    if (!steps || !step) return;
+    setActive(Array.from(steps).indexOf(step));
+    const input = error?.parentElement?.querySelector<HTMLElement>(
+      "input:not([type=hidden]), textarea, select:not([hidden]), .ops-picker-trigger",
+    );
+    const frame = requestAnimationFrame(() => input?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [operationError]);
+
+  return <div className="ops-editor" ref={editor}>
+    <nav className="ops-editor-nav" aria-label="Các phần của chương trình">
+      {sections.map(({ title }, index) => <button key={title} type="button" aria-controls={`${id}-${index}`}
+        aria-current={active === index ? "step" : undefined} onClick={() => setActive(index)}>{title}</button>)}
+    </nav>
+    {sections.map(({ title, content }, index) => <section key={title} id={`${id}-${index}`} hidden={active !== index}
+      aria-labelledby={`${id}-title-${index}`} className="ops-editor-step" onInvalidCapture={event => {
+        if (invalidField.current || !(event.target instanceof HTMLElement)) return;
+        invalidField.current = event.target.matches("[data-picker-value]") ?
+          event.target.parentElement?.querySelector(".ops-picker-trigger") ?? event.target : event.target;
+        setActive(index);
+        requestAnimationFrame(() => {
+          invalidField.current?.focus();
+          invalidField.current = null;
+        });
+      }}>
+      <h3 id={`${id}-title-${index}`}>{title}</h3>
+      {content}
+    </section>)}
+    <div className="ops-editor-navigation">
+      {active > 0 && <button type="button" onClick={() => setActive(active - 1)}><ChevronLeft size={16} /> Quay lại</button>}
+      {active < sections.length - 1 && <button type="button" onClick={() => setActive(active + 1)}>Tiếp theo <ChevronRight size={16} /></button>}
+    </div>
+  </div>;
+}
+
+const emptyItem = { day: "", time: "", title: "", location: "" };
+
+export function ScheduleEditor({ value, contest }: { value?: string; contest: boolean }) {
+  const [items, setItems] = useState(() => programSchedule(value).map((item, key) => ({ ...item, key })));
+  const nextKey = useRef(items.length);
+  const name = contest ? "mốc thi" : "hoạt động";
+  const scheduleName = contest ? "rounds" : "agenda";
+  const hasContent = (item: ScheduleItem) => item.day || item.time || item.title.trim() || item.location.trim();
+  const submittedItems = items.filter(hasContent);
+  function update(key: number, field: keyof ScheduleItem, value: string) {
+    setItems(items => items.map(item => item.key === key ? { ...item, [field]: value } : item));
+  }
+  return <div className="ops-schedule">
+    <p className="supporting">{contest ? "Thêm các mốc chính như sơ loại, chung kết và công bố kết quả. Có thể điền giờ khi đã xác nhận." :
+      "Thêm các hoạt động như check-in, khai mạc, trải nghiệm. Để trống ngày nếu hoạt động diễn ra vào ngày bắt đầu."}</p>
+    <OperationFieldError name={scheduleName} />
+    <input type="hidden" name={scheduleName} value={JSON.stringify(submittedItems
+      .map(({ day, time, title, location }) => ({ day, time, title, location })))} />
+    {items.map((item, index) => {
+      const row = `${scheduleName}.${submittedItems.indexOf(item)}`;
+      const populated = Boolean(hasContent(item));
+      return <fieldset className="ops-schedule-item" key={item.key}>
+        <legend>{contest ? "Mốc thi" : "Hoạt động"} {index + 1}</legend>
+        <OperationField className="ops-schedule-title" required={populated}><span>Tên {name}</span><input value={item.title} maxLength={250}
+          onChange={event => update(item.key, "title", event.target.value)} required={populated} />
+          <OperationFieldError name={row + ".title"} />
+        </OperationField>
+        <ProgramPicker label="Ngày" type="date" value={item.day} feedbackName={row + ".day"} required={contest && populated}
+          onChange={value => update(item.key, "day", value)} />
+        <ProgramTimeInput label="Giờ" value={item.time} feedbackName={row + ".time"} onChange={value => update(item.key, "time", value)}
+          required={!contest && populated} />
+        <label className="ops-field ops-schedule-location"><span>Địa điểm hoặc hình thức</span><input value={item.location} maxLength={120}
+          onChange={event => update(item.key, "location", event.target.value)} />
+          <OperationFieldError name={row + ".location"} />
+        </label>
+        <button type="button" className="ops-remove" onClick={() => setItems(items => items.filter(row => row.key !== item.key))}
+          aria-label={`Xóa ${name} ${index + 1}`}><Trash2 size={17} /></button>
+      </fieldset>;
+    })}
+    <button className="ops-add-row" type="button" disabled={items.length >= 50}
+      onClick={() => {
+        const key = nextKey.current++;
+        setItems(items => [...items, { ...emptyItem, key }]);
+      }}><Plus size={17} /> Thêm {name}</button>
+  </div>;
+}

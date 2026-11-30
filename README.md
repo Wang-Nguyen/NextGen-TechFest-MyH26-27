@@ -1,0 +1,42 @@
+# Đăng ký NEXTGEN TECHFEST 2027
+
+Ứng dụng Next.js dùng TypeScript, SQLite và Nodemailer. Yêu cầu Node.js 24 trở lên.
+
+## Chạy trên máy
+
+```powershell
+npm install
+Copy-Item .env.example .env.local
+npm run dev
+```
+
+Đặt `ADMIN_USERNAME` và `ADMIN_PASSWORD` trong `.env.local` khi cài mới, hoặc dùng `ADMIN_PASSWORD_HASH` nếu đã có bản băm scrypt của hệ thống. Mở [trang chủ](http://127.0.0.1:3000), [form ngày hội](http://127.0.0.1:3000/dang-ky-ngay-hoi), [đăng nhập người tham gia](http://127.0.0.1:3000/tai-khoan) hoặc [trang quản trị](http://127.0.0.1:3000/admin).
+
+Người tham gia dùng mật khẩu đã chọn sau khi xác nhận email. Tài khoản đã xác nhận từ trước có thể gửi lại form bằng đúng email và mã số sinh viên. Mật khẩu mới chỉ được kích hoạt qua liên kết email; thông tin của bản ghi cũ được giữ.
+
+Website công khai chỉ hiển thị lịch, hạng mục và thông báo đã xuất bản. Khi ngày hội hoặc hạng mục đang nhận đăng ký, người tham gia đăng nhập bằng tài khoản đã xác nhận email để mở liên kết biểu mẫu do Ban tổ chức cung cấp. Việc đăng ký đoàn và đối soát của trường dùng link riêng được cấp cho đầu mối trường.
+
+## Vận hành trong trang quản trị
+
+- Đăng nhập `/admin`. Super Admin cấp tài khoản ở **Tài khoản và quyền**. Điều phối, check-in và mentor cần chọn một điểm. Đầu mối trường cần chọn trường. Giám khảo chỉ thấy hồ sơ được phân công.
+- Tạo điểm, trường và đoàn. Sau khi duyệt đoàn, cấp suất bằng mã sinh viên từ các tài khoản đã xác nhận. Đầu mối trường chỉ có thể cấp suất cho học sinh đã được đối chiếu với trường. Học sinh xem QR trong hồ sơ. Nhập mã hoặc dùng đầu đọc quét QR ở chế độ bàn phím để check-in.
+- Ghi riêng bài đánh giá số và nghề. Phiếu giấy chờ nhập chưa được tính hoàn tất. Sau khi đủ hai bài, một người soạn hồ sơ và một người khác phát hành. Báo cáo lấy số thực tế check-in làm mẫu số. Bản CSV chỉ chứa số tổng hợp.
+- Tạo hạng mục, nhập hồ sơ, phân công giám khảo, duyệt khi đủ phiếu chấm rồi công bố theo mã hồ sơ. Tin tức đi qua nháp, gửi duyệt, duyệt và xuất bản. Cần tài khoản khác với người soạn để duyệt nội dung, bộ đề và hồ sơ năng lực.
+- Khi `APP_URL` dùng HTTPS, Super Admin phải có `ADMIN_TOTP_SECRET` là khóa Base32 được tạo ngẫu nhiên và nhập vào ứng dụng xác thực. Có thể bật cùng cơ chế trên localhost bằng cách cấu hình khóa. Mã xác thực đã dùng sẽ bị từ chối.
+
+Đây là bản vận hành trên máy. Luồng học sinh tự làm đề chính thức, nộp tệp theo phiên bản, phúc khảo, check-in ngoại tuyến, kiểm thử tải 2.000 phiên và UAT tại điểm vẫn cần triển khai hoặc xác nhận riêng.
+
+## Thử từ form đến trang quản trị
+
+1. Đặt `MAIL_MODE=preview`, giữ `APP_URL` ở địa chỉ chạy thử trên máy, rồi chạy `npm run dev`.
+2. Gửi form với một địa chỉ email thử. Màn hình sẽ hiển thị địa chỉ nhận và nút **Mở hộp thư thử**.
+3. Mở [Hộp thư thử](http://127.0.0.1:3000/admin/thu-thu), đăng nhập bằng `ADMIN_PASSWORD`, rồi chọn **Mở liên kết xác nhận** ở dòng tương ứng. Liên kết có hiệu lực trong 5 phút và tự xác nhận khi mở.
+4. Tải lại [Danh sách đăng ký](http://127.0.0.1:3000/admin) để thấy bản ghi vừa xác nhận.
+
+Các thư thử được lưu trong `.data/mail` dưới dạng `.eml` và có thể xem trong hộp thư thử của quản trị. [Nodemailer Stream Transport](https://nodemailer.com/transports/stream)
+
+## Gửi email thật
+
+Đặt `MAIL_MODE=smtp`, điền `SMTP_URL` và `MAIL_FROM` theo cấu hình do dịch vụ gửi mail cung cấp. `APP_URL` là địa chỉ HTTPS bên ngoài mà người nhận có thể mở. Chạy `npm run build` và `npm start` sau khi cấu hình. Lệnh start mặc định lắng nghe loopback để đặt sau reverse proxy. Bảo đảm `DATABASE_PATH` trỏ đến ổ đĩa bền vững có quyền ghi. Dữ liệu và thư thử ở `.data` cùng cấu hình cục bộ được loại khỏi Git.
+
+Danh sách quản trị ở chế độ SMTP chỉ lấy đăng ký đã xác nhận qua SMTP. Bản ghi thử và bản ghi cũ chưa có thông tin về cách gửi vẫn được giữ trong SQLite. Người đã đăng ký bằng thư thử hoặc liên kết cũ có thể gửi lại form ở chế độ SMTP để nhận liên kết mới.

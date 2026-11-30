@@ -1,0 +1,24 @@
+node_modules/
+.next/
+.data/
+.env*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
+
+# Local databases, mail previews, and credentials
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+*.eml
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Internal planning documents
+/NEXTGEN-TECHFEST-2027-context.md
+/NEXTGEN-TECHFEST-2027-thiet-ke-chuc-nang-va-ERD.md

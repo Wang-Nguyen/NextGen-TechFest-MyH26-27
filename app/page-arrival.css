@@ -1,0 +1,24 @@
+.site-content {
+  --arrival-duration: 780ms;
+}
+
+.site-content :is([data-parallax-copy], [data-page-intro]) {
+  animation: page-arrival var(--arrival-duration) cubic-bezier(.2, .65, .28, 1) backwards;
+}
+
+/* The banner's parallax uses translate, independently of this entrance. */
+@keyframes page-arrival {
+  from { opacity: .28; transform: translateY(32px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+[data-scroll-reveal-pending]:not(:focus-within) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-content :is([data-parallax-copy], [data-page-intro]) {
+    animation-duration: var(--arrival-duration) !important;
+  }
+}

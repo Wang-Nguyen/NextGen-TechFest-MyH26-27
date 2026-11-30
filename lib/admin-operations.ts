@@ -1,0 +1,1047 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import type { SQLInputValue } from "node:sqlite";
+import { db, hash, isAdminSession, newToken, sessionDuration } from "./store";
+import { isValidEmail, normalizePhone, readRegistration } from "./registration";
+import { contestFields, contestFormats, editorialData, eventFields, eventRegistrationDeadline, localProgramDateTime, maxProgramCapacity, missingProgramFields, programRegistrationStatus, programSchedule, programTimePattern, registrationAnswerLimits, registrationQuestions, teamSizeError, validProgramDay, type ProgramKind } from "./program-editorial";
+
+export const roles = {
+  super: "Super Admin",
+  operations: "Ban điều hành",
+  coordinator: "Điều phối điểm",
+  checkin: "Nhân viên check-in",
+  school: "Đầu mối trường",
+  mentor: "Mentor",
+  judge: "Giám khảo",
+  editor: "Biên tập viên",
+  approver: "Người duyệt nội dung",
+  auditor: "Kiểm tra báo cáo",
+} as const;
+export type Role = keyof typeof roles;
+export type Viewer = { id: string; name: string; role: Role; scope: string | null };
+
+export const permissions = {
+  events: ["operations", "coordinator"],
+  sites: ["operations", "coordinator"],
+  schools: ["operations", "school", "coordinator"],
+  attendance: ["operations", "coordinator", "checkin", "school", "mentor"],
+  tests: ["operations", "coordinator", "mentor", "school"],
+  contests: ["operations", "judge"],
+  content: ["operations", "editor", "approver"],
+  reports: ["operations", "coordinator", "school", "auditor"],
+  staff: [],
+  participants: [],
+  audit: ["auditor"],
+} satisfies Record<string, Role[]>;
+export type Module = keyof typeof permissions;
+
+export function can(viewer: Viewer, module: Module) {
+  return viewer.role === "super" || (permissions[module] as Role[]).includes(viewer.role);
+}
+
+let initialized: ReturnType<typeof db> | undefined;
+function storage() {
+  const connection = db();
+  if (initialized === connection) return connection;
+  connection.exec(`
+    CREATE TABLE IF NOT EXISTS ops_sites(
+      id TEXT PRIMARY KEY, label TEXT NOT NULL, venue TEXT NOT NULL, day TEXT NOT NULL,
+      capacity INTEGER NOT NULL CHECK(capacity > 0), status TEXT NOT NULL DEFAULT 'draft'
+        CHECK(status IN ('draft','published'))
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_site_versions(
+      site_id TEXT NOT NULL REFERENCES ops_sites(id), version INTEGER NOT NULL,
+      label TEXT NOT NULL, venue TEXT NOT NULL, day TEXT NOT NULL, capacity INTEGER NOT NULL,
+      author TEXT, saved_at INTEGER, published_at INTEGER, published_by TEXT,
+      PRIMARY KEY(site_id,version)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_site_editorial(
+      site_id TEXT NOT NULL, version INTEGER NOT NULL, details TEXT NOT NULL,
+      PRIMARY KEY(site_id,version), FOREIGN KEY(site_id,version) REFERENCES ops_site_versions(site_id,version)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_site_reviews(
+      site_id TEXT NOT NULL, version INTEGER NOT NULL, submitted_by TEXT NOT NULL, submitted_at INTEGER NOT NULL,
+      approved_by TEXT, approved_at INTEGER,
+      CHECK(approved_by IS NULL OR approved_by<>submitted_by),
+      PRIMARY KEY(site_id,version), FOREIGN KEY(site_id,version) REFERENCES ops_site_versions(site_id,version)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_program_images(
+      id TEXT PRIMARY KEY, mime TEXT NOT NULL, content BLOB NOT NULL
+    ) STRICT;
+    INSERT OR IGNORE INTO ops_site_versions(site_id,version,label,venue,day,capacity,published_at)
+      SELECT s.id,1,s.label,s.venue,s.day,s.capacity,CASE WHEN s.status='published' THEN 0 END
+      FROM ops_sites s WHERE NOT EXISTS (SELECT 1 FROM ops_site_versions v WHERE v.site_id=s.id);
+    CREATE TABLE IF NOT EXISTS ops_slots(
+      id TEXT PRIMARY KEY, site_id TEXT NOT NULL REFERENCES ops_sites(id),
+      team TEXT NOT NULL, starts TEXT NOT NULL, ends TEXT NOT NULL,
+      capacity INTEGER NOT NULL CHECK(capacity > 0), UNIQUE(site_id,team,starts)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_schools(id TEXT PRIMARY KEY, label TEXT NOT NULL COLLATE NOCASE UNIQUE) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_school_members(
+      email TEXT PRIMARY KEY REFERENCES registrations(email), school_id TEXT NOT NULL REFERENCES ops_schools(id)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_groups(
+      id TEXT PRIMARY KEY, site_id TEXT NOT NULL REFERENCES ops_sites(id),
+      school_id TEXT NOT NULL REFERENCES ops_schools(id), expected INTEGER NOT NULL CHECK(expected > 0),
+      status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved')), UNIQUE(site_id,school_id)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_group_details(
+      group_id TEXT PRIMARY KEY REFERENCES ops_groups(id), contact_name TEXT, contact_email TEXT, contact_phone TEXT, closed_at INTEGER
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_roster(
+      id TEXT PRIMARY KEY, group_id TEXT NOT NULL REFERENCES ops_groups(id),
+      site_id TEXT NOT NULL REFERENCES ops_sites(id), email TEXT NOT NULL REFERENCES registrations(email),
+      code TEXT NOT NULL UNIQUE, checked_at INTEGER, UNIQUE(site_id,email)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_progress(
+      member_id TEXT NOT NULL REFERENCES ops_roster(id), track TEXT NOT NULL CHECK(track IN ('digital','career')),
+      status TEXT NOT NULL CHECK(status IN ('paper','done')), source TEXT NOT NULL, score INTEGER CHECK(score BETWEEN 0 AND 100),
+      PRIMARY KEY(member_id,track)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_progress_history(
+      id INTEGER PRIMARY KEY, member_id TEXT NOT NULL REFERENCES ops_roster(id),
+      track TEXT NOT NULL, status TEXT NOT NULL, source TEXT NOT NULL, score INTEGER,
+      actor TEXT NOT NULL, recorded INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_career_paper_answers(
+      history_id INTEGER PRIMARY KEY REFERENCES ops_progress_history(id), answers TEXT NOT NULL CHECK(json_valid(answers))
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_banks(
+      id TEXT PRIMARY KEY, track TEXT NOT NULL CHECK(track IN ('digital','career')), version INTEGER NOT NULL,
+      title TEXT NOT NULL, questions TEXT NOT NULL, author TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'review' CHECK(status IN ('review','approved')), UNIQUE(track,version)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_profiles(
+      member_id TEXT PRIMARY KEY REFERENCES ops_roster(id), summary TEXT NOT NULL, author TEXT NOT NULL,
+      released INTEGER
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_tracks(
+      id TEXT PRIMARY KEY, title TEXT NOT NULL UNIQUE, rules TEXT NOT NULL,
+      quota INTEGER NOT NULL DEFAULT 0 CHECK(quota >= 0)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_track_approvals(
+      track_id TEXT PRIMARY KEY REFERENCES ops_tracks(id), author TEXT NOT NULL, deadline INTEGER NOT NULL,
+      approved_by TEXT, approved_at INTEGER, CHECK(approved_by IS NULL OR approved_by<>author)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_track_editorial(
+      track_id TEXT PRIMARY KEY REFERENCES ops_tracks(id), details TEXT NOT NULL, published_at INTEGER
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_program_endings(
+      site_id TEXT UNIQUE REFERENCES ops_sites(id), track_id TEXT UNIQUE REFERENCES ops_tracks(id),
+      ended_at INTEGER NOT NULL, CHECK((site_id IS NULL) <> (track_id IS NULL))
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_program_registrations(
+      site_id TEXT REFERENCES ops_sites(id), track_id TEXT REFERENCES ops_tracks(id),
+      email TEXT NOT NULL REFERENCES registrations(email) ON DELETE CASCADE,
+      participant_name TEXT NOT NULL, answers TEXT NOT NULL, submitted_at INTEGER NOT NULL,
+      CHECK((site_id IS NULL) <> (track_id IS NULL)),
+      UNIQUE(site_id,email), UNIQUE(track_id,email)
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS ops_program_registrations_email ON ops_program_registrations(email);
+    CREATE TABLE IF NOT EXISTS ops_entries(
+      id TEXT PRIMARY KEY, track_id TEXT NOT NULL REFERENCES ops_tracks(id), alias TEXT NOT NULL UNIQUE,
+      label TEXT NOT NULL, submission TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'review' CHECK(status IN ('review','approved','published')),
+      result INTEGER CHECK(result BETWEEN 0 AND 100), finalist INTEGER NOT NULL DEFAULT 0 CHECK(finalist IN (0,1))
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_contest_submissions(
+      entry_id TEXT NOT NULL REFERENCES ops_entries(id), version INTEGER NOT NULL,
+      content TEXT NOT NULL, recorded INTEGER, author TEXT, PRIMARY KEY(entry_id, version)
+    ) STRICT;
+    INSERT OR IGNORE INTO ops_contest_submissions(entry_id,version,content)
+      SELECT e.id,1,e.submission FROM ops_entries e
+      WHERE NOT EXISTS (SELECT 1 FROM ops_contest_submissions x WHERE x.entry_id=e.id);
+    CREATE TABLE IF NOT EXISTS ops_assignments(
+      entry_id TEXT NOT NULL REFERENCES ops_entries(id), judge_id TEXT NOT NULL,
+      PRIMARY KEY(entry_id,judge_id)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_marks(
+      entry_id TEXT NOT NULL, judge_id TEXT NOT NULL, score INTEGER NOT NULL CHECK(score BETWEEN 0 AND 100),
+      PRIMARY KEY(entry_id,judge_id),
+      FOREIGN KEY(entry_id,judge_id) REFERENCES ops_assignments(entry_id,judge_id)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_content(
+      id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, author TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','review','approved','published','archived')),
+      published_at INTEGER
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_content_reviewers(
+      content_id TEXT PRIMARY KEY REFERENCES ops_content(id), reviewer_id TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_staff (
+      id TEXT PRIMARY KEY, username TEXT NOT NULL COLLATE NOCASE UNIQUE, label TEXT NOT NULL,
+      password_hash TEXT NOT NULL, role TEXT NOT NULL, scope TEXT, active INTEGER NOT NULL DEFAULT 1
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_staff_sessions (
+      token_hash TEXT PRIMARY KEY, staff_id TEXT NOT NULL REFERENCES ops_staff(id), expires INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_audit (
+      id INTEGER PRIMARY KEY, recorded INTEGER NOT NULL, actor TEXT NOT NULL, role TEXT NOT NULL,
+      action TEXT NOT NULL, target TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_totp (account TEXT PRIMARY KEY, tick INTEGER NOT NULL) STRICT;
+  `);
+  initialized = connection;
+  return connection;
+}
+
+type Row = Record<string, string | number | null>;
+export const rows = (sql: string, ...values: SQLInputValue[]) => storage().prepare(sql).all(...values) as Row[];
+const one = (sql: string, ...values: SQLInputValue[]) => storage().prepare(sql).get(...values) as Row | undefined;
+const run = (sql: string, ...values: SQLInputValue[]) => storage().prepare(sql).run(...values);
+
+export function adminViewer(token?: string): Viewer | undefined {
+  if (!token || !/^[a-f0-9]{64}$/.test(token)) return;
+  if (isAdminSession(token)) return { id: "bootstrap", name: process.env.ADMIN_USERNAME || "Admin", role: "super", scope: null };
+  const staff = one(`SELECT a.id,a.label,a.role,a.scope FROM ops_staff_sessions s JOIN ops_staff a ON a.id=s.staff_id
+    WHERE s.token_hash=? AND s.expires>? AND a.active=1`, hash(token), Date.now());
+  if (staff && Object.hasOwn(roles,String(staff.role)) && staff.role !== "super") {
+    return { id: String(staff.id), name: String(staff.label), role: staff.role as Role, scope: staff.scope as string | null };
+  }
+}
+
+export function staffAccount(username: string) {
+  const row = one("SELECT id,password_hash,role FROM ops_staff WHERE username=? AND active=1", username);
+  return row ? { id: String(row.id), passwordHash: String(row.password_hash), role: row.role as Role } : undefined;
+}
+
+export function activeSchoolAccount(id: string) {
+  return Boolean(/^[a-f0-9-]{36}$/.test(id) && one("SELECT 1 FROM ops_staff WHERE id=? AND role='school' AND active=1", id));
+}
+
+export function schoolSignInPath(id: string) {
+  return `/admin/truong/${id}`;
+}
+
+export function startStaffSession(id: string) {
+  const token = newToken();
+  run("DELETE FROM ops_staff_sessions WHERE expires<=?", Date.now());
+  run("INSERT INTO ops_staff_sessions VALUES(?,?,?)", hash(token), id, Date.now() + sessionDuration);
+  const staff = one("SELECT role,label,scope FROM ops_staff WHERE id=?", id);
+  if (staff) audit({ id, name: String(staff.label), role: staff.role as Role, scope: staff.scope as string | null }, "auth.login", id);
+  return token;
+}
+
+export function endStaffSession(token?: string) {
+  if (token && /^[a-f0-9]{64}$/.test(token)) run("DELETE FROM ops_staff_sessions WHERE token_hash=?", hash(token));
+}
+
+export function redeemTotp(account: string, tick: number) {
+  return Boolean(run(`INSERT INTO ops_totp VALUES(?,?)
+    ON CONFLICT(account) DO UPDATE SET tick=excluded.tick WHERE excluded.tick>ops_totp.tick`, account, tick).changes);
+}
+
+export function audit(viewer: Viewer, action: string, target: string) {
+  run("INSERT INTO ops_audit(recorded,actor,role,action,target) VALUES(?,?,?,?,?)", Date.now(), viewer.id, viewer.role, action, target);
+}
+
+const scopedSites = new Set<Role>(["coordinator", "checkin", "mentor"]);
+export function siteScope(viewer: Viewer) { return scopedSites.has(viewer.role) ? viewer.scope || "" : null; }
+export function schoolScope(viewer: Viewer) { return viewer.role === "school" ? viewer.scope || "" : null; }
+const globalOperator = (viewer: Viewer) => viewer.role === "super" || viewer.role === "operations";
+
+class RuleError extends Error {
+  constructor(message: string, readonly field?: string) { super(message); }
+}
+function requireRule(condition: unknown, message = "Bạn không có quyền thực hiện thao tác này.", field?: string): asserts condition {
+  if (!condition) throw new RuleError(message, field);
+}
+
+function scopeAllowed(viewer: Viewer, site: string, school?: string) {
+  requireRule(siteScope(viewer) === null || siteScope(viewer) === site);
+  requireRule(schoolScope(viewer) === null || schoolScope(viewer) === school);
+}
+
+const programColumn = { events: "site_id", contests: "track_id" } as const;
+
+function requireProgramActive(kind: ProgramKind, id: string) {
+  requireRule(!one(`SELECT 1 FROM ops_program_endings WHERE ${programColumn[kind]}=?`, id), "Chương trình đã kết thúc.");
+}
+
+function contestDeadline(local: string) {
+  const deadline = localProgramDateTime(local);
+  requireRule(deadline > Date.now(), "Hạn nộp phải là ngày giờ hợp lệ trong tương lai (giờ Việt Nam).", "deadline");
+  return deadline;
+}
+
+function requireContentReviewer(viewer: Viewer, contentId: string) {
+  requireRule(globalOperator(viewer) || (viewer.role === "approver" &&
+    one("SELECT content_id FROM ops_content_reviewers WHERE content_id=? AND reviewer_id=?", contentId, viewer.id)));
+}
+
+function requireProgramEditorial(info: Record<string,string>, contest: boolean, rules?: unknown) {
+  const missing = missingProgramFields(info, contest);
+  if (contest && !rules) missing.push("thể lệ");
+  requireRule(!missing.length, `Cần bổ sung ${missing.join(", ")}.`);
+  if (!contest) return;
+  requireRule(contestFormats.some(item=>item.value===info.format),"Chọn hình thức dự thi.");
+}
+
+function normalizeSchedule(value: string, firstDay = "", lastDay = firstDay) {
+  const field = firstDay ? "agenda" : "rounds";
+  let items;
+  try {
+    items = programSchedule(value);
+  } catch {
+    throw new RuleError("Lịch chương trình chưa hợp lệ.", field);
+  }
+  requireRule(items.length <= 50, "Lịch chương trình tối đa 50 mục.", field);
+  for (const [index, item] of items.entries()) {
+    const row = `${field}.${index}`;
+    requireRule(item.title && item.title.length <= 250, "Nhập tên dài tối đa 250 ký tự.", row + ".title");
+    requireRule(item.location.length <= 120, "Địa điểm hoặc hình thức chỉ dài tối đa 120 ký tự.", row + ".location");
+    requireRule(item.day ? validProgramDay(item.day) && (!firstDay || (item.day >= firstDay && item.day <= lastDay)) : firstDay,
+      firstDay ? "Chọn ngày trong thời gian diễn ra ngày hội." : "Chọn ngày của mốc thi.", row + ".day");
+    requireRule(!firstDay && !item.time || programTimePattern.test(item.time), "Nhập giờ từ 00:00 đến 23:59.", row + ".time");
+  }
+  items.sort((a,b) => `${a.day || firstDay}T${a.time}`.localeCompare(`${b.day || firstDay}T${b.time}`));
+  return items.length ? JSON.stringify(items) : "";
+}
+
+async function readProgramImage(value: FormDataEntryValue | null) {
+  if (!(value instanceof File) || value.size === 0) return null;
+  requireRule(value.size <= 750_000,"Ảnh bìa tối đa 750 KB.", "coverFile");
+  const bytes = Buffer.from(await value.arrayBuffer());
+  const mime = bytes.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")) ? "image/png" :
+    bytes.subarray(0,3).equals(Buffer.from("ffd8ff","hex")) ? "image/jpeg" :
+    bytes.toString("ascii",0,4)==="RIFF" && bytes.toString("ascii",8,12)==="WEBP" ? "image/webp" : "";
+  requireRule(mime && mime===value.type,"Ảnh bìa cần là JPG, PNG hoặc WebP hợp lệ.", "coverFile");
+  return { bytes, mime };
+}
+
+export async function perform(viewer: Viewer, module: Module, form: FormData, mode: string, passwordHash?: string) {
+  const text = (key: string, max = 160, required = true) => {
+    const input = form.get(key);
+    const value = typeof input === "string" ? input.trim() : "";
+    requireRule(!required || value.length > 0, "Không được để trống", key);
+    requireRule(value.length <= max && !value.includes("\0"), `Nhập tối đa ${max} ký tự hợp lệ.`, key);
+    return value;
+  };
+  const num = (key: string, min: number, max: number) => {
+    const raw = text(key, 9);
+    const value = Number(raw);
+    requireRule(/^[0-9]+$/.test(raw) && Number.isInteger(value) && value >= min && value <= max, `Chỉ nhập số nguyên từ ${min} đến ${max}.`, key);
+    return value;
+  };
+  function editorial(fields: readonly (readonly [string, number])[], existing?: unknown) {
+    const values = Object.fromEntries(fields.map(([key, limit]) => [key, text(key,limit,false)]));
+    values.registrationMode = text("registrationMode", 8, false);
+    requireRule(["", "external", "internal"].includes(values.registrationMode), "Chọn hình thức đăng ký hợp lệ.", "registrationMode");
+    if (values.registrationMode === "internal") {
+      values.registrationUrl = "";
+      const raw = text("registrationQuestions", 12000, false);
+      try {
+        values.registrationQuestions = JSON.stringify(registrationQuestions(raw));
+      } catch {
+        throw new RuleError("Kiểm tra nội dung và loại câu trả lời của các câu hỏi.", "registrationQuestions");
+      }
+    }
+    requireRule(!values.fee || /^[0-9]+$/.test(values.fee), "Nhập số tiền bằng chữ số. Nhập 0 nếu miễn phí.", "fee");
+    const currentCover = editorialData(existing).coverUrl || "";
+    const removeCover = form.get("removeCover")==="on";
+    if (removeCover && values.coverUrl === currentCover) values.coverUrl = "";
+    for (const [key, value] of Object.entries(values)) {
+      if (!key.endsWith("Url") || !value) continue;
+      const url = URL.parse(value);
+      requireRule(url?.protocol === "https:" && !url.username && !url.password,
+        "Nhập liên kết HTTPS hợp lệ.", key);
+    }
+    requireRule(!removeCover || (!image && !values.coverUrl), "Bỏ chọn xóa ảnh trước khi thêm ảnh mới.", "removeCover");
+    if (image) {
+      requireRule(!values.coverUrl,"Chỉ chọn một cách thêm ảnh bìa.", "coverFile");
+      const imageId = randomUUID();
+      run("INSERT INTO ops_program_images VALUES(?,?,?)",imageId,image.mime,image.bytes);
+      values.coverUrl = "/media-chuong-trinh/" + imageId;
+    } else if (!values.coverUrl && !removeCover) {
+      values.coverUrl = currentCover;
+    }
+    requireRule(!values.coverUrl || values.coverAlt, "Nhập mô tả ảnh bìa để hỗ trợ người dùng trình đọc màn hình.", "coverAlt");
+    return { ...values, editorialVersion: "2" } as Record<string,string>;
+  }
+  function contestEditorial(deadline: number, previous?: unknown) {
+    const info = editorial(contestFields, previous);
+    requireRule(!info.format || contestFormats.some(item => item.value === info.format), "Chọn hình thức dự thi hợp lệ.", "format");
+    const sizeError = teamSizeError(info);
+    requireRule(!sizeError, sizeError, info.teamMin && !/^[1-9][0-9]{0,2}$/.test(info.teamMin) ? "teamMin" : "teamMax");
+    const open = localProgramDateTime(info.registrationOpen);
+    const close = localProgramDateTime(info.registrationClose);
+    requireRule(!info.registrationOpen || open <= deadline, "Ngày giờ mở đăng ký phải hợp lệ và nằm trước hạn nộp.", "registrationOpen");
+    requireRule(!info.registrationClose || (close <= deadline && (!info.registrationOpen || close >= open)),
+      "Hạn đăng ký phải hợp lệ, từ lúc mở đăng ký đến hạn nộp.", "registrationClose");
+    info.rounds = normalizeSchedule(info.rounds);
+    info.reviewState = "draft";
+    return info;
+  }
+  const operation = text("operation", 40);
+  const id = randomUUID();
+  requireRule(can(viewer, module));
+  const image = (module==="events" && operation==="save") ||
+    (module==="contests" && ["track","track-edit"].includes(operation))
+    ? await readProgramImage(form.get("coverFile")) : null;
+  const connection = storage();
+  connection.exec("BEGIN IMMEDIATE");
+  try {
+    let target: string = id;
+    switch (`${module}/${operation}`) {
+      case "events/end":
+      case "contests/end": {
+        requireRule(globalOperator(viewer));
+        target = text("id", 64);
+        const site = module === "events";
+        const [published] = site ? publishedSites(target) : publishedTracks(target);
+        requireRule(published, "Chỉ có thể kết thúc chương trình đã công khai.");
+        const column = programColumn[site ? "events" : "contests"];
+        if (!run(`INSERT INTO ops_program_endings(${column},ended_at) VALUES(?,?) ON CONFLICT(${column}) DO NOTHING`,
+          target, Date.now()).changes) {
+          connection.exec("COMMIT");
+          return "Chương trình đã kết thúc.";
+        }
+        break;
+      }
+      case "events/save": {
+        const currentId = text("id", 64, false);
+        requireRule(globalOperator(viewer) || currentId);
+        if (currentId) scopeAllowed(viewer, currentId);
+        if (currentId) requireProgramActive("events", currentId);
+        const day = text("day", 10);
+        requireRule(validProgramDay(day), "Ngày tổ chức không hợp lệ.", "day");
+        const capacity = num("capacity", 1, maxProgramCapacity);
+        if (currentId) {
+          requireRule(one("SELECT id FROM ops_sites WHERE id=?", currentId), "Không tìm thấy điểm.");
+          const actual = one("SELECT COUNT(*) AS n FROM ops_roster WHERE site_id=?", currentId);
+          const maxSlot = one("SELECT MAX(capacity) AS n FROM ops_slots WHERE site_id=?", currentId);
+          requireRule(capacity >= Math.max(Number(actual?.n), Number(maxSlot?.n)), "Sức chứa thấp hơn số suất đã cấp hoặc sức chứa của khung giờ.", "capacity");
+          run("UPDATE ops_sites SET label=?,venue=?,day=?,capacity=?,status='draft' WHERE id=?", text("label"), text("venue", 300), day, capacity, currentId);
+          target = currentId;
+        } else {
+          run("INSERT INTO ops_sites(id,label,venue,day,capacity) VALUES(?,?,?,?,?)", id, text("label"), text("venue", 300), day, capacity);
+        }
+        run(`INSERT INTO ops_site_versions(site_id,version,label,venue,day,capacity,author,saved_at)
+          SELECT id,1+(SELECT COALESCE(MAX(version),0) FROM ops_site_versions WHERE site_id=ops_sites.id),
+            label,venue,day,capacity,?,? FROM ops_sites WHERE id=?`, viewer.id, Date.now(), target);
+        const previous = currentId ? one("SELECT details FROM ops_site_editorial WHERE site_id=? ORDER BY version DESC LIMIT 1",currentId) : undefined;
+        const info = editorial(eventFields,previous?.details);
+        requireRule(!info.endDay || (validProgramDay(info.endDay) && info.endDay >= day), "Ngày kết thúc phải từ ngày bắt đầu trở đi.", "endDay");
+        requireRule(!info.registrationClose || localProgramDateTime(info.registrationClose) <= eventRegistrationDeadline(day, info.endDay),
+          "Hạn đăng ký phải là ngày giờ hợp lệ và nằm trước khi ngày hội kết thúc.", "registrationClose");
+        info.agenda = normalizeSchedule(info.agenda, day, info.endDay || day);
+        run(`INSERT INTO ops_site_editorial SELECT site_id,MAX(version),? FROM ops_site_versions WHERE site_id=? GROUP BY site_id`,
+          JSON.stringify(info),target);
+        break;
+      }
+      case "events/submit":
+      case "events/approve":
+      case "events/publish": {
+        target = text("id", 64);
+        if (operation === "submit") scopeAllowed(viewer, target);
+        else requireRule(globalOperator(viewer));
+        requireProgramActive("events", target);
+        const version = num("version", 1, 999_999_999);
+        const draft = one(`SELECT v.version,v.author,v.published_at,e.details FROM ops_site_versions v
+          LEFT JOIN ops_site_editorial e USING(site_id,version) WHERE v.site_id=? ORDER BY v.version DESC LIMIT 1`, target);
+        requireRule(draft && draft.version === version && draft.published_at === null,
+          "Bản nháp đã thay đổi hoặc đã được công bố. Tải lại trang để kiểm tra.");
+        requireProgramEditorial(editorialData(draft.details), false);
+        if (operation === "submit") {
+          requireRule(run(`INSERT INTO ops_site_reviews(site_id,version,submitted_by,submitted_at) VALUES(?,?,?,?)
+            ON CONFLICT(site_id,version) DO NOTHING`, target, version, viewer.id, Date.now()).changes, "Phiên bản này đã được gửi duyệt.");
+          break;
+        }
+        if (operation === "approve") {
+          requireRule(draft.author !== viewer.id, "Người duyệt phải khác người soạn ngày hội.");
+          requireRule(run(`UPDATE ops_site_reviews SET approved_by=?,approved_at=?
+            WHERE site_id=? AND version=? AND approved_at IS NULL AND submitted_by<>?`,
+          viewer.id, Date.now(), target, version, viewer.id).changes, "Cần bản nháp đã gửi duyệt và người duyệt khác người gửi.");
+          break;
+        }
+        requireRule(one("SELECT 1 FROM ops_site_reviews WHERE site_id=? AND version=? AND approved_at IS NOT NULL", target, version),
+          "Phiên bản này cần được duyệt trước khi công bố.");
+        requireRule(run("UPDATE ops_sites SET status='published' WHERE id=? AND status='draft'", target).changes, "Điểm đã được công bố hoặc không tồn tại.");
+        requireRule(run(`UPDATE ops_site_versions SET published_at=?,published_by=? WHERE site_id=?
+          AND version=? AND published_at IS NULL`, Date.now(), viewer.id, target, version).changes);
+        break;
+      }
+      case "sites/slot": {
+        const site = text("site", 64);
+        scopeAllowed(viewer, site);
+        const parent = one("SELECT capacity FROM ops_sites WHERE id=?", site);
+        requireRule(parent, "Không tìm thấy điểm.");
+        const start = text("starts", 5); const end = text("ends", 5);
+        requireRule(programTimePattern.test(start), "Nhập giờ từ 00:00 đến 23:59.", "starts");
+        requireRule(programTimePattern.test(end), "Nhập giờ từ 00:00 đến 23:59.", "ends");
+        requireRule(start < end, "Giờ kết thúc phải sau giờ bắt đầu.", "ends");
+        const team = text("team", 1);
+        requireRule(["A","B","C"].includes(team), "Cụm không hợp lệ.");
+        requireRule(!one("SELECT id FROM ops_slots WHERE site_id=? AND team=? AND starts<? AND ends>?", site, team, end, start), "Cụm đã có khung giờ bị trùng.", "starts");
+        run("INSERT INTO ops_slots VALUES(?,?,?,?,?,?)", id, site, team, start, end, num("capacity", 1, Number(parent.capacity)));
+        break;
+      }
+      case "schools/school":
+        requireRule(globalOperator(viewer));
+        run("INSERT INTO ops_schools VALUES(?,?)", id, text("label"));
+        break;
+      case "schools/group": {
+        const site = text("site", 64); const school = text("school", 64);
+        scopeAllowed(viewer, site, school);
+        requireProgramActive("events", site);
+        const selected = one("SELECT capacity,EXISTS(SELECT 1 FROM ops_site_versions WHERE site_id=ops_sites.id AND published_at IS NOT NULL) AS published FROM ops_sites WHERE id=?", site);
+        requireRule(selected && (viewer.role !== "school" || selected.published) &&
+          one("SELECT id FROM ops_schools WHERE id=?", school), "Điểm hoặc trường chưa sẵn sàng.");
+        requireRule(!one("SELECT id FROM ops_groups WHERE site_id=? AND school_id=?", site, school), "Trường đã có đoàn đăng ký tại điểm này.");
+        const contact = text("contact",100).normalize("NFC").replace(/ +/g," ");
+        const email = text("email",254,false).toLowerCase();
+        const phone = normalizePhone(text("phone",24,false));
+        requireRule(/^\p{L}[\p{L}\p{M} .’'-]{1,99}$/u.test(contact), "Nhập họ tên đầu mối từ 2 đến 100 ký tự.");
+        requireRule((email || phone) && (!email || isValidEmail(email)) && (!phone || /^\+84[1-9]\d{8,9}$/.test(phone)),
+          "Nhập email hoặc số điện thoại Việt Nam hợp lệ của đầu mối.");
+        run("INSERT INTO ops_groups(id,site_id,school_id,expected) VALUES(?,?,?,?)", id, site, school, num("expected", 1, Number(selected.capacity)));
+        run("INSERT INTO ops_group_details(group_id,contact_name,contact_email,contact_phone) VALUES(?,?,?,?)",id,contact,email || null,phone || null);
+        break;
+      }
+      case "schools/approve": {
+        requireRule(globalOperator(viewer));
+        target = text("id", 64);
+        requireRule(run("UPDATE ops_groups SET status='approved' WHERE id=? AND status='pending'", target).changes, "Đoàn chưa sẵn sàng để duyệt.");
+        break;
+      }
+      case "schools/close": {
+        requireRule(globalOperator(viewer));
+        target = text("id",64);
+        requireRule(one("SELECT id FROM ops_groups WHERE id=? AND status='approved'",target), "Chỉ đóng đoàn đã xác nhận.");
+        requireRule(run(`INSERT INTO ops_group_details(group_id,closed_at) VALUES(?,?)
+          ON CONFLICT(group_id) DO UPDATE SET closed_at=excluded.closed_at WHERE ops_group_details.closed_at IS NULL`,target,Date.now()).changes,
+          "Đoàn đã đóng.");
+        break;
+      }
+      case "schools/enrol": {
+        target = text("group", 64);
+        const group = one(`SELECT g.*,s.capacity,h.closed_at FROM ops_groups g JOIN ops_sites s ON s.id=g.site_id
+          LEFT JOIN ops_group_details h ON h.group_id=g.id WHERE g.id=?`, target);
+        requireRule(group, "Không tìm thấy đoàn.");
+        scopeAllowed(viewer, String(group.site_id), String(group.school_id));
+        requireProgramActive("events", String(group.site_id));
+        requireRule(group.status === "approved", "Đoàn cần được xác nhận trước khi cấp suất.");
+        requireRule(group.closed_at === null, "Đoàn đã đóng cấp suất.");
+        const identities = text("students", 26_000).split(/[\s,;]+/).filter(Boolean)
+          .map(value => value.includes("@") ? value.toLowerCase() : value.toUpperCase());
+        requireRule(identities.length > 0 && identities.length <= 100 &&
+          identities.every(value => value.includes("@") ? isValidEmail(value) : /^[A-Z0-9][A-Z0-9._/-]{0,31}$/.test(value)),
+          "Nhập tối đa 100 mã số học sinh hoặc email hợp lệ.");
+        requireRule(new Set(identities).size === identities.length, "Danh sách có mã số học sinh hoặc email bị trùng.");
+        const existing = one("SELECT COUNT(*) AS n FROM ops_roster WHERE site_id=?", group.site_id);
+        requireRule(Number(existing?.n) + identities.length <= Number(group.capacity), "Điểm tổ chức không còn đủ sức chứa.");
+        for (const identity of identities) {
+          const account = identity.includes("@")
+            ? one("SELECT email FROM registrations WHERE email=? AND student_id='' AND verified_at IS NOT NULL AND delivery_mode=?", identity, mode)
+            : one("SELECT email FROM registrations WHERE student_id=? AND verified_at IS NOT NULL AND delivery_mode=?", identity, mode);
+          requireRule(account, "Có mã số học sinh hoặc email không hợp lệ trong đoàn. Không thêm danh sách.");
+          const membership = one("SELECT school_id FROM ops_school_members WHERE email=?",account.email);
+          requireRule(membership ? membership.school_id === group.school_id : globalOperator(viewer), "Có tài khoản chưa được xác minh thuộc trường này.");
+          if (!membership) run("INSERT INTO ops_school_members VALUES(?,?)", account.email, group.school_id);
+          requireRule(!one("SELECT id FROM ops_roster WHERE site_id=? AND email=?", group.site_id, account.email), "Có tài khoản đã có suất tại điểm này. Không thêm danh sách.");
+          run("INSERT INTO ops_roster(id,group_id,site_id,email,code) VALUES(?,?,?,?,?)",
+            randomUUID(), target, group.site_id, account.email, "TF-" + randomBytes(9).toString("hex").toUpperCase());
+        }
+        break;
+      }
+      case "attendance/check": {
+        requireRule(["super","operations","coordinator","checkin"].includes(viewer.role));
+        const site = siteScope(viewer);
+        const member = one("SELECT id,checked_at FROM ops_roster WHERE code=? AND (? IS NULL OR site_id=?)",
+          text("code", 40).toUpperCase(), site, site);
+        requireRule(member, "Mã tham gia không hợp lệ.");
+        if (member.checked_at !== null) {
+          connection.exec("COMMIT");
+          return "Suất này đã check-in trước đó.";
+        }
+        target = String(member.id);
+        run("UPDATE ops_roster SET checked_at=? WHERE id=? AND checked_at IS NULL", Date.now(), target);
+        break;
+      }
+      case "tests/progress": {
+        requireRule(viewer.role !== "school");
+        target = text("member", 64);
+        const member = one("SELECT site_id,checked_at FROM ops_roster WHERE id=?", target);
+        requireRule(member);
+        scopeAllowed(viewer, String(member.site_id));
+        requireRule(member.checked_at, "Cần check-in trước khi ghi nhận bài.");
+        const track = text("track", 10); const status = text("status", 10); const source = text("source", 10);
+        requireRule(["digital","career"].includes(track) && ["paper","done"].includes(status) && ["paper","device"].includes(source) && (status !== "paper" || source === "paper"), "Trạng thái bài đánh giá không hợp lệ.");
+        const previous = one("SELECT status FROM ops_progress WHERE member_id=? AND track=?", target, track);
+        requireRule(previous?.status !== "done", "Bài đã hoàn tất được khóa. Cần quy trình đính chính.");
+        const score = track === "digital" && status === "done" ? num("score", 0, 100) : null;
+        const careerPaper = track === "career" && status === "done" && source === "paper";
+        const answers = text("careerAnswers", 3_700, false).split(/\r?\n/u).map(answer => answer.trim());
+        requireRule(!careerPaper || (answers.length === 12 && answers.every(answer => answer.length > 0 && answer.length <= 300)),
+          "Nhập đủ 12 câu trả lời theo thứ tự, mỗi dòng một câu và tối đa 300 ký tự mỗi dòng.", "careerAnswers");
+        requireRule(careerPaper || answers.every(answer => !answer), "Chỉ nhập câu trả lời khi hoàn tất bài nghề từ phiếu giấy.", "careerAnswers");
+        run(`INSERT INTO ops_progress VALUES(?,?,?,?,?) ON CONFLICT(member_id,track)
+          DO UPDATE SET status=excluded.status,source=excluded.source,score=excluded.score`, target, track, status, source, score);
+        const history = run("INSERT INTO ops_progress_history(member_id,track,status,source,score,actor,recorded) VALUES(?,?,?,?,?,?,?)",
+          target, track, status, source, score, viewer.id, Date.now());
+        if (careerPaper) run("INSERT INTO ops_career_paper_answers VALUES(?,?)", history.lastInsertRowid, JSON.stringify(answers));
+        break;
+      }
+      case "tests/bank": {
+        requireRule(globalOperator(viewer));
+        const track = text("track", 10);
+        requireRule(["digital","career"].includes(track), "Loại bài không hợp lệ.");
+        const questions = text("questions", 18_000);
+        const lines = questions.split(/\r?\n/).map(v => v.trim()).filter(Boolean);
+        requireRule(lines.length === (track === "digital" ? 20 : 12) && lines.every(line => line.length <= 500), "Mỗi câu một dòng. Bài số cần 20 câu và bài nghề cần 12 câu.");
+        const version = Number(one("SELECT MAX(version) AS v FROM ops_banks WHERE track=?", track)?.v) + 1;
+        run("INSERT INTO ops_banks(id,track,version,title,questions,author) VALUES(?,?,?,?,?,?)", id, track, version, text("title"), lines.join("\n"), viewer.id);
+        break;
+      }
+      case "tests/approve": {
+        requireRule(globalOperator(viewer));
+        target = text("id",64);
+        requireRule(run("UPDATE ops_banks SET status='approved' WHERE id=? AND status='review' AND author<>?", target,viewer.id).changes, "Bộ đề cần một người duyệt khác người soạn.");
+        break;
+      }
+      case "tests/profile": {
+        requireRule(globalOperator(viewer) || viewer.role === "mentor");
+        target = text("member",64);
+        const member = one("SELECT site_id,checked_at FROM ops_roster WHERE id=?",target);
+        requireRule(member);
+        scopeAllowed(viewer,String(member.site_id));
+        requireRule(member.checked_at,"Cần check-in trước khi lập hồ sơ.");
+        requireRule(Number(one("SELECT COUNT(*) AS n FROM ops_progress WHERE member_id=? AND status='done'",target)?.n) === 2,"Hồ sơ cần đủ hai bài hợp lệ.");
+        requireRule(run(`INSERT INTO ops_profiles(member_id,summary,author) VALUES(?,?,?)
+          ON CONFLICT(member_id) DO UPDATE SET summary=excluded.summary,author=excluded.author
+          WHERE ops_profiles.released IS NULL AND ops_profiles.author=excluded.author`,target,text("summary",4000),viewer.id).changes,
+          "Chỉ người soạn được sửa bản nháp hồ sơ.");
+        break;
+      }
+      case "tests/release": {
+        requireRule(globalOperator(viewer));
+        target = text("id",64);
+        requireRule(run("UPDATE ops_profiles SET released=? WHERE member_id=? AND released IS NULL AND author<>?",
+          Date.now(),target,viewer.id).changes,"Hồ sơ cần một người phát hành khác người soạn.");
+        break;
+      }
+      case "contests/track": {
+        requireRule(globalOperator(viewer));
+        const deadline = contestDeadline(text("deadline",16));
+        run("INSERT INTO ops_tracks VALUES(?,?,?,?)", id, text("title"), text("rules",5000,false), num("quota",0,1000));
+        run("INSERT INTO ops_track_approvals(track_id,author,deadline) VALUES(?,?,?)",id,viewer.id,deadline);
+        run("INSERT INTO ops_track_editorial(track_id,details) VALUES(?,?)",id,JSON.stringify(contestEditorial(deadline)));
+        break;
+      }
+      case "contests/track-edit": {
+        requireRule(globalOperator(viewer));
+        target = text("id",64);
+        requireProgramActive("contests", target);
+        const approval = one("SELECT approved_at FROM ops_track_approvals WHERE track_id=?",target);
+        requireRule(!approval || approval.approved_at===null,"Thể lệ đã được duyệt và đang khóa chỉnh sửa.");
+        const deadline = contestDeadline(text("deadline",16));
+        requireRule(run("UPDATE ops_tracks SET title=?,rules=?,quota=? WHERE id=?",text("title"),text("rules",5000,false),num("quota",0,1000),target).changes,
+          "Không tìm thấy hạng mục.");
+        run(`INSERT INTO ops_track_approvals(track_id,author,deadline) VALUES(?,?,?)
+          ON CONFLICT(track_id) DO UPDATE SET author=excluded.author,deadline=excluded.deadline`,target,viewer.id,deadline);
+        const previous = one("SELECT details FROM ops_track_editorial WHERE track_id=?",target);
+        run(`INSERT INTO ops_track_editorial(track_id,details) VALUES(?,?)
+          ON CONFLICT(track_id) DO UPDATE SET details=excluded.details`,target,JSON.stringify(contestEditorial(deadline,previous?.details)));
+        break;
+      }
+      case "contests/track-submit": {
+        requireRule(globalOperator(viewer));
+        target = text("id",64);
+        requireProgramActive("contests", target);
+        const draft = one(`SELECT e.details,a.deadline,a.approved_at,t.rules FROM ops_track_editorial e
+          JOIN ops_track_approvals a USING(track_id) JOIN ops_tracks t ON t.id=e.track_id WHERE e.track_id=?`,target);
+        requireRule(draft && !draft.approved_at && Number(draft.deadline)>Date.now(), "Cần bản nháp có hạn nộp trong tương lai.");
+        const info = editorialData(draft.details);
+        requireRule(info.reviewState==="draft", "Hạng mục đã được gửi duyệt.");
+        requireProgramEditorial(info,true,draft.rules);
+        info.reviewState = "review";
+        run("UPDATE ops_track_editorial SET details=? WHERE track_id=?",JSON.stringify(info),target);
+        break;
+      }
+      case "contests/track-review": {
+        requireRule(globalOperator(viewer));
+        target = text("id",64);
+        requireProgramActive("contests", target);
+        const deadline = contestDeadline(text("deadline",16));
+        requireRule(run(`INSERT OR IGNORE INTO ops_track_approvals(track_id,author,deadline)
+          SELECT id,?,? FROM ops_tracks WHERE id=?`,viewer.id,deadline,target).changes,
+          "Hạng mục không tồn tại hoặc đã có yêu cầu duyệt.");
+        break;
+      }
+      case "contests/track-approve": {
+        requireRule(globalOperator(viewer));
+        target = text("id",64);
+        requireProgramActive("contests", target);
+        const draft = one("SELECT e.details,t.rules FROM ops_track_editorial e JOIN ops_tracks t ON t.id=e.track_id WHERE e.track_id=?",target);
+        if (draft) {
+          const info = editorialData(draft.details);
+          requireRule(info.reviewState!=="draft","Cần gửi hạng mục duyệt trước.");
+          requireProgramEditorial(info,true,draft.rules);
+        }
+        requireRule(run(`UPDATE ops_track_approvals SET approved_by=?,approved_at=? WHERE track_id=?
+          AND approved_at IS NULL AND deadline>? AND author<>?`,viewer.id,Date.now(),target,Date.now(),viewer.id).changes,
+          "Thể lệ phải còn hạn và cần người duyệt khác người soạn.");
+        break;
+      }
+      case "contests/track-publish": {
+        requireRule(globalOperator(viewer));
+        target = text("id",64);
+        requireProgramActive("contests", target);
+        requireRule(one("SELECT track_id FROM ops_track_approvals WHERE track_id=? AND approved_at IS NOT NULL",target),
+          "Cần duyệt thể lệ trước khi công bố.");
+        const draft = one("SELECT e.details,t.rules FROM ops_track_editorial e JOIN ops_tracks t ON t.id=e.track_id WHERE e.track_id=?",target);
+        requireProgramEditorial(editorialData(draft?.details),true,draft?.rules);
+        requireRule(run("UPDATE ops_track_editorial SET published_at=? WHERE track_id=? AND published_at IS NULL",Date.now(),target).changes,
+          "Hạng mục đã công bố.");
+        break;
+      }
+      case "contests/entry": {
+        requireRule(globalOperator(viewer));
+        const track = text("track",64);
+        requireProgramActive("contests", track);
+        requireRule(one("SELECT track_id FROM ops_track_approvals WHERE track_id=? AND approved_at IS NOT NULL AND deadline>?",track,Date.now()),
+          "Hạng mục chưa được duyệt thể lệ hoặc đã hết hạn nộp.");
+        const submission = text("submission",4000);
+        run("INSERT INTO ops_entries(id,track_id,alias,label,submission) VALUES(?,?,?,?,?)",id,track,
+          "TF-" + randomBytes(5).toString("hex").toUpperCase(),text("label"),submission);
+        run("INSERT INTO ops_contest_submissions VALUES(?,?,?,?,?)",id,1,submission,Date.now(),viewer.id);
+        break;
+      }
+      case "contests/revise": {
+        requireRule(globalOperator(viewer));
+        target = text("id",64);
+        const current = one(`SELECT e.submission FROM ops_entries e
+          JOIN ops_track_approvals t ON t.track_id=e.track_id
+          WHERE e.id=? AND e.status='review' AND t.approved_at IS NOT NULL AND t.deadline>?
+          AND NOT EXISTS(SELECT 1 FROM ops_program_endings p WHERE p.track_id=e.track_id)
+          AND NOT EXISTS(SELECT 1 FROM ops_assignments WHERE entry_id=e.id)`,target,Date.now());
+        requireRule(current, "Chỉ bổ sung bài còn hạn và chưa phân công chấm.");
+        const submission = text("submission",4000);
+        if (current.submission === submission) {
+          connection.exec("COMMIT");
+          return "Bài nộp đã có nội dung này.";
+        }
+        run(`INSERT INTO ops_contest_submissions(entry_id,version,content,recorded,author)
+          SELECT ?,MAX(version)+1,?,?,? FROM ops_contest_submissions WHERE entry_id=?`,target,submission,Date.now(),viewer.id,target);
+        run("UPDATE ops_entries SET submission=? WHERE id=?",submission,target);
+        break;
+      }
+      case "contests/assign": {
+        requireRule(globalOperator(viewer));
+        target = text("entry",64); const judge = text("judge",64);
+        requireRule(one("SELECT id FROM ops_entries WHERE id=? AND status='review'", target) &&
+          one("SELECT id FROM ops_staff WHERE id=? AND active=1 AND role='judge'",judge), "Bài hoặc giám khảo không hợp lệ.");
+        run("INSERT INTO ops_assignments VALUES(?,?)",target,judge);
+        break;
+      }
+      case "contests/mark":
+        requireRule(viewer.role === "judge");
+        target = text("entry",64);
+        requireRule(one(`SELECT e.id FROM ops_entries e JOIN ops_assignments a ON a.entry_id=e.id
+          WHERE e.id=? AND a.judge_id=? AND e.status='review'`, target,viewer.id), "Bài chưa được phân công hoặc đã khóa.");
+        run(`INSERT INTO ops_marks VALUES(?,?,?) ON CONFLICT(entry_id,judge_id)
+          DO UPDATE SET score=excluded.score`,target,viewer.id,num("score",0,100));
+        break;
+      case "contests/approve": {
+        requireRule(globalOperator(viewer));
+        target = text("entry",64);
+        const marks = one(`SELECT ROUND(AVG(m.score)) AS average,COUNT(a.judge_id) AS assigned,COUNT(m.score) AS scored
+          FROM ops_assignments a LEFT JOIN ops_marks m USING(entry_id,judge_id) WHERE a.entry_id=?`,target);
+        requireRule(marks?.average !== null && Number(marks?.assigned) > 0 && marks?.assigned === marks?.scored, "Cần đủ điểm từ các giám khảo đã phân công.");
+        requireRule(run("UPDATE ops_entries SET result=?,status='approved' WHERE id=? AND status='review'",marks!.average,target).changes, "Bài đã khóa hoặc không tồn tại.");
+        break;
+      }
+      case "contests/publish": {
+        requireRule(globalOperator(viewer));
+        target = text("entry",64);
+        const finalist = form.get("finalist") === "on" ? 1 : 0;
+        const entry = one("SELECT track_id FROM ops_entries WHERE id=? AND status='approved'",target);
+        requireRule(entry,"Kết quả phải được duyệt trước.");
+        const quota = one("SELECT quota FROM ops_tracks WHERE id=?",entry.track_id);
+        const count = one("SELECT COUNT(*) AS n FROM ops_entries WHERE track_id=? AND finalist=1",entry.track_id);
+        requireRule(!finalist || Number(count?.n) < Number(quota?.quota),"Hạng mục đã hết suất chung kết.");
+        run("UPDATE ops_entries SET status='published',finalist=? WHERE id=?", finalist,target);
+        break;
+      }
+      case "content/draft":
+        requireRule(globalOperator(viewer) || viewer.role === "editor");
+        run("INSERT INTO ops_content(id,title,body,author) VALUES(?,?,?,?)",id,text("title"),text("body",12000),viewer.id);
+        break;
+      case "content/edit":
+        target = text("id",64);
+        requireRule(run("UPDATE ops_content SET title=?,body=? WHERE id=? AND status='draft' AND author=?",
+          text("title"),text("body",12000),target,viewer.id).changes,"Chỉ người soạn được sửa bản nháp của mình.");
+        break;
+      case "content/review": {
+        target = text("id",64);
+        requireRule(run("UPDATE ops_content SET status='review' WHERE id=? AND status='draft' AND author=?",target,viewer.id).changes,"Chỉ người soạn được gửi duyệt.");
+        const reviewer = text("reviewer",64,false);
+        if (reviewer) {
+          requireRule(one("SELECT id FROM ops_staff WHERE id=? AND active=1 AND role='approver'",reviewer),"Người duyệt nội dung chưa khả dụng.");
+          run("INSERT INTO ops_content_reviewers VALUES(?,?)",target,reviewer);
+        }
+        break;
+      }
+      case "content/approve":
+        target = text("id",64);
+        requireContentReviewer(viewer,target);
+        requireRule(run("UPDATE ops_content SET status='approved' WHERE id=? AND status='review' AND author<>?",target,viewer.id).changes,"Cần người duyệt khác người soạn.");
+        break;
+      case "content/publish":
+        target = text("id",64);
+        requireContentReviewer(viewer,target);
+        requireRule(run("UPDATE ops_content SET status='published',published_at=? WHERE id=? AND status='approved'",Date.now(),target).changes,"Nội dung phải được duyệt.");
+        break;
+      case "content/archive":
+        target = text("id",64);
+        requireContentReviewer(viewer,target);
+        requireRule(run("UPDATE ops_content SET status='archived' WHERE id=? AND status='published'",target).changes,"Nội dung chưa được xuất bản.");
+        break;
+      case "staff/add": {
+        requireRule(viewer.role === "super" && passwordHash);
+        const username = text("username",64); const role = text("role",24); const scope = text("scope",64,false);
+        requireRule(/^[a-zA-Z0-9][a-zA-Z0-9._-]{2,63}$/.test(username) && username.toLowerCase() !== process.env.ADMIN_USERNAME?.toLowerCase(),"Tên đăng nhập không hợp lệ hoặc đã được dành riêng.");
+        requireRule(Object.hasOwn(roles,role) && role !== "super","Vai trò không hợp lệ.");
+        const requiresSite = scopedSites.has(role as Role);
+        requireRule(requiresSite ? one("SELECT id FROM ops_sites WHERE id=?",scope) :
+          role === "school" ? one("SELECT id FROM ops_schools WHERE id=?",scope) : !scope,
+          "Vai trò cần đúng phạm vi điểm hoặc trường.");
+        run("INSERT INTO ops_staff(id,username,label,password_hash,role,scope) VALUES(?,?,?,?,?,?)",id,username,text("label"),passwordHash,role,scope || null);
+        break;
+      }
+      case "staff/disable":
+        requireRule(viewer.role === "super");
+        target = text("id",64);
+        requireRule(run("UPDATE ops_staff SET active=0 WHERE id=? AND active=1",target).changes,"Tài khoản đã khóa hoặc không tồn tại.");
+        run("DELETE FROM ops_staff_sessions WHERE staff_id=?",target);
+        break;
+      case "participants/edit": {
+        target = text("id", 254).toLowerCase();
+        const current = one(`SELECT last_name,first_name,birth_date,phone,student_id FROM registrations
+          WHERE email=? AND delivery_mode=? AND verified_at IS NOT NULL`, target, mode);
+        requireRule(current, "Không tìm thấy tài khoản đã xác nhận email.");
+        form.set("email", target);
+        const { data, errors } = readRegistration(form);
+        const original = {
+          lastName: String(current.last_name), firstName: String(current.first_name), birthDate: String(current.birth_date),
+          phone: String(current.phone), studentId: String(current.student_id),
+        };
+        const changed = (name: keyof typeof original) => form.get(name) !== (name === "phone" ? original.phone.replace(/^\+84/, "") : original[name]);
+        for (const name of ["lastName", "firstName", "birthDate", "phone", "studentId"] as const) {
+          requireRule(!changed(name) || !errors[name], errors[name]);
+          if (!changed(name)) data[name] = original[name];
+        }
+        if (changed("lastName") || changed("firstName")) {
+          requireRule(`${data.lastName} ${data.firstName}`.length <= 100, "Họ và tên chỉ được dài tối đa 100 ký tự.");
+        }
+        run(`UPDATE registrations SET last_name=?,first_name=?,birth_date=?,phone=?,student_id=?
+          WHERE email=? AND delivery_mode=? AND verified_at IS NOT NULL`,
+          data.lastName, data.firstName, data.birthDate, data.phone, data.studentId, target, mode);
+        break;
+      }
+      case "participants/lock":
+      case "participants/unlock": {
+        target = text("id", 254).toLowerCase();
+        const lock = operation === "lock";
+        requireRule(run(`UPDATE registrations SET locked_at=? WHERE email=? AND delivery_mode=?
+          AND verified_at IS NOT NULL AND (locked_at IS NULL)=?`, lock ? Date.now() : null, target, mode, lock ? 1 : 0).changes,
+          "Trạng thái tài khoản đã thay đổi hoặc tài khoản không tồn tại.");
+        if (lock) {
+          run(`UPDATE registrations SET verification_hash=NULL, verification_expires_at=NULL, pending_password_hash=NULL
+            WHERE email=? AND delivery_mode=?`, target, mode);
+          run("DELETE FROM participant_sessions WHERE email=? AND delivery_mode=?", target, mode);
+        }
+        break;
+      }
+      default: throw new RuleError("Thao tác không hợp lệ.");
+    }
+    audit(viewer, `${module}.${operation}`, target);
+    connection.exec("COMMIT");
+    if (operation === "end") return "Đã kết thúc chương trình.";
+    if (operation === "track-submit") return "Đã gửi duyệt hạng mục.";
+    if (module === "events" && operation === "submit") return "Đã gửi phiên bản ngày hội để duyệt.";
+    if (module === "events" && operation === "approve") return "Đã duyệt phiên bản ngày hội.";
+    if (operation === "track-publish" || (module === "events" && operation === "publish")) return "Đã công bố chương trình.";
+    if (operation === "track" || operation === "track-edit" || (module === "events" && operation === "save")) return "Đã lưu bản nháp.";
+    return "Đã lưu thay đổi.";
+  } catch (error) {
+    connection.exec("ROLLBACK");
+    throw error;
+  }
+}
+
+export function operationError(error: unknown) {
+  if (error instanceof RuleError) return { message: error.message, field: error.field };
+  if (error instanceof Error && /UNIQUE constraint/.test(error.message)) return { message: "Bản ghi đã tồn tại." };
+  return { message: "Chưa lưu được thay đổi. Hãy kiểm tra thông tin và thử lại." };
+}
+
+export function canExportSupport(viewer: Viewer) {
+  return globalOperator(viewer) || viewer.role === "coordinator" || viewer.role === "school";
+}
+
+export function rosterFor(viewer: Viewer, supportOnly = false) {
+  if (!can(viewer,"attendance") || viewer.role === "checkin" || (supportOnly && !canExportSupport(viewer))) return [];
+  const site = siteScope(viewer); const school = schoolScope(viewer);
+  return rows(`SELECT r.id,r.code,r.checked_at,s.label AS site,h.label AS school,g.id AS group_id,
+    d.status AS digital,c.status AS career, a.student_id
+    FROM ops_roster r JOIN ops_groups g ON r.group_id=g.id JOIN ops_sites s ON r.site_id=s.id
+    JOIN ops_schools h ON g.school_id=h.id JOIN registrations a ON a.email=r.email
+    LEFT JOIN ops_progress d ON d.member_id=r.id AND d.track='digital'
+    LEFT JOIN ops_progress c ON c.member_id=r.id AND c.track='career'
+    WHERE (? IS NULL OR s.id=?) AND (? IS NULL OR h.id=?)
+      AND (?=0 OR (r.checked_at IS NOT NULL AND (d.status IS NOT 'done' OR c.status IS NOT 'done')))
+    ORDER BY s.day,r.code LIMIT ?`,site,site,school,school,supportOnly ? 1 : 0,supportOnly ? -1 : 500);
+}
+
+export function reportFor(viewer: Viewer) {
+  const site = siteScope(viewer); const school = schoolScope(viewer);
+  return rows(`SELECT s.label AS site,s.day,h.label AS school,COUNT(r.id) AS registered,
+    COUNT(r.checked_at) AS checked,
+    SUM(CASE WHEN r.checked_at IS NOT NULL AND d.status='done' AND c.status='done' THEN 1 ELSE 0 END) AS complete,
+    COUNT(p.released) AS released,
+    SUM(CASE WHEN d.status='done' AND d.source='paper' THEN 1 ELSE 0 END) +
+      SUM(CASE WHEN c.status='done' AND c.source='paper' THEN 1 ELSE 0 END) AS paper
+    FROM ops_groups g JOIN ops_sites s ON g.site_id=s.id JOIN ops_schools h ON g.school_id=h.id
+    LEFT JOIN ops_roster r ON r.group_id=g.id
+    LEFT JOIN ops_progress d ON d.member_id=r.id AND d.track='digital'
+    LEFT JOIN ops_progress c ON c.member_id=r.id AND c.track='career'
+    LEFT JOIN ops_profiles p ON p.member_id=r.id
+    WHERE (? IS NULL OR s.id=?) AND (? IS NULL OR h.id=?)
+    GROUP BY g.id ORDER BY s.day,h.label`, site,site,school,school);
+}
+
+export function publishedSites(id?: string) {
+  return rows(`SELECT v.site_id AS id,v.label,v.venue,v.day,v.capacity,e.details,p.ended_at,
+    (SELECT COUNT(*) FROM ops_program_registrations r WHERE r.site_id=v.site_id) AS registration_count
+    FROM ops_site_versions v
+    LEFT JOIN ops_site_editorial e USING(site_id,version)
+    LEFT JOIN ops_program_endings p ON p.site_id=v.site_id
+    WHERE v.version=(SELECT MAX(version) FROM ops_site_versions WHERE site_id=v.site_id AND published_at IS NOT NULL)
+    AND (? IS NULL OR v.site_id=?) ORDER BY v.day,v.label`, id ?? null, id ?? null);
+}
+export function publishedTracks(id?: string) {
+  return rows(`SELECT t.id,t.title,t.rules,t.quota,a.deadline,e.details,p.ended_at,
+    (SELECT COUNT(*) FROM ops_program_registrations r WHERE r.track_id=t.id) AS registration_count
+    FROM ops_tracks t JOIN ops_track_approvals a ON a.track_id=t.id
+    JOIN ops_track_editorial e ON e.track_id=t.id
+    LEFT JOIN ops_program_endings p ON p.track_id=t.id
+    WHERE a.approved_at IS NOT NULL AND e.published_at IS NOT NULL
+    AND (? IS NULL OR t.id=?) ORDER BY e.published_at DESC,t.title`, id ?? null, id ?? null);
+}
+
+export function hasProgramRegistration(kind: ProgramKind, id: string, email: string) {
+  return Boolean(one(`SELECT 1 FROM ops_program_registrations WHERE ${programColumn[kind]}=? AND email=?`, id, email));
+}
+
+export function registeredProgramIds(kind: ProgramKind, email?: string) {
+  if (!email) return new Set<string>();
+  const column = programColumn[kind];
+  return new Set(rows(`SELECT ${column} AS id FROM ops_program_registrations WHERE email=? AND ${column} IS NOT NULL`,
+    email).map(row => String(row.id)));
+}
+
+type ProgramAnswer = { label: string; answer: string };
+
+export function programRegistrationResponses(viewer: Viewer, kind: ProgramKind, id: string) {
+  if (!can(viewer, kind) || (!globalOperator(viewer) && (kind !== "events" || siteScope(viewer) !== id))) return [];
+  return rows(`SELECT email,participant_name,answers,submitted_at FROM ops_program_registrations
+    WHERE ${programColumn[kind]}=? ORDER BY submitted_at DESC,email`, id).map(row => ({
+    email: String(row.email),
+    name: String(row.participant_name),
+    submittedAt: Number(row.submitted_at),
+    answers: JSON.parse(String(row.answers)) as ProgramAnswer[],
+  }));
+}
+
+export function submitProgramRegistration(kind: ProgramKind, id: string, schema: string,
+  participant: { email: string; firstName: string; lastName: string }, form: FormData) {
+  const connection = storage();
+  // Use the same write lock as publication to validate and save against one published version.
+  connection.exec("BEGIN IMMEDIATE");
+  try {
+    if (hasProgramRegistration(kind, id, participant.email)) return { ok: true, message: "Bạn đã đăng ký chương trình này." };
+    const [program] = kind === "events" ? publishedSites(id) : publishedTracks(id);
+    const info = editorialData(program?.details);
+    const deadline = kind === "events" ? eventRegistrationDeadline(String(program?.day), info.endDay) : Number(program?.deadline);
+    if (!program || program.ended_at || info.registrationMode !== "internal" || programRegistrationStatus(info, deadline) !== "open") {
+      return { ok: false, message: "Biểu mẫu hiện không nhận đăng ký." };
+    }
+    if (info.registrationQuestions !== schema) {
+      return { ok: false, message: "Biểu mẫu đã thay đổi. Vui lòng tải lại trang để xem câu hỏi mới." };
+    }
+    const answers: ProgramAnswer[] = [];
+    for (const [index, question] of registrationQuestions(schema).entries()) {
+      const value = form.get(`answer-${index}`);
+      const answer = typeof value === "string" ? value.trim() : "";
+      if ((question.required && !answer) || answer.length > registrationAnswerLimits[question.type] || answer.includes("\0")) {
+        return { ok: false, message: "Kiểm tra câu trả lời.", field: `answer-${index}` };
+      }
+      answers.push({ label: question.label, answer });
+    }
+    run(`INSERT INTO ops_program_registrations(${programColumn[kind]},email,participant_name,answers,submitted_at)
+      VALUES(?,?,?,?,?)`, id, participant.email, `${participant.lastName} ${participant.firstName}`,
+      JSON.stringify(answers), Date.now());
+    connection.exec("COMMIT");
+    return { ok: true, message: "Đã gửi đăng ký thành công." };
+  } finally {
+    if (connection.isTransaction) connection.exec("ROLLBACK");
+  }
+}
+export function programPreview(viewer: Viewer, kind: string, id: string) {
+  if (kind === "ngay-hoi" && can(viewer,"events")) {
+    const scope = siteScope(viewer);
+    if (scope !== null && scope !== id) return undefined;
+    return one(`SELECT s.id,s.label,s.venue,s.day,s.capacity,e.details,p.ended_at FROM ops_sites s
+      LEFT JOIN ops_site_editorial e ON e.site_id=s.id AND e.version=(
+        SELECT MAX(version) FROM ops_site_versions WHERE site_id=s.id)
+      LEFT JOIN ops_program_endings p ON p.site_id=s.id WHERE s.id=?`,id);
+  }
+  if (kind === "cuoc-thi" && globalOperator(viewer)) {
+    return one(`SELECT t.id,t.title,t.rules,t.quota,a.deadline,e.details,p.ended_at FROM ops_tracks t
+      LEFT JOIN ops_track_approvals a ON a.track_id=t.id LEFT JOIN ops_track_editorial e ON e.track_id=t.id
+      LEFT JOIN ops_program_endings p ON p.track_id=t.id WHERE t.id=?`,id);
+  }
+}
+
+export function previewProgramImage(viewer: Viewer, kind: string, programId: string, imageId: string) {
+  const program = programPreview(viewer, kind, programId);
+  if (editorialData(program?.details).coverUrl !== "/media-chuong-trinh/" + imageId) return undefined;
+  return storage().prepare("SELECT mime,content FROM ops_program_images WHERE id=?").get(imageId) as
+    { mime:string; content:Uint8Array } | undefined;
+}
+export function publishedProgramImage(id: string) {
+  if (!/^[a-f0-9-]{36}$/.test(id)) return undefined;
+  const url = "/media-chuong-trinh/" + id;
+  return storage().prepare(`SELECT mime,content FROM ops_program_images WHERE id=? AND (
+    EXISTS(SELECT 1 FROM ops_site_versions v JOIN ops_site_editorial e USING(site_id,version)
+      WHERE v.version=(SELECT MAX(version) FROM ops_site_versions WHERE site_id=v.site_id AND published_at IS NOT NULL)
+      AND json_extract(e.details,'$.coverUrl')=?)
+    OR EXISTS(SELECT 1 FROM ops_track_editorial e JOIN ops_track_approvals a USING(track_id)
+      WHERE a.approved_at IS NOT NULL AND e.published_at IS NOT NULL AND json_extract(e.details,'$.coverUrl')=?)
+    )`).get(id,url,url) as { mime:string; content:Uint8Array } | undefined;
+}
+export function publishedContent() {
+  return rows("SELECT id,title,body,published_at FROM ops_content WHERE status='published' ORDER BY published_at DESC LIMIT 30");
+}
+export function publicResults() {
+  return rows(`SELECT e.alias,t.title,e.result,e.finalist,RANK() OVER(PARTITION BY e.track_id ORDER BY e.result DESC) AS rank
+    FROM ops_entries e JOIN ops_tracks t ON e.track_id=t.id
+    JOIN ops_track_approvals a ON a.track_id=t.id AND a.approved_at IS NOT NULL
+    JOIN ops_track_editorial p ON p.track_id=t.id AND p.published_at IS NOT NULL
+    WHERE e.status='published' ORDER BY t.title,rank`);
+}
+export function participantPasses(email: string) {
+  return rows(`SELECT r.code,r.checked_at,v.label,v.day,
+    d.status AS digital,c.status AS career,
+    CASE WHEN p.released IS NOT NULL THEN p.summary END AS summary,
+    CASE WHEN p.released IS NOT NULL THEN d.score END AS score
+    FROM ops_roster r JOIN ops_site_versions v ON v.site_id=r.site_id AND v.version=(
+      SELECT MAX(version) FROM ops_site_versions WHERE site_id=r.site_id AND published_at IS NOT NULL)
+    LEFT JOIN ops_progress d ON d.member_id=r.id AND d.track='digital'
+    LEFT JOIN ops_progress c ON c.member_id=r.id AND c.track='career'
+    LEFT JOIN ops_profiles p ON p.member_id=r.id
+    WHERE r.email=? ORDER BY day`,email) as {
+      code: string; label: string; day: string; checked_at: number | null;
+      digital: string | null; career: string | null; summary: string | null; score: number | null;
+    }[];
+}
