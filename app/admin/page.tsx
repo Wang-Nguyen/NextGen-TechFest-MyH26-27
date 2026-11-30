@@ -4,7 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, BadgeCheck, ClipboardCheck, Inbox, ShieldCheck, Ticket, UsersRound } from "lucide-react";
 import { appUrl, isMailPreview, verificationMode } from "@/lib/mail";
-import { adminViewer, can, permissions, reportFor, roles, type Module } from "@/lib/admin-operations";
+import { adminViewer, can, hasAdminAccess, permissions, reportFor, roles, type Module } from "@/lib/admin-operations";
 import { fields } from "@/lib/registration";
 import { adminCookieName, listVerified } from "@/lib/store";
 import AdminWorkspace from "./admin-workspace";
@@ -43,18 +43,18 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <span className="icon-box"><ShieldCheck aria-hidden="true" /></span>
           <h1>Đăng nhập quản trị</h1>
           <p className="supporting">{openMailPreview ? "Đăng nhập để xem hộp thư thử." : "Cổng điều phối và vận hành NEXTGEN TECHFEST."}</p>
-          <SignIn openMailPreview={openMailPreview} showOtp={Boolean(process.env.ADMIN_TOTP_SECRET) || appUrl().protocol === "https:"} />
+          <SignIn openMailPreview={openMailPreview} showOtp={Boolean(process.env.OWNER_USERNAME || process.env.ADMIN_TOTP_SECRET) || appUrl().protocol === "https:"} />
           <p className="auth-footnote"><Link href="/"><ArrowLeft size={16} aria-hidden="true" /> Về trang chủ TechFest</Link></p>
         </section>
       </main>
     );
   }
 
-  if (openMailPreview && viewer.role === "super") redirect("/admin/thu-thu");
+  if (openMailPreview && hasAdminAccess(viewer)) redirect("/admin/thu-thu");
   const modules = (Object.keys(moduleTitles) as Module[]).filter(key => can(viewer, key));
   const key = params.m && Object.hasOwn(permissions, params.m) ? params.m as Module : null;
   const allowed = !params.m || (key && can(viewer, key));
-  const entries = !params.m && viewer.role === "super" ? listVerified(verificationMode()) : [];
+  const entries = !params.m && hasAdminAccess(viewer) ? listVerified(verificationMode()) : [];
   const totals = !params.m && can(viewer,"reports") ? reportFor(viewer).reduce<{registered:number;checked:number;complete:number}>((sum,row) => ({
     registered: sum.registered + Number(row.registered), checked: sum.checked + Number(row.checked), complete: sum.complete + Number(row.complete),
   }), { registered:0, checked:0, complete:0 }) : null;
@@ -65,7 +65,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const { icon: IntroIcon, color } = adminNavigation[current ?? "overview"];
   return (
     <AdminWorkspace name={viewer.name} role={roles[viewer.role]} title={title} current={current}
-      links={modules.map(item => ({ key: item, label: moduleTitles[item] }))} mailPreview={showMailPreview && viewer.role === "super"}>
+      links={modules.map(item => ({ key: item, label: moduleTitles[item] }))} mailPreview={showMailPreview && hasAdminAccess(viewer)}>
       {current !== "staff" && <div className={current ? "admin-page-intro ops-module-intro" : "admin-page-intro ops-module-intro admin-overview-intro"} data-color={color}>
         <div className="admin-intro-copy">
           <span className="admin-intro-icon"><IntroIcon size={22} aria-hidden="true" /></span>
@@ -96,7 +96,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </Link>;
         })}</div>
       </section>}
-      {!params.m && viewer.role === "super" && <section className="ops-block" aria-label="Tài khoản đã xác nhận email">
+      {!params.m && hasAdminAccess(viewer) && <section className="ops-block" aria-label="Tài khoản đã xác nhận email">
         <div className="admin-list-heading">
           <div><h2 className="ops-block-heading"><span><UsersRound size={19} aria-hidden="true" /></span>Danh sách đăng ký</h2>
             <p className="supporting">{entries.length.toLocaleString("vi-VN")} tài khoản đã xác nhận email</p></div>

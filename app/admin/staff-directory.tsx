@@ -3,6 +3,7 @@
 import { ChevronDown, Plus, Search, ShieldCheck, UsersRound, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import OperationForm from "./operation-form";
+import { OperationFieldError } from "./operation-field-error";
 
 export type StaffAccount = {
   id: string;
@@ -10,10 +11,30 @@ export type StaffAccount = {
   username: string;
   role: string;
   scope: string;
-  active: boolean;
-  canDisable: boolean;
+  status: "active" | "pending" | "locked";
+  operation?: "approve" | "disable" | "enable";
   signInLink?: string;
 };
+
+const statusLabels = { active: "Đang hoạt động", pending: "Chờ duyệt", locked: "Đã khóa" };
+const operationLabels = { approve: "Duyệt tài khoản", disable: "Khóa tài khoản", enable: "Mở khóa tài khoản" };
+
+export function SuperAdminTotpField() {
+  const input = useRef<HTMLInputElement>(null);
+  function generate() {
+    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+    if (!input.current) return;
+    input.current.value = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => alphabet[byte & 31]).join("");
+    input.current.select();
+  }
+  return <div className="ops-field">
+    <label htmlFor="staff-totp-secret">Khóa TOTP cho Super Admin</label>
+    <input ref={input} id="staff-totp-secret" name="totpSecret" maxLength={128} autoComplete="off" spellCheck={false} />
+    <button className="festival-button outlined" type="button" onClick={generate}>Tạo khóa TOTP</button>
+    <small>Lưu khóa trước khi gửi. Người nhận nhập khóa vào ứng dụng xác thực để lấy mã 6 số.</small>
+    <OperationFieldError name="totpSecret" />
+  </div>;
+}
 
 const fold = (value: string) => value.toLocaleLowerCase("vi").normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d");
 
@@ -89,10 +110,10 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
             <td>{account.username}</td>
             <td><span className="admin-role-badge" data-role={account.role}>{roleLabels[account.role]}</span></td>
             <td>{account.scope}</td>
-            <td><span className="admin-status" data-active={account.active}>{account.active ? "Đang hoạt động" : "Đã khóa"}</span></td>
+            <td><span className="admin-status" data-active={account.status === "active"} data-program-state={account.status === "pending" ? "review" : undefined}>{statusLabels[account.status]}</span></td>
             <td>{account.signInLink && <SchoolLink url={account.signInLink} />}
-            {account.canDisable ? <div className="admin-lock-action">
-              <OperationForm module="staff" operation="disable" record={account.id} label="Khóa tài khoản" />
+            {account.operation ? <div className={account.operation === "disable" ? "admin-lock-action" : undefined}>
+              <OperationForm key={account.operation} module="staff" operation={account.operation} record={account.id} label={operationLabels[account.operation]} />
             </div> : "—"}</td>
           </tr>)}</tbody>
         </table>

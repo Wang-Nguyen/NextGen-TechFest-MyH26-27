@@ -2,7 +2,7 @@
 
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { adminViewer, audit, can, operationError, perform, permissions, type Module, type Viewer } from "@/lib/admin-operations";
+import { adminViewer, audit, can, hasAdminAccess, operationError, perform, permissions, type Module, type Viewer } from "@/lib/admin-operations";
 import { getVerificationDelivery, sendVerification, verificationMode } from "@/lib/mail";
 import { hashPassword } from "@/lib/password";
 import { isParticipantPassword, participantPasswordRule, readRegistration } from "@/lib/registration";
@@ -18,7 +18,7 @@ async function inviteParticipant(viewer: Viewer, form: FormData) {
   const delivery = getVerificationDelivery();
   if (!delivery) return { ok: false, message: "Dịch vụ gửi email xác nhận chưa được cấu hình." };
   const passwordHash = await hashPassword(password);
-  if (adminViewer((await cookies()).get(adminCookieName)?.value)?.role !== "super") {
+  if (!hasAdminAccess(adminViewer((await cookies()).get(adminCookieName)?.value))) {
     return { ok: false, message: "Phiên quản trị đã hết." };
   }
   const releaseUnusedAttempt = allowRegistrationEmail(data.email, delivery.mode);
@@ -52,7 +52,9 @@ export async function operate(module: Module, _state: { ok: boolean; message: st
     }
     passwordHash = await hashPassword(value);
     const current = adminViewer((await cookies()).get(adminCookieName)?.value);
-    if (current?.role !== "super") return { ok: false, message: "Phiên quản trị đã hết." };
+    if (!hasAdminAccess(current) || current.id !== viewer.id || current.role !== viewer.role) {
+      return { ok: false, message: "Phiên quản trị đã hết." };
+    }
   }
   try {
     if (module === "participants" && form.get("operation") === "add") return await inviteParticipant(viewer, form);

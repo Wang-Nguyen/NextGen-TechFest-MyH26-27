@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { Inbox, RefreshCw } from "lucide-react";
-import { adminViewer, can, roles, type Module } from "@/lib/admin-operations";
+import { adminViewer, can, hasAdminAccess, roles, type Module } from "@/lib/admin-operations";
 import { isMailPreview } from "@/lib/mail";
 import { listMailPreviews } from "@/lib/mail-preview";
 import { adminCookieName } from "@/lib/store";
@@ -18,7 +18,7 @@ export default async function MailPreviewPage() {
   if (!isMailPreview()) notFound();
   const session = (await cookies()).get(adminCookieName)?.value;
   const viewer = adminViewer(session);
-  if (viewer?.role !== "super") redirect("/admin?chuyen-den=thu-thu");
+  if (!hasAdminAccess(viewer)) redirect("/admin?chuyen-den=thu-thu");
   const links = (Object.keys(moduleTitles) as Module[]).filter(key => can(viewer, key)).map(key => ({ key, label: moduleTitles[key] }));
 
   const messages = await listMailPreviews();

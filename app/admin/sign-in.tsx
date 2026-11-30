@@ -19,7 +19,7 @@ export default function SignIn({ openMailPreview = false, showOtp = false, schoo
           <input required id="admin-username" name="username" autoComplete="username" maxLength={64} placeholder="Nhập tên đăng nhập" />
         </div>
         <PasswordField id="admin-password" label={schoolAccount ? "Mật khẩu" : "Mật khẩu quản trị"} />
-        {showOtp && <div className="field"><label htmlFor="admin-otp">Mã xác thực Super Admin</label><input id="admin-otp" name="otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} /></div>}
+        {showOtp && <div className="field"><label htmlFor="admin-otp">Mã xác thực hai lớp</label><input id="admin-otp" name="otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} /></div>}
       </div>
       <button className="button primary" type="submit" disabled={pending}>{pending ? "Đang đăng nhập…" : "Đăng nhập"}</button>
     </form>

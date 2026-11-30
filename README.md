@@ -18,11 +18,12 @@ Website công khai chỉ hiển thị lịch, hạng mục và thông báo đã 
 
 ## Vận hành trong trang quản trị
 
-- Đăng nhập `/admin`. Super Admin cấp tài khoản ở **Tài khoản và quyền**. Điều phối, check-in và mentor cần chọn một điểm. Đầu mối trường cần chọn trường. Giám khảo chỉ thấy hồ sơ được phân công.
+- Đăng nhập `/admin`. Super Admin cấp tài khoản nhân sự ở **Tài khoản và quyền**. Điều phối, check-in và mentor cần chọn một điểm. Đầu mối trường cần chọn trường. Giám khảo chỉ thấy hồ sơ được phân công.
+- Cấu hình `OWNER_USERNAME` và `OWNER_PASSWORD_HASH` để cấp quyền **Quản trị viên** cao nhất. Vai trò này có thể tạo, duyệt, khóa và mở khóa Super Admin tại **Tài khoản và quyền**. Tài khoản Super Admin mới cần một khóa TOTP riêng và chỉ đăng nhập được sau khi duyệt. Tài khoản Super Admin cấu hình qua `ADMIN_USERNAME` vẫn dùng thông tin đăng nhập hiện có và Quản trị viên có thể khóa hoặc mở khóa tài khoản đó.
 - Tạo điểm, trường và đoàn. Sau khi duyệt đoàn, cấp suất bằng mã sinh viên từ các tài khoản đã xác nhận. Đầu mối trường chỉ có thể cấp suất cho học sinh đã được đối chiếu với trường. Học sinh xem QR trong hồ sơ. Nhập mã hoặc dùng đầu đọc quét QR ở chế độ bàn phím để check-in.
 - Ghi riêng bài đánh giá số và nghề. Phiếu giấy chờ nhập chưa được tính hoàn tất. Sau khi đủ hai bài, một người soạn hồ sơ và một người khác phát hành. Báo cáo lấy số thực tế check-in làm mẫu số. Bản CSV chỉ chứa số tổng hợp.
 - Tạo hạng mục, nhập hồ sơ, phân công giám khảo, duyệt khi đủ phiếu chấm rồi công bố theo mã hồ sơ. Tin tức đi qua nháp, gửi duyệt, duyệt và xuất bản. Cần tài khoản khác với người soạn để duyệt nội dung, bộ đề và hồ sơ năng lực.
-- Khi `APP_URL` dùng HTTPS, Super Admin phải có `ADMIN_TOTP_SECRET` là khóa Base32 được tạo ngẫu nhiên và nhập vào ứng dụng xác thực. Có thể bật cùng cơ chế trên localhost bằng cách cấu hình khóa. Mã xác thực đã dùng sẽ bị từ chối.
+- Khi `APP_URL` dùng HTTPS, đặt `OWNER_TOTP_SECRET` cho Quản trị viên và `ADMIN_TOTP_SECRET` cho Super Admin cấu hình sẵn. Dùng khóa Base32 riêng cho từng tài khoản và nhập khóa vào ứng dụng xác thực. Có thể bật cùng cơ chế trên localhost bằng cách cấu hình khóa. Mã xác thực đã dùng sẽ bị từ chối.
 
 Đây là bản vận hành trên máy. Luồng học sinh tự làm đề chính thức, nộp tệp theo phiên bản, phúc khảo, check-in ngoại tuyến, kiểm thử tải 2.000 phiên và UAT tại điểm vẫn cần triển khai hoặc xác nhận riêng.
 

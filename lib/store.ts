@@ -276,23 +276,42 @@ export function recordAdminLoginAttempt() {
   return Number(row?.attempts) <= 15;
 }
 
-export function startAdminSession() {
+export type AdminSessionKind = "administrator" | "super";
+
+export function adminCredentials(kind: AdminSessionKind) {
+  return kind === "administrator"
+    ? { username: process.env.OWNER_USERNAME, passwordHash: process.env.OWNER_PASSWORD_HASH, password: undefined, totpSecret: process.env.OWNER_TOTP_SECRET }
+    : { username: process.env.ADMIN_USERNAME, passwordHash: process.env.ADMIN_PASSWORD_HASH, password: process.env.ADMIN_PASSWORD, totpSecret: process.env.ADMIN_TOTP_SECRET };
+}
+
+export function startAdminSession(kind: AdminSessionKind) {
   const token = newToken();
   db().prepare("DELETE FROM admin_sessions WHERE expires_at <= ?").run(Date.now());
   db().prepare("INSERT INTO admin_sessions (token_hash, expires_at, credential_version) VALUES (?, ?, ?)")
-    .run(hash(token), Date.now() + sessionDuration, adminCredentialVersion());
+    .run(hash(token), Date.now() + sessionDuration, adminCredentialVersion(kind));
   return token;
 }
 
-function adminCredentialVersion() {
-  return hash(JSON.stringify([process.env.ADMIN_USERNAME, process.env.ADMIN_PASSWORD_HASH || process.env.ADMIN_PASSWORD,
-    process.env.ADMIN_TOTP_SECRET, process.env.APP_URL]));
+function adminCredentialVersion(kind: AdminSessionKind) {
+  const { username, passwordHash, password, totpSecret } = adminCredentials(kind);
+  const credentials = [username, passwordHash || password, totpSecret, process.env.APP_URL];
+  if (kind === "administrator") credentials.unshift(kind);
+  return hash(JSON.stringify(credentials));
 }
 
-export function isAdminSession(token?: string) {
-  return Boolean(token && /^[a-f0-9]{64}$/.test(token) &&
-    db().prepare("SELECT 1 FROM admin_sessions WHERE token_hash = ? AND expires_at > ? AND credential_version = ?")
-      .get(hash(token), Date.now(), adminCredentialVersion()));
+export function adminSessionKind(token: string): AdminSessionKind | undefined {
+  if (!/^[a-f0-9]{64}$/.test(token)) return;
+  const session = db().prepare("SELECT credential_version FROM admin_sessions WHERE token_hash = ? AND expires_at > ?")
+    .get(hash(token), Date.now());
+  if (!session) return;
+  for (const kind of ["administrator", "super"] as const) {
+    const { username, passwordHash, password } = adminCredentials(kind);
+    if (username && (passwordHash || password) && session.credential_version === adminCredentialVersion(kind)) return kind;
+  }
+}
+
+export function revokeAdminSessions(kind: AdminSessionKind) {
+  db().prepare("DELETE FROM admin_sessions WHERE credential_version = ?").run(adminCredentialVersion(kind));
 }
 
 export function endAdminSession(token?: string) {

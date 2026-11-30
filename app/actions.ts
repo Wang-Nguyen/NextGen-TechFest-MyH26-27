@@ -3,7 +3,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { adminViewer, audit, endStaffSession, redeemTotp, schoolSignInPath, staffAccount, startStaffSession } from "@/lib/admin-operations";
+import { adminViewer, audit, configuredAdmin, endStaffSession, redeemTotp, schoolSignInPath, staffAccount, startStaffSession } from "@/lib/admin-operations";
 import { totpTick } from "@/lib/totp";
 import { appUrl, getVerificationDelivery, isMailPreview, sendVerification, verificationMode } from "@/lib/mail";
 import { accessContextFromFields, accessContextParams, accessDestination } from "@/lib/access-context";
@@ -13,7 +13,7 @@ import {
   passwordMax, readRegistration, registrationPolicyVersion, type RegistrationState,
 } from "@/lib/registration";
 import {
-  adminCookieName, allowEmailRetry, allowParticipantLogin, allowRegistrationEmail, confirmRegistration, endAdminSession,
+  adminCookieName, adminCredentials, allowEmailRetry, allowParticipantLogin, allowRegistrationEmail, confirmRegistration, endAdminSession,
   endParticipantSession, hash, legacyParticipantCookieName, participantCookieName, participantForSession, participantPassword, prepareVerification, recordAdminLoginAttempt,
   sessionDuration, startAdminSession, startParticipantSession, verificationReceiptCookie,
 } from "@/lib/store";
@@ -88,9 +88,6 @@ export async function verifyEmail(form: FormData) {
 }
 
 export async function signIn(_previous: string, form: FormData) {
-  const expectedUser = process.env.ADMIN_USERNAME;
-  const expectedHash = process.env.ADMIN_PASSWORD_HASH;
-  const legacyPassword = process.env.ADMIN_PASSWORD;
   if (!recordAdminLoginAttempt()) return "Bạn đã thử quá nhiều lần. Hãy đợi vài phút.";
   const username = form.get("username");
   const password = form.get("password");
@@ -100,26 +97,35 @@ export async function signIn(_previous: string, form: FormData) {
   const name = username.trim();
   const schoolAccount = form.get("schoolAccount");
   const secure = appUrl().protocol === "https:";
-  const isBootstrap = Boolean(expectedUser && timingSafeEqual(Buffer.from(hash(name), "hex"), Buffer.from(hash(expectedUser), "hex")));
+  const kind = (["administrator", "super"] as const).find(candidate => {
+    const { username } = adminCredentials(candidate);
+    return username && timingSafeEqual(Buffer.from(hash(name), "hex"), Buffer.from(hash(username), "hex"));
+  });
+  const otp = form.get("otp");
   let token: string;
-  if (isBootstrap) {
+  if (kind) {
     if (schoolAccount !== null) return "Tên đăng nhập hoặc mật khẩu không đúng.";
-    const valid = expectedHash ? await verifyPassword(password, expectedHash) :
+    const { passwordHash, password: legacyPassword, totpSecret } = adminCredentials(kind);
+    const valid = passwordHash ? await verifyPassword(password, passwordHash) :
       Boolean(legacyPassword && timingSafeEqual(Buffer.from(hash(password), "hex"), Buffer.from(hash(legacyPassword), "hex")));
-    if (!valid) return "Tên đăng nhập hoặc mật khẩu không đúng.";
-    const secret = process.env.ADMIN_TOTP_SECRET;
-    if (secret || secure) {
-      if (!secret) return "Super Admin cần cấu hình mã xác thực hai lớp.";
-      const tick = totpTick(secret, form.get("otp"));
-      if (tick === undefined || !redeemTotp(hash(secret), tick)) return "Mã xác thực không đúng hoặc đã dùng.";
+    const account = configuredAdmin(kind);
+    if (!valid || !account?.active) return "Tên đăng nhập hoặc mật khẩu không đúng.";
+    if (totpSecret || secure) {
+      if (!totpSecret) return "Tài khoản cần cấu hình mã xác thực hai lớp.";
+      const tick = totpTick(totpSecret, otp);
+      if (tick === undefined || !redeemTotp(hash(totpSecret), tick)) return "Mã xác thực không đúng hoặc đã dùng.";
     }
-    token = startAdminSession();
-    audit({ id: "bootstrap", name, role: "super", scope: null }, "auth.login", "bootstrap");
+    token = startAdminSession(kind);
+    audit({ id: account.id, name, role: kind, scope: null }, "auth.login", account.id);
   } else {
     const staff = staffAccount(name);
     if (!await verifyPassword(password, staff?.passwordHash) || !staff) return "Tên đăng nhập hoặc mật khẩu không đúng.";
     if (staff.role === "school" ? staff.id !== schoolAccount : schoolAccount !== null) {
       return staff.role === "school" && schoolAccount === null ? "Hãy dùng link đăng nhập riêng được Ban tổ chức cấp." : "Tên đăng nhập hoặc mật khẩu không đúng.";
+    }
+    if (staff.role === "super") {
+      const tick = staff.totpSecret ? totpTick(staff.totpSecret, otp) : undefined;
+      if (tick === undefined || !redeemTotp(staff.id, tick)) return "Mã xác thực không đúng hoặc đã dùng.";
     }
     token = startStaffSession(staff.id);
   }
@@ -132,7 +138,7 @@ export async function signIn(_previous: string, form: FormData) {
     maxAge: sessionDuration / 1000,
   });
   if (schoolAccount) redirect("/admin?m=schools");
-  redirect(isBootstrap && form.get("returnTo") === "thu-thu" && isMailPreview() ? "/admin/thu-thu" : "/admin");
+  redirect(kind && form.get("returnTo") === "thu-thu" && isMailPreview() ? "/admin/thu-thu" : "/admin");
 }
 
 export async function signOut() {

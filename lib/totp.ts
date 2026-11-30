@@ -1,9 +1,14 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
+export function normalizeTotpSecret(secret: string) {
+  const value = secret.toUpperCase().replace(/=+$/, "");
+  return /^[A-Z2-7]{32,128}$/.test(value) ? value : undefined;
+}
+
 export function totpTick(secret: string, code: unknown, now = Date.now()) {
   if (typeof code !== "string" || !/^\d{6}$/.test(code)) return;
-  const base32 = secret.toUpperCase().replace(/=+$/, "");
-  if (!/^[A-Z2-7]{32,128}$/.test(base32)) return;
+  const base32 = normalizeTotpSecret(secret);
+  if (!base32) return;
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
   const bytes: number[] = [];
   let bits = 0;

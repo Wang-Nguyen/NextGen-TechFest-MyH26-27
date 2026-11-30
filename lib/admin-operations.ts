@@ -1,10 +1,12 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import type { SQLInputValue } from "node:sqlite";
-import { db, hash, isAdminSession, newToken, sessionDuration } from "./store";
+import { adminCredentials, adminSessionKind, db, hash, newToken, revokeAdminSessions, sessionDuration, type AdminSessionKind } from "./store";
 import { isValidEmail, normalizePhone, readRegistration } from "./registration";
+import { normalizeTotpSecret } from "./totp";
 import { contestFields, contestFormats, editorialData, eventFields, eventRegistrationDeadline, localProgramDateTime, maxProgramCapacity, missingProgramFields, programRegistrationStatus, programSchedule, programTimePattern, registrationAnswerLimits, registrationQuestions, teamSizeError, validProgramDay, type ProgramKind } from "./program-editorial";
 
 export const roles = {
+  administrator: "Quản trị viên",
   super: "Super Admin",
   operations: "Ban điều hành",
   coordinator: "Điều phối điểm",
@@ -35,7 +37,11 @@ export const permissions = {
 export type Module = keyof typeof permissions;
 
 export function can(viewer: Viewer, module: Module) {
-  return viewer.role === "super" || (permissions[module] as Role[]).includes(viewer.role);
+  return hasAdminAccess(viewer) || (permissions[module] as Role[]).includes(viewer.role);
+}
+
+export function hasAdminAccess(viewer: Viewer | undefined): viewer is Viewer & { role: AdminSessionKind } {
+  return viewer?.role === "administrator" || viewer?.role === "super";
 }
 
 let initialized: ReturnType<typeof db> | undefined;
@@ -174,6 +180,13 @@ function storage() {
     CREATE TABLE IF NOT EXISTS ops_staff_sessions (
       token_hash TEXT PRIMARY KEY, staff_id TEXT NOT NULL REFERENCES ops_staff(id), expires INTEGER NOT NULL
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_super_admins (
+      staff_id TEXT PRIMARY KEY REFERENCES ops_staff(id), totp_secret TEXT NOT NULL,
+      approved_at INTEGER, approved_by TEXT
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_locked_bootstrap_admins (
+      username TEXT PRIMARY KEY COLLATE NOCASE
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS ops_audit (
       id INTEGER PRIMARY KEY, recorded INTEGER NOT NULL, actor TEXT NOT NULL, role TEXT NOT NULL,
       action TEXT NOT NULL, target TEXT NOT NULL
@@ -189,19 +202,36 @@ export const rows = (sql: string, ...values: SQLInputValue[]) => storage().prepa
 const one = (sql: string, ...values: SQLInputValue[]) => storage().prepare(sql).get(...values) as Row | undefined;
 const run = (sql: string, ...values: SQLInputValue[]) => storage().prepare(sql).run(...values);
 
+export function configuredAdmin(kind: AdminSessionKind) {
+  const { username, passwordHash, password } = adminCredentials(kind);
+  if (!username || !(passwordHash || password)) return;
+  const active = kind === "administrator" ||
+    !one("SELECT 1 FROM ops_locked_bootstrap_admins WHERE username=?", username);
+  return { id: kind === "administrator" ? "administrator" : "bootstrap", username, active };
+}
+
 export function adminViewer(token?: string): Viewer | undefined {
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return;
-  if (isAdminSession(token)) return { id: "bootstrap", name: process.env.ADMIN_USERNAME || "Admin", role: "super", scope: null };
+  const kind = adminSessionKind(token);
+  if (kind) {
+    const account = configuredAdmin(kind);
+    if (account?.active) return { id: account.id, name: account.username, role: kind, scope: null };
+    return;
+  }
   const staff = one(`SELECT a.id,a.label,a.role,a.scope FROM ops_staff_sessions s JOIN ops_staff a ON a.id=s.staff_id
-    WHERE s.token_hash=? AND s.expires>? AND a.active=1`, hash(token), Date.now());
-  if (staff && Object.hasOwn(roles,String(staff.role)) && staff.role !== "super") {
+    LEFT JOIN ops_super_admins p ON p.staff_id=a.id
+    WHERE s.token_hash=? AND s.expires>? AND a.active=1 AND (a.role<>'super' OR p.approved_at IS NOT NULL)`, hash(token), Date.now());
+  if (staff && Object.hasOwn(roles,String(staff.role)) && staff.role !== "administrator") {
     return { id: String(staff.id), name: String(staff.label), role: staff.role as Role, scope: staff.scope as string | null };
   }
 }
 
 export function staffAccount(username: string) {
-  const row = one("SELECT id,password_hash,role FROM ops_staff WHERE username=? AND active=1", username);
-  return row ? { id: String(row.id), passwordHash: String(row.password_hash), role: row.role as Role } : undefined;
+  const row = one(`SELECT a.id,a.password_hash,a.role,p.totp_secret FROM ops_staff a
+    LEFT JOIN ops_super_admins p ON p.staff_id=a.id
+    WHERE a.username=? AND a.active=1 AND (a.role<>'super' OR p.approved_at IS NOT NULL)`, username);
+  if (!row || !Object.hasOwn(roles, String(row.role)) || row.role === "administrator") return;
+  return { id: String(row.id), passwordHash: String(row.password_hash), role: row.role as Role, totpSecret: row.totp_secret as string | null };
 }
 
 export function activeSchoolAccount(id: string) {
@@ -237,7 +267,7 @@ export function audit(viewer: Viewer, action: string, target: string) {
 const scopedSites = new Set<Role>(["coordinator", "checkin", "mentor"]);
 export function siteScope(viewer: Viewer) { return scopedSites.has(viewer.role) ? viewer.scope || "" : null; }
 export function schoolScope(viewer: Viewer) { return viewer.role === "school" ? viewer.scope || "" : null; }
-const globalOperator = (viewer: Viewer) => viewer.role === "super" || viewer.role === "operations";
+export const globalOperator = (viewer: Viewer) => hasAdminAccess(viewer) || viewer.role === "operations";
 
 class RuleError extends Error {
   constructor(message: string, readonly field?: string) { super(message); }
@@ -544,7 +574,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         break;
       }
       case "attendance/check": {
-        requireRule(["super","operations","coordinator","checkin"].includes(viewer.role));
+        requireRule(globalOperator(viewer) || viewer.role === "coordinator" || viewer.role === "checkin");
         const site = siteScope(viewer);
         const member = one("SELECT id,checked_at FROM ops_roster WHERE code=? AND (? IS NULL OR site_id=?)",
           text("code", 40).toUpperCase(), site, site);
@@ -797,23 +827,58 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         requireRule(run("UPDATE ops_content SET status='archived' WHERE id=? AND status='published'",target).changes,"Nội dung chưa được xuất bản.");
         break;
       case "staff/add": {
-        requireRule(viewer.role === "super" && passwordHash);
+        requireRule(hasAdminAccess(viewer) && passwordHash);
         const username = text("username",64); const role = text("role",24); const scope = text("scope",64,false);
-        requireRule(/^[a-zA-Z0-9][a-zA-Z0-9._-]{2,63}$/.test(username) && username.toLowerCase() !== process.env.ADMIN_USERNAME?.toLowerCase(),"Tên đăng nhập không hợp lệ hoặc đã được dành riêng.");
-        requireRule(Object.hasOwn(roles,role) && role !== "super","Vai trò không hợp lệ.");
+        const reserved = [adminCredentials("administrator").username, adminCredentials("super").username];
+        requireRule(/^[a-zA-Z0-9][a-zA-Z0-9._-]{2,63}$/.test(username) &&
+          !reserved.some(name => name?.toLowerCase() === username.toLowerCase()), "Tên đăng nhập không hợp lệ hoặc đã được dành riêng.");
+        requireRule(Object.hasOwn(roles,role) && role !== "administrator" && (role !== "super" || viewer.role === "administrator"),
+          "Chỉ Quản trị viên có quyền tạo tài khoản Super Admin.");
         const requiresSite = scopedSites.has(role as Role);
         requireRule(requiresSite ? one("SELECT id FROM ops_sites WHERE id=?",scope) :
           role === "school" ? one("SELECT id FROM ops_schools WHERE id=?",scope) : !scope,
           "Vai trò cần đúng phạm vi điểm hoặc trường.");
-        run("INSERT INTO ops_staff(id,username,label,password_hash,role,scope) VALUES(?,?,?,?,?,?)",id,username,text("label"),passwordHash,role,scope || null);
+        const isSuper = role === "super";
+        const secret = isSuper ? normalizeTotpSecret(text("totpSecret", 128, false)) : undefined;
+        requireRule(!isSuper || secret, "Nhập khóa TOTP Base32 hợp lệ cho Super Admin.", "totpSecret");
+        run("INSERT INTO ops_staff(id,username,label,password_hash,role,scope,active) VALUES(?,?,?,?,?,?,?)",
+          id, username, text("label"), passwordHash, role, scope || null, isSuper ? 0 : 1);
+        if (secret) run("INSERT INTO ops_super_admins(staff_id,totp_secret) VALUES(?,?)", id, secret);
+        break;
+      }
+      case "staff/approve": {
+        requireRule(viewer.role === "administrator");
+        target = text("id",64);
+        requireRule(run(`UPDATE ops_super_admins SET approved_at=?,approved_by=? WHERE staff_id=? AND approved_at IS NULL
+          AND EXISTS (SELECT 1 FROM ops_staff WHERE id=staff_id AND role='super' AND active=0)`, Date.now(), viewer.id, target).changes,
+          "Tài khoản Super Admin không còn chờ duyệt.");
+        run("UPDATE ops_staff SET active=1 WHERE id=?", target);
         break;
       }
       case "staff/disable":
-        requireRule(viewer.role === "super");
+      case "staff/enable": {
         target = text("id",64);
-        requireRule(run("UPDATE ops_staff SET active=0 WHERE id=? AND active=1",target).changes,"Tài khoản đã khóa hoặc không tồn tại.");
-        run("DELETE FROM ops_staff_sessions WHERE staff_id=?",target);
+        const enable = operation === "enable";
+        if (target === "bootstrap") {
+          const account = configuredAdmin("super");
+          requireRule(viewer.role === "administrator" && account && account.active !== enable,
+            "Tài khoản không tồn tại hoặc đã ở trạng thái yêu cầu.");
+          if (enable) run("DELETE FROM ops_locked_bootstrap_admins WHERE username=?", account.username);
+          else {
+            run("INSERT INTO ops_locked_bootstrap_admins(username) VALUES(?)", account.username);
+            revokeAdminSessions("super");
+          }
+          break;
+        }
+        const staff = one("SELECT role FROM ops_staff WHERE id=?", target);
+        requireRule(staff && staff.role !== "administrator" && (staff.role !== "super" || viewer.role === "administrator"));
+        if (enable) requireRule(viewer.role === "administrator" && staff.role === "super" &&
+          one("SELECT 1 FROM ops_super_admins WHERE staff_id=? AND approved_at IS NOT NULL", target), "Chỉ mở khóa Super Admin đã được duyệt.");
+        requireRule(run("UPDATE ops_staff SET active=? WHERE id=? AND active=?", enable ? 1 : 0, target, enable ? 0 : 1).changes,
+          "Tài khoản không tồn tại hoặc đã ở trạng thái yêu cầu.");
+        if (!enable) run("DELETE FROM ops_staff_sessions WHERE staff_id=?", target);
         break;
+      }
       case "participants/edit": {
         target = text("id", 254).toLowerCase();
         const current = one(`SELECT last_name,first_name,birth_date,phone,student_id FROM registrations

@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { Activity, CalendarDays, ClipboardCheck, ClipboardList, Download, Eye, FileText, Inbox, Plus, Ticket, Trophy, UsersRound, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { canExportSupport, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolScope, schoolSignInPath, siteScope, type Module, type Viewer } from "@/lib/admin-operations";
+import { canExportSupport, configuredAdmin, globalOperator as ops, hasAdminAccess, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolScope, schoolSignInPath, siteScope, type Module, type Viewer } from "@/lib/admin-operations";
 import { appUrl, verificationMode } from "@/lib/mail";
 import OperationForm from "./operation-form";
-import StaffDirectory, { type StaffAccount } from "./staff-directory";
+import StaffDirectory, { SuperAdminTotpField, type StaffAccount } from "./staff-directory";
 import ParticipantDirectory from "./participant-directory";
 import { todayInVietnam } from "@/lib/registration";
 import { listVerified } from "@/lib/store";
@@ -26,7 +26,6 @@ export const moduleTitles = {
 
 type DataRow = ReturnType<typeof rows>[number];
 type Option = { value: string; label: string };
-const ops = (v: Viewer) => v.role === "super" || v.role === "operations";
 const s = (v: unknown) => v == null ? "" : String(v);
 const statuses: Record<string,string> = {
   draft: "Nháp", published: "Đã công bố", pending: "Chờ duyệt", approved: "Đã duyệt", review: "Chờ duyệt",
@@ -326,7 +325,7 @@ function Schools({v}:{v:Viewer}) {
 }
 
 function Attendance({v}:{v:Viewer}) {
-  const canCheck=["super","operations","coordinator","checkin"].includes(v.role);
+  const canCheck=ops(v) || v.role === "coordinator" || v.role === "checkin";
   const data=v.role==="checkin"?[]:rosterFor(v);
   return <>
     {canCheck && <Block title="Ghi nhận có mặt" icon={ClipboardCheck}><p className="supporting">Nhập mã tham gia hoặc quét QR bằng đầu đọc ở chế độ bàn phím.</p>
@@ -496,25 +495,42 @@ function Content({v}:{v:Viewer}) {
 }
 
 function Staff({ v }: { v: Viewer }) {
-  const people=rows(`SELECT a.id,a.username,a.label,a.role,a.active,COALESCE(s.label,h.label) AS scope FROM ops_staff a
+  const mayManageSuper = v.role === "administrator";
+  const people=rows(`SELECT a.id,a.username,a.label,a.role,a.active,COALESCE(s.label,h.label) AS scope,
+    p.staff_id IS NOT NULL AND p.approved_at IS NULL AS pending
+    FROM ops_staff a LEFT JOIN ops_super_admins p ON p.staff_id=a.id
     LEFT JOIN ops_sites s ON s.id=a.scope LEFT JOIN ops_schools h ON h.id=a.scope ORDER BY a.label`);
   const scopes=[...options(rows("SELECT id,'Điểm · ' || label AS label FROM ops_sites ORDER BY label")),
     ...options(rows("SELECT id,'Trường · ' || label AS label FROM ops_schools ORDER BY label"))];
-  const accounts: StaffAccount[] = people.map(r => ({
-    id: s(r.id), name: s(r.label), username: s(r.username), role: s(r.role),
-    scope: s(r.scope) || "Theo vai trò", active: Boolean(r.active), canDisable: Boolean(r.active),
-    signInLink: r.role === "school" && r.active ? new URL(schoolSignInPath(s(r.id)), appUrl()).href : undefined,
-  }));
-  if (v.role === "super") accounts.unshift({
-    id: v.id, name: v.name, username: v.name, role: v.role, scope: "Toàn hệ thống", active: true, canDisable: false,
+  const accounts: StaffAccount[] = people.map(r => {
+    const isSuper = r.role === "super";
+    const status = r.pending ? "pending" : r.active ? "active" : "locked";
+    let operation: StaffAccount["operation"];
+    if (isSuper && mayManageSuper) operation = r.pending ? "approve" : r.active ? "disable" : "enable";
+    if (!isSuper && r.active) operation = "disable";
+    return {
+      id: s(r.id), name: s(r.label), username: s(r.username), role: s(r.role),
+      scope: s(r.scope) || "Theo vai trò", status, operation,
+      signInLink: r.role === "school" && r.active ? new URL(schoolSignInPath(s(r.id)), appUrl()).href : undefined,
+    };
   });
+  for (const role of ["super", "administrator"] as const) {
+    const account = configuredAdmin(role);
+    if (account) accounts.unshift({
+      id: account.id, name: account.username, username: account.username, role, scope: "Toàn hệ thống",
+      status: account.active ? "active" : "locked",
+      operation: role === "super" && mayManageSuper ? (account.active ? "disable" : "enable") : undefined,
+    });
+  }
   return <StaffDirectory accounts={accounts} roleLabels={roles}>
     <p className="supporting">Điều phối, check-in và mentor cần phạm vi điểm. Đầu mối trường cần phạm vi trường. Giám khảo nhận bài qua phân công.</p>
+    {mayManageSuper && <p className="supporting">Super Admin cần khóa TOTP và chỉ đăng nhập được sau khi được duyệt.</p>}
     <OperationForm module="staff" operation="add" label="Tạo tài khoản"><div className="ops-grid">
         <Input name="label" label="Tên hiển thị" /><Input name="username" label="Tên đăng nhập" maxLength={64} />
         <Input name="password" label="Mật khẩu (ít nhất 15 ký tự)" type="password" maxLength={128} />
-        <Select name="role" label="Vai trò" items={fixed(Object.entries(roles).filter(([key])=>key!=="super"))} />
+        <Select name="role" label="Vai trò" items={fixed(Object.entries(roles).filter(([key]) => key !== "administrator" && (mayManageSuper || key !== "super")))} />
         <Select name="scope" label="Phạm vi" items={scopes} required={false}/>
+        {mayManageSuper && <SuperAdminTotpField />}
     </div></OperationForm>
   </StaffDirectory>;
 }
@@ -540,7 +556,7 @@ function Reports({v}:{v:Viewer}) {
 function Audit({v}:{v:Viewer}) {
   const data=rows(`SELECT a.recorded,a.id,a.role,a.action,COALESCE(p.label,a.actor) AS label,
     CASE WHEN ?=0 AND a.action LIKE 'participants.%' THEN NULL ELSE a.target END AS target
-    FROM ops_audit a LEFT JOIN ops_staff p ON p.id=a.actor ORDER BY a.id DESC LIMIT 150`, v.role==="super" ? 1 : 0);
+    FROM ops_audit a LEFT JOIN ops_staff p ON p.id=a.actor ORDER BY a.id DESC LIMIT 150`, hasAdminAccess(v) ? 1 : 0);
   return <Block title="150 thao tác gần nhất"><Table heads={["Thời điểm","Người thao tác","Vai trò","Hành động","Bản ghi"]} count={data.length}>
     {data.map(r=><tr key={r.id}><td>{dateTime.format(Number(r.recorded))}</td><td>{r.label}</td><td>{roles[s(r.role) as keyof typeof roles]}</td><td>{r.action}</td><td><code>{r.target ?? "Đã ẩn"}</code></td></tr>)}
   </Table></Block>;

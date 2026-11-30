@@ -237,6 +237,7 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .admin-directory-table tbody tr:hover { background: #f8faff; }
 .admin-role-badge, .admin-status { display: inline-flex; align-items: center; gap: 5px; border-radius: 99px; padding: 4px 9px; font-size: .71rem; font-weight: 700; }
 .admin-role-badge { background: #eaf0ff; color: #214aa9; }
+.admin-role-badge[data-role="administrator"] { background: #243766; color: #fff; }
 .admin-role-badge[data-role="super"], .admin-role-badge[data-role="judge"] { background: #f0e7ff; color: #6034aa; }
 .admin-role-badge[data-role="mentor"], .admin-role-badge[data-role="checkin"] { background: #e5f8f0; color: #176348; }
 .admin-role-badge[data-role="school"], .admin-role-badge[data-role="coordinator"] { background: #fff1da; color: #86500b; }
