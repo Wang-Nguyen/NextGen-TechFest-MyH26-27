@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import nodemailer from "nodemailer";
-import { verificationMinutes, type DeliveryMode } from "./registration";
+import { isValidEmail, verificationMinutes, type DeliveryMode } from "./registration";
 import { newToken } from "./store";
 import { accessContextParams, type AccessContext } from "./access-context";
 
@@ -24,8 +24,16 @@ export function isMailPreview() {
 }
 
 export function getVerificationDelivery() {
-  if (isMailPreview()) return { mode: "preview" as const, from: "TechFest <no-reply@techfest.test>" };
+  if (isMailPreview()) {
+    return { transport: "preview", mode: "preview", from: "TechFest <no-reply@techfest.test>" } as const;
+  }
   const from = process.env.MAIL_FROM?.trim();
+  if (process.env.MAIL_MODE === "brevo") {
+    const apiKey = process.env.BREVO_API_KEY?.trim();
+    return from && isValidEmail(from) && apiKey
+      ? { transport: "brevo", mode: "smtp", from, apiKey } as const
+      : null;
+  }
   const smtp = URL.parse(process.env.SMTP_URL || "");
   if (process.env.MAIL_MODE === "preview" || !from || !smtp?.hostname ||
       (smtp.protocol !== "smtp:" && smtp.protocol !== "smtps:")) return null;
@@ -38,7 +46,7 @@ export function getVerificationDelivery() {
     smtp.searchParams.delete("tls.rejectUnauthorized");
     if (smtp.protocol === "smtp:") smtp.searchParams.set("requireTLS", "true");
   }
-  return { mode: "smtp" as const, from, url: smtp.href };
+  return { transport: "smtp", mode: "smtp", from, url: smtp.href } as const;
 }
 
 export function verificationMode(): DeliveryMode {
@@ -62,11 +70,9 @@ export async function sendVerification(delivery: NonNullable<ReturnType<typeof g
     text: `${introduction}\n\n${instruction}\n${link.href}\n\n${expiry} ${ignore}${local ? `\n\n${localNote}` : ""}`,
   };
 
-  if (delivery.mode === "smtp") {
+  if (delivery.transport !== "preview") {
     const htmlLink = link.href.replaceAll("&", "&amp;");
-    const result = await nodemailer.createTransport(delivery.url).sendMail({
-      ...message,
-      html: `<!doctype html><html lang="vi"><body style="font-family:Arial,sans-serif;color:#142c5e">
+    const html = `<!doctype html><html lang="vi"><body style="font-family:Arial,sans-serif;color:#142c5e">
         <h1>Xác nhận đăng ký TechFest</h1>
         <p>${introduction} ${instruction}</p>
         <p><a href="${htmlLink}" style="display:inline-block;background:#255cc7;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none">Xác nhận tài khoản</a></p>
@@ -74,8 +80,26 @@ export async function sendVerification(delivery: NonNullable<ReturnType<typeof g
         <p style="word-break:break-all">${htmlLink}</p>
         <p>${expiry} ${ignore}</p>
         ${local ? `<p>${localNote}</p>` : ""}
-      </body></html>`,
-    });
+      </body></html>`;
+
+    if (delivery.transport === "brevo") {
+      const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: { "api-key": delivery.apiKey, "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(12_000),
+        body: JSON.stringify({
+          sender: { email: delivery.from, name: "TechFest" },
+          to: [{ email: message.to }],
+          subject: message.subject,
+          textContent: message.text,
+          htmlContent: html,
+        }),
+      });
+      if (!response.ok) throw new Error(`Brevo did not accept the email (HTTP ${response.status}).`);
+      return;
+    }
+
+    const result = await nodemailer.createTransport(delivery.url).sendMail({ ...message, html });
     if (result.accepted.length !== 1) throw new Error("SMTP did not accept the recipient.");
     return;
   }

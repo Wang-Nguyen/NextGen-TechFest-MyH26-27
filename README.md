@@ -39,4 +39,6 @@ Các thư thử được lưu trong `.data/mail` dưới dạng `.eml` và có t
 
 Đặt `MAIL_MODE=smtp`, điền `SMTP_URL` và `MAIL_FROM` theo cấu hình do dịch vụ gửi mail cung cấp. `APP_URL` là địa chỉ HTTPS bên ngoài mà người nhận có thể mở. Chạy `npm run build` và `npm start` sau khi cấu hình. Lệnh start mặc định lắng nghe loopback để đặt sau reverse proxy. Bảo đảm `DATABASE_PATH` trỏ đến ổ đĩa bền vững có quyền ghi. Dữ liệu và thư thử ở `.data` cùng cấu hình cục bộ được loại khỏi Git.
 
-Danh sách quản trị ở chế độ SMTP chỉ lấy đăng ký đã xác nhận qua SMTP. Bản ghi thử và bản ghi cũ chưa có thông tin về cách gửi vẫn được giữ trong SQLite. Người đã đăng ký bằng thư thử hoặc liên kết cũ có thể gửi lại form ở chế độ SMTP để nhận liên kết mới.
+Trên Railway hoặc môi trường chặn SMTP, đặt `MAIL_MODE=brevo`, thêm khóa Brevo vào `BREVO_API_KEY` và dùng địa chỉ người gửi đã xác minh tại Brevo cho `MAIL_FROM`. Nhập `MAIL_FROM` dưới dạng email, ví dụ `no-reply@example.org`. Lưu khóa API trong biến môi trường của máy chủ.
+
+SMTP và Brevo dùng chung dữ liệu tài khoản đã xác nhận qua email thật. Bản ghi thử và bản ghi cũ chưa có thông tin về cách gửi vẫn được giữ trong SQLite. Người đã đăng ký bằng thư thử hoặc liên kết cũ có thể gửi lại form ở chế độ gửi thật để nhận liên kết mới.
