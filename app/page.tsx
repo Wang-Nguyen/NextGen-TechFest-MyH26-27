@@ -69,9 +69,9 @@ export default function Home() {
     href: guide.href, label: guide.category, title: guide.title, description: guide.description,
   }));
   const today = localDay.format(Date.now());
-  const upcoming = events.filter(site => !site.ended_at && String(editorialData(site.details).endDay || site.day) >= today);
-  const featuredDays = (upcoming.length ? upcoming : [...events].reverse()).slice(0, 3);
-  const nextEvent = upcoming[0];
+  const featuredDays = events.slice(0, 3);
+  const nextEvent = events.filter(site => !site.ended_at && String(editorialData(site.details).endDay || site.day) >= today)
+    .sort((left, right) => String(left.day).localeCompare(String(right.day)))[0];
 
   return <main className="festival-home">
     <section className="home-stage" aria-labelledby="techfest-title">

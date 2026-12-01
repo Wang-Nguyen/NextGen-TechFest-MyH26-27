@@ -2,14 +2,16 @@
 
 import { useActionState, useState } from "react";
 import { registrationAnswerLimits, type RegistrationQuestion } from "@/lib/program-editorial";
+import type { TeamRegistration } from "@/lib/team-registration";
+import ContestTeamFields from "./contest-team-fields";
 
 type RegistrationResult = { ok: boolean; message: string; field?: string };
 
-export default function ProgramRegistrationForm({ questions, action, name, email }: {
+export default function ProgramRegistrationForm({ questions, action, participant, team }: {
   questions: RegistrationQuestion[];
   action: (state: RegistrationResult, form: FormData) => Promise<RegistrationResult>;
-  name: string;
-  email: string;
+  participant: { name: string; email: string; studentId: string };
+  team?: TeamRegistration;
 }) {
   const [state, submit, pending] = useActionState(action, { ok: false, message: "" });
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -21,8 +23,9 @@ export default function ProgramRegistrationForm({ questions, action, name, email
   return <section className="section container" id="bieu-mau">
     {state.ok ? <p className="tile program-entry-form" role="status">{state.message}</p> :
       <form className="tile program-entry-form" action={submit} aria-busy={pending}>
-        <h2>Biểu mẫu đăng ký</h2>
-        <p className="program-entry-account"><strong>{name}</strong><br />{email}</p>
+        <h2>{team?.format === "team" ? "Đăng ký đội thi" : "Biểu mẫu đăng ký"}</h2>
+        <p className="program-entry-account"><strong>{participant.name}</strong><br />{participant.email}</p>
+        {team && <ContestTeamFields team={team} captain={participant} error={state} />}
         {questions.map((question, index) => {
           const field = `answer-${index}`;
           const failed = state.field === field;

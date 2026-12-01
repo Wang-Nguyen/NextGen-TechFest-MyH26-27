@@ -5,8 +5,9 @@ import { programId } from "@/lib/access-context";
 import { submitProgramRegistration } from "@/lib/admin-operations";
 import { currentParticipant } from "@/lib/participant-access";
 import type { ProgramKind } from "@/lib/program-editorial";
+import type { TeamRegistration } from "@/lib/team-registration";
 
-export async function registerForProgram(kind: ProgramKind, id: string, schema: string, _state: {
+export async function registerForProgram(kind: ProgramKind, id: string, schema: string, team: TeamRegistration | undefined, _state: {
   ok: boolean; message: string; field?: string;
 }, form: FormData) {
   if ((kind !== "events" && kind !== "contests") || !programId(id)) {
@@ -14,7 +15,7 @@ export async function registerForProgram(kind: ProgramKind, id: string, schema: 
   }
   const participant = await currentParticipant();
   if (!participant) return { ok: false, message: "Vui lòng đăng nhập lại để gửi đăng ký." };
-  const result = submitProgramRegistration(kind, id, schema, participant, form);
+  const result = submitProgramRegistration(kind, id, schema, participant, form, team);
   if (result.ok) {
     revalidatePath("/admin");
     if (kind === "events") {

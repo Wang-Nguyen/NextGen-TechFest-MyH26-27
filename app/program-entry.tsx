@@ -2,6 +2,7 @@ import Link from "next/link";
 import { hasProgramRegistration } from "@/lib/admin-operations";
 import { currentParticipant } from "@/lib/participant-access";
 import { programRegistrationStatus, registrationQuestions, type ProgramKind } from "@/lib/program-editorial";
+import { contestTeamRegistration } from "@/lib/team-registration";
 import { InteriorHero } from "./festival-ui";
 import { ProgramRegistration } from "./program-details";
 import { registerForProgram } from "./program-registration-action";
@@ -18,6 +19,7 @@ export default async function ProgramEntry({ kind, id, title, info, deadline, en
   const registered = Boolean(participant && hasProgramRegistration(kind, id, participant.email));
   const needsSignIn = open && !participant;
   const showForm = internal && open && participant && !registered;
+  const team = contest ? contestTeamRegistration(info) : undefined;
   const theme = contest ? "contest" : "event";
   const detailHref = contest ? `/cuoc-thi/${id}` : `/ngay-hoi/${id}`;
   return <main className="festival-page" data-theme={theme}>
@@ -29,7 +31,8 @@ export default async function ProgramEntry({ kind, id, title, info, deadline, en
       <Link href={detailHref} className="festival-button outlined">{contest ? "Xem thể lệ hạng mục" : "Xem thông tin ngày hội"}</Link>
     </InteriorHero>
     {showForm && <ProgramRegistrationForm questions={registrationQuestions(info.registrationQuestions)}
-      action={registerForProgram.bind(null, kind, id, info.registrationQuestions)}
-      name={`${participant.lastName} ${participant.firstName}`} email={participant.email} />}
+      action={registerForProgram.bind(null, kind, id, info.registrationQuestions, team)}
+      participant={{ name: `${participant.lastName} ${participant.firstName}`, email: participant.email, studentId: participant.studentId }}
+      team={team} />}
   </main>;
 }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import type { rows } from "@/lib/admin-operations";
 import { contestEntryPath } from "@/lib/access-context";
 import { contestFormats, editorialData, eventRegistrationDeadline, formatProgramFee, localProgramDateTime, programRegistrationStatus, programSchedule } from "@/lib/program-editorial";
@@ -28,6 +29,13 @@ function ProgramTime({ value }: { value?: string }) {
   if (!value) return null;
   const date = localProgramDateTime(value);
   return <time dateTime={new Date(date).toISOString()}>{programDateTime.format(date)}</time>;
+}
+
+function ContestFacts({ title, tone, children }: { title: string; tone: "organizers" | "entry" | "dates"; children: ReactNode }) {
+  return <div className="program-fact-group" data-tone={tone}>
+    <h3>{title}</h3>
+    <dl className="rule-details">{children}</dl>
+  </div>;
 }
 
 export function ProgramRegistration({ info, fallbackDeadline, entryHref, ended, registered }: {
@@ -119,19 +127,23 @@ export function ContestProgram({ record: contest, coverSrc, preview = false, reg
       </div>
       <div>
         <ProgramSection title="Thông tin dự thi">
-          <dl className="rule-details">
+          {(info.organizer || info.coorganizers || info.venue) && <ContestFacts title="Đơn vị và địa điểm" tone="organizers">
             {info.organizer && <div><dt>Đơn vị tổ chức</dt><dd>{info.organizer}</dd></div>}
             {info.coorganizers && <div><dt>Đơn vị phối hợp và đối tác</dt><dd>{info.coorganizers}</dd></div>}
-            {info.audience && <div><dt>Đối tượng</dt><dd>{info.audience}</dd></div>}
             {info.venue && <div><dt>Địa điểm hoặc hình thức tổ chức</dt><dd>{info.venue}</dd></div>}
+          </ContestFacts>}
+          <ContestFacts title="Tham gia và suất chung kết" tone="entry">
+            {info.audience && <div><dt>Đối tượng</dt><dd>{info.audience}</dd></div>}
             {format && <div><dt>Hình thức dự thi</dt><dd>{format}</dd></div>}
             {info.format!=="individual" && info.teamMin && info.teamMax && <div><dt>Thành viên mỗi đội</dt><dd>{info.teamMin}–{info.teamMax} người</dd></div>}
             {info.fee && <div><dt>Phí tham gia</dt><dd>{formatProgramFee(info.fee)}</dd></div>}
-            {info.registrationOpen && <div><dt>Mở đăng ký</dt><dd><ProgramTime value={info.registrationOpen} /></dd></div>}
-            {info.registrationClose && <div><dt>Đóng đăng ký</dt><dd><ProgramTime value={info.registrationClose} /></dd></div>}
-            {deadline && <div><dt>Hạn nộp (giờ Việt Nam)</dt><dd><time dateTime={new Date(deadline).toISOString()}>{programDateTime.format(deadline)}</time></dd></div>}
             <div><dt>Suất chung kết</dt><dd>{contest.quota}</dd></div>
-          </dl>
+          </ContestFacts>
+          {(info.registrationOpen || info.registrationClose || deadline) ? <ContestFacts title="Lịch đăng ký và nộp bài" tone="dates">
+            {info.registrationOpen && <div><dt>Mở đăng ký</dt><dd><ProgramTime value={info.registrationOpen} /></dd></div>}
+            {info.registrationClose && <div><dt>Đóng đăng ký</dt><dd className="program-deadline"><ProgramTime value={info.registrationClose} /></dd></div>}
+            {deadline && <div><dt>Hạn nộp (giờ Việt Nam)</dt><dd className="program-deadline"><time dateTime={new Date(deadline).toISOString()}>{programDateTime.format(deadline)}</time></dd></div>}
+          </ContestFacts> : null}
         </ProgramSection>
         <ProgramSection title="Giải thưởng và quyền lợi" text={info.prizes} />
         <ProgramSection title="Liên hệ" text={info.contact} />

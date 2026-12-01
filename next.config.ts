@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   agentRules: false,
   devIndicators: false,
+  deploymentId: process.env.RAILWAY_DEPLOYMENT_ID,
   turbopack: { root: process.cwd() },
   logging: { incomingRequests: false, serverFunctions: false },
   poweredByHeader: false,

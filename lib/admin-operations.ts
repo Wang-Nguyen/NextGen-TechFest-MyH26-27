@@ -3,6 +3,7 @@ import type { SQLInputValue } from "node:sqlite";
 import { adminCredentials, adminSessionKind, db, hash, newToken, revokeAdminSessions, sessionDuration, type AdminSessionKind } from "./store";
 import { isValidEmail, normalizePhone, readRegistration } from "./registration";
 import { normalizeTotpSecret } from "./totp";
+import { contestTeamRegistration, readTeamRegistration, type TeamRegistration } from "./team-registration";
 import { contestFields, contestFormats, editorialData, eventFields, eventRegistrationDeadline, localProgramDateTime, maxProgramCapacity, missingProgramFields, programRegistrationStatus, programSchedule, programTimePattern, registrationAnswerLimits, registrationQuestions, teamSizeError, validProgramDay, type ProgramKind } from "./program-editorial";
 
 export const roles = {
@@ -138,6 +139,9 @@ function storage() {
     CREATE TABLE IF NOT EXISTS ops_program_endings(
       site_id TEXT UNIQUE REFERENCES ops_sites(id), track_id TEXT UNIQUE REFERENCES ops_tracks(id),
       ended_at INTEGER NOT NULL, CHECK((site_id IS NULL) <> (track_id IS NULL))
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_removed_sites(
+      site_id TEXT PRIMARY KEY REFERENCES ops_sites(id)
     ) STRICT;
     CREATE TABLE IF NOT EXISTS ops_program_registrations(
       site_id TEXT REFERENCES ops_sites(id), track_id TEXT REFERENCES ops_tracks(id),
@@ -482,6 +486,18 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
           JSON.stringify(info),target);
         break;
       }
+      case "events/delete": {
+        requireRule(isAdministrator(viewer));
+        target = text("id", 64);
+        if (one("SELECT 1 FROM ops_removed_sites WHERE site_id=?", target)) {
+          connection.exec("COMMIT");
+          return "Ngày hội đã được xóa khỏi danh sách và website.";
+        }
+        requireRule(publishedSites(target).length, "Không tìm thấy ngày hội đã công bố.");
+        run("INSERT INTO ops_program_endings(site_id,ended_at) VALUES(?,?) ON CONFLICT(site_id) DO NOTHING", target, Date.now());
+        run("INSERT INTO ops_removed_sites(site_id) VALUES(?)", target);
+        break;
+      }
       case "events/submit":
       case "events/approve":
       case "events/publish": {
@@ -507,7 +523,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
           viewer.id, Date.now(), target, version, viewer.id).changes, "Cần bản nháp đã gửi duyệt và người duyệt khác người gửi.");
           break;
         }
-        requireRule(one("SELECT 1 FROM ops_site_reviews WHERE site_id=? AND version=? AND approved_at IS NOT NULL", target, version),
+        requireRule(isAdministrator(viewer) || one("SELECT 1 FROM ops_site_reviews WHERE site_id=? AND version=? AND approved_at IS NOT NULL", target, version),
           "Phiên bản này cần được duyệt trước khi công bố.");
         requireRule(run("UPDATE ops_sites SET status='published' WHERE id=? AND status='draft'", target).changes, "Điểm đã được công bố hoặc không tồn tại.");
         requireRule(run(`UPDATE ops_site_versions SET published_at=?,published_by=? WHERE site_id=?
@@ -517,7 +533,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       case "sites/slot": {
         const site = text("site", 64);
         scopeAllowed(viewer, site);
-        const parent = one("SELECT capacity FROM ops_sites WHERE id=?", site);
+        const parent = one("SELECT capacity FROM ops_sites WHERE id=? AND id NOT IN (SELECT site_id FROM ops_removed_sites)", site);
         requireRule(parent, "Không tìm thấy điểm.");
         const start = text("starts", 5); const end = text("ends", 5);
         requireRule(programTimePattern.test(start), "Nhập giờ từ 00:00 đến 23:59.", "starts");
@@ -554,13 +570,15 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       case "schools/approve": {
         requireRule(globalOperator(viewer));
         target = text("id", 64);
-        requireRule(run("UPDATE ops_groups SET status='approved' WHERE id=? AND status='pending'", target).changes, "Đoàn chưa sẵn sàng để duyệt.");
+        requireRule(run(`UPDATE ops_groups SET status='approved' WHERE id=? AND status='pending'
+          AND site_id NOT IN (SELECT site_id FROM ops_removed_sites)`, target).changes, "Đoàn chưa sẵn sàng để duyệt.");
         break;
       }
       case "schools/close": {
         requireRule(globalOperator(viewer));
         target = text("id",64);
-        requireRule(one("SELECT id FROM ops_groups WHERE id=? AND status='approved'",target), "Chỉ đóng đoàn đã xác nhận.");
+        requireRule(one(`SELECT id FROM ops_groups WHERE id=? AND status='approved'
+          AND site_id NOT IN (SELECT site_id FROM ops_removed_sites)`,target), "Chỉ đóng đoàn đã xác nhận tại ngày hội còn trong danh sách.");
         requireRule(run(`INSERT INTO ops_group_details(group_id,closed_at) VALUES(?,?)
           ON CONFLICT(group_id) DO UPDATE SET closed_at=excluded.closed_at WHERE ops_group_details.closed_at IS NULL`,target,Date.now()).changes,
           "Đoàn đã đóng.");
@@ -740,11 +758,17 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         requireRule(globalOperator(viewer));
         target = text("id",64);
         requireProgramActive("contests", target);
-        requireRule(one("SELECT track_id FROM ops_track_approvals WHERE track_id=? AND approved_at IS NOT NULL",target),
-          "Cần duyệt thể lệ trước khi công bố.");
-        const draft = one("SELECT e.details,t.rules FROM ops_track_editorial e JOIN ops_tracks t ON t.id=e.track_id WHERE e.track_id=?",target);
-        requireProgramEditorial(editorialData(draft?.details),true,draft?.rules);
-        requireRule(run("UPDATE ops_track_editorial SET published_at=? WHERE track_id=? AND published_at IS NULL",Date.now(),target).changes,
+        const draft = one(`SELECT e.details,t.rules,a.approved_at,a.deadline FROM ops_track_editorial e
+          JOIN ops_tracks t ON t.id=e.track_id JOIN ops_track_approvals a USING(track_id) WHERE e.track_id=?`, target);
+        requireRule(draft && (isAdministrator(viewer) || draft.approved_at !== null), "Cần duyệt thể lệ trước khi công bố.");
+        requireProgramEditorial(editorialData(draft.details), true, draft.rules);
+        const publishedAt = Date.now();
+        if (draft.approved_at === null) {
+          requireRule(Number(draft.deadline) > publishedAt, "Hạn nộp phải còn hiệu lực khi công bố.");
+          // A direct publication clears the track without recording an independent reviewer.
+          run("UPDATE ops_track_approvals SET approved_at=? WHERE track_id=?", publishedAt, target);
+        }
+        requireRule(run("UPDATE ops_track_editorial SET published_at=? WHERE track_id=? AND published_at IS NULL",publishedAt,target).changes,
           "Hạng mục đã công bố.");
         break;
       }
@@ -852,7 +876,9 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       case "content/publish":
         target = text("id",64);
         requireContentReviewer(viewer,target);
-        requireRule(run("UPDATE ops_content SET status='published',published_at=? WHERE id=? AND status='approved'",Date.now(),target).changes,"Nội dung phải được duyệt.");
+        requireRule(run(`UPDATE ops_content SET status='published',published_at=? WHERE id=?
+          AND (status='approved' OR (?=1 AND status IN ('draft','review')))`, Date.now(), target, Number(isAdministrator(viewer))).changes,
+        "Nội dung phải được duyệt hoặc đang chờ công bố.");
         break;
       case "content/archive":
         target = text("id",64);
@@ -993,6 +1019,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
     if (operation === "track-submit") return "Đã gửi duyệt hạng mục.";
     if (module === "events" && operation === "submit") return "Đã gửi phiên bản ngày hội để duyệt.";
     if (module === "events" && operation === "approve") return "Đã duyệt phiên bản ngày hội.";
+    if (module === "events" && operation === "delete") return "Đã xóa ngày hội khỏi danh sách và website.";
     if (operation === "track-publish" || (module === "events" && operation === "publish")) return "Đã công bố chương trình.";
     if (operation === "track" || operation === "track-edit" || (module === "events" && operation === "save")) return "Đã lưu bản nháp.";
     return "Đã lưu thay đổi.";
@@ -1047,10 +1074,12 @@ export function publishedSites(id?: string) {
   return rows(`SELECT v.site_id AS id,v.label,v.venue,v.day,v.capacity,e.details,p.ended_at,
     (SELECT COUNT(*) FROM ops_program_registrations r WHERE r.site_id=v.site_id) AS registration_count
     FROM ops_site_versions v
+    JOIN ops_sites s ON s.id=v.site_id
     LEFT JOIN ops_site_editorial e USING(site_id,version)
     LEFT JOIN ops_program_endings p ON p.site_id=v.site_id
     WHERE v.version=(SELECT MAX(version) FROM ops_site_versions WHERE site_id=v.site_id AND published_at IS NOT NULL)
-    AND (? IS NULL OR v.site_id=?) ORDER BY v.day,v.label`, id ?? null, id ?? null);
+    AND v.site_id NOT IN (SELECT site_id FROM ops_removed_sites)
+    AND (? IS NULL OR v.site_id=?) ORDER BY v.published_at DESC,s.rowid DESC`, id ?? null, id ?? null);
 }
 export function publishedTracks(id?: string) {
   return rows(`SELECT t.id,t.title,t.rules,t.quota,a.deadline,e.details,p.ended_at,
@@ -1087,7 +1116,7 @@ export function programRegistrationResponses(viewer: Viewer, kind: ProgramKind, 
 }
 
 export function submitProgramRegistration(kind: ProgramKind, id: string, schema: string,
-  participant: { email: string; firstName: string; lastName: string }, form: FormData) {
+  participant: { email: string; firstName: string; lastName: string }, form: FormData, expectedTeam?: TeamRegistration) {
   const connection = storage();
   // Use the same write lock as publication to validate and save against one published version.
   connection.exec("BEGIN IMMEDIATE");
@@ -1099,10 +1128,18 @@ export function submitProgramRegistration(kind: ProgramKind, id: string, schema:
     if (!program || program.ended_at || info.registrationMode !== "internal" || programRegistrationStatus(info, deadline) !== "open") {
       return { ok: false, message: "Biểu mẫu hiện không nhận đăng ký." };
     }
-    if (info.registrationQuestions !== schema) {
+    const team = kind === "contests" ? contestTeamRegistration(info) : undefined;
+    if (info.registrationQuestions !== schema || team?.format !== expectedTeam?.format ||
+        team?.min !== expectedTeam?.min || team?.max !== expectedTeam?.max) {
       return { ok: false, message: "Biểu mẫu đã thay đổi. Vui lòng tải lại trang để xem câu hỏi mới." };
     }
     const answers: ProgramAnswer[] = [];
+    const participantName = `${participant.lastName} ${participant.firstName}`;
+    if (team) {
+      const result = readTeamRegistration(team, form, { name: participantName, email: participant.email });
+      if (!result.ok) return result;
+      answers.push(...result.answers);
+    }
     for (const [index, question] of registrationQuestions(schema).entries()) {
       const field = `answer-${index}`;
       if (question.type === "checkbox") {
@@ -1123,7 +1160,7 @@ export function submitProgramRegistration(kind: ProgramKind, id: string, schema:
       answers.push({ label: question.label, answer });
     }
     run(`INSERT INTO ops_program_registrations(${programColumn[kind]},email,participant_name,answers,submitted_at)
-      VALUES(?,?,?,?,?)`, id, participant.email, `${participant.lastName} ${participant.firstName}`,
+      VALUES(?,?,?,?,?)`, id, participant.email, participantName,
       JSON.stringify(answers), Date.now());
     connection.exec("COMMIT");
     return { ok: true, message: "Đã gửi đăng ký thành công." };
@@ -1138,7 +1175,8 @@ export function programPreview(viewer: Viewer, kind: string, id: string) {
     return one(`SELECT s.id,s.label,s.venue,s.day,s.capacity,e.details,p.ended_at FROM ops_sites s
       LEFT JOIN ops_site_editorial e ON e.site_id=s.id AND e.version=(
         SELECT MAX(version) FROM ops_site_versions WHERE site_id=s.id)
-      LEFT JOIN ops_program_endings p ON p.site_id=s.id WHERE s.id=?`,id);
+      LEFT JOIN ops_program_endings p ON p.site_id=s.id
+      WHERE s.id=? AND s.id NOT IN (SELECT site_id FROM ops_removed_sites)`,id);
   }
   if (kind === "cuoc-thi" && globalOperator(viewer)) {
     return one(`SELECT t.id,t.title,t.rules,t.quota,a.deadline,e.details,p.ended_at FROM ops_tracks t
@@ -1159,6 +1197,7 @@ export function publishedProgramImage(id: string) {
   return storage().prepare(`SELECT mime,content FROM ops_program_images WHERE id=? AND (
     EXISTS(SELECT 1 FROM ops_site_versions v JOIN ops_site_editorial e USING(site_id,version)
       WHERE v.version=(SELECT MAX(version) FROM ops_site_versions WHERE site_id=v.site_id AND published_at IS NOT NULL)
+      AND v.site_id NOT IN (SELECT site_id FROM ops_removed_sites)
       AND json_extract(e.details,'$.coverUrl')=?)
     OR EXISTS(SELECT 1 FROM ops_track_editorial e JOIN ops_track_approvals a USING(track_id)
       WHERE a.approved_at IS NOT NULL AND e.published_at IS NOT NULL AND json_extract(e.details,'$.coverUrl')=?)

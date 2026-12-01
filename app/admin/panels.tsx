@@ -7,9 +7,10 @@ import { staffPasswordMax, staffPasswordMin } from "@/lib/password";
 import OperationForm from "./operation-form";
 import StaffDirectory, { SuperAdminTotpField, type StaffAccount } from "./staff-directory";
 import ParticipantDirectory from "./participant-directory";
+import ContestDirectory from "./contest-directory";
 import { todayInVietnam } from "@/lib/registration";
 import { listVerified } from "@/lib/store";
-import { contestFields, contestFormats, editorialData, eventFields, maxProgramCapacity, missingProgramFields, type ProgramKind } from "@/lib/program-editorial";
+import { contestFields, contestFormats, defaultRegistrationQuestions, editorialData, eventFields, maxProgramCapacity, missingProgramFields, registrationQuestions, registrationQuestionTypes, type ProgramKind } from "@/lib/program-editorial";
 import { ProgramEditor, ScheduleEditor } from "./program-editor";
 import ProgramPicker from "./program-picker";
 import ProgramTimeInput from "./program-time-input";
@@ -132,7 +133,9 @@ function ProgramFields({ row, contest=false }: { row?:DataRow; contest?:boolean 
         {field("registrationClose","Đóng đăng ký (giờ Việt Nam)","datetime-local")}
         <Input name="fee" label="Phí tham gia (đồng, nhập 0 nếu miễn phí)" type="number" min={0} value={info.fee} required={false} />
       </div>
-      <ProgramRegistrationEditor info={info} />
+      <ProgramRegistrationEditor initialMode={info.registrationMode || "external"} initialUrl={info.registrationUrl || ""}
+        initialQuestions={info.registrationMode === "internal" ? registrationQuestions(info.registrationQuestions) : defaultRegistrationQuestions}
+        questionTypes={registrationQuestionTypes} contest={contest} />
       {contest && paragraph("prizes","Giải thưởng và quyền lợi", "Nêu cơ cấu giải, chứng nhận và quyền lợi nếu có.")}
       {field("documentUrl","Liên kết tài liệu hoặc biểu mẫu","url")}
       {paragraph("faq","Câu hỏi thường gặp", "Ghi từng câu hỏi và câu trả lời, cách nhau bằng một dòng trống.")}
@@ -191,17 +194,23 @@ function Metrics({ items }: { items:{ label:string; value:number; icon:LucideIco
 }
 
 function Events({v}:{v:Viewer}) {
+  const mayPublishDirectly = isAdministrator(v);
   const scope=siteScope(v);
   const data=rows(`SELECT s.*,e.details,p.ended_at,v.version,v.author,a.submitted_by,a.approved_at,
-      EXISTS(SELECT 1 FROM ops_site_versions live WHERE live.site_id=s.id AND live.published_at IS NOT NULL) AS has_live
+      live.published_at IS NOT NULL AS has_live
     FROM ops_sites s JOIN ops_site_versions v ON v.site_id=s.id AND
       v.version=(SELECT MAX(version) FROM ops_site_versions WHERE site_id=s.id)
+    LEFT JOIN ops_site_versions live ON live.site_id=s.id AND live.version=(
+      SELECT MAX(version) FROM ops_site_versions WHERE site_id=s.id AND published_at IS NOT NULL)
+    LEFT JOIN ops_site_versions first ON first.site_id=s.id AND first.version=1
     LEFT JOIN ops_site_editorial e ON e.site_id=v.site_id AND e.version=v.version
     LEFT JOIN ops_site_reviews a ON a.site_id=v.site_id AND a.version=v.version
     LEFT JOIN ops_program_endings p ON p.site_id=s.id
-    WHERE ? IS NULL OR s.id=? ORDER BY s.day,s.label`,scope,scope);
+    WHERE (? IS NULL OR s.id=?) AND s.id NOT IN (SELECT site_id FROM ops_removed_sites)
+    ORDER BY COALESCE(NULLIF(live.published_at,0),first.saved_at,0) DESC,s.rowid DESC`,scope,scope);
   const history=rows(`SELECT v.* FROM ops_site_versions v JOIN ops_sites s ON s.id=v.site_id
-    WHERE ? IS NULL OR s.id=? ORDER BY s.label,v.version DESC LIMIT 100`,scope,scope);
+    WHERE (? IS NULL OR s.id=?) AND s.id NOT IN (SELECT site_id FROM ops_removed_sites)
+    ORDER BY s.label,v.version DESC LIMIT 100`,scope,scope);
   return <>
     <Metrics items={[
       {label:"Ngày hội trong phạm vi",value:data.length,icon:CalendarDays},
@@ -211,7 +220,8 @@ function Events({v}:{v:Viewer}) {
     {ops(v) && <details className="ops-create" id="tao-ngay-hoi">
       <summary><Plus size={20} aria-hidden="true" /> Tạo ngày hội</summary>
       <div className="ops-create-body">
-        <p className="supporting">Lưu bản nháp và gửi duyệt. Ban điều hành hoặc Super Admin khác người soạn và người gửi sẽ duyệt trước khi công bố.</p>
+        <p className="supporting">{mayPublishDirectly ? "Lưu bản nháp rồi công bố khi đã điền đủ nội dung." :
+          "Lưu bản nháp và gửi duyệt. Người khác sẽ duyệt ngày hội trước khi công bố."}</p>
         <OperationForm editorial module="events" operation="save" label="Lưu ngày hội nháp"><ProgramFields /></OperationForm>
       </div>
     </details>}
@@ -240,13 +250,18 @@ function Events({v}:{v:Viewer}) {
         <div className="action-row" key={version}>
           {draft && <Link className="festival-button outlined" prefetch={false} href={`/admin/xem-truoc/ngay-hoi/${r.id}`}><Eye size={16} aria-hidden="true" /> Xem trước bản nháp</Link>}
           {r.has_live===1 && <Link className="festival-button outlined" href={`/ngay-hoi/${r.id}`}>Xem trang công khai</Link>}
-          {!ended && draft && reviewState==="draft" && !missing.length &&
+          {!mayPublishDirectly && !ended && draft && reviewState==="draft" && !missing.length &&
             <OperationForm module="events" operation="submit" record={s(r.id)} version={version} label="Gửi duyệt" />}
           {ops(v) && !ended && draft && reviewState==="review" && r.author!==v.id && r.submitted_by!==v.id &&
             <OperationForm module="events" operation="approve" record={s(r.id)} version={version} label="Duyệt phiên bản" />}
-          {ops(v) && !ended && draft && reviewState==="approved" &&
+          {ops(v) && !ended && draft && (mayPublishDirectly ? !missing.length : reviewState==="approved") &&
             <ProgramAction kind="events" id={s(r.id)} title={s(r.label)} action="publish" version={version} />}
           {ops(v) && !ended && r.has_live===1 && <ProgramAction kind="events" id={s(r.id)} title={s(r.label)} action="end" />}
+          {isAdministrator(v) && r.has_live===1 && <OperationForm module="events" operation="delete" record={s(r.id)}
+            label="Xóa ngày hội" buttonTone="danger" confirmation={{
+              actionLabel: "Xóa ngày hội",
+              message: `Xóa “${s(r.label)}” khỏi Admin và website? TechFest sẽ đóng đăng ký và giữ dữ liệu đã ghi nhận để đối soát.`,
+            }} />}
         </div>
       </article>})}</div>}
     </Block>
@@ -261,9 +276,10 @@ function Events({v}:{v:Viewer}) {
 
 function Sites({v}:{v:Viewer}) {
   const scope = siteScope(v);
-  const sites = rows("SELECT id,label FROM ops_sites WHERE ? IS NULL OR id=? ORDER BY day,label", scope, scope);
+  const sites = rows(`SELECT id,label FROM ops_sites
+    WHERE (? IS NULL OR id=?) AND id NOT IN (SELECT site_id FROM ops_removed_sites) ORDER BY day,label`, scope, scope);
   const slots = rows(`SELECT t.*,s.label FROM ops_slots t JOIN ops_sites s ON s.id=t.site_id
-    WHERE ? IS NULL OR s.id=? ORDER BY s.day,t.starts`, scope, scope);
+    WHERE (? IS NULL OR s.id=?) AND s.id NOT IN (SELECT site_id FROM ops_removed_sites) ORDER BY s.day,t.starts`, scope, scope);
 
   return <Block title="Khung giờ theo cụm" icon={Ticket}>
     {sites.length ? <div className="ops-slot-editor">
@@ -297,7 +313,8 @@ function Schools({v}:{v:Viewer}) {
     FROM ops_groups g JOIN ops_sites s ON s.id=g.site_id JOIN ops_schools h ON h.id=g.school_id
     LEFT JOIN ops_group_details d ON d.group_id=g.id
     LEFT JOIN ops_program_endings p ON p.site_id=g.site_id
-    WHERE (? IS NULL OR s.id=?) AND (? IS NULL OR h.id=?) ORDER BY s.day,h.label`,scope,scope,school,school);
+    WHERE (? IS NULL OR s.id=?) AND (? IS NULL OR h.id=?) AND s.id NOT IN (SELECT site_id FROM ops_removed_sites)
+    ORDER BY s.day,h.label`,scope,scope,school,school);
   const approved=groups.filter(r=>r.status==="approved" && r.closed_at===null && !r.ended_at).map(r=>({value:s(r.id),label:`${r.school} · ${r.site}`}));
   return <>
     {ops(v) && <Block title="Danh mục trường"><OperationForm module="schools" operation="school" label="Thêm trường"><Input name="label" label="Tên trường THPT" /></OperationForm></Block>}
@@ -375,6 +392,7 @@ function Tests({v}:{v:Viewer}) {
 }
 
 function Contests({v}:{v:Viewer}) {
+  const mayPublishDirectly = isAdministrator(v);
   const all=ops(v);
   const now=Date.now();
   const tracks=all?rows(`SELECT t.*,a.author,a.deadline,a.approved_at,e.details,e.published_at,p.ended_at
@@ -407,40 +425,44 @@ function Contests({v}:{v:Viewer}) {
       ]} />
       <details className="ops-create" id="tao-hang-muc"><summary><Plus size={20} aria-hidden="true" /> Tạo hạng mục thi</summary>
         <div className="ops-create-body">
-          <p className="supporting">Lưu bản nháp, xem trước rồi gửi duyệt. Một người khác duyệt thể lệ trước khi hạng mục có thể được công bố.</p>
+          <p className="supporting">{mayPublishDirectly ? "Lưu bản nháp rồi công bố khi đã điền đủ thể lệ và hạng mục còn hạn đăng ký." :
+            "Lưu bản nháp, xem trước rồi gửi duyệt. Một người khác duyệt thể lệ trước khi hạng mục có thể được công bố."}</p>
           <OperationForm editorial module="contests" operation="track" label="Lưu hạng mục nháp"><ProgramFields contest /></OperationForm>
         </div>
       </details>
       <Block title="Hạng mục thi và thể lệ" icon={Trophy}>
         {tracks.length===0 ? <div className="ops-empty"><Trophy size={24} aria-hidden="true" /><p>Chưa có hạng mục do Ban tổ chức tạo.</p></div> :
-        <div className="ops-program-list">{tracks.map(r=>{
+        <ContestDirectory items={tracks.map(r=>{
           const info=editorialData(r.details);
-          const draft=info.reviewState==="draft";
+          const draft=!r.approved_at && info.reviewState==="draft";
           const ended=Boolean(r.ended_at);
           const missing=missingProgramFields(info,true);
           if (!r.rules) missing.push("thể lệ");
-          return <article className="ops-program-card" key={r.id}>
-          <div className="ops-program-head">
-            <div><h3>{r.title}</h3><p><CalendarDays size={16} aria-hidden="true" /> {r.deadline ? `Hạn nộp ${dateTime.format(Number(r.deadline))}` : "Chưa có hạn nộp"}</p></div>
-            <span className="admin-status" data-program-state={ended ? "ended" : r.published_at ? "active" : undefined}>{ended ? "Đã kết thúc" : r.published_at ? "Đã công bố" : r.approved_at ? "Đã duyệt · Chờ công bố" : draft ? "Nháp" : r.author ? "Chờ duyệt" : "Chưa gửi duyệt"}</span>
-          </div>
-          {info.summary && <p className="ops-program-summary">{info.summary}</p>}
-          <p className="ops-program-meta"><Trophy size={16} aria-hidden="true" /> {r.quota} suất chung kết</p>
-          {!ended && !r.approved_at && <ProgramReadiness missing={missing} />}
-          {r.approved_at ? <details><summary>Xem thể lệ đã duyệt</summary><p className="ops-wrap">{r.rules}</p></details> :
-            !ended && <details className="ops-edit"><summary>Chỉnh sửa nội dung và thể lệ</summary>
-              <OperationForm editorial module="contests" operation="track-edit" record={s(r.id)} label="Lưu bản nháp"><ProgramFields contest row={r} /></OperationForm>
-            </details>}
-          <ProgramResponses viewer={v} kind="contests" id={s(r.id)} internal={info.registrationMode==="internal"} />
-          <div className="action-row">
-            {!r.published_at && <Link className="festival-button outlined" prefetch={false} href={`/admin/xem-truoc/cuoc-thi/${r.id}`}><Eye size={16} /> Xem trước hạng mục</Link>}
-            {!ended && draft && !missing.length && Number(r.deadline)>now && <OperationForm module="contests" operation="track-submit" record={s(r.id)} label="Gửi duyệt" />}
-            {!ended && !draft && !missing.length && !r.approved_at && r.author && r.author!==v.id && Number(r.deadline)>now && <OperationForm module="contests" operation="track-approve" record={s(r.id)} label="Duyệt thể lệ" />}
-            {!ended && !r.published_at && <ProgramAction kind="contests" id={s(r.id)} title={s(r.title)} action="publish" />}
-            {r.published_at && <Link className="festival-button outlined" href={`/cuoc-thi/${r.id}`}>Xem trang công khai</Link>}
-            {!ended && Boolean(r.published_at) && <ProgramAction kind="contests" id={s(r.id)} title={s(r.title)} action="end" />}
-          </div>
-        </article>})}</div>}
+          const state = ended ? "ended" : r.published_at ? "active" : r.approved_at ? "approved" : draft ? "draft" : "review";
+          const stateLabel = ended ? "Đã kết thúc" : r.published_at ? "Đã công bố" : r.approved_at ? "Đã duyệt · Chờ công bố" : draft ? "Nháp" : r.author ? "Chờ duyệt" : "Chưa gửi duyệt";
+          return {
+            id: s(r.id), title: s(r.title), quota: Number(r.quota), state, status: stateLabel,
+            deadline: r.deadline ? `Hạn nộp ${dateTime.format(Number(r.deadline))}` : "Chưa có hạn nộp",
+            details: <>
+              {info.summary && <p className="ops-program-summary">{info.summary}</p>}
+              {!ended && !r.approved_at && missing.length > 0 && <ProgramReadiness missing={missing} />}
+              {r.approved_at ? <details className="ops-edit"><summary>Xem thể lệ đã duyệt</summary><p className="ops-wrap">{r.rules}</p></details> :
+                !ended && <details className="ops-edit"><summary>Chỉnh sửa nội dung và thể lệ</summary>
+                  <OperationForm editorial module="contests" operation="track-edit" record={s(r.id)} label="Lưu bản nháp"><ProgramFields contest row={r} /></OperationForm>
+                </details>}
+              <ProgramResponses viewer={v} kind="contests" id={s(r.id)} internal={info.registrationMode==="internal"} />
+              <div className="action-row">
+                {!r.published_at && <Link className="festival-button outlined" prefetch={false} href={`/admin/xem-truoc/cuoc-thi/${r.id}`}><Eye size={16} aria-hidden="true" /> Xem trước hạng mục</Link>}
+                {!mayPublishDirectly && !ended && draft && !missing.length && Number(r.deadline)>now && <OperationForm module="contests" operation="track-submit" record={s(r.id)} label="Gửi duyệt" />}
+                {!ended && !draft && !missing.length && !r.approved_at && r.author && r.author!==v.id && Number(r.deadline)>now && <OperationForm module="contests" operation="track-approve" record={s(r.id)} label="Duyệt thể lệ" />}
+                {!ended && !r.published_at && (r.approved_at || (mayPublishDirectly && !missing.length && Number(r.deadline)>now)) &&
+                  <ProgramAction kind="contests" id={s(r.id)} title={s(r.title)} action="publish" />}
+                {r.published_at && <Link className="festival-button outlined" href={`/cuoc-thi/${r.id}`}>Xem trang công khai</Link>}
+                {!ended && Boolean(r.published_at) && <ProgramAction kind="contests" id={s(r.id)} title={s(r.title)} action="end" />}
+              </div>
+            </>,
+          };
+        })} />}
       </Block>
     </>}
     {all && openTracks.length>0 && <Block title="Tiếp nhận hồ sơ nội bộ"><OperationForm module="contests" operation="entry" label="Tạo hồ sơ">
@@ -478,7 +500,7 @@ function Content({v}:{v:Viewer}) {
   const data=rows(`SELECT c.* FROM ops_content c LEFT JOIN ops_content_reviewers r ON r.content_id=c.id
     WHERE (?=0 OR c.author=?) AND (?=0 OR r.reviewer_id=?) ORDER BY c.rowid DESC`,
     v.role==="editor"?1:0,v.id,v.role==="approver"?1:0,v.id);
-  const reviewers=mayWrite?options(rows("SELECT id,label FROM ops_staff WHERE active=1 AND role='approver' ORDER BY label")):[];
+  const reviewers=mayWrite && !mayManageContent ? options(rows("SELECT id,label FROM ops_staff WHERE active=1 AND role='approver' ORDER BY label")) : [];
   return <>
     {mayWrite && <Block title="Soạn thông báo" icon={FileText}><OperationForm module="content" operation="draft" label="Lưu nháp"><Input name="title" label="Tiêu đề" />
       <TextArea name="body" label="Nội dung văn bản" maxLength={12000} /></OperationForm></Block>}
@@ -491,12 +513,13 @@ function Content({v}:{v:Viewer}) {
             <Input name="title" label="Tiêu đề" value={s(r.title)} /><TextArea name="body" label="Nội dung" value={s(r.body)} maxLength={12000} />
           </OperationForm>
         </details>}
-        {r.status==="draft" && r.author===v.id &&
+        {!mayManageContent && r.status==="draft" && r.author===v.id &&
           <OperationForm module="content" operation="review" record={s(r.id)} label="Gửi duyệt">
             {reviewers.length>0 && <Select name="reviewer" label="Người duyệt" items={reviewers} required={false} emptyLabel="Ban điều hành" />}
           </OperationForm>}
         {mayApprove && r.author!==v.id && r.status==="review" && <OperationForm module="content" operation="approve" record={s(r.id)} label="Duyệt" />}
-        {mayApprove && r.status==="approved" && <OperationForm module="content" operation="publish" record={s(r.id)} label="Xuất bản" />}
+        {mayApprove && (r.status==="approved" || (mayManageContent && (r.status==="draft" || r.status==="review"))) &&
+          <OperationForm module="content" operation="publish" record={s(r.id)} label="Xuất bản" />}
         {mayApprove && r.status==="published" && <OperationForm module="content" operation="archive" record={s(r.id)} label="Lưu trữ" />}
         {mayManageContent && <OperationForm module="content" operation="delete" record={s(r.id)} label="Xóa nội dung" buttonTone="danger"
           confirmation={{ message: `Xóa vĩnh viễn nội dung “${s(r.title)}”?`, actionLabel: "Xóa nội dung" }} />}

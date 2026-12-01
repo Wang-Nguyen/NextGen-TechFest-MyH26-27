@@ -2,7 +2,7 @@
 
 import { CalendarDays, X } from "lucide-react";
 import { useRef, useState } from "react";
-import { earliestBirthYear, signupAgeRequirement } from "@/lib/registration";
+import { earliestBirthYear } from "@/lib/registration";
 
 const pad = (number: number) => String(number).padStart(2, "0");
 const weekdays = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
@@ -32,7 +32,7 @@ export default function BirthDateFields({ maxDate, value = "", error }: { maxDat
     <button type="button" className="birth-date-picker" id="birthDate-picker" ref={trigger}
       data-empty={!chosen} aria-haspopup="dialog" aria-controls="birthDate-calendar"
       aria-labelledby="birthDate-label birthDate-value" aria-invalid={error ? true : undefined}
-      aria-describedby="birthDate-description" onClick={openCalendar}>
+      aria-describedby={error ? "birthDate-error" : undefined} onClick={openCalendar}>
       <span id="birthDate-value">{chosen ? chosen.split("-").reverse().join("/") : "Chọn ngày sinh"}</span>
       <CalendarDays size={18} aria-hidden="true" />
     </button>
@@ -65,6 +65,6 @@ export default function BirthDateFields({ maxDate, value = "", error }: { maxDat
         })}
       </div>
     </dialog>
-    <small className={error ? "field-error" : undefined} id="birthDate-description">{error ?? signupAgeRequirement}</small>
+    {error && <small className="field-error" id="birthDate-error">{error}</small>}
   </div>;
 }
