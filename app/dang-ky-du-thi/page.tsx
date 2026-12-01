@@ -32,7 +32,7 @@ export default async function CompetitionEntry({ searchParams }: { searchParams:
       {open.length ? <div className="card-grid program-card-grid">{open.map(({ track, info }) => {
         const href = contestEntryPath(String(track.id));
         const deadline = Number(track.deadline);
-        return <ProgramCard key={track.id} href={href} registrationHref={href} title={String(track.title)} image="robot" day={programDay.format(deadline)}
+        return <ProgramCard key={track.id} href={href} registrationHref={href} registrationDeadline={deadline} title={String(track.title)} image="robot" day={programDay.format(deadline)}
           time={`Hạn nộp ${programDateTime.format(deadline)}`} venue={info.venue} info={info} registrationCount={Number(track.registration_count)}
           registered={registered.has(String(track.id))} />;
       })}</div> :

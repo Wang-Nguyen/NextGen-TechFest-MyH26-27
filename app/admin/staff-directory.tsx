@@ -13,6 +13,7 @@ export type StaffAccount = {
   scope: string;
   status: "active" | "pending" | "locked";
   operation?: "approve" | "disable" | "enable";
+  edit?: ReactNode;
   signInLink?: string;
 };
 
@@ -63,7 +64,10 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
 }) {
   const [query, setQuery] = useState("");
   const [role, setRole] = useState("");
+  const [editingId, setEditingId] = useState<string>();
   const dialog = useRef<HTMLDialogElement>(null);
+  const editDialog = useRef<HTMLDialogElement>(null);
+  const editing = accounts.find(account => account.id === editingId);
   const term = fold(query.trim());
   const results = accounts.filter(account =>
     (!role || account.role === role) &&
@@ -111,10 +115,21 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
             <td><span className="admin-role-badge" data-role={account.role}>{roleLabels[account.role]}</span></td>
             <td>{account.scope}</td>
             <td><span className="admin-status" data-active={account.status === "active"} data-program-state={account.status === "pending" ? "review" : undefined}>{statusLabels[account.status]}</span></td>
-            <td>{account.signInLink && <SchoolLink url={account.signInLink} />}
-            {account.operation ? <div className={account.operation === "disable" ? "admin-lock-action" : undefined}>
-              <OperationForm key={account.operation} module="staff" operation={account.operation} record={account.id} label={operationLabels[account.operation]} />
-            </div> : "—"}</td>
+            <td>
+              {account.signInLink && <SchoolLink url={account.signInLink} />}
+              <div className="staff-row-actions">
+                {account.edit && <button className="festival-button outlined" type="button" onClick={() => {
+                  setEditingId(account.id);
+                  editDialog.current?.showModal();
+                }}>Sửa</button>}
+                {account.operation && <div className={account.operation === "disable" ? "admin-lock-action" : undefined}>
+                  <OperationForm key={account.operation} module="staff" operation={account.operation} record={account.id} label={operationLabels[account.operation]} />
+                </div>}
+                {account.edit && <OperationForm module="staff" operation="delete" record={account.id} label="Xóa" buttonTone="danger"
+                  confirmation={{ message: `Xóa tài khoản “${account.username}” và kết thúc các phiên đăng nhập của tài khoản này?`, actionLabel: "Xóa tài khoản" }} />}
+                {!account.signInLink && !account.operation && !account.edit && "—"}
+              </div>
+            </td>
           </tr>)}</tbody>
         </table>
       </div>
@@ -128,6 +143,15 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
         </button>
       </div>
       {children}
+    </dialog>
+    <dialog ref={editDialog} className="admin-staff-dialog" aria-labelledby="admin-edit-title" onClose={() => setEditingId(undefined)}>
+      <div className="admin-dialog-heading">
+        <h2 id="admin-edit-title">Sửa tài khoản quản trị</h2>
+        <button type="button" className="admin-icon-button" aria-label="Đóng biểu mẫu" onClick={() => editDialog.current?.close()}>
+          <X size={20} aria-hidden="true" />
+        </button>
+      </div>
+      {editing && <div key={editing.id}>{editing.edit}</div>}
     </dialog>
   </>;
 }

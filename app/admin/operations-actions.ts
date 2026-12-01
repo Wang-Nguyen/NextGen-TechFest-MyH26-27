@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { adminViewer, audit, can, hasAdminAccess, operationError, perform, permissions, type Module, type Viewer } from "@/lib/admin-operations";
 import { getVerificationDelivery, sendVerification, verificationMode } from "@/lib/mail";
-import { hashPassword } from "@/lib/password";
+import { hashPassword, staffPasswordMax, staffPasswordMin } from "@/lib/password";
 import { isParticipantPassword, participantPasswordRule, readRegistration } from "@/lib/registration";
 import { adminCookieName, allowEmailRetry, allowRegistrationEmail, prepareVerification } from "@/lib/store";
 
@@ -47,8 +47,8 @@ export async function operate(module: Module, _state: { ok: boolean; message: st
   let passwordHash: string | undefined;
   if (module === "staff" && form.get("operation") === "add") {
     const value = form.get("password");
-    if (typeof value !== "string" || value.length < 15 || value.length > 128) {
-      return { ok: false, message: "Mật khẩu nhân sự cần từ 15 đến 128 ký tự." };
+    if (typeof value !== "string" || value.length < staffPasswordMin || value.length > staffPasswordMax) {
+      return { ok: false, message: `Mật khẩu nhân sự cần từ ${staffPasswordMin} đến ${staffPasswordMax} ký tự.` };
     }
     passwordHash = await hashPassword(value);
     const current = adminViewer((await cookies()).get(adminCookieName)?.value);
@@ -73,7 +73,10 @@ export async function operate(module: Module, _state: { ok: boolean; message: st
       revalidatePath("/cuoc-thi/ket-qua");
       revalidatePath("/dang-ky-du-thi");
     }
-    if (module === "content") revalidatePath("/tin-tuc");
+    if (module === "content") {
+      revalidatePath("/tin-tuc");
+      revalidatePath("/");
+    }
     return { ok: true, message };
   } catch (error) {
     return { ok: false, ...operationError(error) };

@@ -2,7 +2,7 @@ import { ArrowDown } from "lucide-react";
 import { publishedSites, registeredProgramIds } from "@/lib/admin-operations";
 import { festivalEntryPath } from "@/lib/access-context";
 import { currentParticipant } from "@/lib/participant-access";
-import { editorialData, eventRegistrationDeadline, programRegistrationStatus } from "@/lib/program-editorial";
+import { editorialData, eventRegistrationDeadline } from "@/lib/program-editorial";
 import { ProgramCard, programDate } from "../program-public";
 import { FaqList, InteriorHero, SectionTitle, ZoneCards } from "../festival-ui";
 
@@ -22,11 +22,10 @@ export default async function FestivalPage() {
         const info = editorialData(site.details);
         const day = String(site.day);
         const dates = info.endDay && info.endDay !== day ? `${programDate(day)} – ${programDate(info.endDay)}` : programDate(day);
-        const open = programRegistrationStatus(info, eventRegistrationDeadline(day, info.endDay)) === "open";
         return <ProgramCard key={site.id} href={`/ngay-hoi/${site.id}`} image="event" day={day}
           title={String(site.label)} time={dates} venue={String(site.venue)} info={info} ended={Boolean(site.ended_at)}
           registrationCount={Number(site.registration_count)} capacity={Number(site.capacity)} registered={registered.has(String(site.id))}
-          registrationHref={open ? festivalEntryPath(String(site.id)) : undefined} />;
+          registrationHref={festivalEntryPath(String(site.id))} registrationDeadline={eventRegistrationDeadline(day, info.endDay)} />;
       })}</div> : <p className="tile">Chưa có ngày hội nào được công bố. Lịch và địa điểm sẽ xuất hiện tại đây sau khi Ban tổ chức xác nhận.</p>}
     </section>
     <section className="section container"><SectionTitle title="Ba cụm trải nghiệm" /><ZoneCards /></section>

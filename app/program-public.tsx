@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { ArrowRight, CalendarDays, MapPin, UsersRound } from "lucide-react";
 import { InteriorHero } from "./festival-ui";
 import type { PrototypeImageName } from "@/lib/festival";
+import { programRegistrationStatus } from "@/lib/program-editorial";
 import "./program-public.css";
 
 export const programDateTime = new Intl.DateTimeFormat("vi-VN", {
@@ -31,12 +32,13 @@ export function ProgramSection({ title, text, children }: { title:string; text?:
   </section>;
 }
 
-export function ProgramCard({ href, title, info, day, time, venue, ended, registered, registrationHref, image, registrationCount, capacity }: {
+export function ProgramCard({ href, title, info, day, time, venue, ended, registered, registrationHref, registrationDeadline, image, registrationCount, capacity }: {
   href:string; title:string; info:Record<string,string>; day:string; time:string; venue?:string; ended?:boolean;
-  registered?:boolean; registrationHref?:string; image:"event" | "robot"; registrationCount:number; capacity?:number;
+  registered?:boolean; registrationHref:string; registrationDeadline:number; image:"event" | "robot"; registrationCount:number; capacity?:number;
 }) {
   const [, month, date] = day.split("-");
   const countLabel = `${registrationCount} người đăng ký trên TechFest${capacity === undefined ? "" : `, sức chứa ${capacity} người`}`;
+  const registrationStatus = !ended && !registered ? programRegistrationStatus(info, registrationDeadline) : undefined;
   return <article className="program-list-card">
     <div className="program-card-cover">
       <img src={info.coverUrl || `/techfest/prototype/${image}.webp`}
@@ -46,11 +48,12 @@ export function ProgramCard({ href, title, info, day, time, venue, ended, regist
       </span>
     </div>
     <div className="program-card-content">
-      {ended || registered ? <div className="program-card-states">
+      {(ended || registered) && <div className="program-card-states">
         {ended && <span className="program-card-status program-ended">ĐÃ KẾT THÚC</span>}
         {registered && <span className="program-card-status program-registered">Đã đăng ký</span>}
-      </div> :
-        registrationHref && <Link className="program-card-status program-registration-action" href={registrationHref}>Đang mở đăng ký</Link>}
+      </div>}
+      {registrationStatus === "open" && <Link className="program-card-status program-registration-action" href={registrationHref}>Đang mở đăng ký</Link>}
+      {registrationStatus === "closed" && <span className="program-card-status program-registration-closed">Đã hết hạn đăng ký</span>}
       <h3><Link href={href}>{title}
         <span className="program-card-arrow" aria-hidden="true"><ArrowRight size={18} /></span>
       </Link></h3>

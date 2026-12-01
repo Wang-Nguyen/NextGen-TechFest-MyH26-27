@@ -7,9 +7,9 @@ import { OperationErrorContext } from "./operation-field-error";
 
 type Result = { ok: boolean; message: string; field?: string };
 
-export default function OperationForm({ module, operation, label, children, record, version, editorial = false, confirmation, buttonTone }: {
+export default function OperationForm({ module, operation, label, children, record, version, editorial = false, confirmation, buttonTone, buttonIcon }: {
   module: Module; operation: string; label: string; children?: ReactNode; record?: string; version?: number; editorial?: boolean;
-  confirmation?: { message: string; actionLabel: string }; buttonTone?: "success" | "danger";
+  confirmation?: { message: string; actionLabel: string }; buttonTone?: "success" | "danger"; buttonIcon?: ReactNode;
 }) {
   const manageValues = editorial || module === "sites" || (module === "contests" && Boolean(children));
   const dialog = useRef<HTMLDialogElement>(null);
@@ -55,6 +55,7 @@ export default function OperationForm({ module, operation, label, children, reco
     </fieldset>
     <div className="ops-submit">
       <button className="festival-button filled" data-tone={buttonTone} type="submit" disabled={pending}>
+        {buttonIcon}
         {pending ? "Đang lưu…" : label}
       </button>
       {state.message && (!editorial || !state.field) && <p className={state.ok ? "ops-success" : "form-error"}

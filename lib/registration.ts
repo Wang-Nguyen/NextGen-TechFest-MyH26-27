@@ -3,7 +3,8 @@ const nameLetter = String.raw`\p{L}\p{M}*`;
 const nameCharacters = new RegExp(`^${nameLetter}(?: *${nameLetter})*$`, "u");
 export const registrationNamePattern = ` *${nameLetter}(?: *${nameLetter})+ *`;
 const validName = new RegExp(`^${registrationNamePattern}$`, "u");
-const nameHint = "Nhập ít nhất 2 chữ cái. Không được nhập số hoặc ký tự đặc biệt.";
+const signupNamePattern = ` *${nameLetter}(?: *${nameLetter}){2,} *`;
+const validSignupName = new RegExp(`^${signupNamePattern}$`, "u");
 const vietnamMobileCodes = [
   "3[2-9]|86|9[678]", // Viettel
   "8[1-5]|88|9[14]", // VinaPhone
@@ -23,8 +24,8 @@ const supportedRegistrationDomains = [
 ] as const;
 
 export const fields = [
-  { name: "lastName", label: "Họ", type: "text", placeholder: "Nguyễn", autoComplete: "family-name", minLength: 2, maxLength: 60, pattern: registrationNamePattern, title: nameHint },
-  { name: "firstName", label: "Tên", type: "text", placeholder: "Minh Anh", autoComplete: "given-name", minLength: 2, maxLength: 60, pattern: registrationNamePattern, title: nameHint },
+  { name: "lastName", label: "Họ", type: "text", placeholder: "Nguyễn", autoComplete: "family-name", maxLength: 60, pattern: signupNamePattern },
+  { name: "firstName", label: "Tên", type: "text", placeholder: "Minh Anh", autoComplete: "given-name", maxLength: 60, pattern: signupNamePattern },
   { name: "birthDate", label: "Ngày tháng năm sinh", maxLength: 10 },
   { name: "studentId", label: studentIdLabel, type: "text", placeholder: "VD: HS2027001", autoComplete: "off", maxLength: 25, pattern: studentIdPattern, title: "Tối đa 25 ký tự, bắt đầu bằng chữ hoặc số." },
   { name: "phone", label: "Số điện thoại", type: "tel", placeholder: "901234567", autoComplete: "tel-national", inputMode: "numeric", maxLength: 10, pattern: vietnamPhonePattern, title: invalidVietnamPhone },
@@ -43,9 +44,10 @@ export type RegistrationState = {
   message?: string;
 };
 
-export function registrationNameError(value: string) {
+export function registrationNameError(value: string, signup = true) {
   const name = value.trim().normalize("NFC");
   if (name && !nameCharacters.test(name)) return "Không được nhập số hoặc ký tự đặc biệt.";
+  if (signup) return validSignupName.test(name) ? undefined : "Vui lòng kiểm tra lại thông tin này.";
   if (!validName.test(name)) return "Nhập ít nhất 2 chữ cái.";
 }
 
@@ -74,7 +76,14 @@ export function todayInVietnam() {
   return new Intl.DateTimeFormat("fr-CA", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit" }).format();
 }
 
-export function readRegistration(form: FormData) {
+export const signupAgeRequirement = "Người đăng ký phải trên 18 tuổi.";
+
+export function latestSignupBirthDate(today: string) {
+  const [year, month, day] = today.split("-").map(Number);
+  return new Date(Date.UTC(year - 18, month - 1, day - 1)).toISOString().slice(0, 10);
+}
+
+export function readRegistration(form: FormData, { signup = false } = {}) {
   const errors: NonNullable<RegistrationState["errors"]> = {};
   const values = Object.fromEntries(fields.map(({ name, label, maxLength }) => {
     const input = form.get(name);
@@ -86,7 +95,7 @@ export function readRegistration(form: FormData) {
 
   for (const name of ["lastName", "firstName"] as const) {
     const value = data[name].normalize("NFC").replace(/ +/g, " ");
-    const error = registrationNameError(value);
+    const error = registrationNameError(value, signup);
     if (error) errors[name] ??= error;
     data[name] = value;
   }
@@ -97,6 +106,8 @@ export function readRegistration(form: FormData) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data.birthDate) || !Number.isFinite(date.valueOf()) ||
       date.toISOString().slice(0, 10) !== data.birthDate || data.birthDate < `${earliestBirthYear}-01-01` || data.birthDate > today) {
     errors.birthDate ??= "Chọn ngày sinh hợp lệ và không ở tương lai.";
+  } else if (signup && data.birthDate > latestSignupBirthDate(today)) {
+    errors.birthDate ??= signupAgeRequirement;
   }
 
   if (!new RegExp(`^${vietnamPhonePattern}$`).test(data.phone)) {

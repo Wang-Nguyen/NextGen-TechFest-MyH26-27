@@ -77,6 +77,7 @@
 .program-registration-note { align-self:center; font-weight:700; }
 .program-ended { background:#b91c1c; color:#fff; cursor:default; }
 .program-registered { background:#dff5e7; color:#14532d; cursor:default; }
+.program-registration-closed { background:#f1edf6; color:#50465e; }
 .program-registration-action { background:#15803d; color:#fff; }
 .program-registration-action:hover { background:#166534; }
 .program-entry-form { display:grid; gap:16px; width:100%; max-width:38rem; margin:0 auto; }

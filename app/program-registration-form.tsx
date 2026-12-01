@@ -13,6 +13,11 @@ export default function ProgramRegistrationForm({ questions, action, name, email
 }) {
   const [state, submit, pending] = useActionState(action, { ok: false, message: "" });
   const [answers, setAnswers] = useState<Record<string, string>>({});
+
+  function updateAnswer(field: string, value: string) {
+    setAnswers(current => ({ ...current, [field]: value }));
+  }
+
   return <section className="section container" id="bieu-mau">
     {state.ok ? <p className="tile program-entry-form" role="status">{state.message}</p> :
       <form className="tile program-entry-form" action={submit} aria-busy={pending}>
@@ -22,16 +27,26 @@ export default function ProgramRegistrationForm({ questions, action, name, email
           const field = `answer-${index}`;
           const failed = state.field === field;
           const props = {
-            id: field, name: field, required: question.required, maxLength: registrationAnswerLimits[question.type],
-            value: answers[field] || "", "aria-invalid": failed || undefined,
+            id: field, name: field, required: question.required, "aria-invalid": failed || undefined,
             "aria-describedby": failed ? field + "-error" : undefined,
           };
+          const label = <>{question.label}{question.required ? " *" : ""}</>;
+          const error = failed && <small className="field-error" id={field + "-error"} role="alert">{state.message}</small>;
+          if (question.type === "checkbox") return <div key={field}>
+            <label className="check-option">
+              <input {...props} type="checkbox" value="on" checked={answers[field] === "on"}
+                onChange={event => updateAnswer(field, event.target.checked ? "on" : "")} />
+              <span>{label}</span>
+            </label>
+            {error}
+          </div>;
+          const textProps = { ...props, maxLength: registrationAnswerLimits[question.type], value: answers[field] || "" };
           return <div className="field" key={field}>
-            <label htmlFor={field}>{question.label}{question.required ? " *" : ""}</label>
+            <label htmlFor={field}>{label}</label>
             {question.type === "textarea" ?
-              <textarea {...props} rows={4} onChange={event => setAnswers({ ...answers, [field]: event.target.value })} /> :
-              <input {...props} onChange={event => setAnswers({ ...answers, [field]: event.target.value })} />}
-            {failed && <small className="field-error" id={field + "-error"} role="alert">{state.message}</small>}
+              <textarea {...textProps} rows={4} onChange={event => updateAnswer(field, event.target.value)} /> :
+              <input {...textProps} onChange={event => updateAnswer(field, event.target.value)} />}
+            {error}
           </div>;
         })}
         {state.message && !state.field && <p className="form-error" role="alert">{state.message}</p>}

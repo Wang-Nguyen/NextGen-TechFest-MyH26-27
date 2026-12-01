@@ -1,5 +1,8 @@
 import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 
+export const staffPasswordMin = 5;
+export const staffPasswordMax = 128;
+
 const options = { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
 const emptySalt = Buffer.alloc(16);
 const emptyKey = Buffer.alloc(32);

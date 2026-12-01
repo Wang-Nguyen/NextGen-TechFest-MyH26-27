@@ -19,7 +19,7 @@ import {
 } from "@/lib/store";
 
 export async function register(_previous: RegistrationState, form: FormData): Promise<RegistrationState> {
-  const { data, errors, values } = readRegistration(form);
+  const { data, errors, values } = readRegistration(form, { signup: true });
   const password = form.get("password");
   const consentAccepted = form.get("consent") === registrationPolicyVersion;
   if (!consentAccepted) errors.consent = "Bạn cần đồng ý cho xử lý thông tin để tạo tài khoản.";
@@ -118,8 +118,10 @@ export async function signIn(_previous: string, form: FormData) {
     token = startAdminSession(kind);
     audit({ id: account.id, name, role: kind, scope: null }, "auth.login", account.id);
   } else {
+    const candidate = staffAccount(name);
+    if (!await verifyPassword(password, candidate?.passwordHash) || !candidate) return "Tên đăng nhập hoặc mật khẩu không đúng.";
     const staff = staffAccount(name);
-    if (!await verifyPassword(password, staff?.passwordHash) || !staff) return "Tên đăng nhập hoặc mật khẩu không đúng.";
+    if (!staff || staff.id !== candidate.id || staff.passwordHash !== candidate.passwordHash) return "Tên đăng nhập hoặc mật khẩu không đúng.";
     if (staff.role === "school" ? staff.id !== schoolAccount : schoolAccount !== null) {
       return staff.role === "school" && schoolAccount === null ? "Hãy dùng link đăng nhập riêng được Ban tổ chức cấp." : "Tên đăng nhập hoặc mật khẩu không đúng.";
     }
@@ -138,7 +140,7 @@ export async function signIn(_previous: string, form: FormData) {
     maxAge: sessionDuration / 1000,
   });
   if (schoolAccount) redirect("/admin?m=schools");
-  redirect(kind && form.get("returnTo") === "thu-thu" && isMailPreview() ? "/admin/thu-thu" : "/admin");
+  redirect(kind === "administrator" && form.get("returnTo") === "thu-thu" && isMailPreview() ? "/admin/thu-thu" : "/admin");
 }
 
 export async function signOut() {

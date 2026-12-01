@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { Activity, CalendarDays, ClipboardCheck, ClipboardList, Download, Eye, FileText, Inbox, Plus, Ticket, Trophy, UsersRound, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { canExportSupport, configuredAdmin, globalOperator as ops, hasAdminAccess, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolScope, schoolSignInPath, siteScope, type Module, type Viewer } from "@/lib/admin-operations";
+import { canExportSupport, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolScope, schoolSignInPath, siteScope, type Module, type Viewer } from "@/lib/admin-operations";
 import { appUrl, verificationMode } from "@/lib/mail";
+import { staffPasswordMax, staffPasswordMin } from "@/lib/password";
 import OperationForm from "./operation-form";
 import StaffDirectory, { SuperAdminTotpField, type StaffAccount } from "./staff-directory";
 import ParticipantDirectory from "./participant-directory";
@@ -46,8 +47,8 @@ function Table({ heads, children, count }: {heads:string[];children:ReactNode;co
     <thead><tr>{heads.map(h=><th key={h} scope="col">{h}</th>)}</tr></thead><tbody>{children}</tbody>
   </table></div> : <div className="ops-empty"><Inbox size={22} aria-hidden="true" /><p>Chưa có dữ liệu trong phạm vi của bạn.</p></div>;
 }
-function Input({label,name,type="text",value,min,max,maxLength=160,required=true,personalName=false}:{
-  label:string;name:string;type?:string;value?:string;min?:number;max?:number;maxLength?:number;required?:boolean;personalName?:boolean;
+function Input({label,name,type="text",value,min,max,minLength,maxLength=160,required=true,personalName=false}:{
+  label:string;name:string;type?:string;value?:string;min?:number;max?:number;minLength?:number;maxLength?:number;required?:boolean;personalName?:boolean;
 }) {
   if (type === "time") return <ProgramTimeInput label={label} name={name} value={value} required={required} />;
   if (type === "date" || type === "datetime-local") {
@@ -55,7 +56,7 @@ function Input({label,name,type="text",value,min,max,maxLength=160,required=true
   }
   return <OperationField required={required}><span>{label}</span>
     {type === "number" ? <IntegerInput name={name} value={value} min={min} max={max} required={required} /> :
-      <input name={name} type={type} defaultValue={value} required={required} maxLength={maxLength}
+      <input name={name} type={type} defaultValue={value} required={required} minLength={minLength} maxLength={maxLength}
         pattern={personalName ? registrationNamePattern : type === "text" && required ? ".*\\S.*" : undefined}
         title={personalName ? "Nhập ít nhất 2 chữ cái. Họ tên chỉ gồm chữ và khoảng trắng." : undefined}
         autoComplete={type==="password"?"new-password":undefined} />}
@@ -265,18 +266,20 @@ function Sites({v}:{v:Viewer}) {
     WHERE ? IS NULL OR s.id=? ORDER BY s.day,t.starts`, scope, scope);
 
   return <Block title="Khung giờ theo cụm" icon={Ticket}>
-    {sites.length ? <>
-      <OperationForm module="sites" operation="slot" label="Thêm khung giờ"><div className="ops-grid">
-        <Select name="site" label="Điểm" items={options(sites)} />
-        <Select name="team" label="Cụm" items={fixed([["A","A"],["B","B"],["C","C"]])} />
-        <Input name="starts" label="Bắt đầu" type="time" />
-        <Input name="ends" label="Kết thúc" type="time" />
-        <Input name="capacity" label="Sức chứa" type="number" min={1} max={maxProgramCapacity} />
-      </div></OperationForm>
+    {sites.length ? <div className="ops-slot-editor">
+      <OperationForm module="sites" operation="slot" label="Thêm khung giờ" buttonIcon={<Plus size={16} aria-hidden="true" />}>
+        <div className="ops-grid">
+          <Select name="site" label="Điểm" items={options(sites)} />
+          <Select name="team" label="Cụm" items={fixed([["A","A"],["B","B"],["C","C"]])} />
+          <Input name="starts" label="Bắt đầu" type="time" />
+          <Input name="ends" label="Kết thúc" type="time" />
+          <Input name="capacity" label="Sức chứa" type="number" min={1} max={maxProgramCapacity} />
+        </div>
+      </OperationForm>
       <Table heads={["Điểm","Cụm","Khung giờ","Sức chứa"]} count={slots.length}>
         {slots.map(r=><tr key={r.id}><td>{r.label}</td><td>{r.team}</td><td>{r.starts}–{r.ends}</td><td>{r.capacity}</td></tr>)}
       </Table>
-    </> : <div className="ops-empty">
+    </div> : <div className="ops-empty">
       <CalendarDays size={24} aria-hidden="true" />
       <p>Chưa có điểm tổ chức trong phạm vi của bạn.</p>
       {ops(v) && <Link className="festival-button outlined" href="/admin?m=events#tao-ngay-hoi">Đến phần Ngày hội</Link>}
@@ -469,6 +472,7 @@ function Contests({v}:{v:Viewer}) {
 }
 
 function Content({v}:{v:Viewer}) {
+  const mayManageContent = isAdministrator(v);
   const mayWrite=ops(v)||v.role==="editor";
   const mayApprove=ops(v)||v.role==="approver";
   const data=rows(`SELECT c.* FROM ops_content c LEFT JOIN ops_content_reviewers r ON r.content_id=c.id
@@ -481,53 +485,76 @@ function Content({v}:{v:Viewer}) {
     <Block title="Quy trình xuất bản"><Table heads={["Tiêu đề","Trạng thái","Thao tác"]} count={data.length}>{data.map(r=><tr key={r.id}>
       <td>{r.title}<details><summary>Xem nội dung</summary><p className="ops-wrap">{r.body}</p></details></td><td>{status(r.status)}</td>
       <td>
-        {r.status==="draft" && r.author===v.id && <>
-          <details><summary>Sửa nháp</summary><OperationForm module="content" operation="edit" record={s(r.id)} label="Lưu thay đổi"><Input name="title" label="Tiêu đề" value={s(r.title)} /><TextArea name="body" label="Nội dung" value={s(r.body)} maxLength={12000} /></OperationForm></details>
+        {(mayManageContent || (r.status==="draft" && r.author===v.id)) && <details><summary>Sửa nội dung</summary>
+          {r.status==="published" && <p className="supporting">Thay đổi xuất hiện ngay trên trang Tin tức.</p>}
+          <OperationForm module="content" operation="edit" record={s(r.id)} label="Lưu thay đổi" editorial>
+            <Input name="title" label="Tiêu đề" value={s(r.title)} /><TextArea name="body" label="Nội dung" value={s(r.body)} maxLength={12000} />
+          </OperationForm>
+        </details>}
+        {r.status==="draft" && r.author===v.id &&
           <OperationForm module="content" operation="review" record={s(r.id)} label="Gửi duyệt">
             {reviewers.length>0 && <Select name="reviewer" label="Người duyệt" items={reviewers} required={false} emptyLabel="Ban điều hành" />}
-          </OperationForm>
-        </>}
+          </OperationForm>}
         {mayApprove && r.author!==v.id && r.status==="review" && <OperationForm module="content" operation="approve" record={s(r.id)} label="Duyệt" />}
         {mayApprove && r.status==="approved" && <OperationForm module="content" operation="publish" record={s(r.id)} label="Xuất bản" />}
         {mayApprove && r.status==="published" && <OperationForm module="content" operation="archive" record={s(r.id)} label="Lưu trữ" />}
+        {mayManageContent && <OperationForm module="content" operation="delete" record={s(r.id)} label="Xóa nội dung" buttonTone="danger"
+          confirmation={{ message: `Xóa vĩnh viễn nội dung “${s(r.title)}”?`, actionLabel: "Xóa nội dung" }} />}
       </td></tr>)}</Table></Block>
   </>;
 }
 
 function Staff({ v }: { v: Viewer }) {
-  const mayManageSuper = v.role === "administrator";
-  const people=rows(`SELECT a.id,a.username,a.label,a.role,a.active,COALESCE(s.label,h.label) AS scope,
+  const mayManageSuper = isAdministrator(v);
+  const people=rows(`SELECT a.id,a.username,a.label,a.role,a.active,a.scope AS scope_id,COALESCE(s.label,h.label) AS scope,
     p.staff_id IS NOT NULL AND p.approved_at IS NULL AS pending
     FROM ops_staff a LEFT JOIN ops_super_admins p ON p.staff_id=a.id
-    LEFT JOIN ops_sites s ON s.id=a.scope LEFT JOIN ops_schools h ON h.id=a.scope ORDER BY a.label`);
-  const scopes=[...options(rows("SELECT id,'Điểm · ' || label AS label FROM ops_sites ORDER BY label")),
-    ...options(rows("SELECT id,'Trường · ' || label AS label FROM ops_schools ORDER BY label"))];
+    LEFT JOIN ops_sites s ON s.id=a.scope LEFT JOIN ops_schools h ON h.id=a.scope
+    WHERE ?=1 OR a.role<>'administrator' ORDER BY a.label`, Number(mayManageSuper));
+  const sites = options(rows("SELECT id,'Điểm · ' || label AS label FROM ops_sites ORDER BY label"));
+  const schools = options(rows("SELECT id,'Trường · ' || label AS label FROM ops_schools ORDER BY label"));
+  const scopes = [...sites, ...schools];
+  const roleLabels = Object.fromEntries(Object.entries(roles).filter(([key]) => mayManageSuper || key !== "administrator"));
   const accounts: StaffAccount[] = people.map(r => {
     const isSuper = r.role === "super";
     const status = r.pending ? "pending" : r.active ? "active" : "locked";
     let operation: StaffAccount["operation"];
     if (isSuper && mayManageSuper) operation = r.pending ? "approve" : r.active ? "disable" : "enable";
-    if (!isSuper && r.active) operation = "disable";
+    if (!isSuper && r.role !== "administrator" && r.active) operation = "disable";
+    const editable = mayManageSuper && r.role !== "administrator";
+    const eligibleScopes = r.role === "school" ? schools : ["coordinator", "checkin", "mentor"].includes(s(r.role)) ? sites : null;
     return {
       id: s(r.id), name: s(r.label), username: s(r.username), role: s(r.role),
       scope: s(r.scope) || "Theo vai trò", status, operation,
+      edit: editable ? <OperationForm module="staff" operation="edit" record={s(r.id)} label="Lưu thay đổi" editorial>
+        <div className="ops-grid staff-account-fields">
+          <Input name="label" label="Tên hiển thị" value={s(r.label)} />
+          <Input name="username" label="Tên đăng nhập" value={s(r.username)} maxLength={64} />
+          {eligibleScopes && <Select name="scope" label="Phạm vi" items={eligibleScopes} value={s(r.scope_id)} />}
+        </div>
+      </OperationForm> : undefined,
       signInLink: r.role === "school" && r.active ? new URL(schoolSignInPath(s(r.id)), appUrl()).href : undefined,
     };
   });
   for (const role of ["super", "administrator"] as const) {
+    if (role === "administrator" && !mayManageSuper) continue;
     const account = configuredAdmin(role);
     if (account) accounts.unshift({
-      id: account.id, name: account.username, username: account.username, role, scope: "Toàn hệ thống",
+      id: account.id, name: account.label, username: account.username, role, scope: "Toàn hệ thống",
       status: account.active ? "active" : "locked",
       operation: role === "super" && mayManageSuper ? (account.active ? "disable" : "enable") : undefined,
+      edit: role === "super" && mayManageSuper ? <OperationForm module="staff" operation="edit" record={account.id} label="Lưu thay đổi" editorial>
+        <Input name="label" label="Tên hiển thị" value={account.label} />
+      </OperationForm> : undefined,
     });
   }
-  return <StaffDirectory accounts={accounts} roleLabels={roles}>
+  return <StaffDirectory accounts={accounts} roleLabels={roleLabels}>
     <p className="supporting">Điều phối, check-in và mentor cần phạm vi điểm. Đầu mối trường cần phạm vi trường. Giám khảo nhận bài qua phân công.</p>
     {mayManageSuper && <p className="supporting">Super Admin cần khóa TOTP và chỉ đăng nhập được sau khi được duyệt.</p>}
-    <OperationForm module="staff" operation="add" label="Tạo tài khoản"><div className="ops-grid">
+    <OperationForm module="staff" operation="add" label="Tạo tài khoản"><div className="ops-grid staff-account-fields">
         <Input name="label" label="Tên hiển thị" /><Input name="username" label="Tên đăng nhập" maxLength={64} />
-        <Input name="password" label="Mật khẩu (ít nhất 15 ký tự)" type="password" maxLength={128} />
+        <Input name="password" label={`Mật khẩu (ít nhất ${staffPasswordMin} ký tự)`} type="password"
+          minLength={staffPasswordMin} maxLength={staffPasswordMax} />
         <Select name="role" label="Vai trò" items={fixed(Object.entries(roles).filter(([key]) => key !== "administrator" && (mayManageSuper || key !== "super")))} />
         <Select name="scope" label="Phạm vi" items={scopes} required={false}/>
         {mayManageSuper && <SuperAdminTotpField />}
@@ -556,7 +583,9 @@ function Reports({v}:{v:Viewer}) {
 function Audit({v}:{v:Viewer}) {
   const data=rows(`SELECT a.recorded,a.id,a.role,a.action,COALESCE(p.label,a.actor) AS label,
     CASE WHEN ?=0 AND a.action LIKE 'participants.%' THEN NULL ELSE a.target END AS target
-    FROM ops_audit a LEFT JOIN ops_staff p ON p.id=a.actor ORDER BY a.id DESC LIMIT 150`, hasAdminAccess(v) ? 1 : 0);
+    FROM ops_audit a LEFT JOIN ops_staff p ON p.id=a.actor
+    WHERE ?=1 OR (a.role<>'administrator' AND a.actor<>'administrator' AND p.role IS NOT 'administrator')
+    ORDER BY a.id DESC LIMIT 150`, Number(hasAdminAccess(v)), Number(isAdministrator(v)));
   return <Block title="150 thao tác gần nhất"><Table heads={["Thời điểm","Người thao tác","Vai trò","Hành động","Bản ghi"]} count={data.length}>
     {data.map(r=><tr key={r.id}><td>{dateTime.format(Number(r.recorded))}</td><td>{r.label}</td><td>{roles[s(r.role) as keyof typeof roles]}</td><td>{r.action}</td><td><code>{r.target ?? "Đã ẩn"}</code></td></tr>)}
   </Table></Block>;

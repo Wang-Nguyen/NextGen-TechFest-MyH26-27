@@ -2,26 +2,26 @@
 
 import { CalendarDays, X } from "lucide-react";
 import { useRef, useState } from "react";
-import { earliestBirthYear } from "@/lib/registration";
+import { earliestBirthYear, signupAgeRequirement } from "@/lib/registration";
 
 const pad = (number: number) => String(number).padStart(2, "0");
 const weekdays = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 
-export default function BirthDateFields({ today, value = "", error }: { today: string; value?: string; error?: string }) {
-  const [currentYear, currentMonth, currentDay] = today.split("-").map(Number);
-  const [chosen, setChosen] = useState(/^\d{4}-\d{2}-\d{2}$/.test(value) ? value : "");
-  const [calendar, setCalendar] = useState({ year: currentYear, month: currentMonth });
+export default function BirthDateFields({ maxDate, value = "", error }: { maxDate: string; value?: string; error?: string }) {
+  const [maxYear, maxMonth, maxDay] = maxDate.split("-").map(Number);
+  const [chosen, setChosen] = useState(/^\d{4}-\d{2}-\d{2}$/.test(value) && value >= `${earliestBirthYear}-01-01` && value <= maxDate ? value : "");
+  const [calendar, setCalendar] = useState({ year: maxYear, month: maxMonth });
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const yearSelect = useRef<HTMLSelectElement>(null);
   const { year, month } = calendar;
-  const monthLimit = year === currentYear ? currentMonth : 12;
+  const monthLimit = year === maxYear ? maxMonth : 12;
   const dayCount = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const firstWeekday = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7;
-  const latestDay = year === currentYear && month === currentMonth ? currentDay : dayCount;
+  const latestDay = year === maxYear && month === maxMonth ? maxDay : dayCount;
 
   function openCalendar() {
-    const [selectedYear, selectedMonth] = (chosen || today).split("-").map(Number);
+    const [selectedYear, selectedMonth] = (chosen || maxDate).split("-").map(Number);
     setCalendar({ year: selectedYear, month: selectedMonth });
     dialog.current?.showModal();
     yearSelect.current?.focus();
@@ -32,7 +32,7 @@ export default function BirthDateFields({ today, value = "", error }: { today: s
     <button type="button" className="birth-date-picker" id="birthDate-picker" ref={trigger}
       data-empty={!chosen} aria-haspopup="dialog" aria-controls="birthDate-calendar"
       aria-labelledby="birthDate-label birthDate-value" aria-invalid={error ? true : undefined}
-      aria-describedby={error ? "birthDate-error" : undefined} onClick={openCalendar}>
+      aria-describedby="birthDate-description" onClick={openCalendar}>
       <span id="birthDate-value">{chosen ? chosen.split("-").reverse().join("/") : "Chọn ngày sinh"}</span>
       <CalendarDays size={18} aria-hidden="true" />
     </button>
@@ -49,9 +49,9 @@ export default function BirthDateFields({ today, value = "", error }: { today: s
         </select>
         <select aria-label="Năm" ref={yearSelect} value={year} onChange={event => {
           const nextYear = Number(event.target.value);
-          setCalendar({ year: nextYear, month: Math.min(month, nextYear === currentYear ? currentMonth : 12) });
+          setCalendar({ year: nextYear, month: Math.min(month, nextYear === maxYear ? maxMonth : 12) });
         }}>
-          {Array.from({ length: currentYear - earliestBirthYear + 1 }, (_, index) => currentYear - index).map(item => <option key={item} value={item}>{item}</option>)}
+          {Array.from({ length: maxYear - earliestBirthYear + 1 }, (_, index) => maxYear - index).map(item => <option key={item} value={item}>{item}</option>)}
         </select>
       </div>
       <div className="birth-date-days">
@@ -65,6 +65,6 @@ export default function BirthDateFields({ today, value = "", error }: { today: s
         })}
       </div>
     </dialog>
-    {error && <small className="field-error" id="birthDate-error">{error}</small>}
+    <small className={error ? "field-error" : undefined} id="birthDate-description">{error ?? signupAgeRequirement}</small>
   </div>;
 }

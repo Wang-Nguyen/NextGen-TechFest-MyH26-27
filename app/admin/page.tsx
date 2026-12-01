@@ -4,7 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, BadgeCheck, ClipboardCheck, Inbox, ShieldCheck, Ticket, UsersRound } from "lucide-react";
 import { appUrl, isMailPreview, verificationMode } from "@/lib/mail";
-import { adminViewer, can, hasAdminAccess, permissions, reportFor, roles, type Module } from "@/lib/admin-operations";
+import { adminViewer, can, hasAdminAccess, isAdministrator, permissions, reportFor, roles, type Module } from "@/lib/admin-operations";
 import { fields } from "@/lib/registration";
 import { adminCookieName, listVerified } from "@/lib/store";
 import AdminWorkspace from "./admin-workspace";
@@ -50,7 +50,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     );
   }
 
-  if (openMailPreview && hasAdminAccess(viewer)) redirect("/admin/thu-thu");
+  const mayOpenMailPreview = showMailPreview && isAdministrator(viewer);
+  if (openMailPreview && mayOpenMailPreview) redirect("/admin/thu-thu");
   const modules = (Object.keys(moduleTitles) as Module[]).filter(key => can(viewer, key));
   const key = params.m && Object.hasOwn(permissions, params.m) ? params.m as Module : null;
   const allowed = !params.m || (key && can(viewer, key));
@@ -65,7 +66,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const { icon: IntroIcon, color } = adminNavigation[current ?? "overview"];
   return (
     <AdminWorkspace name={viewer.name} role={roles[viewer.role]} title={title} current={current}
-      links={modules.map(item => ({ key: item, label: moduleTitles[item] }))} mailPreview={showMailPreview && hasAdminAccess(viewer)}>
+      links={modules.map(item => ({ key: item, label: moduleTitles[item] }))} mailPreview={mayOpenMailPreview}>
       {current !== "staff" && <div className={current ? "admin-page-intro ops-module-intro" : "admin-page-intro ops-module-intro admin-overview-intro"} data-color={color}>
         <div className="admin-intro-copy">
           <span className="admin-intro-icon"><IntroIcon size={22} aria-hidden="true" /></span>

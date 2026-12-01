@@ -44,6 +44,10 @@ export function hasAdminAccess(viewer: Viewer | undefined): viewer is Viewer & {
   return viewer?.role === "administrator" || viewer?.role === "super";
 }
 
+export function isAdministrator(viewer: Viewer | undefined): viewer is Viewer & { role: "administrator" } {
+  return viewer?.role === "administrator";
+}
+
 let initialized: ReturnType<typeof db> | undefined;
 function storage() {
   const connection = db();
@@ -187,6 +191,10 @@ function storage() {
     CREATE TABLE IF NOT EXISTS ops_locked_bootstrap_admins (
       username TEXT PRIMARY KEY COLLATE NOCASE
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_bootstrap_admin_overrides (
+      username TEXT PRIMARY KEY COLLATE NOCASE, label TEXT,
+      deleted INTEGER NOT NULL DEFAULT 0 CHECK(deleted IN (0,1))
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS ops_audit (
       id INTEGER PRIMARY KEY, recorded INTEGER NOT NULL, actor TEXT NOT NULL, role TEXT NOT NULL,
       action TEXT NOT NULL, target TEXT NOT NULL
@@ -205,9 +213,11 @@ const run = (sql: string, ...values: SQLInputValue[]) => storage().prepare(sql).
 export function configuredAdmin(kind: AdminSessionKind) {
   const { username, passwordHash, password } = adminCredentials(kind);
   if (!username || !(passwordHash || password)) return;
+  const override = kind === "super" ? one("SELECT label,deleted FROM ops_bootstrap_admin_overrides WHERE username=?", username) : undefined;
+  if (override?.deleted) return;
   const active = kind === "administrator" ||
     !one("SELECT 1 FROM ops_locked_bootstrap_admins WHERE username=?", username);
-  return { id: kind === "administrator" ? "administrator" : "bootstrap", username, active };
+  return { id: kind === "administrator" ? "administrator" : "bootstrap", username, label: String(override?.label ?? username), active };
 }
 
 export function adminViewer(token?: string): Viewer | undefined {
@@ -215,7 +225,7 @@ export function adminViewer(token?: string): Viewer | undefined {
   const kind = adminSessionKind(token);
   if (kind) {
     const account = configuredAdmin(kind);
-    if (account?.active) return { id: account.id, name: account.username, role: kind, scope: null };
+    if (account?.active) return { id: account.id, name: account.label, role: kind, scope: null };
     return;
   }
   const staff = one(`SELECT a.id,a.label,a.role,a.scope FROM ops_staff_sessions s JOIN ops_staff a ON a.id=s.staff_id
@@ -296,6 +306,20 @@ function contestDeadline(local: string) {
 function requireContentReviewer(viewer: Viewer, contentId: string) {
   requireRule(globalOperator(viewer) || (viewer.role === "approver" &&
     one("SELECT content_id FROM ops_content_reviewers WHERE content_id=? AND reviewer_id=?", contentId, viewer.id)));
+}
+
+function validateStaffUsername(username: string, staffId?: string) {
+  const reserved = [adminCredentials("administrator").username, adminCredentials("super").username];
+  requireRule(/^[a-zA-Z0-9][a-zA-Z0-9._-]{2,63}$/.test(username) &&
+    !reserved.some(name => name?.toLowerCase() === username.toLowerCase()) &&
+    !one("SELECT id FROM ops_staff WHERE username=? AND id<>?", username, staffId ?? ""),
+  "Tên đăng nhập không hợp lệ hoặc không khả dụng.", "username");
+}
+
+function validateStaffScope(role: Role, scope: string) {
+  requireRule(scopedSites.has(role) ? one("SELECT id FROM ops_sites WHERE id=?", scope) :
+    role === "school" ? one("SELECT id FROM ops_schools WHERE id=?", scope) : !scope,
+  "Vai trò cần đúng phạm vi điểm hoặc trường.", "scope");
 }
 
 function requireProgramEditorial(info: Record<string,string>, contest: boolean, rules?: unknown) {
@@ -796,10 +820,19 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         requireRule(globalOperator(viewer) || viewer.role === "editor");
         run("INSERT INTO ops_content(id,title,body,author) VALUES(?,?,?,?)",id,text("title"),text("body",12000),viewer.id);
         break;
-      case "content/edit":
+      case "content/edit": {
         target = text("id",64);
-        requireRule(run("UPDATE ops_content SET title=?,body=? WHERE id=? AND status='draft' AND author=?",
-          text("title"),text("body",12000),target,viewer.id).changes,"Chỉ người soạn được sửa bản nháp của mình.");
+        const current = one("SELECT status,author FROM ops_content WHERE id=?", target);
+        requireRule(current && (isAdministrator(viewer) || (current.status === "draft" && current.author === viewer.id)),
+          "Bạn không có quyền sửa nội dung này hoặc nội dung đã bị xóa.");
+        run("UPDATE ops_content SET title=?,body=? WHERE id=?", text("title"), text("body",12000), target);
+        break;
+      }
+      case "content/delete":
+        requireRule(isAdministrator(viewer));
+        target = text("id",64);
+        run("DELETE FROM ops_content_reviewers WHERE content_id=?", target);
+        requireRule(run("DELETE FROM ops_content WHERE id=?", target).changes, "Nội dung không còn tồn tại.");
         break;
       case "content/review": {
         target = text("id",64);
@@ -829,15 +862,10 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       case "staff/add": {
         requireRule(hasAdminAccess(viewer) && passwordHash);
         const username = text("username",64); const role = text("role",24); const scope = text("scope",64,false);
-        const reserved = [adminCredentials("administrator").username, adminCredentials("super").username];
-        requireRule(/^[a-zA-Z0-9][a-zA-Z0-9._-]{2,63}$/.test(username) &&
-          !reserved.some(name => name?.toLowerCase() === username.toLowerCase()), "Tên đăng nhập không hợp lệ hoặc đã được dành riêng.");
-        requireRule(Object.hasOwn(roles,role) && role !== "administrator" && (role !== "super" || viewer.role === "administrator"),
+        validateStaffUsername(username);
+        requireRule(Object.hasOwn(roles,role) && role !== "administrator" && (role !== "super" || isAdministrator(viewer)),
           "Chỉ Quản trị viên có quyền tạo tài khoản Super Admin.");
-        const requiresSite = scopedSites.has(role as Role);
-        requireRule(requiresSite ? one("SELECT id FROM ops_sites WHERE id=?",scope) :
-          role === "school" ? one("SELECT id FROM ops_schools WHERE id=?",scope) : !scope,
-          "Vai trò cần đúng phạm vi điểm hoặc trường.");
+        validateStaffScope(role as Role, scope);
         const isSuper = role === "super";
         const secret = isSuper ? normalizeTotpSecret(text("totpSecret", 128, false)) : undefined;
         requireRule(!isSuper || secret, "Nhập khóa TOTP Base32 hợp lệ cho Super Admin.", "totpSecret");
@@ -846,8 +874,48 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         if (secret) run("INSERT INTO ops_super_admins(staff_id,totp_secret) VALUES(?,?)", id, secret);
         break;
       }
+      case "staff/edit":
+      case "staff/delete": {
+        requireRule(isAdministrator(viewer));
+        target = text("id",64);
+        const editing = operation === "edit";
+        if (target === "bootstrap") {
+          const account = configuredAdmin("super");
+          requireRule(account, "Tài khoản không còn tồn tại.");
+          if (editing) {
+            run(`INSERT INTO ops_bootstrap_admin_overrides(username,label) VALUES(?,?)
+              ON CONFLICT(username) DO UPDATE SET label=excluded.label`, account.username, text("label"));
+          } else {
+            run(`INSERT INTO ops_bootstrap_admin_overrides(username,deleted) VALUES(?,1)
+              ON CONFLICT(username) DO UPDATE SET label=NULL,deleted=1`, account.username);
+            revokeAdminSessions("super");
+          }
+          break;
+        }
+        const staff = one("SELECT username,role,scope FROM ops_staff WHERE id=? AND role<>'administrator'", target);
+        requireRule(staff, "Tài khoản không còn tồn tại hoặc không thể quản lý.");
+        if (editing) {
+          const username = text("username", 64);
+          const scope = text("scope", 64, false);
+          validateStaffUsername(username, target);
+          validateStaffScope(staff.role as Role, scope);
+          run("UPDATE ops_staff SET username=?,label=?,scope=? WHERE id=?", username, text("label"), scope || null, target);
+          if (staff.username !== username || staff.scope !== (scope || null)) {
+            run("DELETE FROM ops_staff_sessions WHERE staff_id=?", target);
+          }
+        } else {
+          run(`DELETE FROM ops_assignments WHERE judge_id=? AND NOT EXISTS (
+            SELECT 1 FROM ops_marks WHERE ops_marks.entry_id=ops_assignments.entry_id AND ops_marks.judge_id=ops_assignments.judge_id)`, target);
+          run("DELETE FROM ops_content_reviewers WHERE reviewer_id=?", target);
+          run("DELETE FROM ops_staff_sessions WHERE staff_id=?", target);
+          run("DELETE FROM ops_super_admins WHERE staff_id=?", target);
+          run("DELETE FROM ops_totp WHERE account=?", target);
+          run("DELETE FROM ops_staff WHERE id=?", target);
+        }
+        break;
+      }
       case "staff/approve": {
-        requireRule(viewer.role === "administrator");
+        requireRule(isAdministrator(viewer));
         target = text("id",64);
         requireRule(run(`UPDATE ops_super_admins SET approved_at=?,approved_by=? WHERE staff_id=? AND approved_at IS NULL
           AND EXISTS (SELECT 1 FROM ops_staff WHERE id=staff_id AND role='super' AND active=0)`, Date.now(), viewer.id, target).changes,
@@ -861,7 +929,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         const enable = operation === "enable";
         if (target === "bootstrap") {
           const account = configuredAdmin("super");
-          requireRule(viewer.role === "administrator" && account && account.active !== enable,
+          requireRule(isAdministrator(viewer) && account && account.active !== enable,
             "Tài khoản không tồn tại hoặc đã ở trạng thái yêu cầu.");
           if (enable) run("DELETE FROM ops_locked_bootstrap_admins WHERE username=?", account.username);
           else {
@@ -871,8 +939,8 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
           break;
         }
         const staff = one("SELECT role FROM ops_staff WHERE id=?", target);
-        requireRule(staff && staff.role !== "administrator" && (staff.role !== "super" || viewer.role === "administrator"));
-        if (enable) requireRule(viewer.role === "administrator" && staff.role === "super" &&
+        requireRule(staff && staff.role !== "administrator" && (staff.role !== "super" || isAdministrator(viewer)));
+        if (enable) requireRule(isAdministrator(viewer) && staff.role === "super" &&
           one("SELECT 1 FROM ops_super_admins WHERE staff_id=? AND approved_at IS NOT NULL", target), "Chỉ mở khóa Super Admin đã được duyệt.");
         requireRule(run("UPDATE ops_staff SET active=? WHERE id=? AND active=?", enable ? 1 : 0, target, enable ? 0 : 1).changes,
           "Tài khoản không tồn tại hoặc đã ở trạng thái yêu cầu.");
@@ -1036,10 +1104,21 @@ export function submitProgramRegistration(kind: ProgramKind, id: string, schema:
     }
     const answers: ProgramAnswer[] = [];
     for (const [index, question] of registrationQuestions(schema).entries()) {
-      const value = form.get(`answer-${index}`);
+      const field = `answer-${index}`;
+      if (question.type === "checkbox") {
+        const values = form.getAll(field);
+        const checked = values.length === 1 && values[0] === "on";
+        if (!checked && (question.required || values.length > 0)) {
+          const message = values.length > 0 ? "Kiểm tra câu trả lời." : "Vui lòng tích vào ô này.";
+          return { ok: false, message, field };
+        }
+        answers.push({ label: question.label, answer: checked ? "Đã tích" : "Không tích" });
+        continue;
+      }
+      const value = form.get(field);
       const answer = typeof value === "string" ? value.trim() : "";
       if ((question.required && !answer) || answer.length > registrationAnswerLimits[question.type] || answer.includes("\0")) {
-        return { ok: false, message: "Kiểm tra câu trả lời.", field: `answer-${index}` };
+        return { ok: false, message: "Kiểm tra câu trả lời.", field };
       }
       answers.push({ label: question.label, answer });
     }

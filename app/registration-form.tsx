@@ -6,7 +6,7 @@ import Link from "next/link";
 import { accessAuthPath, type AccessContext } from "@/lib/access-context";
 import { register } from "./actions";
 import {
-  fields, participantPasswordMax, participantPasswordMin, participantPasswordPattern, participantPasswordRule,
+  fields, latestSignupBirthDate, participantPasswordMax, participantPasswordMin, participantPasswordPattern, participantPasswordRule,
   registrationNameError, registrationPolicyVersion, verificationMinutes, type RegistrationState,
 } from "@/lib/registration";
 import BirthDateFields from "./birth-date-fields";
@@ -102,7 +102,7 @@ export default function RegistrationForm({ today, context }: { today: string; co
               const isName = name === "lastName" || name === "firstName";
               const feedback = isName ? nameFeedback[name] : undefined;
               const error = feedback?.message ?? (!feedback || feedback.value.trim() === state.values?.[name] ? state.errors?.[name] : undefined);
-              if (name === "birthDate") return <BirthDateFields key={name} today={today} value={state.values?.birthDate} error={error} />;
+              if (name === "birthDate") return <BirthDateFields key={name} maxDate={latestSignupBirthDate(today)} value={state.values?.birthDate} error={error} />;
               const control = <input {...input} id={name} name={name} required={name !== "studentId"} defaultValue={state.values?.[name]}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? `${name}-error` : undefined}

@@ -28,7 +28,9 @@ export function editorialData(value: unknown): Record<string, string> {
 }
 
 export type ProgramKind = "events" | "contests";
-export type RegistrationQuestion = { label: string; type: "text" | "textarea"; required: boolean };
+export const registrationQuestionTypes = { text: "Văn bản ngắn", textarea: "Đoạn văn", checkbox: "Ô tích" } as const;
+export type RegistrationQuestionType = keyof typeof registrationQuestionTypes;
+export type RegistrationQuestion = { label: string; type: RegistrationQuestionType; required: boolean };
 export const maxRegistrationQuestions = 15;
 export const maxRegistrationQuestionLength = 160;
 export const registrationAnswerLimits = { text: 250, textarea: 2000 };
@@ -36,13 +38,17 @@ export const defaultRegistrationQuestions: RegistrationQuestion[] = [
   { label: "Trường hoặc đơn vị", type: "text", required: true },
 ];
 
+export function isRegistrationQuestionType(value: unknown): value is RegistrationQuestionType {
+  return typeof value === "string" && Object.hasOwn(registrationQuestionTypes, value);
+}
+
 export function registrationQuestions(value = ""): RegistrationQuestion[] {
   const items: unknown = value ? JSON.parse(value) : [];
   if (!Array.isArray(items) || items.length > maxRegistrationQuestions) throw new Error("Invalid registration questions");
   return items.map(item => {
     const label = typeof item?.label === "string" ? item.label.trim() : "";
     if (!label || label.length > maxRegistrationQuestionLength || label.includes("\0") ||
-      (item.type !== "text" && item.type !== "textarea") || typeof item.required !== "boolean") {
+      !isRegistrationQuestionType(item.type) || typeof item.required !== "boolean") {
       throw new Error("Invalid registration question");
     }
     return { label, type: item.type, required: item.required };

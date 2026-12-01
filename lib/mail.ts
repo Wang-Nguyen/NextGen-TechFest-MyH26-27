@@ -28,6 +28,13 @@ export function getVerificationDelivery() {
     return { transport: "preview", mode: "preview", from: "TechFest <no-reply@techfest.test>" } as const;
   }
   const from = process.env.MAIL_FROM?.trim();
+  if (process.env.MAIL_MODE === "resend") {
+    const apiKey = process.env.RESEND_API_KEY?.trim();
+    const sender = process.env.RESEND_MAIL_FROM?.trim() || from;
+    return sender && isValidEmail(sender) && apiKey
+      ? { transport: "resend", mode: "smtp", from: sender, apiKey } as const
+      : null;
+  }
   if (process.env.MAIL_MODE === "brevo") {
     const apiKey = process.env.BREVO_API_KEY?.trim();
     return from && isValidEmail(from) && apiKey
@@ -96,6 +103,23 @@ export async function sendVerification(delivery: NonNullable<ReturnType<typeof g
         }),
       });
       if (!response.ok) throw new Error(`Brevo did not accept the email (HTTP ${response.status}).`);
+      return;
+    }
+
+    if (delivery.transport === "resend") {
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${delivery.apiKey}`, "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(12_000),
+        body: JSON.stringify({
+          from: `TechFest <${delivery.from}>`,
+          to: [message.to],
+          subject: message.subject,
+          text: message.text,
+          html,
+        }),
+      });
+      if (!response.ok) throw new Error(`Resend did not accept the email (HTTP ${response.status}).`);
       return;
     }
 

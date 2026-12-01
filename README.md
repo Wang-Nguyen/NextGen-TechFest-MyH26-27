@@ -31,7 +31,7 @@ Website công khai chỉ hiển thị lịch, hạng mục và thông báo đã 
 
 1. Đặt `MAIL_MODE=preview`, giữ `APP_URL` ở địa chỉ chạy thử trên máy, rồi chạy `npm run dev`.
 2. Gửi form với một địa chỉ email thử. Màn hình sẽ hiển thị địa chỉ nhận và nút **Mở hộp thư thử**.
-3. Mở [Hộp thư thử](http://127.0.0.1:3000/admin/thu-thu), đăng nhập bằng `ADMIN_PASSWORD`, rồi chọn **Mở liên kết xác nhận** ở dòng tương ứng. Liên kết có hiệu lực trong 5 phút và tự xác nhận khi mở.
+3. Mở [Hộp thư thử](http://127.0.0.1:3000/admin/thu-thu), đăng nhập bằng tài khoản Quản trị viên (`OWNER_USERNAME`), rồi chọn **Mở liên kết xác nhận** ở dòng tương ứng. Liên kết có hiệu lực trong 5 phút và tự xác nhận khi mở.
 4. Tải lại [Danh sách đăng ký](http://127.0.0.1:3000/admin) để thấy bản ghi vừa xác nhận.
 
 Các thư thử được lưu trong `.data/mail` dưới dạng `.eml` và có thể xem trong hộp thư thử của quản trị. [Nodemailer Stream Transport](https://nodemailer.com/transports/stream)
@@ -42,4 +42,6 @@ Các thư thử được lưu trong `.data/mail` dưới dạng `.eml` và có t
 
 Trên Railway hoặc môi trường chặn SMTP, đặt `MAIL_MODE=brevo`, thêm khóa Brevo vào `BREVO_API_KEY` và dùng địa chỉ người gửi đã xác minh tại Brevo cho `MAIL_FROM`. Nhập `MAIL_FROM` dưới dạng email, ví dụ `no-reply@example.org`. Lưu khóa API trong biến môi trường của máy chủ.
 
-SMTP và Brevo dùng chung dữ liệu tài khoản đã xác nhận qua email thật. Bản ghi thử và bản ghi cũ chưa có thông tin về cách gửi vẫn được giữ trong SQLite. Người đã đăng ký bằng thư thử hoặc liên kết cũ có thể gửi lại form ở chế độ gửi thật để nhận liên kết mới.
+Để gửi qua Resend HTTPS API, đặt `MAIL_MODE=resend`, lưu khóa gửi vào `RESEND_API_KEY`, và đặt `RESEND_MAIL_FROM` hoặc `MAIL_FROM` thành địa chỉ thuộc tên miền đã xác minh trên Resend.
+
+SMTP, Brevo và Resend dùng chung dữ liệu tài khoản đã xác nhận qua email thật. Bản ghi thử và bản ghi cũ chưa có thông tin về cách gửi vẫn được giữ trong SQLite. Người đã đăng ký bằng thư thử hoặc liên kết cũ có thể gửi lại form ở chế độ gửi thật để nhận liên kết mới.

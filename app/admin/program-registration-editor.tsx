@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { defaultRegistrationQuestions, maxRegistrationQuestionLength, maxRegistrationQuestions, registrationQuestions, type RegistrationQuestion } from "@/lib/program-editorial";
+import { defaultRegistrationQuestions, isRegistrationQuestionType, maxRegistrationQuestionLength, maxRegistrationQuestions, registrationQuestions, registrationQuestionTypes, type RegistrationQuestion } from "@/lib/program-editorial";
 import { OperationField, OperationFieldError } from "./operation-field-error";
 
 export default function ProgramRegistrationEditor({ info }: { info: Record<string, string> }) {
@@ -46,14 +46,18 @@ export default function ProgramRegistrationEditor({ info }: { info: Record<strin
           </OperationField>
           <OperationField required={false}>
             <span>Loại câu trả lời</span>
-            <select value={question.type} onChange={event => update(question.key, { type: event.target.value === "textarea" ? "textarea" : "text" })}>
-              <option value="text">Văn bản ngắn</option>
-              <option value="textarea">Đoạn văn</option>
+            <select value={question.type} onChange={event => {
+              const type = event.target.value;
+              if (isRegistrationQuestionType(type)) update(question.key, { type });
+            }}>
+              {Object.entries(registrationQuestionTypes).map(([type, label]) => <option key={type} value={type}>{label}</option>)}
             </select>
           </OperationField>
         </div>
         <label className="check-option"><input type="checkbox" checked={question.required}
-          onChange={event => update(question.key, { required: event.target.checked })} /> Bắt buộc trả lời</label>
+          onChange={event => update(question.key, { required: event.target.checked })} />
+          {question.type === "checkbox" ? "Bắt buộc tích" : "Bắt buộc trả lời"}
+        </label>
         <button type="button" className="ops-remove" aria-label={`Xóa câu hỏi ${index + 1}`}
           onClick={() => setQuestions(current => current.filter(item => item.key !== question.key))}><Trash2 size={17} /></button>
       </fieldset>)}
