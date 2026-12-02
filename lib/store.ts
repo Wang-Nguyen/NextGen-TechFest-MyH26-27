@@ -313,8 +313,8 @@ export function registrationActivation(token: string, mode: DeliveryMode) {
 
 export function listVerified(mode: DeliveryMode) {
   return db().prepare(`
-    SELECT email, first_name AS firstName, last_name AS lastName, birth_date AS birthDate,
-      phone, student_id AS studentId, verified_at AS verifiedAt, locked_at AS lockedAt
+    SELECT email, first_name AS "firstName", last_name AS "lastName", birth_date AS "birthDate",
+      phone, student_id AS "studentId", verified_at AS "verifiedAt", locked_at AS "lockedAt"
     FROM registrations WHERE verified_at IS NOT NULL AND delivery_mode = ? AND deleted_at IS NULL
     ORDER BY verified_at DESC, email
   `).all(mode) as unknown as (Registration & { verifiedAt: number; lockedAt: number | null })[];
@@ -451,7 +451,7 @@ export function startParticipantSession(email: string, mode: DeliveryMode, proof
 export function participantForSession(token: string | undefined, mode: DeliveryMode) {
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return undefined;
   return db().prepare(`
-    SELECT r.first_name AS firstName, r.last_name AS lastName, r.email, r.student_id AS studentId
+    SELECT r.first_name AS "firstName", r.last_name AS "lastName", r.email, r.student_id AS "studentId"
     FROM participant_sessions s JOIN registrations r ON r.email = s.email AND r.delivery_mode = s.delivery_mode
     WHERE s.token_hash = ? AND s.delivery_mode = ? AND s.expires_at > ?
       AND r.verified_at IS NOT NULL AND r.password_hash IS NOT NULL AND r.locked_at IS NULL
