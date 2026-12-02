@@ -603,8 +603,8 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         requireRule(Number(existing?.n) + identities.length <= Number(group.capacity), "Điểm tổ chức không còn đủ sức chứa.");
         for (const identity of identities) {
           const account = identity.includes("@")
-            ? one("SELECT email FROM registrations WHERE email=? AND student_id='' AND verified_at IS NOT NULL AND delivery_mode=?", identity, mode)
-            : one("SELECT email FROM registrations WHERE student_id=? AND verified_at IS NOT NULL AND delivery_mode=?", identity, mode);
+            ? one("SELECT email FROM registrations WHERE email=? AND student_id='' AND verified_at IS NOT NULL AND delivery_mode=? AND deleted_at IS NULL", identity, mode)
+            : one("SELECT email FROM registrations WHERE student_id=? AND verified_at IS NOT NULL AND delivery_mode=? AND deleted_at IS NULL", identity, mode);
           requireRule(account, "Có mã số học sinh hoặc email không hợp lệ trong đoàn. Không thêm danh sách.");
           const membership = one("SELECT school_id FROM ops_school_members WHERE email=?",account.email);
           requireRule(membership ? membership.school_id === group.school_id : globalOperator(viewer), "Có tài khoản chưa được xác minh thuộc trường này.");
@@ -976,7 +976,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       case "participants/edit": {
         target = text("id", 254).toLowerCase();
         const current = one(`SELECT last_name,first_name,birth_date,phone,student_id FROM registrations
-          WHERE email=? AND delivery_mode=? AND verified_at IS NOT NULL`, target, mode);
+          WHERE email=? AND delivery_mode=? AND verified_at IS NOT NULL AND deleted_at IS NULL`, target, mode);
         requireRule(current, "Không tìm thấy tài khoản đã xác nhận email.");
         form.set("email", target);
         const { data, errors } = readRegistration(form);
@@ -993,21 +993,30 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
           requireRule(`${data.lastName} ${data.firstName}`.length <= 100, "Họ và tên chỉ được dài tối đa 100 ký tự.");
         }
         run(`UPDATE registrations SET last_name=?,first_name=?,birth_date=?,phone=?,student_id=?
-          WHERE email=? AND delivery_mode=? AND verified_at IS NOT NULL`,
+          WHERE email=? AND delivery_mode=? AND verified_at IS NOT NULL AND deleted_at IS NULL`,
           data.lastName, data.firstName, data.birthDate, data.phone, data.studentId, target, mode);
         break;
       }
       case "participants/lock":
-      case "participants/unlock": {
+      case "participants/unlock":
+      case "participants/delete": {
         target = text("id", 254).toLowerCase();
-        const lock = operation === "lock";
-        requireRule(run(`UPDATE registrations SET locked_at=? WHERE email=? AND delivery_mode=?
-          AND verified_at IS NOT NULL AND (locked_at IS NULL)=?`, lock ? Date.now() : null, target, mode, lock ? 1 : 0).changes,
+        const deleted = operation === "delete";
+        if (deleted) requireRule(isAdministrator(viewer), "Chỉ Quản trị viên được xóa tài khoản người tham gia.");
+        const unlock = operation === "unlock";
+        const now = Date.now();
+        const changed = deleted
+          ? run(`UPDATE registrations SET deleted_at=?, locked_at=COALESCE(locked_at, ?), password_hash=NULL
+              WHERE email=? AND delivery_mode=? AND verified_at IS NOT NULL AND deleted_at IS NULL`, now, now, target, mode)
+          : run(`UPDATE registrations SET locked_at=? WHERE email=? AND delivery_mode=?
+              AND verified_at IS NOT NULL AND deleted_at IS NULL AND (locked_at IS NULL)=?`, unlock ? null : now, target, mode, unlock ? 0 : 1);
+        requireRule(changed.changes,
           "Trạng thái tài khoản đã thay đổi hoặc tài khoản không tồn tại.");
-        if (lock) {
+        if (!unlock) {
           run(`UPDATE registrations SET verification_hash=NULL, verification_expires_at=NULL, pending_password_hash=NULL
             WHERE email=? AND delivery_mode=?`, target, mode);
           run("DELETE FROM participant_sessions WHERE email=? AND delivery_mode=?", target, mode);
+          run("DELETE FROM participant_password_resets WHERE email=? AND delivery_mode=?", target, mode);
         }
         break;
       }
@@ -1015,6 +1024,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
     }
     audit(viewer, `${module}.${operation}`, target);
     connection.exec("COMMIT");
+    if (module === "participants" && operation === "delete") return "Đã xóa tài khoản người tham gia.";
     if (operation === "end") return "Đã kết thúc chương trình.";
     if (operation === "track-submit") return "Đã gửi duyệt hạng mục.";
     if (module === "events" && operation === "submit") return "Đã gửi phiên bản ngày hội để duyệt.";

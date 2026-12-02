@@ -39,7 +39,8 @@
 .account-auth-panel .primary { background: var(--festival-purple); }
 .account-auth-panel .primary:hover { background: #40257d; }
 .account-auth-footer { border-top: 1px solid var(--account-edge); padding-top: 15px; margin: 21px 0 0; color: var(--account-muted); font-size: .875rem; line-height: 1.6; }
-.account-auth-footer a { color: var(--account-accent); font-weight: 700; text-underline-offset: 3px; }
+.account-auth-footer a, .account-auth-recovery a { color: var(--account-accent); font-weight: 700; text-underline-offset: 3px; }
+.account-auth-recovery { margin: 8px 0 0; text-align: end; font-size: .875rem; }
 .account-auth-panel .field input { background: #f8faff; }
 .account-auth-panel .account-input {
   display: flex;

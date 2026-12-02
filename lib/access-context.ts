@@ -32,7 +32,7 @@ export function accessContextParams(context: AccessContext | undefined) {
   return params;
 }
 
-export function accessAuthPath(path: "/tai-khoan" | "/dang-ky-ngay-hoi", context?: AccessContext) {
+export function accessAuthPath(path: "/tai-khoan" | "/dang-ky-ngay-hoi" | "/quen-mat-khau", context?: AccessContext) {
   return context ? `${path}?${accessContextParams(context)}` : path;
 }
 

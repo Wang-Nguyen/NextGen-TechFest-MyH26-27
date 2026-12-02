@@ -2,7 +2,8 @@
 
 import { useActionState } from "react";
 import { Mail } from "lucide-react";
-import type { AccessContext } from "@/lib/access-context";
+import Link from "next/link";
+import { accessAuthPath, type AccessContext } from "@/lib/access-context";
 import { signInParticipant } from "../actions";
 import AccessContextFields from "../access-context-fields";
 import PasswordField from "../password-field";
@@ -21,6 +22,7 @@ export default function ParticipantSignIn({ context }: { context?: AccessContext
       </div>
       <PasswordField id="login-password" />
     </div>
+    <p className="account-auth-recovery"><Link href={accessAuthPath("/quen-mat-khau", context)}>Quên mật khẩu?</Link></p>
     <button className="button primary" type="submit" disabled={pending}>{pending ? "Đang đăng nhập…" : "Đăng nhập"}</button>
   </form>;
 }

@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import nodemailer from "nodemailer";
-import { isValidEmail, verificationMinutes, type DeliveryMode } from "./registration";
+import { isValidEmail, passwordResetMinutes, verificationMinutes, type DeliveryMode } from "./registration";
 import { newToken } from "./store";
 import { accessContextParams, type AccessContext } from "./access-context";
 
@@ -73,29 +73,51 @@ export function verificationMode(): DeliveryMode {
   return isMailPreview() ? "preview" : "smtp";
 }
 
-export async function sendVerification(delivery: NonNullable<ReturnType<typeof getVerificationDelivery>>, email: string, token: string, context?: AccessContext, managed = false) {
-  const link = new URL("/xac-nhan-email", appUrl());
-  link.searchParams.set("token", token);
-  for (const [key, value] of accessContextParams(context)) link.searchParams.set(key, value);
+type AccountMailDelivery = NonNullable<ReturnType<typeof getVerificationDelivery>>;
+
+export function sendVerification(delivery: AccountMailDelivery, email: string, token: string, context?: AccessContext, managed = false) {
   const introduction = managed ? "Ban tổ chức đã tạo tài khoản NEXTGEN TECHFEST 2027 cho bạn." : "Bạn vừa đăng ký tham gia NEXTGEN TECHFEST 2027.";
   const instruction = managed ? "Mở liên kết sau để tự đặt mật khẩu và đồng ý xử lý thông tin." : "Mở liên kết sau và nhập lại mật khẩu bạn đã chọn để xác nhận email.";
-  const expiry = `Liên kết có hiệu lực trong ${verificationMinutes} phút.`;
+  return sendAccountEmail(delivery, email, token, context, {
+    path: "/xac-nhan-email", subject: "Xác nhận đăng ký NEXTGEN TECHFEST 2027",
+    heading: "Xác nhận đăng ký TechFest", button: "Xác nhận tài khoản", introduction, instruction, minutes: verificationMinutes,
+  });
+}
+
+export function sendPasswordReset(delivery: AccountMailDelivery, email: string, token: string, context?: AccessContext) {
+  return sendAccountEmail(delivery, email, token, context, {
+    path: "/dat-lai-mat-khau", subject: "Đặt lại mật khẩu NEXTGEN TECHFEST 2027",
+    heading: "Đặt lại mật khẩu TechFest", button: "Đặt lại mật khẩu",
+    introduction: "TechFest đã nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn.",
+    instruction: "Mở liên kết sau, nhập mật khẩu mới và xác nhận lại mật khẩu.",
+    minutes: passwordResetMinutes,
+  });
+}
+
+async function sendAccountEmail(delivery: AccountMailDelivery, email: string, token: string, context: AccessContext | undefined, content: {
+  path: string; subject: string; heading: string; button: string; introduction: string; instruction: string; minutes: number;
+}) {
+  const { path, subject, heading, button, introduction, instruction, minutes } = content;
+  const link = new URL(path, appUrl());
+  link.searchParams.set("token", token);
+  for (const [key, value] of accessContextParams(context)) link.searchParams.set(key, value);
+  const expiry = `Liên kết có hiệu lực trong ${minutes} phút.`;
   const ignore = "Nếu bạn không gửi yêu cầu này, bạn có thể bỏ qua email.";
   const local = ["127.0.0.1", "localhost"].includes(link.hostname);
   const localNote = "Với bản chạy thử, hãy mở liên kết trên máy đang chạy TechFest.";
   const message = {
     from: delivery.from,
     to: email,
-    subject: "Xác nhận đăng ký NEXTGEN TECHFEST 2027",
+    subject,
     text: `${introduction}\n\n${instruction}\n${link.href}\n\n${expiry} ${ignore}${local ? `\n\n${localNote}` : ""}`,
   };
 
   if (delivery.transport !== "preview") {
     const htmlLink = link.href.replaceAll("&", "&amp;");
     const html = `<!doctype html><html lang="vi"><body style="font-family:Arial,sans-serif;color:#142c5e">
-        <h1>Xác nhận đăng ký TechFest</h1>
+        <h1>${heading}</h1>
         <p>${introduction} ${instruction}</p>
-        <p><a href="${htmlLink}" style="display:inline-block;background:#255cc7;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none">Xác nhận tài khoản</a></p>
+        <p><a href="${htmlLink}" style="display:inline-block;background:#255cc7;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none">${button}</a></p>
         <p>Nếu nút không mở được, sao chép toàn bộ địa chỉ sau vào thanh địa chỉ của trình duyệt:</p>
         <p style="word-break:break-all">${htmlLink}</p>
         <p>${expiry} ${ignore}</p>

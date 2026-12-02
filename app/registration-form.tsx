@@ -46,7 +46,6 @@ export default function RegistrationForm({ today, context }: { today: string; co
   const [state, action, pending] = useActionState(register, initialState);
   const [nameFeedback, setNameFeedback] = useState<Partial<Record<NameField, { value: string; message?: string }>>>({});
   const loginHref = accessAuthPath("/tai-khoan", context);
-  const signupHref = accessAuthPath("/dang-ky-ngay-hoi", context);
 
   function updateNameFeedback(name: NameField, input: HTMLInputElement, composing = false) {
     const message = !composing && input.value ? registrationNameError(input.value) : undefined;
@@ -73,7 +72,6 @@ export default function RegistrationForm({ today, context }: { today: string; co
           </>
         )}
         <Link className={preview ? "button secondary" : "button primary"} href={loginHref}>Quay lại trang đăng nhập</Link>
-        <a className="button secondary" href={signupHref}>Quay lại form đăng ký</a>
       </section>
     );
   }

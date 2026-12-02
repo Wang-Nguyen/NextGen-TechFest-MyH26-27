@@ -625,7 +625,8 @@ export default function Panel({v,module}:{v:Viewer;module:Module}) {
     case "content": return <Content v={v}/>;
     case "reports": return <Reports v={v}/>;
     case "staff": return <Staff v={v}/>;
-    case "participants": return <ParticipantDirectory entries={listVerified(verificationMode()).map(entry => ({ ...entry }))} today={todayInVietnam()} />;
+    case "participants": return <ParticipantDirectory entries={listVerified(verificationMode()).map(entry => ({ ...entry }))}
+      today={todayInVietnam()} canDelete={isAdministrator(v)} />;
     case "audit": return <Audit v={v}/>;
   }
 }

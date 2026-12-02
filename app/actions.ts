@@ -175,20 +175,21 @@ export async function signInParticipant(_previous: string, form: FormData) {
   if (!email || !password) return failure;
   if (!allowParticipantLogin(email)) return "Bạn đã thử quá nhiều lần. Hãy đợi vài phút.";
   const mode = verificationMode();
-  if (!await verifyPassword(password, participantPassword(email, mode))) return failure;
+  const passwordHash = participantPassword(email, mode);
+  if (!await verifyPassword(password, passwordHash) || !passwordHash) return failure;
 
-  if (!await setParticipantSession(email, mode)) return failure;
+  if (!await setParticipantSession(email, mode, { passwordHash })) return failure;
   const context = accessContextFromFields(form);
   redirect(context ? accessDestination(context) : "/tai-khoan");
 }
 
-async function setParticipantSession(email: string, mode: ReturnType<typeof verificationMode>) {
+async function setParticipantSession(email: string, mode: ReturnType<typeof verificationMode>, proof: Parameters<typeof startParticipantSession>[2]) {
   const jar = await cookies();
+  const token = startParticipantSession(email, mode, proof);
+  if (!token) return false;
   endParticipantSession(jar.get(participantCookieName)?.value);
   endParticipantSession(jar.get(legacyParticipantCookieName)?.value);
   jar.set(legacyParticipantCookieName, "", { path: "/tai-khoan", maxAge: 0 });
-  const token = startParticipantSession(email, mode);
-  if (!token) return false;
   jar.set(participantCookieName, token, {
     httpOnly: true,
     sameSite: "lax",
@@ -203,9 +204,10 @@ export async function continueRegistration(form: FormData) {
   const context = accessContextFromFields(form);
   const mode = verificationMode();
   const jar = await cookies();
-  const participant = participantForSession((jar.get(participantCookieName) ?? jar.get(legacyParticipantCookieName))?.value, mode);
-  if (!context || !participant) redirect("/tai-khoan");
-  if (!await setParticipantSession(participant.email, mode)) redirect("/tai-khoan");
+  const sessionToken = (jar.get(participantCookieName) ?? jar.get(legacyParticipantCookieName))?.value;
+  const participant = participantForSession(sessionToken, mode);
+  if (!context || !participant || !sessionToken) redirect("/tai-khoan");
+  if (!await setParticipantSession(participant.email, mode, { sessionToken })) redirect("/tai-khoan");
   redirect(accessDestination(context));
 }
 

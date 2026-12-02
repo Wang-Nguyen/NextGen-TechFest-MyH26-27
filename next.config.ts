@@ -33,7 +33,7 @@ const config: NextConfig = {
         { key: "X-Frame-Options", value: "DENY" },
         ...(https ? [{ key: "Strict-Transport-Security", value: "max-age=31536000" }] : []),
       ],
-    }, ...["/admin/:path*", "/tai-khoan", "/xac-nhan-email"].map(source => ({
+    }, ...["/admin/:path*", "/tai-khoan", "/xac-nhan-email", "/quen-mat-khau", "/dat-lai-mat-khau"].map(source => ({
       source, headers: [{ key: "Cache-Control", value: "private, no-store" }],
     }))];
   },

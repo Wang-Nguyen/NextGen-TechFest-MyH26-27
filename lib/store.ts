@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { registrationPolicyVersion, verificationDuration, type DeliveryMode, type Registration } from "./registration";
+import { passwordResetDuration, registrationPolicyVersion, verificationDuration, type DeliveryMode, type participantRecoveryIdentity, type Registration } from "./registration";
 
 const globals = globalThis as typeof globalThis & { techfestDb?: DatabaseSync };
 const minute = 60_000;
@@ -11,6 +11,7 @@ export const adminCookieName = "techfest_admin_v2";
 export const participantCookieName = "techfest_participant_v2";
 export const legacyParticipantCookieName = "techfest_participant";
 export const verificationReceiptCookie = "techfest_verification";
+export const passwordResetReceiptCookie = "techfest_password_reset_receipt";
 export const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 export const newToken = () => randomBytes(32).toString("hex");
 
@@ -47,6 +48,16 @@ export function db() {
       delivery_mode TEXT NOT NULL,
       expires_at INTEGER NOT NULL
     ) STRICT;
+
+    CREATE TABLE IF NOT EXISTS participant_password_resets (
+      token_hash TEXT PRIMARY KEY NOT NULL,
+      email TEXT NOT NULL REFERENCES registrations(email) ON DELETE CASCADE,
+      delivery_mode TEXT NOT NULL,
+      expires_at INTEGER NOT NULL
+    ) STRICT;
+
+    CREATE INDEX IF NOT EXISTS participant_resets_by_account ON participant_password_resets(email, delivery_mode);
+    CREATE INDEX IF NOT EXISTS participant_resets_by_expiry ON participant_password_resets(expires_at);
 
     CREATE TABLE IF NOT EXISTS email_send_limits (
       limit_key TEXT NOT NULL,
@@ -86,6 +97,9 @@ export function db() {
     if (!columns.some(column => column.name === "locked_at")) {
       connection.exec("ALTER TABLE registrations ADD COLUMN locked_at INTEGER");
     }
+    if (!columns.some(column => column.name === "deleted_at")) {
+      connection.exec("ALTER TABLE registrations ADD COLUMN deleted_at INTEGER");
+    }
     const adminColumns = connection.prepare("PRAGMA table_info(admin_sessions)").all();
     if (!adminColumns.some(column => column.name === "credential_version")) {
       connection.exec("ALTER TABLE admin_sessions ADD COLUMN credential_version TEXT");
@@ -93,6 +107,8 @@ export function db() {
     connection.exec(`
       CREATE UNIQUE INDEX IF NOT EXISTS verified_nonempty_student_by_delivery
         ON registrations(student_id, delivery_mode) WHERE verified_at IS NOT NULL AND student_id <> '';
+      CREATE INDEX IF NOT EXISTS participant_phones_by_delivery
+        ON registrations(phone, delivery_mode) WHERE verified_at IS NOT NULL AND password_hash IS NOT NULL;
       DROP INDEX IF EXISTS verified_student_by_delivery;
       COMMIT;
     `);
@@ -132,7 +148,7 @@ export function prepareVerification(data: Registration, mode: DeliveryMode, pass
       password_hash = CASE WHEN registrations.delivery_mode <> excluded.delivery_mode THEN NULL ELSE registrations.password_hash END,
       verified_at = CASE WHEN registrations.delivery_mode <> excluded.delivery_mode THEN NULL ELSE registrations.verified_at END,
       delivery_mode = excluded.delivery_mode
-    WHERE registrations.locked_at IS NULL
+    WHERE registrations.locked_at IS NULL AND registrations.deleted_at IS NULL
       AND (registrations.delivery_mode <> 'smtp' OR excluded.delivery_mode = 'smtp')
       AND (? OR (registrations.delivery_mode = excluded.delivery_mode AND registrations.verified_at IS NULL AND registrations.consent_version IS NULL))
       AND (
@@ -257,7 +273,7 @@ export function listVerified(mode: DeliveryMode) {
   return db().prepare(`
     SELECT email, first_name AS firstName, last_name AS lastName, birth_date AS birthDate,
       phone, student_id AS studentId, verified_at AS verifiedAt, locked_at AS lockedAt
-    FROM registrations WHERE verified_at IS NOT NULL AND delivery_mode = ?
+    FROM registrations WHERE verified_at IS NOT NULL AND delivery_mode = ? AND deleted_at IS NULL
     ORDER BY verified_at DESC, email
   `).all(mode) as unknown as (Registration & { verifiedAt: number; lockedAt: number | null })[];
 }
@@ -315,14 +331,87 @@ export function participantPassword(email: string, mode: DeliveryMode) {
   return typeof row?.password_hash === "string" ? row.password_hash : undefined;
 }
 
-export function startParticipantSession(email: string, mode: DeliveryMode) {
+export function prepareParticipantPasswordReset(identity: NonNullable<ReturnType<typeof participantRecoveryIdentity>>, mode: DeliveryMode) {
+  const now = Date.now();
+  const { kind, value } = identity;
+  if (!recordLimitedAction(value, `password-reset-request:${mode}`, now, 60 * minute, 5, 30)) return;
+
+  const connection = db();
+  const accounts = kind === "email"
+    ? connection.prepare(`SELECT email, locked_at FROM registrations WHERE email=? AND delivery_mode=?
+        AND verified_at IS NOT NULL AND password_hash IS NOT NULL`).all(value, mode)
+    : connection.prepare(`SELECT email, locked_at FROM registrations WHERE phone IN (?, ?, ?) AND delivery_mode=?
+        AND verified_at IS NOT NULL AND password_hash IS NOT NULL LIMIT 2`).all(`+84${value}`, `0${value}`, value, mode);
+  const account = accounts[0];
+  if (accounts.length !== 1 || typeof account.email !== "string" || account.locked_at !== null) return;
+
+  const email = account.email;
+  if (!recordLimitedAction(email, `password-reset-mail:${mode}`, now, 60 * minute, 3, 30)) return;
   const token = newToken();
-  db().prepare("DELETE FROM participant_sessions WHERE expires_at <= ?").run(Date.now());
+  const tokenHash = hash(token);
+  connection.prepare("DELETE FROM participant_password_resets WHERE expires_at <= ?").run(now);
+  const saved = connection.prepare(`
+    INSERT INTO participant_password_resets (token_hash, email, delivery_mode, expires_at)
+    SELECT ?, email, delivery_mode, ? FROM registrations
+    WHERE email = ? AND delivery_mode = ? AND verified_at IS NOT NULL AND password_hash IS NOT NULL AND locked_at IS NULL
+  `).run(tokenHash, now + passwordResetDuration, email, mode);
+  if (saved.changes) return { email, token, tokenHash };
+}
+
+export function discardParticipantPasswordReset(tokenHash: string) {
+  db().prepare("DELETE FROM participant_password_resets WHERE token_hash = ?").run(tokenHash);
+}
+
+export function hasParticipantPasswordReset(token: string, mode: DeliveryMode) {
+  if (!/^[a-f0-9]{64}$/.test(token)) return false;
+  return Boolean(db().prepare(`
+    SELECT 1 FROM participant_password_resets p JOIN registrations r ON r.email = p.email AND r.delivery_mode = p.delivery_mode
+    WHERE p.token_hash = ? AND p.delivery_mode = ? AND p.expires_at > ?
+      AND r.verified_at IS NOT NULL AND r.password_hash IS NOT NULL AND r.locked_at IS NULL
+  `).get(hash(token), mode, Date.now()));
+}
+
+export function allowParticipantPasswordReset(token: string, mode: DeliveryMode) {
+  return Boolean(recordLimitedAction(token, `password-reset-confirmation:${mode}`, Date.now(), minute, 5, 60));
+}
+
+export function completeParticipantPasswordReset(token: string, mode: DeliveryMode, passwordHash: string) {
+  const connection = db();
+  connection.exec("BEGIN IMMEDIATE");
+  try {
+    const account = connection.prepare(`
+      UPDATE registrations SET password_hash = ?
+      WHERE email = (SELECT email FROM participant_password_resets WHERE token_hash = ? AND delivery_mode = ? AND expires_at > ?)
+        AND delivery_mode = ? AND verified_at IS NOT NULL AND password_hash IS NOT NULL AND locked_at IS NULL
+      RETURNING email
+    `).get(passwordHash, hash(token), mode, Date.now(), mode);
+    if (typeof account?.email === "string") {
+      connection.prepare("DELETE FROM participant_password_resets WHERE email = ? AND delivery_mode = ?").run(account.email, mode);
+      connection.prepare("DELETE FROM participant_sessions WHERE email = ? AND delivery_mode = ?").run(account.email, mode);
+    }
+    connection.exec("COMMIT");
+    return Boolean(account);
+  } catch (error) {
+    connection.exec("ROLLBACK");
+    throw error;
+  }
+}
+
+export function startParticipantSession(email: string, mode: DeliveryMode, proof: { passwordHash: string } | { sessionToken: string }) {
+  const token = newToken();
+  const now = Date.now();
+  const passwordHash = "passwordHash" in proof ? proof.passwordHash : null;
+  const priorTokenHash = "sessionToken" in proof ? hash(proof.sessionToken) : null;
+  db().prepare("DELETE FROM participant_sessions WHERE expires_at <= ?").run(now);
   const result = db().prepare(`
     INSERT INTO participant_sessions
     SELECT ?, email, delivery_mode, ? FROM registrations
     WHERE email = ? AND delivery_mode = ? AND verified_at IS NOT NULL AND password_hash IS NOT NULL AND locked_at IS NULL
-  `).run(hash(token), Date.now() + sessionDuration, email, mode);
+      AND (password_hash = ? OR EXISTS (
+        SELECT 1 FROM participant_sessions s WHERE s.token_hash = ? AND s.expires_at > ?
+          AND s.email = registrations.email AND s.delivery_mode = registrations.delivery_mode
+      ))
+  `).run(hash(token), now + sessionDuration, email, mode, passwordHash, priorTokenHash, now);
   return result.changes ? token : undefined;
 }
 

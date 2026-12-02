@@ -10,7 +10,7 @@ const dateTime = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short",
 });
 
-export default function ParticipantDirectory({ entries, today }: { entries: Participant[]; today: string }) {
+export default function ParticipantDirectory({ entries, today, canDelete }: { entries: Participant[]; today: string; canDelete: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [editing, setEditing] = useState<Participant | null>(null);
 
@@ -50,6 +50,9 @@ export default function ParticipantDirectory({ entries, today }: { entries: Part
               <button className="festival-button outlined" type="button" onClick={() => open(entry)}>Sửa</button>
               <OperationForm key={entry.lockedAt ? "unlock" : "lock"} module="participants"
                 operation={entry.lockedAt ? "unlock" : "lock"} record={entry.email} label={entry.lockedAt ? "Mở khóa" : "Khóa"} />
+              {canDelete && <OperationForm module="participants" operation="delete" record={entry.email} label="Xóa" buttonTone="danger"
+                confirmation={{ message: `Xóa tài khoản ${entry.email}? Người dùng sẽ mất quyền đăng nhập. Hệ thống vẫn lưu hồ sơ chương trình và kết quả đã ghi nhận.`,
+                  actionLabel: "Xóa tài khoản" }} />}
             </div></td>
           </tr>;
         })}</tbody>

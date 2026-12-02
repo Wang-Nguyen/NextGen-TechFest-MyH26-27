@@ -128,6 +128,17 @@ export function readRegistration(form: FormData, { signup = false } = {}) {
 }
 export const verificationMinutes = 5;
 export const verificationDuration = verificationMinutes * 60_000;
+export const passwordResetMinutes = 15;
+export const passwordResetDuration = passwordResetMinutes * 60_000;
+
+export function participantRecoveryIdentity(input: unknown) {
+  if (typeof input !== "string" || input.length > 254) return;
+  const value = input.trim().toLowerCase();
+  if (isValidEmail(value)) return { kind: "email", value } as const;
+
+  const phone = value.replace(/[\s().-]/g, "").replace(/^(?:\+?84|0)(?=\d{9}$)/, "");
+  if (new RegExp(`^(?:${vietnamMobileCodes})[0-9]{7}$`).test(phone)) return { kind: "phone", value: phone } as const;
+}
 export const participantPasswordMin = 10;
 export const participantPasswordMax = 30;
 export const participantPasswordPattern = String.raw`(?=.*\p{Lu})(?=.*\p{Ll})(?=.*[0-9])(?=.*[\p{P}\p{S}]).+`;
