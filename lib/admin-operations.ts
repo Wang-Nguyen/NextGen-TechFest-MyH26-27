@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import type { SQLInputValue } from "node:sqlite";
-import { adminCredentials, adminSessionKind, archiveDeletedRegistration, db, hash, newToken, revokeAdminSessions, sessionDuration, type AdminSessionKind } from "./store";
+import { adminCredentials, adminSessionKind, clearParticipantAccountAccess, db, hash, newToken, revokeAdminSessions, sessionDuration, type AdminSessionKind } from "./store";
 import { isValidEmail, normalizePhone, readRegistration } from "./registration";
 import { normalizeTotpSecret } from "./totp";
 import { contestTeamRegistration, readTeamRegistration, type TeamRegistration } from "./team-registration";
@@ -52,7 +52,7 @@ export function isAdministrator(viewer: Viewer | undefined): viewer is Viewer & 
 let initialized: ReturnType<typeof db> | undefined;
 function storage() {
   const connection = db();
-  if (initialized === connection) return connection;
+  if (initialized === connection || process.env.TECHFEST_DATABASE_URL) return connection;
   connection.exec(`
     CREATE TABLE IF NOT EXISTS ops_sites(
       id TEXT PRIMARY KEY, label TEXT NOT NULL, venue TEXT NOT NULL, day TEXT NOT NULL,
@@ -648,9 +648,9 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         requireRule(careerPaper || answers.every(answer => !answer), "Chỉ nhập câu trả lời khi hoàn tất bài nghề từ phiếu giấy.", "careerAnswers");
         run(`INSERT INTO ops_progress VALUES(?,?,?,?,?) ON CONFLICT(member_id,track)
           DO UPDATE SET status=excluded.status,source=excluded.source,score=excluded.score`, target, track, status, source, score);
-        const history = run("INSERT INTO ops_progress_history(member_id,track,status,source,score,actor,recorded) VALUES(?,?,?,?,?,?,?)",
+        const history = one("INSERT INTO ops_progress_history(member_id,track,status,source,score,actor,recorded) VALUES(?,?,?,?,?,?,?) RETURNING id",
           target, track, status, source, score, viewer.id, Date.now());
-        if (careerPaper) run("INSERT INTO ops_career_paper_answers VALUES(?,?)", history.lastInsertRowid, JSON.stringify(answers));
+        if (careerPaper) run("INSERT INTO ops_career_paper_answers VALUES(?,?)", history!.id, JSON.stringify(answers));
         break;
       }
       case "tests/bank": {
@@ -734,8 +734,8 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         target = text("id",64);
         requireProgramActive("contests", target);
         const deadline = contestDeadline(text("deadline",16));
-        requireRule(run(`INSERT OR IGNORE INTO ops_track_approvals(track_id,author,deadline)
-          SELECT id,?,? FROM ops_tracks WHERE id=?`,viewer.id,deadline,target).changes,
+        requireRule(run(`INSERT INTO ops_track_approvals(track_id,author,deadline)
+          SELECT id,?,? FROM ops_tracks WHERE id=? ON CONFLICT DO NOTHING`,viewer.id,deadline,target).changes,
           "Hạng mục không tồn tại hoặc đã có yêu cầu duyệt.");
         break;
       }
@@ -997,24 +997,37 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
           data.lastName, data.firstName, data.birthDate, data.phone, data.studentId, target, mode);
         break;
       }
-      case "participants/lock":
-      case "participants/unlock":
       case "participants/delete": {
+        requireRule(isAdministrator(viewer), "Chỉ Quản trị viên được xóa tài khoản người tham gia.");
+        const email = text("id", 254).toLowerCase();
+        requireRule(one(`SELECT 1 FROM registrations
+          WHERE email=? AND delivery_mode=? AND verified_at IS NOT NULL AND deleted_at IS NULL`, email, mode),
+          "Không tìm thấy tài khoản đã xác nhận email.");
+
+        // Remove records from older schemas whose foreign keys do not cascade.
+        run(`DELETE FROM ops_career_paper_answers WHERE history_id IN (
+          SELECT h.id FROM ops_progress_history h JOIN ops_roster r ON r.id=h.member_id WHERE r.email=?
+        )`, email);
+        run("DELETE FROM ops_progress_history WHERE member_id IN (SELECT id FROM ops_roster WHERE email=?)", email);
+        run("DELETE FROM ops_progress WHERE member_id IN (SELECT id FROM ops_roster WHERE email=?)", email);
+        run("DELETE FROM ops_profiles WHERE member_id IN (SELECT id FROM ops_roster WHERE email=?)", email);
+        run("DELETE FROM ops_roster WHERE email=?", email);
+        run("DELETE FROM ops_school_members WHERE email=?", email);
+        clearParticipantAccountAccess(connection, email, mode);
+        run("DELETE FROM registrations WHERE email=?", email);
+        target = "—";
+        run("UPDATE ops_audit SET target=? WHERE target=? AND action LIKE 'participants.%'", target, email);
+        break;
+      }
+      case "participants/lock":
+      case "participants/unlock": {
         target = text("id", 254).toLowerCase();
-        const deleted = operation === "delete";
-        if (deleted) requireRule(isAdministrator(viewer), "Chỉ Quản trị viên được xóa tài khoản người tham gia.");
         const unlock = operation === "unlock";
-        const now = Date.now();
-        const changed = deleted
-          ? run(`UPDATE registrations SET deleted_at=?
-              WHERE email=? AND delivery_mode=? AND verified_at IS NOT NULL AND deleted_at IS NULL`, now, target, mode)
-          : run(`UPDATE registrations SET locked_at=? WHERE email=? AND delivery_mode=?
-              AND verified_at IS NOT NULL AND deleted_at IS NULL AND (locked_at IS NULL)=?`, unlock ? null : now, target, mode, unlock ? 0 : 1);
-        requireRule(changed.changes,
+        requireRule(run(`UPDATE registrations SET locked_at=? WHERE email=? AND delivery_mode=?
+          AND verified_at IS NOT NULL AND deleted_at IS NULL AND (CASE WHEN locked_at IS NULL THEN 1 ELSE 0 END)=?`,
+          unlock ? null : Date.now(), target, mode, unlock ? 0 : 1).changes,
           "Trạng thái tài khoản đã thay đổi hoặc tài khoản không tồn tại.");
-        if (deleted) {
-          archiveDeletedRegistration(connection, target, mode);
-        } else if (!unlock) {
+        if (!unlock) {
           run(`UPDATE registrations SET verification_hash=NULL, verification_expires_at=NULL, pending_password_hash=NULL
             WHERE email=? AND delivery_mode=?`, target, mode);
           run("DELETE FROM participant_sessions WHERE email=? AND delivery_mode=?", target, mode);
@@ -1061,8 +1074,8 @@ export function rosterFor(viewer: Viewer, supportOnly = false) {
     LEFT JOIN ops_progress d ON d.member_id=r.id AND d.track='digital'
     LEFT JOIN ops_progress c ON c.member_id=r.id AND c.track='career'
     WHERE (? IS NULL OR s.id=?) AND (? IS NULL OR h.id=?)
-      AND (?=0 OR (r.checked_at IS NOT NULL AND (d.status IS NOT 'done' OR c.status IS NOT 'done')))
-    ORDER BY s.day,r.code LIMIT ?`,site,site,school,school,supportOnly ? 1 : 0,supportOnly ? -1 : 500);
+      AND (?=0 OR (r.checked_at IS NOT NULL AND (d.status IS NULL OR d.status<>'done' OR c.status IS NULL OR c.status<>'done')))
+    ORDER BY s.day,r.code${supportOnly ? "" : " LIMIT 500"}`,site,site,school,school,supportOnly ? 1 : 0);
 }
 
 export function reportFor(viewer: Viewer) {
@@ -1079,7 +1092,7 @@ export function reportFor(viewer: Viewer) {
     LEFT JOIN ops_progress c ON c.member_id=r.id AND c.track='career'
     LEFT JOIN ops_profiles p ON p.member_id=r.id
     WHERE (? IS NULL OR s.id=?) AND (? IS NULL OR h.id=?)
-    GROUP BY g.id ORDER BY s.day,h.label`, site,site,school,school);
+    GROUP BY g.id,s.label,s.day,h.label ORDER BY s.day,h.label`, site,site,school,school);
 }
 
 export function publishedSites(id?: string) {

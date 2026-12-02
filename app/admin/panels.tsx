@@ -607,7 +607,7 @@ function Audit({v}:{v:Viewer}) {
   const data=rows(`SELECT a.recorded,a.id,a.role,a.action,COALESCE(p.label,a.actor) AS label,
     CASE WHEN ?=0 AND a.action LIKE 'participants.%' THEN NULL ELSE a.target END AS target
     FROM ops_audit a LEFT JOIN ops_staff p ON p.id=a.actor
-    WHERE ?=1 OR (a.role<>'administrator' AND a.actor<>'administrator' AND p.role IS NOT 'administrator')
+    WHERE ?=1 OR (a.role<>'administrator' AND a.actor<>'administrator' AND (p.role IS NULL OR p.role<>'administrator'))
     ORDER BY a.id DESC LIMIT 150`, Number(hasAdminAccess(v)), Number(isAdministrator(v)));
   return <Block title="150 thao tác gần nhất"><Table heads={["Thời điểm","Người thao tác","Vai trò","Hành động","Bản ghi"]} count={data.length}>
     {data.map(r=><tr key={r.id}><td>{dateTime.format(Number(r.recorded))}</td><td>{r.label}</td><td>{roles[s(r.role) as keyof typeof roles]}</td><td>{r.action}</td><td><code>{r.target ?? "Đã ẩn"}</code></td></tr>)}

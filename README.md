@@ -2,7 +2,7 @@
 
 Website công khai và cổng vận hành dành cho Ban tổ chức NEXTGEN TECHFEST 2027. Người tham gia có thể xem lịch ngày hội, đọc thể lệ cuộc thi, tạo tài khoản, đăng ký chương trình và xem mã QR check-in khi được cấp suất. Ban tổ chức quản lý nội dung, đăng ký, điểm tổ chức, đoàn trường, đánh giá và báo cáo từ `/admin`.
 
-Dự án dùng **Next.js 16 (App Router), React, TypeScript và SQLite** thông qua `node:sqlite`. Yêu cầu **Node.js 24 trở lên**. Email xác nhận hỗ trợ SMTP qua Nodemailer và HTTPS API của Brevo, Resend, Mailjet.
+Dự án dùng **Next.js 16 (App Router), React và TypeScript**. Mặc định ứng dụng dùng SQLite qua `node:sqlite` và có thể dùng PostgreSQL trên Railway. Yêu cầu **Node.js 24 trở lên**. Email xác nhận hỗ trợ SMTP qua Nodemailer và HTTPS API của Brevo, Resend, Mailjet.
 
 ## Mục lục
 
@@ -94,6 +94,7 @@ Chế độ `preview` hoạt động khi chạy `npm run dev` với `APP_URL` l�
 | --- | --- | --- |
 | `APP_URL` | Local dùng `http://127.0.0.1:3000` | Origin của website để tạo liên kết email, liên kết đăng nhập trường và quyết định thuộc tính `Secure` của cookie. Điền origin HTTPS công khai trên production. |
 | `DATABASE_PATH` | `.data/techfest.sqlite` | Đường dẫn tệp SQLite. Railway dùng đường dẫn tuyệt đối trên volume có quyền ghi, ví dụ `/data/techfest.sqlite`. |
+| `TECHFEST_DATABASE_URL` | Để trống | Địa chỉ kết nối PostgreSQL. Trên Railway, dùng biến tham chiếu `${{Postgres.DATABASE_URL}}` để ứng dụng kết nối qua mạng riêng. |
 | `OWNER_USERNAME` | Tên do người vận hành đặt | Tài khoản Quản trị viên cấp cao nhất. Dùng cùng `OWNER_PASSWORD_HASH`. |
 | `OWNER_PASSWORD_HASH` | Chuỗi định dạng `scrypt-v1:...` | Bản băm của mật khẩu Quản trị viên, tạo bằng lệnh trong mục chạy local. |
 | `OWNER_TOTP_SECRET` | Khóa Base32 riêng | Bắt buộc để Quản trị viên đăng nhập qua HTTPS. Trên local, tính năng được bật khi có khóa. |
@@ -189,6 +190,8 @@ SMTP, Brevo, Resend và Mailjet dùng chung chế độ dữ liệu gửi thật
 1. Kết nối repository GitHub với dịch vụ Railway và chọn nhánh `master`. Dùng Node.js 24 trở lên và chạy `npm run build` khi build. [Lệnh build và start trên Railway](https://docs.railway.com/builds/build-and-start-commands)
 2. Cấu hình **Start Command** là `npx next start --hostname 0.0.0.0`. Next.js sẽ dùng `PORT` do Railway cấp. Bật public networking và đặt `APP_URL` theo URL bên ngoài, ví dụ `https://nextgen-techfest.up.railway.app`. [Public Networking](https://docs.railway.com/networking/public-networking)
 3. Gắn volume có quyền ghi tại `/data` và đặt `DATABASE_PATH=/data/techfest.sqlite`. Ứng dụng tự tạo cấu trúc SQLite khi chạy. Nếu đã có dữ liệu, sao lưu trước khi thay đổi đường dẫn hoặc chuyển volume. [Volume trên Railway](https://docs.railway.com/volumes)
+
+Để xem dữ liệu trực tiếp trong tab **Data**, thêm dịch vụ **Postgres** vào cùng môi trường và đặt `TECHFEST_DATABASE_URL` trên dịch vụ website. Khi kết nối lần đầu, ứng dụng sao lưu SQLite trên volume, nhập toàn bộ các bảng và kiểm tra số lượng bản ghi trong một giao dịch PostgreSQL. Đích phải là database PostgreSQL trống cho lần nhập đầu. Những lần sau ứng dụng đọc và ghi trực tiếp trên PostgreSQL. [PostgreSQL trên Railway](https://docs.railway.com/databases/postgresql) · [Tab Data](https://docs.railway.com/databases/database-view)
 4. Đặt biến `OWNER_*` và cấu hình gửi email thật trong **Variables**. Sau khi triển khai, kiểm tra trang chủ, `/admin` và luồng đăng ký → nhận email → xác nhận → đăng nhập bằng tài khoản thử.
 
 ### Lệnh và kiểm tra sau triển khai

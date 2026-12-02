@@ -2,9 +2,10 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { PostgresDatabase, type TechFestDatabase } from "./techfest-database";
 import { passwordResetDuration, registrationPolicyVersion, verificationDuration, type DeliveryMode, type Registration } from "./registration";
 
-const globals = globalThis as typeof globalThis & { techfestDb?: DatabaseSync };
+const globals = globalThis as typeof globalThis & { techfestDb?: TechFestDatabase };
 const minute = 60_000;
 export const sessionDuration = 8 * 60 * minute;
 export const adminCookieName = "techfest_admin_v2";
@@ -15,9 +16,8 @@ export const passwordResetReceiptCookie = "techfest_password_reset_receipt";
 export const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 export const newToken = () => randomBytes(32).toString("hex");
 
-// Called inside the deletion or migration transaction. Historical records must
-// stay attached to the deleted account, even when its address is registered again.
-export function archiveDeletedRegistration(connection: DatabaseSync, email: string, mode: string) {
+// Preserve historical data for accounts deleted before permanent deletion was introduced.
+function archiveDeletedRegistration(connection: DatabaseSync, email: string, mode: string) {
   const archiveId = `deleted:${newToken()}`;
   connection.exec("PRAGMA defer_foreign_keys = ON");
   connection.prepare(`
@@ -31,6 +31,10 @@ export function archiveDeletedRegistration(connection: DatabaseSync, email: stri
       connection.prepare(`UPDATE ${table} SET email=? WHERE email=?`).run(archiveId, email);
     }
   }
+  clearParticipantAccountAccess(connection, email, mode);
+}
+
+export function clearParticipantAccountAccess(connection: TechFestDatabase, email: string, mode: string) {
   connection.prepare("DELETE FROM participant_sessions WHERE email=?").run(email);
   connection.prepare("DELETE FROM participant_password_resets WHERE email=?").run(email);
   const emailHash = hash(email);
@@ -43,6 +47,9 @@ export function archiveDeletedRegistration(connection: DatabaseSync, email: stri
 export function db() {
   if (globals.techfestDb) return globals.techfestDb;
   const path = resolve(/* turbopackIgnore: true */ process.env.DATABASE_PATH || ".data/techfest.sqlite");
+  if (process.env.TECHFEST_DATABASE_URL) {
+    return globals.techfestDb = new PostgresDatabase(process.env.TECHFEST_DATABASE_URL, path);
+  }
   mkdirSync(dirname(path), { recursive: true });
   const connection = new DatabaseSync(path);
   connection.exec(`
@@ -180,7 +187,7 @@ export function prepareVerification(data: Registration, mode: DeliveryMode, pass
       delivery_mode = excluded.delivery_mode
     WHERE registrations.locked_at IS NULL AND registrations.deleted_at IS NULL
       AND (registrations.delivery_mode <> 'smtp' OR excluded.delivery_mode = 'smtp')
-      AND (? OR (registrations.delivery_mode = excluded.delivery_mode AND registrations.verified_at IS NULL AND registrations.consent_version IS NULL))
+      AND (? = 1 OR (registrations.delivery_mode = excluded.delivery_mode AND registrations.verified_at IS NULL AND registrations.consent_version IS NULL))
       AND (
         registrations.delivery_mode <> excluded.delivery_mode
         OR ((registrations.verified_at IS NULL OR (registrations.password_hash IS NULL AND registrations.student_id = excluded.student_id))
@@ -226,8 +233,8 @@ function recordLimitedAction(identity: string, scope: string, now: number, inter
   const totalEntry = [`${scope}:total`, endOfWindow(minute)] as const;
   const record = connection.prepare(`
     INSERT INTO email_send_limits (limit_key, window_end, attempts) VALUES (?, ?, 1)
-    ON CONFLICT(limit_key, window_end) DO UPDATE SET attempts = attempts + 1
-    WHERE attempts < ?
+    ON CONFLICT(limit_key, window_end) DO UPDATE SET attempts = email_send_limits.attempts + 1
+    WHERE email_send_limits.attempts < ?
     RETURNING attempts
   `);
   connection.exec("BEGIN IMMEDIATE");
@@ -257,7 +264,7 @@ export function confirmRegistration(token: string, mode: DeliveryMode, passwordH
   connection.exec("BEGIN IMMEDIATE");
   try {
     const confirmed = connection.prepare(`
-      UPDATE OR IGNORE registrations SET
+      UPDATE registrations SET
         verified_at = COALESCE(verified_at, ?),
         password_hash = ?,
         pending_password_hash = NULL,
@@ -265,7 +272,12 @@ export function confirmRegistration(token: string, mode: DeliveryMode, passwordH
         consented_at = COALESCE(consented_at, ?)
       WHERE verification_hash = ? AND delivery_mode = ?
         AND password_hash IS NULL AND verification_expires_at > ?
-        AND locked_at IS NULL AND (consent_version IS NOT NULL OR ?)
+        AND locked_at IS NULL AND (consent_version IS NOT NULL OR ? = 1)
+        AND NOT EXISTS (
+          SELECT 1 FROM registrations AS other WHERE other.student_id=registrations.student_id
+            AND registrations.student_id<>'' AND other.delivery_mode=registrations.delivery_mode
+            AND other.verified_at IS NOT NULL AND other.deleted_at IS NULL AND other.email<>registrations.email
+        )
       RETURNING email, consent_version, consented_at
     `).get(now, passwordHash, registrationPolicyVersion, now, tokenHash, mode, now, consentAccepted ? 1 : 0);
     if (confirmed?.consent_version && confirmed.consented_at != null) {
