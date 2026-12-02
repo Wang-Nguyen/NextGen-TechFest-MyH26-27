@@ -15,6 +15,31 @@ export const passwordResetReceiptCookie = "techfest_password_reset_receipt";
 export const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 export const newToken = () => randomBytes(32).toString("hex");
 
+// Called inside the deletion or migration transaction. Historical records must
+// stay attached to the deleted account, even when its address is registered again.
+export function archiveDeletedRegistration(connection: DatabaseSync, email: string, mode: string) {
+  const archiveId = `deleted:${newToken()}`;
+  connection.exec("PRAGMA defer_foreign_keys = ON");
+  connection.prepare(`
+    UPDATE registrations SET email=?, password_hash=NULL, pending_password_hash=NULL,
+      verification_hash=NULL, verification_expires_at=NULL, requested_at=NULL, locked_at=COALESCE(locked_at, deleted_at)
+    WHERE email=? AND deleted_at IS NOT NULL
+  `).run(archiveId, email);
+  connection.prepare("UPDATE registration_consents SET email=? WHERE email=?").run(archiveId, email);
+  for (const table of ["ops_school_members", "ops_roster", "ops_program_registrations"] as const) {
+    if (connection.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?").get(table)) {
+      connection.prepare(`UPDATE ${table} SET email=? WHERE email=?`).run(archiveId, email);
+    }
+  }
+  connection.prepare("DELETE FROM participant_sessions WHERE email=?").run(email);
+  connection.prepare("DELETE FROM participant_password_resets WHERE email=?").run(email);
+  const emailHash = hash(email);
+  connection.prepare("DELETE FROM email_send_limits WHERE limit_key IN (?, ?, ?, ?)").run(
+    `${mode}:${emailHash}`, `participant-login:${emailHash}`,
+    `password-reset-request:${mode}:${emailHash}`, `password-reset-mail:${mode}:${emailHash}`,
+  );
+}
+
 export function db() {
   if (globals.techfestDb) return globals.techfestDb;
   const path = resolve(/* turbopackIgnore: true */ process.env.DATABASE_PATH || ".data/techfest.sqlite");
@@ -105,12 +130,17 @@ export function db() {
       connection.exec("ALTER TABLE admin_sessions ADD COLUMN credential_version TEXT");
     }
     connection.exec(`
-      CREATE UNIQUE INDEX IF NOT EXISTS verified_nonempty_student_by_delivery
-        ON registrations(student_id, delivery_mode) WHERE verified_at IS NOT NULL AND student_id <> '';
+      CREATE UNIQUE INDEX IF NOT EXISTS verified_nonempty_active_student_by_delivery
+        ON registrations(student_id, delivery_mode) WHERE verified_at IS NOT NULL AND student_id <> '' AND deleted_at IS NULL;
+      DROP INDEX IF EXISTS verified_nonempty_student_by_delivery;
       DROP INDEX IF EXISTS participant_phones_by_delivery;
       DROP INDEX IF EXISTS verified_student_by_delivery;
-      COMMIT;
     `);
+    const deleted = connection.prepare("SELECT email, delivery_mode FROM registrations WHERE deleted_at IS NOT NULL AND email NOT LIKE 'deleted:%'").all();
+    for (const row of deleted) {
+      archiveDeletedRegistration(connection, String(row.email), String(row.delivery_mode));
+    }
+    connection.exec("COMMIT");
   } catch (error) {
     connection.exec("ROLLBACK");
     connection.close();
@@ -131,7 +161,8 @@ export function prepareVerification(data: Registration, mode: DeliveryMode, pass
     )
     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
     WHERE NOT EXISTS (
-      SELECT 1 FROM registrations WHERE student_id <> '' AND student_id = ? AND delivery_mode = ? AND verified_at IS NOT NULL AND email <> ?
+      SELECT 1 FROM registrations WHERE student_id <> '' AND student_id = ? AND delivery_mode = ?
+        AND verified_at IS NOT NULL AND deleted_at IS NULL AND email <> ?
     )
     ON CONFLICT(email) DO UPDATE SET
       first_name = CASE WHEN registrations.verified_at IS NULL OR registrations.delivery_mode <> excluded.delivery_mode THEN excluded.first_name ELSE registrations.first_name END,

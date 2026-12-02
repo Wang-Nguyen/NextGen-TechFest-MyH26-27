@@ -51,7 +51,7 @@ export default function ParticipantDirectory({ entries, today, canDelete }: { en
               <OperationForm key={entry.lockedAt ? "unlock" : "lock"} module="participants"
                 operation={entry.lockedAt ? "unlock" : "lock"} record={entry.email} label={entry.lockedAt ? "Mở khóa" : "Khóa"} />
               {canDelete && <OperationForm module="participants" operation="delete" record={entry.email} label="Xóa" buttonTone="danger"
-                confirmation={{ message: `Xóa tài khoản ${entry.email}? Người dùng sẽ mất quyền đăng nhập. Hệ thống vẫn lưu hồ sơ chương trình và kết quả đã ghi nhận.`,
+                confirmation={{ message: `Xóa tài khoản ${entry.email}? Người dùng sẽ mất quyền đăng nhập và có thể đăng ký lại bằng email này. Hồ sơ chương trình và kết quả cũ vẫn được lưu riêng.`,
                   actionLabel: "Xóa tài khoản" }} />}
             </div></td>
           </tr>;

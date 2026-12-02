@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import type { SQLInputValue } from "node:sqlite";
-import { adminCredentials, adminSessionKind, db, hash, newToken, revokeAdminSessions, sessionDuration, type AdminSessionKind } from "./store";
+import { adminCredentials, adminSessionKind, archiveDeletedRegistration, db, hash, newToken, revokeAdminSessions, sessionDuration, type AdminSessionKind } from "./store";
 import { isValidEmail, normalizePhone, readRegistration } from "./registration";
 import { normalizeTotpSecret } from "./totp";
 import { contestTeamRegistration, readTeamRegistration, type TeamRegistration } from "./team-registration";
@@ -1006,13 +1006,15 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         const unlock = operation === "unlock";
         const now = Date.now();
         const changed = deleted
-          ? run(`UPDATE registrations SET deleted_at=?, locked_at=COALESCE(locked_at, ?), password_hash=NULL
-              WHERE email=? AND delivery_mode=? AND verified_at IS NOT NULL AND deleted_at IS NULL`, now, now, target, mode)
+          ? run(`UPDATE registrations SET deleted_at=?
+              WHERE email=? AND delivery_mode=? AND verified_at IS NOT NULL AND deleted_at IS NULL`, now, target, mode)
           : run(`UPDATE registrations SET locked_at=? WHERE email=? AND delivery_mode=?
               AND verified_at IS NOT NULL AND deleted_at IS NULL AND (locked_at IS NULL)=?`, unlock ? null : now, target, mode, unlock ? 0 : 1);
         requireRule(changed.changes,
           "Trạng thái tài khoản đã thay đổi hoặc tài khoản không tồn tại.");
-        if (!unlock) {
+        if (deleted) {
+          archiveDeletedRegistration(connection, target, mode);
+        } else if (!unlock) {
           run(`UPDATE registrations SET verification_hash=NULL, verification_expires_at=NULL, pending_password_hash=NULL
             WHERE email=? AND delivery_mode=?`, target, mode);
           run("DELETE FROM participant_sessions WHERE email=? AND delivery_mode=?", target, mode);
