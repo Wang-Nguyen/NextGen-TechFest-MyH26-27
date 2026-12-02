@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { passwordResetDuration, registrationPolicyVersion, verificationDuration, type DeliveryMode, type participantRecoveryIdentity, type Registration } from "./registration";
+import { passwordResetDuration, registrationPolicyVersion, verificationDuration, type DeliveryMode, type Registration } from "./registration";
 
 const globals = globalThis as typeof globalThis & { techfestDb?: DatabaseSync };
 const minute = 60_000;
@@ -107,8 +107,7 @@ export function db() {
     connection.exec(`
       CREATE UNIQUE INDEX IF NOT EXISTS verified_nonempty_student_by_delivery
         ON registrations(student_id, delivery_mode) WHERE verified_at IS NOT NULL AND student_id <> '';
-      CREATE INDEX IF NOT EXISTS participant_phones_by_delivery
-        ON registrations(phone, delivery_mode) WHERE verified_at IS NOT NULL AND password_hash IS NOT NULL;
+      DROP INDEX IF EXISTS participant_phones_by_delivery;
       DROP INDEX IF EXISTS verified_student_by_delivery;
       COMMIT;
     `);
@@ -331,22 +330,13 @@ export function participantPassword(email: string, mode: DeliveryMode) {
   return typeof row?.password_hash === "string" ? row.password_hash : undefined;
 }
 
-export function prepareParticipantPasswordReset(identity: NonNullable<ReturnType<typeof participantRecoveryIdentity>>, mode: DeliveryMode) {
+export function prepareParticipantPasswordReset(email: string, mode: DeliveryMode) {
   const now = Date.now();
-  const { kind, value } = identity;
-  if (!recordLimitedAction(value, `password-reset-request:${mode}`, now, 60 * minute, 5, 30)) return;
+  if (!recordLimitedAction(email, `password-reset-request:${mode}`, now, 60 * minute, 5, 30)) return;
+  if (!participantPassword(email, mode)) return;
+  if (!recordLimitedAction(email, `password-reset-mail:${mode}`, now, 60 * minute, 3, 30)) return;
 
   const connection = db();
-  const accounts = kind === "email"
-    ? connection.prepare(`SELECT email, locked_at FROM registrations WHERE email=? AND delivery_mode=?
-        AND verified_at IS NOT NULL AND password_hash IS NOT NULL`).all(value, mode)
-    : connection.prepare(`SELECT email, locked_at FROM registrations WHERE phone IN (?, ?, ?) AND delivery_mode=?
-        AND verified_at IS NOT NULL AND password_hash IS NOT NULL LIMIT 2`).all(`+84${value}`, `0${value}`, value, mode);
-  const account = accounts[0];
-  if (accounts.length !== 1 || typeof account.email !== "string" || account.locked_at !== null) return;
-
-  const email = account.email;
-  if (!recordLimitedAction(email, `password-reset-mail:${mode}`, now, 60 * minute, 3, 30)) return;
   const token = newToken();
   const tokenHash = hash(token);
   connection.prepare("DELETE FROM participant_password_resets WHERE expires_at <= ?").run(now);
@@ -355,7 +345,7 @@ export function prepareParticipantPasswordReset(identity: NonNullable<ReturnType
     SELECT ?, email, delivery_mode, ? FROM registrations
     WHERE email = ? AND delivery_mode = ? AND verified_at IS NOT NULL AND password_hash IS NOT NULL AND locked_at IS NULL
   `).run(tokenHash, now + passwordResetDuration, email, mode);
-  if (saved.changes) return { email, token, tokenHash };
+  if (saved.changes) return { token, tokenHash };
 }
 
 export function discardParticipantPasswordReset(tokenHash: string) {

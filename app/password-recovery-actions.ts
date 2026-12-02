@@ -6,7 +6,7 @@ import { after } from "next/server";
 import { accessContextFromFields, accessContextParams } from "@/lib/access-context";
 import { appUrl, getVerificationDelivery, sendPasswordReset, verificationMode } from "@/lib/mail";
 import { hashPassword } from "@/lib/password";
-import { isParticipantPassword, participantPasswordRule, participantRecoveryIdentity } from "@/lib/registration";
+import { isParticipantPassword, isValidEmail, participantPasswordRule } from "@/lib/registration";
 import {
   allowParticipantPasswordReset, completeParticipantPasswordReset, discardParticipantPasswordReset,
   hasParticipantPasswordReset, passwordResetReceiptCookie, prepareParticipantPasswordReset,
@@ -15,8 +15,9 @@ import {
 type RecoveryState = { done?: boolean; error?: string };
 
 export async function requestPasswordReset(_previous: RecoveryState, form: FormData): Promise<RecoveryState> {
-  const identity = participantRecoveryIdentity(form.get("identity"));
-  if (!identity) return { error: "Nhập email hoặc số điện thoại hợp lệ." };
+  const input = form.get("email");
+  const email = typeof input === "string" ? input.trim().toLowerCase() : "";
+  if (!isValidEmail(email)) return { error: "Nhập email hợp lệ." };
   const context = accessContextFromFields(form);
 
   after(async () => {
@@ -27,8 +28,8 @@ export async function requestPasswordReset(_previous: RecoveryState, form: FormD
         console.error("TechFest password reset mail is not configured.");
         return;
       }
-      pending = prepareParticipantPasswordReset(identity, delivery.mode);
-      if (pending) await sendPasswordReset(delivery, pending.email, pending.token, context);
+      pending = prepareParticipantPasswordReset(email, delivery.mode);
+      if (pending) await sendPasswordReset(delivery, email, pending.token, context);
     } catch {
       if (pending) discardParticipantPasswordReset(pending.tokenHash);
       console.error("TechFest password reset email failed.");
