@@ -1,10 +1,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowRight, CalendarDays, MapPin, UsersRound } from "lucide-react";
+import { ArrowRight, CalendarDays, MapPin, UsersRound, type LucideIcon } from "lucide-react";
 import { InteriorHero } from "./festival-ui";
 import type { PrototypeImageName } from "@/lib/festival";
 import { programRegistrationStatus } from "@/lib/program-editorial";
 import "./program-public.css";
+
+export type ProgramIconTone = "blue" | "purple" | "green" | "amber" | "rose" | "teal";
 
 export const programDateTime = new Intl.DateTimeFormat("vi-VN", {
   dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Ho_Chi_Minh",
@@ -23,10 +25,15 @@ export function ProgramHero({ category, title, info, image, children, coverSrc =
   </InteriorHero>;
 }
 
-export function ProgramSection({ title, text, children }: { title:string; text?:string; children?:ReactNode }) {
+export function ProgramSection({ title, text, children, icon: Icon, tone = "blue" }: {
+  title:string; text?:string; children?:ReactNode; icon:LucideIcon; tone?:ProgramIconTone;
+}) {
   if (!text && !children) return null;
   return <section className="tile program-section">
-    <h2>{title}</h2>
+    <h2 className="program-section-heading">
+      <span className="program-section-icon" data-tone={tone} aria-hidden="true"><Icon size={19} strokeWidth={2.1} /></span>
+      <span>{title}</span>
+    </h2>
     {text && <p className="program-prose">{text}</p>}
     {children}
   </section>;
