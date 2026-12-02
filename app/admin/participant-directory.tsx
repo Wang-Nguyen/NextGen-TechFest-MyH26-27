@@ -2,7 +2,7 @@
 
 import { Plus, X } from "lucide-react";
 import { useRef, useState } from "react";
-import { fields, participantPasswordMax, participantPasswordMin, participantPasswordPattern, participantPasswordRule, type Registration } from "@/lib/registration";
+import { fields, type Registration } from "@/lib/registration";
 import OperationForm from "./operation-form";
 
 type Participant = Registration & { verifiedAt: number; lockedAt: number | null };
@@ -63,7 +63,7 @@ export default function ParticipantDirectory({ entries, today }: { entries: Part
         </button>
       </div>
       <p className="supporting">{editing ? "Email xác nhận dùng để đăng nhập." :
-        "Người nhận cần mở email kích hoạt. Cấp mật khẩu ban đầu qua kênh riêng."}</p>
+        "Người nhận mở email kích hoạt và tự đặt mật khẩu cho tài khoản."}</p>
       <OperationForm key={editing?.email ?? "new"} module="participants" operation={editing ? "edit" : "add"}
         label={editing ? "Lưu thay đổi" : "Gửi email kích hoạt"} record={editing?.email} editorial={Boolean(editing)}>
         <div className="ops-grid">
@@ -76,11 +76,6 @@ export default function ParticipantDirectory({ entries, today }: { entries: Part
                 readOnly={name === "email" && Boolean(editing)} />
             </label>;
           })}
-          {!editing && <label className="ops-field">Mật khẩu ban đầu
-            <input type="password" name="password" autoComplete="new-password" minLength={participantPasswordMin}
-              maxLength={participantPasswordMax} pattern={participantPasswordPattern} title={participantPasswordRule} required />
-            <small>{participantPasswordRule}</small>
-          </label>}
         </div>
       </OperationForm>
     </dialog>

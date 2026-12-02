@@ -5,25 +5,18 @@ import { revalidatePath } from "next/cache";
 import { adminViewer, audit, can, hasAdminAccess, operationError, perform, permissions, type Module, type Viewer } from "@/lib/admin-operations";
 import { getVerificationDelivery, sendVerification, verificationMode } from "@/lib/mail";
 import { hashPassword, staffPasswordMax, staffPasswordMin } from "@/lib/password";
-import { isParticipantPassword, participantPasswordRule, readRegistration } from "@/lib/registration";
+import { readRegistration } from "@/lib/registration";
 import { adminCookieName, allowEmailRetry, allowRegistrationEmail, prepareVerification } from "@/lib/store";
 
 async function inviteParticipant(viewer: Viewer, form: FormData) {
   const { data, errors } = readRegistration(form);
   const validation = Object.values(errors)[0];
   if (validation) return { ok: false, message: validation };
-  const password = form.get("password");
-  if (!isParticipantPassword(password)) return { ok: false, message: participantPasswordRule };
-
   const delivery = getVerificationDelivery();
   if (!delivery) return { ok: false, message: "Dịch vụ gửi email xác nhận chưa được cấu hình." };
-  const passwordHash = await hashPassword(password);
-  if (!hasAdminAccess(adminViewer((await cookies()).get(adminCookieName)?.value))) {
-    return { ok: false, message: "Phiên quản trị đã hết." };
-  }
   const releaseUnusedAttempt = allowRegistrationEmail(data.email, delivery.mode);
   if (!releaseUnusedAttempt) return { ok: false, message: "Đã đạt giới hạn gửi email xác nhận. Vui lòng thử lại sau." };
-  const pending = prepareVerification(data, delivery.mode, passwordHash, "admin");
+  const pending = prepareVerification(data, delivery.mode, null, "admin");
   if (!pending) {
     releaseUnusedAttempt();
     return { ok: false, message: "Tài khoản hoặc mã học sinh đã tồn tại, hoặc email vừa được gửi. Hãy kiểm tra trước khi thử lại." };

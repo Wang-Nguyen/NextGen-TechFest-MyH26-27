@@ -41,11 +41,6 @@ export function db() {
       expires_at INTEGER NOT NULL
     ) STRICT;
 
-    CREATE TABLE IF NOT EXISTS admin_login_limits (
-      bucket INTEGER PRIMARY KEY,
-      attempts INTEGER NOT NULL
-    ) STRICT;
-
     CREATE TABLE IF NOT EXISTS participant_sessions (
       token_hash TEXT PRIMARY KEY NOT NULL,
       email TEXT NOT NULL,
@@ -110,7 +105,7 @@ export function db() {
   return connection;
 }
 
-export function prepareVerification(data: Registration, mode: DeliveryMode, passwordHash: string, source: "self" | "admin" = "self") {
+export function prepareVerification(data: Registration, mode: DeliveryMode, passwordHash: string | null, source: "self" | "admin" = "self") {
   const token = newToken();
   const tokenHash = hash(token);
   const now = Date.now();
@@ -174,6 +169,10 @@ export function allowParticipantLogin(email: string) {
   return Boolean(recordLimitedAction(email, "participant-login", Date.now(), 5 * minute, 8, 40));
 }
 
+export function allowVerificationAttempt(token: string, mode: DeliveryMode) {
+  return Boolean(recordLimitedAction(token, `verify-email:${mode}`, Date.now(), verificationDuration, 8, 60));
+}
+
 function recordLimitedAction(identity: string, scope: string, now: number, interval: number, perIdentity: number, perMinute: number) {
   const connection = db();
   const endOfWindow = (interval: number) => (Math.floor(now / interval) + 1) * interval;
@@ -205,7 +204,7 @@ export function allowEmailRetry(tokenHash: string) {
   `).run(tokenHash);
 }
 
-export function confirmRegistration(token: string, mode: DeliveryMode, consentAccepted = false) {
+export function confirmRegistration(token: string, mode: DeliveryMode, passwordHash: string, consentAccepted: boolean) {
   const tokenHash = hash(token);
   const now = Date.now();
   const connection = db();
@@ -214,15 +213,15 @@ export function confirmRegistration(token: string, mode: DeliveryMode, consentAc
     const confirmed = connection.prepare(`
       UPDATE OR IGNORE registrations SET
         verified_at = COALESCE(verified_at, ?),
-        password_hash = COALESCE(pending_password_hash, password_hash),
+        password_hash = ?,
         pending_password_hash = NULL,
         consent_version = COALESCE(consent_version, ?),
         consented_at = COALESCE(consented_at, ?)
       WHERE verification_hash = ? AND delivery_mode = ?
-        AND (verified_at IS NULL OR pending_password_hash IS NOT NULL) AND verification_expires_at > ?
+        AND password_hash IS NULL AND verification_expires_at > ?
         AND locked_at IS NULL AND (consent_version IS NOT NULL OR ?)
       RETURNING email, consent_version, consented_at
-    `).get(now, registrationPolicyVersion, now, tokenHash, mode, now, consentAccepted ? 1 : 0);
+    `).get(now, passwordHash, registrationPolicyVersion, now, tokenHash, mode, now, consentAccepted ? 1 : 0);
     if (confirmed?.consent_version && confirmed.consented_at != null) {
       connection.prepare("INSERT INTO registration_consents(email, delivery_mode, policy_version, consented_at, confirmed_at) VALUES (?,?,?,?,?)")
         .run(confirmed.email, mode, confirmed.consent_version, confirmed.consented_at, now);
@@ -233,27 +232,25 @@ export function confirmRegistration(token: string, mode: DeliveryMode, consentAc
     connection.exec("ROLLBACK");
     throw error;
   }
-  const current = connection.prepare(`
-    SELECT verified_at, verification_expires_at, consent_version FROM registrations
-    WHERE verification_hash = ? AND delivery_mode = ? AND locked_at IS NULL
-  `).get(tokenHash, mode);
-  if (!current) return "invalid";
-  if (Number(current.verification_expires_at) <= now) return "expired";
-  if (!consentAccepted && !current.verified_at && !current.consent_version) return "consent";
-  return current.verified_at === null ? "invalid" : "verified";
+  return "invalid";
 }
 
 export function hasVerificationReceipt(token: string | undefined, mode: DeliveryMode) {
   return Boolean(token && /^[a-f0-9]{64}$/.test(token) && db().prepare(`
-    SELECT 1 FROM registrations WHERE verification_hash = ? AND delivery_mode = ? AND verified_at IS NOT NULL AND locked_at IS NULL
-  `).get(hash(token), mode));
+    SELECT 1 FROM registrations WHERE verification_hash = ? AND delivery_mode = ? AND verified_at IS NOT NULL
+      AND password_hash IS NOT NULL AND verification_expires_at > ? AND locked_at IS NULL
+  `).get(hash(token), mode, Date.now()));
 }
 
-export function registrationNeedsConsent(token: string, mode: DeliveryMode) {
-  return Boolean(db().prepare(`
-    SELECT 1 FROM registrations WHERE verification_hash = ? AND delivery_mode = ? AND verified_at IS NULL
-    AND locked_at IS NULL AND consent_version IS NULL AND verification_expires_at > ?
-  `).get(hash(token), mode, Date.now()));
+export function registrationActivation(token: string, mode: DeliveryMode) {
+  const row = db().prepare(`
+    SELECT consent_version, pending_password_hash, verification_expires_at FROM registrations
+    WHERE verification_hash = ? AND delivery_mode = ? AND password_hash IS NULL AND locked_at IS NULL
+  `).get(hash(token), mode);
+  if (!row) return { status: "invalid" } as const;
+  if (Number(row.verification_expires_at) <= Date.now()) return { status: "expired" } as const;
+  return { status: "pending", needsConsent: row.consent_version === null,
+    passwordHash: typeof row.pending_password_hash === "string" ? row.pending_password_hash : undefined } as const;
 }
 
 export function listVerified(mode: DeliveryMode) {
@@ -265,15 +262,8 @@ export function listVerified(mode: DeliveryMode) {
   `).all(mode) as unknown as (Registration & { verifiedAt: number; lockedAt: number | null })[];
 }
 
-export function recordAdminLoginAttempt() {
-  const bucket = Math.floor(Date.now() / (5 * minute));
-  db().prepare("DELETE FROM admin_login_limits WHERE bucket < ?").run(bucket);
-  const row = db().prepare(`
-    INSERT INTO admin_login_limits (bucket, attempts) VALUES (?, 1)
-    ON CONFLICT(bucket) DO UPDATE SET attempts = attempts + 1
-    RETURNING attempts
-  `).get(bucket);
-  return Number(row?.attempts) <= 15;
+export function recordAdminLoginAttempt(username: string) {
+  return Boolean(recordLimitedAction(username.toLowerCase(), "admin-login", Date.now(), 5 * minute, 12, 60));
 }
 
 export type AdminSessionKind = "administrator" | "super";

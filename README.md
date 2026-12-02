@@ -2,7 +2,7 @@
 
 Website công khai và cổng vận hành dành cho Ban tổ chức NEXTGEN TECHFEST 2027. Người tham gia có thể xem lịch ngày hội, đọc thể lệ cuộc thi, tạo tài khoản, đăng ký chương trình và xem mã QR check-in khi được cấp suất. Ban tổ chức quản lý nội dung, đăng ký, điểm tổ chức, đoàn trường, đánh giá và báo cáo từ `/admin`.
 
-Dự án dùng **Next.js 16 (App Router), React, TypeScript và SQLite** thông qua `node:sqlite`. Yêu cầu **Node.js 24 trở lên**. Email xác nhận hỗ trợ SMTP qua Nodemailer, Brevo HTTPS API và Resend HTTPS API.
+Dự án dùng **Next.js 16 (App Router), React, TypeScript và SQLite** thông qua `node:sqlite`. Yêu cầu **Node.js 24 trở lên**. Email xác nhận hỗ trợ SMTP qua Nodemailer và HTTPS API của Brevo, Resend, Mailjet.
 
 ## Mục lục
 
@@ -100,10 +100,11 @@ Chế độ `preview` hoạt động khi chạy `npm run dev` với `APP_URL` l�
 | `ADMIN_USERNAME` | Tùy chọn | Tên tài khoản Super Admin cấu hình sẵn qua môi trường. Super Admin tạo trong giao diện có bản ghi riêng trong SQLite. |
 | `ADMIN_PASSWORD_HASH`, `ADMIN_PASSWORD` | Tùy chọn | Mật khẩu của Super Admin cấu hình sẵn. Ứng dụng ưu tiên bản băm nếu cả hai cùng được đặt. |
 | `ADMIN_TOTP_SECRET` | Khóa Base32 riêng | Bắt buộc trên HTTPS nếu dùng Super Admin cấu hình sẵn. Tài khoản Super Admin tạo trong `/admin` có khóa riêng trong SQLite. |
-| `MAIL_MODE` | Mẫu `.env.example` dùng `smtp` | Chọn `preview`, `smtp`, `brevo` hoặc `resend`. Xem bảng [Gửi email](#gửi-email) để biết biến đi kèm. |
+| `MAIL_MODE` | Mẫu `.env.example` dùng `smtp` | Chọn `preview`, `smtp`, `brevo`, `resend` hoặc `mailjet`. Xem bảng [Gửi email](#gửi-email) để biết biến đi kèm. |
 | `SMTP_URL` | URL `smtp://` hoặc `smtps://` | Host, cổng và thông tin xác thực do nhà cung cấp SMTP cấp. Dùng cùng `MAIL_FROM`. |
 | `MAIL_FROM` | Ví dụ `no-reply@example.org` | Địa chỉ gửi thư thật. Resend dùng giá trị này khi `RESEND_MAIL_FROM` để trống. |
 | `BREVO_API_KEY`, `RESEND_API_KEY` | Khóa API của nhà cung cấp | Chỉ đặt khóa dành cho dịch vụ đang dùng. Lưu trên máy chủ hoặc trong Railway Variables. |
+| `MAILJET_API_KEY`, `MAILJET_SECRET_KEY` | API Key và Secret Key của Mailjet | Dùng khi `MAIL_MODE=mailjet`. Lưu trên máy chủ hoặc trong Railway Variables. |
 | `RESEND_MAIL_FROM` | Tùy chọn | Địa chỉ gửi Resend, ưu tiên hơn `MAIL_FROM`, cần thuộc miền gửi đã được xác minh. |
 | `PORT`, `RAILWAY_PUBLIC_DOMAIN`, `RAILWAY_DEPLOYMENT_ID` | Railway cung cấp | `PORT` dùng bởi Next.js. Khi có mã triển khai, ứng dụng dùng miền công khai của Railway làm origin HTTPS nếu chưa đặt `APP_URL`. Mã triển khai cũng được Next.js dùng làm `deploymentId`. |
 
@@ -165,10 +166,11 @@ Khi `APP_URL` dùng HTTPS, cấu hình `OWNER_TOTP_SECRET` cho Quản trị viê
 | `smtp` | Chuyển tiếp SMTP qua Nodemailer | `SMTP_URL` (`smtp://` hoặc `smtps://`) và `MAIL_FROM` | Dùng thông tin máy chủ và người gửi của nhà cung cấp, rồi theo dõi thư xác nhận trong hộp thư thử nghiệm. |
 | `brevo` | Brevo HTTPS API | `BREVO_API_KEY` và `MAIL_FROM` đã được xác minh | Kiểm tra nhật ký gửi giao dịch của Brevo và thư đến. |
 | `resend` | Resend HTTPS API | `RESEND_API_KEY` và `RESEND_MAIL_FROM` hoặc `MAIL_FROM` thuộc miền gửi đã xác minh | Xác minh DNS của miền gửi, rồi kiểm tra sự kiện gửi và thư đến. Nếu đặt cả hai địa chỉ, ứng dụng ưu tiên `RESEND_MAIL_FROM`. |
+| `mailjet` | Mailjet Send API v3.1 qua HTTPS | `MAILJET_API_KEY`, `MAILJET_SECRET_KEY` và `MAIL_FROM` đã xác minh trong Mailjet | Lấy hai khóa trong **Account Settings → SMTP and SEND API settings**, rồi kiểm tra email xác nhận trong hộp thư và nhật ký Mailjet. [Hướng dẫn Mailjet](https://documentation.mailjet.com/hc/en-us/articles/37251169295003--Quick-Start-with-Mailjet) |
 
 Với Resend, cấu hình DNS trên miền gửi bạn quản lý. `APP_URL` có thể tiếp tục dùng địa chỉ Railway trong khi email được gửi từ miền riêng đã xác minh. [Miền gửi của Resend](https://resend.com/docs/dashboard/domains/introduction) · [Địa chỉ gửi của Brevo](https://developers.brevo.com/docs/getting-started-with-senders-and-domains)
 
-SMTP, Brevo và Resend dùng chung chế độ dữ liệu gửi thật. Bản ghi tạo qua hộp thư thử thuộc chế độ `preview`. Người dùng đã thử đăng ký ở chế độ đó có thể gửi lại form sau khi bật gửi thật.
+SMTP, Brevo, Resend và Mailjet dùng chung chế độ dữ liệu gửi thật. Bản ghi tạo qua hộp thư thử thuộc chế độ `preview`. Người dùng đã thử đăng ký ở chế độ đó có thể gửi lại form sau khi bật gửi thật.
 
 ## Bảo mật và dữ liệu cá nhân
 

@@ -8,11 +8,17 @@ import { accessContextParams, type AccessContext } from "./access-context";
 export const mailPreviewDirectory = resolve(".data/mail");
 
 export function appUrl() {
-  const url = new URL(process.env.APP_URL || "http://127.0.0.1:3000");
+  const onRailway = Boolean(process.env.RAILWAY_DEPLOYMENT_ID);
+  const railwayDomain = process.env.RAILWAY_PUBLIC_DOMAIN;
+  const url = new URL(process.env.APP_URL || (onRailway && railwayDomain ? `https://${railwayDomain}` : "http://127.0.0.1:3000"));
   if (url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
     throw new Error("APP_URL must contain only the site origin.");
   }
-  if (url.protocol !== "https:" && !(url.protocol === "http:" && ["127.0.0.1", "localhost"].includes(url.hostname))) {
+  const local = ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname);
+  if (onRailway && (local || url.protocol !== "https:")) {
+    throw new Error("Railway requires a public HTTPS APP_URL or RAILWAY_PUBLIC_DOMAIN.");
+  }
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && local)) {
     throw new Error("APP_URL must use HTTPS outside localhost.");
   }
   return url;
@@ -41,6 +47,13 @@ export function getVerificationDelivery() {
       ? { transport: "brevo", mode: "smtp", from, apiKey } as const
       : null;
   }
+  if (process.env.MAIL_MODE === "mailjet") {
+    const apiKey = process.env.MAILJET_API_KEY?.trim();
+    const secretKey = process.env.MAILJET_SECRET_KEY?.trim();
+    return from && isValidEmail(from) && apiKey && secretKey
+      ? { transport: "mailjet", mode: "smtp", from, apiKey, secretKey } as const
+      : null;
+  }
   const smtp = URL.parse(process.env.SMTP_URL || "");
   if (process.env.MAIL_MODE === "preview" || !from || !smtp?.hostname ||
       (smtp.protocol !== "smtp:" && smtp.protocol !== "smtps:")) return null;
@@ -65,7 +78,7 @@ export async function sendVerification(delivery: NonNullable<ReturnType<typeof g
   link.searchParams.set("token", token);
   for (const [key, value] of accessContextParams(context)) link.searchParams.set(key, value);
   const introduction = managed ? "Ban tổ chức đã tạo tài khoản NEXTGEN TECHFEST 2027 cho bạn." : "Bạn vừa đăng ký tham gia NEXTGEN TECHFEST 2027.";
-  const instruction = managed ? "Mở liên kết sau và đồng ý xử lý thông tin để xác nhận tài khoản." : "Mở liên kết sau để xác nhận tài khoản.";
+  const instruction = managed ? "Mở liên kết sau để tự đặt mật khẩu và đồng ý xử lý thông tin." : "Mở liên kết sau và nhập lại mật khẩu bạn đã chọn để xác nhận email.";
   const expiry = `Liên kết có hiệu lực trong ${verificationMinutes} phút.`;
   const ignore = "Nếu bạn không gửi yêu cầu này, bạn có thể bỏ qua email.";
   const local = ["127.0.0.1", "localhost"].includes(link.hostname);
@@ -120,6 +133,29 @@ export async function sendVerification(delivery: NonNullable<ReturnType<typeof g
         }),
       });
       if (!response.ok) throw new Error(`Resend did not accept the email (HTTP ${response.status}).`);
+      return;
+    }
+
+    if (delivery.transport === "mailjet") {
+      const credentials = Buffer.from(`${delivery.apiKey}:${delivery.secretKey}`).toString("base64");
+      const response = await fetch("https://api.mailjet.com/v3.1/send", {
+        method: "POST",
+        redirect: "error",
+        headers: { Authorization: `Basic ${credentials}`, "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(12_000),
+        body: JSON.stringify({ Messages: [{
+          From: { Email: message.from, Name: "TechFest" },
+          To: [{ Email: message.to }],
+          Subject: message.subject,
+          TextPart: message.text,
+          HTMLPart: html,
+          TrackClicks: "disabled",
+          TrackOpens: "disabled",
+        }] }),
+      });
+      if (!response.ok) throw new Error(`Mailjet did not accept the email (HTTP ${response.status}).`);
+      const result: { Messages?: { Status?: string }[] } | null = await response.json().catch(() => null);
+      if (result?.Messages?.[0]?.Status !== "success") throw new Error("Mailjet did not confirm acceptance of the email.");
       return;
     }
 

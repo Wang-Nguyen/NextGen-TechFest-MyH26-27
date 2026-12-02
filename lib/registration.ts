@@ -36,7 +36,7 @@ export type Field = (typeof fields)[number]["name"];
 export const registrationPolicyVersion = "registration-v1";
 export type Registration = Record<Field, string>;
 export type RegistrationState = {
-  status: "idle" | "error" | "sent" | "preview" | "existing";
+  status: "idle" | "error" | "sent" | "preview";
   email?: string;
   values?: Registration;
   errors?: Partial<Record<Field | "password" | "consent", string>>;

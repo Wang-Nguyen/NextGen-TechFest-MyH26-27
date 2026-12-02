@@ -13,8 +13,8 @@ import {
   passwordMax, readRegistration, registrationPolicyVersion, type RegistrationState,
 } from "@/lib/registration";
 import {
-  adminCookieName, adminCredentials, allowEmailRetry, allowParticipantLogin, allowRegistrationEmail, confirmRegistration, endAdminSession,
-  endParticipantSession, hash, legacyParticipantCookieName, participantCookieName, participantForSession, participantPassword, prepareVerification, recordAdminLoginAttempt,
+  adminCookieName, adminCredentials, allowEmailRetry, allowParticipantLogin, allowRegistrationEmail, allowVerificationAttempt, confirmRegistration, endAdminSession,
+  endParticipantSession, hash, legacyParticipantCookieName, participantCookieName, participantForSession, participantPassword, prepareVerification, recordAdminLoginAttempt, registrationActivation,
   sessionDuration, startAdminSession, startParticipantSession, verificationReceiptCookie,
 } from "@/lib/store";
 
@@ -30,23 +30,15 @@ export async function register(_previous: RegistrationState, form: FormData): Pr
   }
   let pending: ReturnType<typeof prepareVerification> = null;
   try {
-    const mode = verificationMode();
-    if (participantPassword(data.email, mode)) return { status: "existing" };
     const delivery = getVerificationDelivery();
     if (!delivery) {
       return { status: "error", values, consentAccepted, message: "Dịch vụ gửi email xác nhận chưa được cấu hình." };
     }
-    const releaseUnusedAttempt = allowRegistrationEmail(data.email, delivery.mode);
-    if (!releaseUnusedAttempt) {
+    if (!allowRegistrationEmail(data.email, delivery.mode)) {
       return { status: "error", values, consentAccepted, message: "Đã đạt giới hạn gửi email xác nhận. Vui lòng thử lại sau." };
     }
     pending = prepareVerification(data, delivery.mode, await hashPassword(password));
-    if (!pending) {
-      releaseUnusedAttempt();
-      if (participantPassword(data.email, delivery.mode)) return { status: "existing" };
-      return { status: "error", values, consentAccepted, message: "Lần này chưa gửi thêm thư xác nhận. Hãy kiểm tra email và mã số học sinh nếu bạn đã nhập, rồi thử lại sau một phút. Nếu đã xác nhận email, bạn có thể đăng nhập." };
-    }
-    await sendVerification(delivery, data.email, pending.token, accessContextFromFields(form));
+    if (pending) await sendVerification(delivery, data.email, pending.token, accessContextFromFields(form));
     return { status: delivery.mode === "preview" ? "preview" : "sent", email: data.email };
   } catch (error) {
     if (pending) allowEmailRetry(pending.tokenHash);
@@ -60,20 +52,36 @@ export async function register(_previous: RegistrationState, form: FormData): Pr
   }
 }
 
-export async function verifyEmail(form: FormData) {
+export async function verifyEmail(_previous: string, form: FormData) {
   const token = form.get("token");
   const params = accessContextParams(accessContextFromFields(form));
   if (typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) {
     params.set("ket-qua", "khong-hop-le");
     redirect(`/xac-nhan-email?${params}`);
   }
-  const result = confirmRegistration(token, verificationMode(), form.get("consent") === registrationPolicyVersion);
-  if (result === "consent") {
-    params.set("token", token);
+  const mode = verificationMode();
+  const activation = registrationActivation(token, mode);
+  if (activation.status !== "pending") {
+    params.set("ket-qua", activation.status === "expired" ? "het-han" : "khong-hop-le");
     redirect(`/xac-nhan-email?${params}`);
   }
+  const consentAccepted = form.get("consent") === registrationPolicyVersion;
+  const password = form.get("password");
+  if (activation.needsConsent && !consentAccepted) return "Bạn cần đồng ý cho xử lý thông tin để kích hoạt tài khoản.";
+  if (activation.needsConsent && !isParticipantPassword(password)) return participantPasswordRule;
+  if (typeof password !== "string" || !password || password.length > passwordMax) return "Nhập mật khẩu để xác nhận tài khoản.";
+  if (!allowVerificationAttempt(token, mode)) return "Bạn đã thử quá nhiều lần. Vui lòng yêu cầu một email xác nhận mới.";
+
+  let passwordHash: string;
+  if (activation.needsConsent) {
+    passwordHash = await hashPassword(password);
+  } else {
+    if (!activation.passwordHash || !await verifyPassword(password, activation.passwordHash)) return "Mật khẩu xác nhận không đúng.";
+    passwordHash = activation.passwordHash;
+  }
+  const result = confirmRegistration(token, mode, passwordHash, consentAccepted);
   if (result !== "verified") {
-    params.set("ket-qua", result === "expired" ? "het-han" : "khong-hop-le");
+    params.set("ket-qua", "khong-hop-le");
     redirect(`/xac-nhan-email?${params}`);
   }
   (await cookies()).set(verificationReceiptCookie, token, {
@@ -88,13 +96,14 @@ export async function verifyEmail(form: FormData) {
 }
 
 export async function signIn(_previous: string, form: FormData) {
-  if (!recordAdminLoginAttempt()) return "Bạn đã thử quá nhiều lần. Hãy đợi vài phút.";
   const username = form.get("username");
   const password = form.get("password");
   if (typeof username !== "string" || username.length > 64 || typeof password !== "string" || password.length > passwordMax) {
     return "Tên đăng nhập hoặc mật khẩu không đúng.";
   }
   const name = username.trim();
+  if (!name || !password) return "Tên đăng nhập hoặc mật khẩu không đúng.";
+  if (!recordAdminLoginAttempt(name)) return "Bạn đã thử quá nhiều lần. Hãy đợi vài phút.";
   const schoolAccount = form.get("schoolAccount");
   const secure = appUrl().protocol === "https:";
   const kind = (["administrator", "super"] as const).find(candidate => {

@@ -54,15 +54,6 @@ export default function RegistrationForm({ today, context }: { today: string; co
     setNameFeedback(current => ({ ...current, [name]: { value: input.value, message } }));
   }
 
-  if (state.status === "existing") {
-    return <section className="confirmation registration-result" aria-live="polite">
-      <div className="state-icon"><MailCheck aria-hidden="true" /></div>
-      <h1>Tài khoản đã kích hoạt</h1>
-      <p>Đăng nhập với email và mật khẩu đã đăng ký để tiếp tục.</p>
-      <Link className="button primary" href={loginHref}>Đến trang đăng nhập</Link>
-      <a className="button secondary" href={signupHref}>Dùng email khác</a>
-    </section>;
-  }
   if (state.status === "sent" || state.status === "preview") {
     const preview = state.status === "preview";
     return (
@@ -71,13 +62,13 @@ export default function RegistrationForm({ today, context }: { today: string; co
         <h1>{preview ? "Kiểm tra thư thử" : "Kiểm tra hộp thư"}</h1>
         {preview ? (
           <>
-            <p>Thư xác nhận cho <strong className="email-address">{state.email}</strong> đã vào hộp thư thử. Mở liên kết trong thư để tự động xác nhận trong vòng {verificationMinutes} phút.</p>
+            <p>Nếu địa chỉ <strong className="email-address">{state.email}</strong> đủ điều kiện đăng ký, thư xác nhận sẽ có trong hộp thư thử. Mở liên kết trong vòng {verificationMinutes} phút và nhập lại mật khẩu đã chọn.</p>
             <a className="button primary" href="/admin/thu-thu" target="_blank" rel="noopener">Mở hộp thư thử <span aria-hidden="true">↗</span></a>
           </>
         ) : (
           <>
-            <p>Hãy kiểm tra mail <strong className="email-address">{state.email}</strong> để xác nhận tài khoản.</p>
-            <p>Mở liên kết trong thư để tự động xác nhận. Liên kết có hiệu lực trong {verificationMinutes} phút.</p>
+            <p>Nếu địa chỉ <strong className="email-address">{state.email}</strong> đủ điều kiện đăng ký, hệ thống sẽ gửi thư xác nhận tới địa chỉ này.</p>
+            <p>Mở liên kết trong vòng {verificationMinutes} phút và nhập lại mật khẩu đã chọn. Nếu đã xác nhận email, bạn có thể đăng nhập.</p>
             <p>Hãy kiểm tra cả thư rác. Nếu vẫn chưa nhận được email, bạn có thể gửi lại form sau một phút.</p>
           </>
         )}

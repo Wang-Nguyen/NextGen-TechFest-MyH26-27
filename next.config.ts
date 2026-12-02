@@ -22,6 +22,8 @@ const config: NextConfig = {
     ];
   },
   async headers() {
+    const https = process.env.APP_URL?.startsWith("https://") ||
+      (!process.env.APP_URL && process.env.RAILWAY_DEPLOYMENT_ID && process.env.RAILWAY_PUBLIC_DOMAIN);
     return [{
       source: "/:path*",
       headers: [
@@ -29,8 +31,11 @@ const config: NextConfig = {
         { key: "Referrer-Policy", value: "no-referrer" },
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "X-Frame-Options", value: "DENY" },
+        ...(https ? [{ key: "Strict-Transport-Security", value: "max-age=31536000" }] : []),
       ],
-    }];
+    }, ...["/admin/:path*", "/tai-khoan", "/xac-nhan-email"].map(source => ({
+      source, headers: [{ key: "Cache-Control", value: "private, no-store" }],
+    }))];
   },
 };
 
