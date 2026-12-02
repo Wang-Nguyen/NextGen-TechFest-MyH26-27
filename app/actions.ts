@@ -106,10 +106,12 @@ export async function signIn(_previous: string, form: FormData) {
   if (!recordAdminLoginAttempt(name)) return "Bạn đã thử quá nhiều lần. Hãy đợi vài phút.";
   const schoolAccount = form.get("schoolAccount");
   const secure = appUrl().protocol === "https:";
-  const kind = (["administrator", "super"] as const).find(candidate => {
-    const { username } = adminCredentials(candidate);
-    return username && timingSafeEqual(Buffer.from(hash(name), "hex"), Buffer.from(hash(username), "hex"));
-  });
+  const configuredAccounts = (["administrator", "super"] as const).map(kind => ({
+    kind, username: adminCredentials(kind).username,
+  }));
+  const exactAccount = configuredAccounts.find(account => account.username === name);
+  const matchingAccounts = configuredAccounts.filter(account => account.username?.toLowerCase() === name.toLowerCase());
+  const kind = exactAccount?.kind ?? (matchingAccounts.length === 1 ? matchingAccounts[0].kind : undefined);
   const otp = form.get("otp");
   let token: string;
   if (kind) {
@@ -125,7 +127,7 @@ export async function signIn(_previous: string, form: FormData) {
       if (tick === undefined || !redeemTotp(hash(totpSecret), tick)) return "Mã xác thực không đúng hoặc đã dùng.";
     }
     token = startAdminSession(kind);
-    audit({ id: account.id, name, role: kind, scope: null }, "auth.login", account.id);
+    audit({ id: account.id, name: account.username, role: kind, scope: null }, "auth.login", account.id);
   } else {
     const candidate = staffAccount(name);
     if (!await verifyPassword(password, candidate?.passwordHash) || !candidate) return "Tên đăng nhập hoặc mật khẩu không đúng.";
