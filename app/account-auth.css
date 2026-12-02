@@ -158,7 +158,10 @@
 .signup-consent a { width: fit-content; color: var(--account-accent); font-weight: 600; text-underline-offset: 3px; }
 .account-auth-panel .registration-result { padding: 0; }
 .account-auth-panel .registration-result h1 { margin-bottom: 12px; }
+.account-auth-panel .registration-result p { margin: 0 0 12px; }
 .registration-result .secondary { margin-top: 12px; }
+.recovery-result { display: grid; gap: 10px; }
+.recovery-result p { margin: 0; }
 
 @media (max-width: 760px) {
   .account-auth-layout, .account-auth-registration .account-auth-layout { grid-template-columns: minmax(0, 1fr); max-width: 525px; }

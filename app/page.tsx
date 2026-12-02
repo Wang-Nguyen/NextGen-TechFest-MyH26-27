@@ -156,7 +156,7 @@ export default function Home() {
           <Link className="home-section-link" href="/ngay-hoi#lich">Xem toàn bộ lịch ngày hội <ArrowUpRight size={18} aria-hidden="true" /></Link>
         </div>
         {featuredDays.length ? <div className="home-calendar-grid">
-          <PrototypeImage name="event" caption="Ảnh minh họa ngày hội" className="home-calendar-photo" sizes="(max-width: 820px) 100vw, 620px" />
+          <PrototypeImage name="event" className="home-calendar-photo" sizes="(max-width: 820px) 100vw, 620px" />
           <ul className="home-date-list">{featuredDays.map(site =>
             <li key={site.id}><Link href={`/ngay-hoi/${site.id}`}>
               <CalendarDays size={21} aria-hidden="true" /><span><strong>{site.label}</strong><small>{eventDate(site)}</small><small>{site.venue}</small>{site.ended_at && <small>Đã kết thúc</small>}</span><ArrowUpRight size={18} aria-hidden="true" />

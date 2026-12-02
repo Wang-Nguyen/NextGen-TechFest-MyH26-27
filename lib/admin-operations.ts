@@ -129,6 +129,9 @@ function storage() {
       id TEXT PRIMARY KEY, title TEXT NOT NULL UNIQUE, rules TEXT NOT NULL,
       quota INTEGER NOT NULL DEFAULT 0 CHECK(quota >= 0)
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_removed_tracks(
+      track_id TEXT PRIMARY KEY REFERENCES ops_tracks(id)
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS ops_track_approvals(
       track_id TEXT PRIMARY KEY REFERENCES ops_tracks(id), author TEXT NOT NULL, deadline INTEGER NOT NULL,
       approved_by TEXT, approved_at INTEGER, CHECK(approved_by IS NULL OR approved_by<>author)
@@ -493,7 +496,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
           connection.exec("COMMIT");
           return "Ngày hội đã được xóa khỏi danh sách và website.";
         }
-        requireRule(publishedSites(target).length, "Không tìm thấy ngày hội đã công bố.");
+        requireRule(one("SELECT id FROM ops_sites WHERE id=?", target), "Không tìm thấy ngày hội.");
         run("INSERT INTO ops_program_endings(site_id,ended_at) VALUES(?,?) ON CONFLICT(site_id) DO NOTHING", target, Date.now());
         run("INSERT INTO ops_removed_sites(site_id) VALUES(?)", target);
         break;
@@ -772,6 +775,18 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
           "Hạng mục đã công bố.");
         break;
       }
+      case "contests/delete": {
+        requireRule(isAdministrator(viewer));
+        target = text("id", 64);
+        if (one("SELECT 1 FROM ops_removed_tracks WHERE track_id=?", target)) {
+          connection.exec("COMMIT");
+          return "Hạng mục đã được xóa khỏi danh sách và website.";
+        }
+        requireRule(one("SELECT id FROM ops_tracks WHERE id=?", target), "Không tìm thấy hạng mục.");
+        run("INSERT INTO ops_program_endings(track_id,ended_at) VALUES(?,?) ON CONFLICT(track_id) DO NOTHING", target, Date.now());
+        run("INSERT INTO ops_removed_tracks(track_id) VALUES(?)", target);
+        break;
+      }
       case "contests/entry": {
         requireRule(globalOperator(viewer));
         const track = text("track",64);
@@ -1045,6 +1060,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
     if (module === "events" && operation === "submit") return "Đã gửi phiên bản ngày hội để duyệt.";
     if (module === "events" && operation === "approve") return "Đã duyệt phiên bản ngày hội.";
     if (module === "events" && operation === "delete") return "Đã xóa ngày hội khỏi danh sách và website.";
+    if (module === "contests" && operation === "delete") return "Đã xóa hạng mục khỏi danh sách và website.";
     if (operation === "track-publish" || (module === "events" && operation === "publish")) return "Đã công bố chương trình.";
     if (operation === "track" || operation === "track-edit" || (module === "events" && operation === "save")) return "Đã lưu bản nháp.";
     return "Đã lưu thay đổi.";
@@ -1113,6 +1129,7 @@ export function publishedTracks(id?: string) {
     JOIN ops_track_editorial e ON e.track_id=t.id
     LEFT JOIN ops_program_endings p ON p.track_id=t.id
     WHERE a.approved_at IS NOT NULL AND e.published_at IS NOT NULL
+    AND t.id NOT IN (SELECT track_id FROM ops_removed_tracks)
     AND (? IS NULL OR t.id=?) ORDER BY e.published_at DESC,t.title`, id ?? null, id ?? null);
 }
 
@@ -1206,7 +1223,8 @@ export function programPreview(viewer: Viewer, kind: string, id: string) {
   if (kind === "cuoc-thi" && globalOperator(viewer)) {
     return one(`SELECT t.id,t.title,t.rules,t.quota,a.deadline,e.details,p.ended_at FROM ops_tracks t
       LEFT JOIN ops_track_approvals a ON a.track_id=t.id LEFT JOIN ops_track_editorial e ON e.track_id=t.id
-      LEFT JOIN ops_program_endings p ON p.track_id=t.id WHERE t.id=?`,id);
+      LEFT JOIN ops_program_endings p ON p.track_id=t.id
+      WHERE t.id=? AND t.id NOT IN (SELECT track_id FROM ops_removed_tracks)`,id);
   }
 }
 
@@ -1225,7 +1243,9 @@ export function publishedProgramImage(id: string) {
       AND v.site_id NOT IN (SELECT site_id FROM ops_removed_sites)
       AND json_extract(e.details,'$.coverUrl')=?)
     OR EXISTS(SELECT 1 FROM ops_track_editorial e JOIN ops_track_approvals a USING(track_id)
-      WHERE a.approved_at IS NOT NULL AND e.published_at IS NOT NULL AND json_extract(e.details,'$.coverUrl')=?)
+      WHERE a.approved_at IS NOT NULL AND e.published_at IS NOT NULL
+      AND e.track_id NOT IN (SELECT track_id FROM ops_removed_tracks)
+      AND json_extract(e.details,'$.coverUrl')=?)
     )`).get(id,url,url) as { mime:string; content:Uint8Array } | undefined;
 }
 export function publishedContent() {
@@ -1236,7 +1256,8 @@ export function publicResults() {
     FROM ops_entries e JOIN ops_tracks t ON e.track_id=t.id
     JOIN ops_track_approvals a ON a.track_id=t.id AND a.approved_at IS NOT NULL
     JOIN ops_track_editorial p ON p.track_id=t.id AND p.published_at IS NOT NULL
-    WHERE e.status='published' ORDER BY t.title,rank`);
+    WHERE e.status='published' AND t.id NOT IN (SELECT track_id FROM ops_removed_tracks)
+    ORDER BY t.title,rank`);
 }
 export function participantPasses(email: string) {
   return rows(`SELECT r.code,r.checked_at,v.label,v.day,

@@ -12,12 +12,11 @@ export function SectionTitle({ label, title, text }: { label?: string; title: st
   </div>;
 }
 
-export function PrototypeImage({ name, caption, className = "", sizes = "(max-width: 600px) 100vw, (max-width: 820px) 45vw, 390px", eager }: {
-  name: PrototypeImageName; caption?: string; className?: string; sizes?: string; eager?: boolean;
+export function PrototypeImage({ name, className = "", sizes = "(max-width: 600px) 100vw, (max-width: 820px) 45vw, 390px", eager }: {
+  name: PrototypeImageName; className?: string; sizes?: string; eager?: boolean;
 }) {
   return <figure className={`prototype-photo ${className}`}>
     <Image src={`/techfest/prototype/${name}.webp`} alt={prototypeImages[name]} fill sizes={sizes} loading={eager ? "eager" : undefined} />
-    {caption && <figcaption>{caption}</figcaption>}
   </figure>;
 }
 
@@ -37,7 +36,7 @@ export function InteriorHero({ category, title, description, image, cover, hideI
       {cover ? <figure className={`prototype-photo ${photoClass}`}>
         <img src={cover.src} alt={cover.alt} referrerPolicy="no-referrer" />
       </figure> : image && <PrototypeImage name={image} className={photoClass}
-        caption="Ảnh minh họa" sizes="(max-width: 820px) 100vw, min(67vw, 50vw + 220px)" eager={!hideImageOnMobile} />}
+        sizes="(max-width: 820px) 100vw, min(67vw, 50vw + 220px)" eager={!hideImageOnMobile} />}
     </div>
   </section>;
 }

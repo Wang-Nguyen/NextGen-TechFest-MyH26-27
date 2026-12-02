@@ -23,7 +23,7 @@ export default async function PreviewPage({ params }: { params: Promise<{ kind: 
   return <main>
     <div className="ops-preview-bar">
       <div className="container"><strong>Bản xem trước nội bộ</strong>
-        <Link className="festival-button outlined" href={`/admin?m=${contest ? "contests" : "events"}`}>Quay lại quản lý</Link>
+        <Link className="festival-button outlined" href={`/admin/chuong-trinh/${kind}/${encodeURIComponent(id)}`}>Quay lại quản lý</Link>
       </div>
     </div>
     {contest ? <ContestProgram record={record} coverSrc={coverSrc} preview /> : <EventProgram record={record} coverSrc={coverSrc} />}

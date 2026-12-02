@@ -91,10 +91,6 @@ main { min-width: 0; }
 
 .prototype-photo { position: relative; margin: 0; aspect-ratio: 1.78; overflow: hidden; background: #e7effb; }
 .prototype-photo img { object-fit: cover; }
-.prototype-photo figcaption {
-  position: absolute; left: 12px; bottom: 12px; padding: 5px 9px; border-radius: 7px; background: #fffffff0;
-  color: var(--navy); font-size: .78rem; font-weight: 700;
-}
 .feature-photo { border-radius: 18px; }
 .feature-photo img[src*="event"] { object-position: center top; }
 .illustrated-card { padding: 0; overflow: hidden; }

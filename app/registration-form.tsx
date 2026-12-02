@@ -61,14 +61,14 @@ export default function RegistrationForm({ today, context }: { today: string; co
         <h1>{preview ? "Kiểm tra thư thử" : "Kiểm tra hộp thư"}</h1>
         {preview ? (
           <>
-            <p>Nếu địa chỉ <strong className="email-address">{state.email}</strong> đủ điều kiện đăng ký, thư xác nhận sẽ có trong hộp thư thử. Mở liên kết trong vòng {verificationMinutes} phút và nhập lại mật khẩu đã chọn.</p>
+            <p>Nếu <strong className="email-address">{state.email}</strong> đủ điều kiện, thư xác nhận sẽ có trong hộp thư thử.</p>
+            <p>Mở liên kết trong {verificationMinutes} phút và nhập lại mật khẩu.</p>
             <a className="button primary" href="/admin/thu-thu" target="_blank" rel="noopener">Mở hộp thư thử <span aria-hidden="true">↗</span></a>
           </>
         ) : (
           <>
-            <p>Nếu địa chỉ <strong className="email-address">{state.email}</strong> đủ điều kiện đăng ký, hệ thống sẽ gửi thư xác nhận tới địa chỉ này.</p>
-            <p>Mở liên kết trong vòng {verificationMinutes} phút và nhập lại mật khẩu đã chọn. Nếu đã xác nhận email, bạn có thể đăng nhập.</p>
-            <p>Hãy kiểm tra cả thư rác. Nếu vẫn chưa nhận được email, bạn có thể gửi lại form sau một phút.</p>
+            <p>Nếu <strong className="email-address">{state.email}</strong> đủ điều kiện, bạn sẽ nhận được thư xác nhận.</p>
+            <p>Mở liên kết trong {verificationMinutes} phút và nhập lại mật khẩu. Chưa thấy thư? Kiểm tra mục Thư rác.</p>
           </>
         )}
         <Link className={preview ? "button secondary" : "button primary"} href={loginHref}>Quay lại trang đăng nhập</Link>

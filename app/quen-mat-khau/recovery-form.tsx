@@ -10,10 +10,10 @@ import { requestPasswordReset } from "../password-recovery-actions";
 export default function RecoveryForm({ context }: { context?: AccessContext }) {
   const [state, action, pending] = useActionState(requestPasswordReset, {});
   return <>
-    {state.done ? <div className="auth-fields" role="status">
+    {state.done ? <div className="recovery-result" role="status">
       <strong>Kiểm tra hộp thư</strong>
-      <p>Nếu email này thuộc một tài khoản đủ điều kiện, TechFest sẽ gửi liên kết đặt lại mật khẩu đến địa chỉ đó. Liên kết có hiệu lực trong {passwordResetMinutes} phút.</p>
-      <p>Hãy kiểm tra cả mục Spam.</p>
+      <p>Nếu email đủ điều kiện, bạn sẽ nhận được liên kết đặt lại mật khẩu có hiệu lực {passwordResetMinutes} phút.</p>
+      <p>Chưa thấy thư? Kiểm tra mục Thư rác.</p>
       <a href={accessAuthPath("/quen-mat-khau", context)}>Gửi yêu cầu khác</a>
     </div> : <form action={action} aria-busy={pending}>
       <AccessContextFields context={context} />

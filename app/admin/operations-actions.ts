@@ -2,6 +2,7 @@
 
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { adminViewer, audit, can, hasAdminAccess, operationError, perform, permissions, type Module, type Viewer } from "@/lib/admin-operations";
 import { getVerificationDelivery, sendVerification, verificationMode } from "@/lib/mail";
 import { hashPassword, staffPasswordMax, staffPasswordMin } from "@/lib/password";
@@ -49,10 +50,12 @@ export async function operate(module: Module, _state: { ok: boolean; message: st
       return { ok: false, message: "Phiên quản trị đã hết." };
     }
   }
+  let message: string;
   try {
     if (module === "participants" && form.get("operation") === "add") return await inviteParticipant(viewer, form);
-    const message = await perform(viewer, module, form, verificationMode(), passwordHash);
+    message = await perform(viewer, module, form, verificationMode(), passwordHash);
     revalidatePath("/admin");
+    if (module === "events" || module === "contests") revalidatePath("/admin/chuong-trinh/[kind]/[id]", "page");
     if (module === "events") {
       revalidatePath("/");
       revalidatePath("/ngay-hoi");
@@ -70,8 +73,11 @@ export async function operate(module: Module, _state: { ok: boolean; message: st
       revalidatePath("/tin-tuc");
       revalidatePath("/");
     }
-    return { ok: true, message };
   } catch (error) {
     return { ok: false, ...operationError(error) };
   }
+  if ((module === "events" || module === "contests") && form.get("operation") === "delete") {
+    redirect(`/admin?m=${module}`);
+  }
+  return { ok: true, message };
 }
