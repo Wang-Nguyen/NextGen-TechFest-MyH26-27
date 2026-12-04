@@ -15,6 +15,7 @@ export const adminNavigation = {
   content: { icon: FileText, color: "sky" },
   reports: { icon: FileChartColumn, color: "violet" },
   staff: { icon: ShieldCheck, color: "violet" },
+  zones: { icon: MapPin, color: "mint" },
   participants: { icon: UsersRound, color: "sky" },
   audit: { icon: History, color: "blue" },
   mail: { icon: Inbox, color: "mint" },

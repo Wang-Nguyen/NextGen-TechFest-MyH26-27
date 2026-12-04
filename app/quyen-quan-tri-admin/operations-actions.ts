@@ -40,10 +40,12 @@ export async function operate(module: Module, _state: { ok: boolean; message: st
     return { ok: false, message: "Phiên đã hết hoặc bạn không có quyền thao tác." };
   }
   let passwordHash: string | undefined;
-  if (module === "staff" && form.get("operation") === "add") {
+  const operation = form.get("operation");
+  const passwordEdit = module === "staff" && operation === "edit" && Boolean(form.get("password"));
+  if (module === "staff" && (operation === "add" || passwordEdit)) {
     const value = form.get("password");
     if (typeof value !== "string" || value.length < staffPasswordMin || value.length > staffPasswordMax) {
-      return { ok: false, message: `Mật khẩu nhân sự cần từ ${staffPasswordMin} đến ${staffPasswordMax} ký tự.` };
+      return { ok: false, message: `Mật khẩu nhân sự cần từ ${staffPasswordMin} đến ${staffPasswordMax} ký tự.`, field: "password" };
     }
     passwordHash = await hashPassword(value);
     const current = adminViewer((await cookies()).get(adminCookieName)?.value);

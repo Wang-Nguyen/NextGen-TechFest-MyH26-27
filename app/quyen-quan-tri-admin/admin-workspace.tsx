@@ -12,7 +12,7 @@ type ModuleLink = { key: Module; label: string };
 const sections: { title: string; modules: Module[] }[] = [
   { title: "Vận hành chương trình", modules: ["events", "contests", "sites", "schools", "attendance", "tests"] },
   { title: "Nội dung và đối soát", modules: ["content", "reports"] },
-  { title: "Hệ thống", modules: ["participants", "staff", "audit"] },
+  { title: "Hệ thống", modules: ["participants", "staff", "zones", "audit"] },
 ];
 
 export default function AdminWorkspace({ name, role, title, current, links, mailPreview, children }: {

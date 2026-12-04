@@ -1,9 +1,9 @@
 "use client";
 
-import { ChevronDown, Plus, Search, ShieldCheck, UsersRound, X } from "lucide-react";
+import { ChevronDown, LockKeyhole, LockKeyholeOpen, Pencil, Plus, Search, ShieldCheck, Trash2, UsersRound, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import OperationForm from "./operation-form";
-import { OperationFieldError } from "./operation-field-error";
+import { OperationField, OperationFieldError } from "./operation-field-error";
 
 export type StaffAccount = {
   id: string;
@@ -19,6 +19,36 @@ export type StaffAccount = {
 
 const statusLabels = { active: "Đang hoạt động", pending: "Chờ duyệt", locked: "Đã khóa" };
 const operationLabels = { approve: "Duyệt tài khoản", disable: "Khóa tài khoản", enable: "Mở khóa tài khoản" };
+
+type Option = { value: string; label: string };
+export function StaffScopeFields({ roles, sites, schools, defaultRole, defaultScope = "", roleLocked = false }: {
+  roles: Option[]; sites: Option[]; schools: Option[]; defaultRole?: string; defaultScope?: string; roleLocked?: boolean;
+}) {
+  const [role, setRole] = useState(defaultRole ?? roles[0]?.value ?? "");
+  const [scope, setScope] = useState(defaultScope);
+  const choices = role === "school" ? schools : ["coordinator", "checkin", "mentor"].includes(role) ? sites : null;
+  const legacy = scope && scope === defaultScope && role === defaultRole && !choices?.some(item => item.value === scope);
+  return <>
+    {!roleLocked && <OperationField required><span>Vai trò</span>
+      <select name="role" required value={role} onChange={event => {
+        const next = event.target.value;
+        setRole(next);
+        setScope(next === defaultRole ? defaultScope : "");
+      }}>
+        {roles.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+      </select>
+      <OperationFieldError name="role" />
+    </OperationField>}
+    {choices ? <OperationField required><span>Phạm vi</span>
+      <select name="scope" value={scope} required onChange={event => setScope(event.target.value)}>
+        <option value="" disabled>Chọn phạm vi</option>
+        {legacy && <option value={defaultScope}>Phạm vi hiện tại</option>}
+        {choices.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+      </select>
+      <OperationFieldError name="scope" />
+    </OperationField> : <input type="hidden" name="scope" value={legacy ? defaultScope : ""} />}
+  </>;
+}
 
 export function SuperAdminTotpField() {
   const input = useRef<HTMLInputElement>(null);
@@ -121,11 +151,14 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
                 {account.edit && <button className="festival-button outlined" type="button" onClick={() => {
                   setEditingId(account.id);
                   editDialog.current?.showModal();
-                }}>Sửa</button>}
+                }}><Pencil size={15} aria-hidden="true" /> Sửa</button>}
                 {account.operation && <div className={account.operation === "disable" ? "admin-lock-action" : undefined}>
-                  <OperationForm key={account.operation} module="staff" operation={account.operation} record={account.id} label={operationLabels[account.operation]} />
+                  <OperationForm key={account.operation} module="staff" operation={account.operation} record={account.id}
+                    label={operationLabels[account.operation]} buttonTone={account.operation === "disable" ? undefined : "success"}
+                    buttonIcon={account.operation === "disable" ? <LockKeyhole size={15} aria-hidden="true" /> :
+                      account.operation === "enable" ? <LockKeyholeOpen size={15} aria-hidden="true" /> : <ShieldCheck size={15} aria-hidden="true" />} />
                 </div>}
-                {account.edit && <OperationForm module="staff" operation="delete" record={account.id} label="Xóa" buttonTone="danger"
+                {account.edit && <OperationForm module="staff" operation="delete" record={account.id} label="Xóa" buttonTone="danger" buttonIcon={<Trash2 size={15} aria-hidden="true" />}
                   confirmation={{ message: `Xóa tài khoản “${account.username}” và kết thúc các phiên đăng nhập của tài khoản này?`, actionLabel: "Xóa tài khoản" }} />}
                 {!account.signInLink && !account.operation && !account.edit && "—"}
               </div>

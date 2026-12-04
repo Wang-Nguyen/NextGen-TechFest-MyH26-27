@@ -1,12 +1,13 @@
 import { adminPath } from "@/lib/admin-path";
 import Link from "next/link";
-import { Activity, ArrowUpRight, CalendarDays, ClipboardCheck, ClipboardList, Download, Eye, FileText, Inbox, Plus, Ticket, Trophy, UsersRound, type LucideIcon } from "lucide-react";
+import { Activity, ArrowUpRight, CalendarDays, ClipboardCheck, ClipboardList, Download, Eye, FileText, Inbox, Plus, Save, Ticket, Trophy, UsersRound, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { can, canExportSupport, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolScope, schoolSignInPath, siteScope, type Module, type Viewer } from "@/lib/admin-operations";
+import { availableScopeTargets, can, canExportSupport, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolScope, schoolSignInPath, scopeFilter, siteScope, type Module, type Viewer, type ZoneKind } from "@/lib/admin-operations";
 import { appUrl, verificationMode } from "@/lib/mail";
 import { staffPasswordMax, staffPasswordMin } from "@/lib/password";
 import OperationForm from "./operation-form";
-import StaffDirectory, { SuperAdminTotpField, type StaffAccount } from "./staff-directory";
+import StaffDirectory, { StaffScopeFields, SuperAdminTotpField, type StaffAccount } from "./staff-directory";
+import ZoneFields from "./zone-fields";
 import ParticipantDirectory from "./participant-directory";
 import ContestDirectory from "./contest-directory";
 import { todayInVietnam } from "@/lib/registration";
@@ -25,7 +26,7 @@ import { programResponseTable } from "@/lib/program-response-table";
 export const moduleTitles = {
   events: "Ngày hội", sites: "Điểm và khung giờ", schools: "Trường và đoàn", attendance: "Check-in", tests: "Đánh giá",
   contests: "Cuộc thi", content: "Nội dung", reports: "Báo cáo",
-  participants: "Tài khoản người tham gia", staff: "Tài khoản và quyền", audit: "Nhật ký",
+  participants: "Tài khoản người tham gia", staff: "Tài khoản và quyền", zones: "Phạm vi (Zone)", audit: "Nhật ký",
 } satisfies Record<Module, string>;
 
 type DataRow = ReturnType<typeof rows>[number];
@@ -211,8 +212,8 @@ function eventRows(v: Viewer, id?: string) {
     LEFT JOIN ops_site_editorial e ON e.site_id=v.site_id AND e.version=v.version
     LEFT JOIN ops_site_reviews a ON a.site_id=v.site_id AND a.version=v.version
     LEFT JOIN ops_program_endings p ON p.site_id=s.id
-    WHERE (? IS NULL OR s.id=?) AND (? IS NULL OR s.id=?) AND s.id NOT IN (SELECT site_id FROM ops_removed_sites)
-    ORDER BY COALESCE(NULLIF(live.published_at,0),first.saved_at,0) DESC,s.rowid DESC`,scope,scope,id ?? null,id ?? null);
+    WHERE ${scopeFilter("s.id")} AND (? IS NULL OR s.id=?) AND s.id NOT IN (SELECT site_id FROM ops_removed_sites)
+    ORDER BY COALESCE(NULLIF(live.published_at,0),first.saved_at,0) DESC,s.rowid DESC`,scope,id ?? null,id ?? null);
 }
 
 function eventStatus(r: DataRow) {
@@ -272,8 +273,8 @@ function Events({v}:{v:Viewer}) {
   const scope=siteScope(v);
   const data=eventRows(v);
   const history=rows(`SELECT v.* FROM ops_site_versions v JOIN ops_sites s ON s.id=v.site_id
-    WHERE (? IS NULL OR s.id=?) AND s.id NOT IN (SELECT site_id FROM ops_removed_sites)
-    ORDER BY s.label,v.version DESC LIMIT 100`,scope,scope);
+    WHERE ${scopeFilter("s.id")} AND s.id NOT IN (SELECT site_id FROM ops_removed_sites)
+    ORDER BY s.label,v.version DESC LIMIT 100`,scope);
   return <>
     <Metrics items={[
       {label:"Ngày hội trong phạm vi",value:data.length,icon:CalendarDays},
@@ -315,10 +316,10 @@ function Events({v}:{v:Viewer}) {
 
 function Sites({v}:{v:Viewer}) {
   const scope = siteScope(v);
-  const sites = rows(`SELECT id,label FROM ops_sites
-    WHERE (? IS NULL OR id=?) AND id NOT IN (SELECT site_id FROM ops_removed_sites) ORDER BY day,label`, scope, scope);
+  const sites = rows(`SELECT s.id,s.label FROM ops_sites s
+    WHERE ${scopeFilter("s.id")} AND s.id NOT IN (SELECT site_id FROM ops_removed_sites) ORDER BY s.day,s.label`, scope);
   const slots = rows(`SELECT t.*,s.label FROM ops_slots t JOIN ops_sites s ON s.id=t.site_id
-    WHERE (? IS NULL OR s.id=?) AND s.id NOT IN (SELECT site_id FROM ops_removed_sites) ORDER BY s.day,t.starts`, scope, scope);
+    WHERE ${scopeFilter("s.id")} AND s.id NOT IN (SELECT site_id FROM ops_removed_sites) ORDER BY s.day,t.starts`, scope);
 
   return <Block title="Khung giờ theo cụm" icon={Ticket}>
     {sites.length ? <div className="ops-slot-editor">
@@ -346,14 +347,14 @@ function Schools({v}:{v:Viewer}) {
   const scope=siteScope(v); const school=schoolScope(v);
   const sites=v.role==="school" ? publishedSites().filter(row=>!row.ended_at) :
     rows(`SELECT s.id,s.label FROM ops_sites s LEFT JOIN ops_program_endings p ON p.site_id=s.id
-      WHERE p.ended_at IS NULL AND (? IS NULL OR s.id=?) ORDER BY s.day,s.label`,scope,scope);
-  const schools=rows("SELECT id,label FROM ops_schools WHERE ? IS NULL OR id=? ORDER BY label",school,school);
+      WHERE p.ended_at IS NULL AND ${scopeFilter("s.id")} ORDER BY s.day,s.label`,scope);
+  const schools=rows(`SELECT h.id,h.label FROM ops_schools h WHERE ${scopeFilter("h.id", "school")} ORDER BY h.label`,school);
   const groups=rows(`SELECT g.*,h.label AS school,s.label AS site,d.contact_name,d.contact_email,d.contact_phone,d.closed_at,p.ended_at
     FROM ops_groups g JOIN ops_sites s ON s.id=g.site_id JOIN ops_schools h ON h.id=g.school_id
     LEFT JOIN ops_group_details d ON d.group_id=g.id
     LEFT JOIN ops_program_endings p ON p.site_id=g.site_id
-    WHERE (? IS NULL OR s.id=?) AND (? IS NULL OR h.id=?) AND s.id NOT IN (SELECT site_id FROM ops_removed_sites)
-    ORDER BY s.day,h.label`,scope,scope,school,school);
+    WHERE ${scopeFilter("s.id")} AND ${scopeFilter("h.id", "school")} AND s.id NOT IN (SELECT site_id FROM ops_removed_sites)
+    ORDER BY s.day,h.label`,scope,school);
   const approved=groups.filter(r=>r.status==="approved" && r.closed_at===null && !r.ended_at).map(r=>({value:s(r.id),label:`${r.school} · ${r.site}`}));
   return <>
     {ops(v) && <Block title="Danh mục trường"><OperationForm module="schools" operation="school" label="Thêm trường"><Input name="label" label="Tên trường THPT" /></OperationForm></Block>}
@@ -608,25 +609,68 @@ function Content({v}:{v:Viewer}) {
   </>;
 }
 
+function zoneTargetOptions(kind: ZoneKind) {
+  return availableScopeTargets(kind).map(row => ({
+    value: s(row.id),
+    label: kind === "site" ? `${row.label} · ${s(row.day).split("-").reverse().join("/")}` : s(row.label),
+  }));
+}
+
+function Zones() {
+  const sites = zoneTargetOptions("site");
+  const schools = zoneTargetOptions("school");
+  const zones = rows("SELECT id,label,kind FROM ops_zones ORDER BY kind,label");
+  const members = rows(`SELECT zone_id,site_id AS member_id FROM ops_zone_sites
+    UNION ALL SELECT zone_id,school_id FROM ops_zone_schools`);
+  const assignments = rows("SELECT scope,COUNT(*) AS total FROM ops_staff WHERE scope IS NOT NULL GROUP BY scope");
+  return <>
+    <Block title="Tạo Zone" icon={Plus}>
+      <OperationForm module="zones" operation="add" label="Tạo Zone" buttonIcon={<Plus size={17} aria-hidden="true" />} editorial>
+        <ZoneFields sites={sites} schools={schools} />
+      </OperationForm>
+    </Block>
+    <Block title="Zone đã tạo">
+      {zones.length === 0 && <p className="supporting">Chưa có Zone nào.</p>}
+      {zones.map(zone => {
+        const kind = zone.kind === "school" ? "school" : "site";
+        const selected = members.filter(member => member.zone_id === zone.id).map(member => s(member.member_id));
+        const count = Number(assignments.find(row => row.scope === zone.id)?.total ?? 0);
+        return <details className="ops-create" key={s(zone.id)}>
+          <summary>{s(zone.label)} <span className="supporting">{selected.length} {kind === "site" ? "điểm" : "trường"} · {count} tài khoản</span></summary>
+          <div className="ops-create-body">
+            <OperationForm module="zones" operation="edit" record={s(zone.id)} label="Lưu Zone" buttonTone="success"
+              buttonIcon={<Save size={16} aria-hidden="true" />} editorial>
+              <ZoneFields sites={sites} schools={schools} originalKind={kind} selected={selected} label={s(zone.label)} />
+            </OperationForm>
+          </div>
+        </details>;
+      })}
+    </Block>
+  </>;
+}
+
 function Staff({ v }: { v: Viewer }) {
   const mayManageSuper = isAdministrator(v);
-  const people=rows(`SELECT a.id,a.username,a.label,a.role,a.active,a.scope AS scope_id,COALESCE(s.label,h.label) AS scope,
+  const people=rows(`SELECT a.id,a.username,a.label,a.role,a.active,a.scope AS scope_id,COALESCE('Zone · ' || z.label,s.label,h.label) AS scope,
     p.staff_id IS NOT NULL AND p.approved_at IS NULL AS pending
     FROM ops_staff a LEFT JOIN ops_super_admins p ON p.staff_id=a.id
     LEFT JOIN ops_sites s ON s.id=a.scope LEFT JOIN ops_schools h ON h.id=a.scope
+    LEFT JOIN ops_zones z ON z.id=a.scope
     WHERE ?=1 OR a.role<>'administrator' ORDER BY a.label`, Number(mayManageSuper));
-  const sites = options(rows("SELECT id,'Điểm · ' || label AS label FROM ops_sites ORDER BY label"));
-  const schools = options(rows("SELECT id,'Trường · ' || label AS label FROM ops_schools ORDER BY label"));
-  const scopes = [...sites, ...schools];
+  const zones = rows("SELECT id,label,kind FROM ops_zones ORDER BY label");
+  const sites = [...options(zones.filter(zone => zone.kind === "site").map(zone => ({ ...zone, label: `Zone · ${zone.label}` }))),
+    ...zoneTargetOptions("site").map(item => ({ ...item, label: `Điểm · ${item.label}` }))];
+  const schools = [...options(zones.filter(zone => zone.kind === "school").map(zone => ({ ...zone, label: `Zone · ${zone.label}` }))),
+    ...zoneTargetOptions("school").map(item => ({ ...item, label: `Trường · ${item.label}` }))];
+  const regularRoles = fixed(Object.entries(roles).filter(([role]) => role !== "administrator" && role !== "super"));
   const roleLabels = Object.fromEntries(Object.entries(roles).filter(([key]) => mayManageSuper || key !== "administrator"));
   const accounts: StaffAccount[] = people.map(r => {
     const isSuper = r.role === "super";
     const status = r.pending ? "pending" : r.active ? "active" : "locked";
     let operation: StaffAccount["operation"];
     if (isSuper && mayManageSuper) operation = r.pending ? "approve" : r.active ? "disable" : "enable";
-    if (!isSuper && r.role !== "administrator" && r.active) operation = "disable";
+    if (!isSuper && r.role !== "administrator") operation = r.active ? "disable" : mayManageSuper ? "enable" : undefined;
     const editable = mayManageSuper && r.role !== "administrator";
-    const eligibleScopes = r.role === "school" ? schools : ["coordinator", "checkin", "mentor"].includes(s(r.role)) ? sites : null;
     return {
       id: s(r.id), name: s(r.label), username: s(r.username), role: s(r.role),
       scope: s(r.scope) || "Theo vai trò", status, operation,
@@ -634,7 +678,8 @@ function Staff({ v }: { v: Viewer }) {
         <div className="ops-grid staff-account-fields">
           <Input name="label" label="Tên hiển thị" value={s(r.label)} />
           <Input name="username" label="Tên đăng nhập" value={s(r.username)} maxLength={64} />
-          {eligibleScopes && <Select name="scope" label="Phạm vi" items={eligibleScopes} value={s(r.scope_id)} />}
+          <StaffScopeFields roles={regularRoles} sites={sites} schools={schools} defaultRole={s(r.role)} defaultScope={s(r.scope_id)} roleLocked={isSuper} />
+          <Input name="password" label="Mật khẩu mới (nếu muốn đổi)" type="password" minLength={staffPasswordMin} maxLength={staffPasswordMax} required={false} />
         </div>
       </OperationForm> : undefined,
       signInLink: r.role === "school" && r.active ? new URL(schoolSignInPath(s(r.id)), appUrl()).href : undefined,
@@ -653,14 +698,13 @@ function Staff({ v }: { v: Viewer }) {
     });
   }
   return <StaffDirectory accounts={accounts} roleLabels={roleLabels}>
-    <p className="supporting">Điều phối, check-in và mentor cần phạm vi điểm. Đầu mối trường cần phạm vi trường. Giám khảo nhận bài qua phân công.</p>
+    <p className="supporting">Điều phối, check-in và mentor dùng phạm vi điểm. Đầu mối trường dùng phạm vi trường. Bạn có thể chọn một mục hoặc một Zone cùng loại.</p>
     {mayManageSuper && <p className="supporting">Super Admin cần khóa TOTP và chỉ đăng nhập được sau khi được duyệt.</p>}
     <OperationForm module="staff" operation="add" label="Tạo tài khoản"><div className="ops-grid staff-account-fields">
         <Input name="label" label="Tên hiển thị" /><Input name="username" label="Tên đăng nhập" maxLength={64} />
         <Input name="password" label={`Mật khẩu (ít nhất ${staffPasswordMin} ký tự)`} type="password"
           minLength={staffPasswordMin} maxLength={staffPasswordMax} />
-        <Select name="role" label="Vai trò" items={fixed(Object.entries(roles).filter(([key]) => key !== "administrator" && (mayManageSuper || key !== "super")))} />
-        <Select name="scope" label="Phạm vi" items={scopes} required={false}/>
+        <StaffScopeFields roles={mayManageSuper ? [...regularRoles,{ value: "super", label: roles.super }] : regularRoles} sites={sites} schools={schools} />
         {mayManageSuper && <SuperAdminTotpField />}
     </div></OperationForm>
   </StaffDirectory>;
@@ -706,6 +750,7 @@ export default function Panel({v,module}:{v:Viewer;module:Module}) {
     case "content": return <Content v={v}/>;
     case "reports": return <Reports v={v}/>;
     case "staff": return <Staff v={v}/>;
+    case "zones": return isAdministrator(v) ? <Zones /> : null;
     case "participants": return <ParticipantDirectory entries={listVerified(verificationMode()).map(entry => ({ ...entry }))}
       today={todayInVietnam()} canDelete={isAdministrator(v)} />;
     case "audit": return <Audit v={v}/>;
