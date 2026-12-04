@@ -22,7 +22,7 @@ export default async function FestivalPage() {
         const info = editorialData(site.details);
         const day = String(site.day);
         const dates = info.endDay && info.endDay !== day ? `${programDate(day)} – ${programDate(info.endDay)}` : programDate(day);
-        return <ProgramCard key={site.id} href={`/ngay-hoi/${site.id}`} image="event" day={day}
+        return <ProgramCard key={site.id} href={`/ngay-hoi/${site.id}`} image="event"
           title={String(site.label)} time={dates} venue={String(site.venue)} info={info} ended={Boolean(site.ended_at)}
           registrationCount={Number(site.registration_count)} capacity={Number(site.capacity)} registered={registered.has(String(site.id))}
           registrationHref={festivalEntryPath(String(site.id))} registrationDeadline={eventRegistrationDeadline(day, info.endDay)} />;

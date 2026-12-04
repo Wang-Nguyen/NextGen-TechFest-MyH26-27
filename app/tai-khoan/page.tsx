@@ -7,7 +7,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import QRCode from "qrcode";
-import { participantPasses } from "@/lib/admin-operations";
+import { participantPasses, participantProgramRegistrations } from "@/lib/admin-operations";
 import { accessAuthPath, accessContext, accessDestination, type AccessQuery } from "@/lib/access-context";
 import { verificationMode } from "@/lib/mail";
 import { studentIdLabel } from "@/lib/registration";
@@ -51,7 +51,11 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
 
   const name = `${participant.lastName} ${participant.firstName}`;
   const initials = [participant.lastName, participant.firstName].map(part => Array.from(part.trim())[0] ?? "").join("").toLocaleUpperCase("vi");
-  const passes = await Promise.all(participantPasses(participant.email).map(async pass => ({
+  const programRegistrations = participantProgramRegistrations(participant.email);
+  const issuedPasses = participantPasses(participant.email);
+  const issuedSiteIds = new Set(issuedPasses.map(pass => pass.site_id));
+  const registrationsWithoutPass = programRegistrations.filter(program => program.kind === "contest" || !issuedSiteIds.has(program.id));
+  const passes = await Promise.all(issuedPasses.map(async pass => ({
     ...pass, qr: await QRCode.toDataURL(pass.code, { width: 176, margin: 4, errorCorrectionLevel: "M" }),
   })));
 
@@ -86,7 +90,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
             <span className="profile-icon"><Ticket size={21} aria-hidden="true" /></span>
             <h2 id="profile-passes-title">Suất ngày hội của tôi</h2>
           </div>
-          {passes.length === 0 ? <div className="profile-empty">
+          {passes.length === 0 && registrationsWithoutPass.length === 0 ? <div className="profile-empty">
             <span className="profile-icon"><QrCode size={26} aria-hidden="true" /></span>
             <h3>Chưa có suất ngày hội</h3>
             <p>Địa điểm, mã tham gia và mã QR sẽ hiện ở đây khi Ban tổ chức cấp suất cho bạn.</p>
@@ -118,7 +122,24 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
               {pass.score !== null && <p>Điểm bài số <strong>{pass.score}/100</strong></p>}
               <p>{pass.summary}</p>
             </section>}
-          </article>)}</div>}
+          </article>)}
+            {registrationsWithoutPass.map(program => {
+              const event = program.kind === "event";
+              const Icon = event ? MapPin : Trophy;
+              const href = `${event ? "/ngay-hoi" : "/cuoc-thi"}/${encodeURIComponent(program.id)}`;
+              return <article className="profile-pass" key={`${program.kind}:${program.id}`}>
+                <div className="profile-pass-top">
+                  <div>
+                    <h3><Icon size={18} aria-hidden="true" /><Link href={href}>{program.label}</Link></h3>
+                    {program.day && <p className="profile-pass-date"><CalendarDays size={16} aria-hidden="true" />
+                      <time dateTime={program.day}>{festivalDate.format(new Date(program.day + "T00:00:00+07:00"))}</time>
+                    </p>}
+                  </div>
+                  <span className="profile-status" data-state="complete"><ClipboardCheck size={15} aria-hidden="true" />Đã đăng ký</span>
+                </div>
+              </article>;
+            })}
+          </div>}
         </section>
 
         <nav className="profile-card profile-shortcuts" aria-label="Các trang liên quan">

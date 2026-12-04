@@ -1144,6 +1144,24 @@ export function registeredProgramIds(kind: ProgramKind, email?: string) {
     email).map(row => String(row.id)));
 }
 
+export function participantProgramRegistrations(email: string) {
+  return rows(`SELECT v.site_id AS id, 'event' AS kind, v.label, v.day, r.submitted_at
+    FROM ops_program_registrations r
+    JOIN ops_site_versions v ON v.site_id=r.site_id AND v.version=(
+      SELECT MAX(version) FROM ops_site_versions WHERE site_id=r.site_id AND published_at IS NOT NULL)
+    WHERE r.email=? AND r.site_id NOT IN (SELECT site_id FROM ops_removed_sites)
+    UNION ALL
+    SELECT t.id, 'contest', t.title, NULL, r.submitted_at
+    FROM ops_program_registrations r
+    JOIN ops_tracks t ON t.id=r.track_id
+    JOIN ops_track_approvals a ON a.track_id=t.id AND a.approved_at IS NOT NULL
+    JOIN ops_track_editorial e ON e.track_id=t.id AND e.published_at IS NOT NULL
+    WHERE r.email=? AND t.id NOT IN (SELECT track_id FROM ops_removed_tracks)
+    ORDER BY submitted_at DESC, kind, id`, email, email) as {
+      id: string; kind: "event" | "contest"; label: string; day: string | null;
+    }[];
+}
+
 type ProgramAnswer = { label: string; answer: string };
 
 export function programRegistrationResponses(viewer: Viewer, kind: ProgramKind, id: string) {
@@ -1260,7 +1278,7 @@ export function publicResults() {
     ORDER BY t.title,rank`);
 }
 export function participantPasses(email: string) {
-  return rows(`SELECT r.code,r.checked_at,v.label,v.day,
+  return rows(`SELECT r.code,r.site_id,r.checked_at,v.label,v.day,
     d.status AS digital,c.status AS career,
     CASE WHEN p.released IS NOT NULL THEN p.summary END AS summary,
     CASE WHEN p.released IS NOT NULL THEN d.score END AS score
@@ -1270,7 +1288,7 @@ export function participantPasses(email: string) {
     LEFT JOIN ops_progress c ON c.member_id=r.id AND c.track='career'
     LEFT JOIN ops_profiles p ON p.member_id=r.id
     WHERE r.email=? ORDER BY day`,email) as {
-      code: string; label: string; day: string; checked_at: number | null;
+      code: string; site_id: string; label: string; day: string; checked_at: number | null;
       digital: string | null; career: string | null; summary: string | null; score: number | null;
     }[];
 }

@@ -18,6 +18,7 @@ export async function registerForProgram(kind: ProgramKind, id: string, schema: 
   const result = submitProgramRegistration(kind, id, schema, participant, form, team);
   if (result.ok) {
     revalidatePath("/admin");
+    revalidatePath("/tai-khoan");
     if (kind === "events") {
       revalidatePath("/ngay-hoi");
       revalidatePath(`/ngay-hoi/${id}`);

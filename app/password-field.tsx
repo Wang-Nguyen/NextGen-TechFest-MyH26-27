@@ -4,11 +4,12 @@ import { Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { useState } from "react";
 import { passwordMax } from "@/lib/registration";
 
-export default function PasswordField({ id = "password", name = "password", label = "Mật khẩu", create = false, minLength, maxLength = passwordMax, pattern, hint, error }: {
-  id?: string; name?: string; label?: string; create?: boolean; minLength?: number; maxLength?: number; pattern?: string; hint?: string; error?: string;
+export default function PasswordField({ id = "password", name = "password", label = "Mật khẩu", create = false, minLength, maxLength = passwordMax, pattern, hint, showHint = true, error }: {
+  id?: string; name?: string; label?: string; create?: boolean; minLength?: number; maxLength?: number; pattern?: string; hint?: string; showHint?: boolean; error?: string;
 }) {
   const [visible, setVisible] = useState(false);
-  const descriptionId = error ? id + "-error" : hint ? id + "-hint" : undefined;
+  const visibleHint = showHint ? hint : undefined;
+  const descriptionId = error ? id + "-error" : visibleHint ? id + "-hint" : undefined;
   return <div className="field password-field">
     <label htmlFor={id}>{label}</label>
     <div className="password-input">
@@ -19,7 +20,7 @@ export default function PasswordField({ id = "password", name = "password", labe
       <button type="button" aria-label={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"} aria-controls={id}
         onClick={() => setVisible(!visible)}>{visible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}</button>
     </div>
-    {error ? <small className="field-error" id={descriptionId}>{error}</small> :
-      hint ? <small className="input-hint" id={descriptionId}>{hint}</small> : null}
+    {error ? <small className="field-error" id={descriptionId} role="alert">{error}</small> :
+      visibleHint ? <small className="input-hint" id={descriptionId}>{visibleHint}</small> : null}
   </div>;
 }

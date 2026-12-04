@@ -5,7 +5,7 @@ import { publishedTracks, registeredProgramIds } from "@/lib/admin-operations";
 import { contestEntryPath } from "@/lib/access-context";
 import { currentParticipant } from "@/lib/participant-access";
 import { editorialData } from "@/lib/program-editorial";
-import { ProgramCard, programDateTime, programDay } from "../program-public";
+import { ProgramCard, programDateTime } from "../program-public";
 
 export const metadata = { title: "Cuộc thi" };
 export const dynamic = "force-dynamic";
@@ -25,7 +25,7 @@ export default async function Competitions() {
       {published.length ? <div className="card-grid program-card-grid">{published.map(track=>{
         const info = editorialData(track.details);
         const deadline = Number(track.deadline);
-        return <ProgramCard key={track.id} href={`/cuoc-thi/${track.id}`} title={String(track.title)} image="robot" day={programDay.format(deadline)}
+        return <ProgramCard key={track.id} href={`/cuoc-thi/${track.id}`} title={String(track.title)} image="robot"
           time={`Hạn nộp ${programDateTime.format(deadline)}`} venue={info.venue} info={info} ended={Boolean(track.ended_at)}
           registrationCount={Number(track.registration_count)} registered={registered.has(String(track.id))}
           registrationHref={contestEntryPath(String(track.id))} registrationDeadline={deadline} />;

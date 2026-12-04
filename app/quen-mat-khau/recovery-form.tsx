@@ -15,6 +15,7 @@ export default function RecoveryForm({ context }: { context?: AccessContext }) {
       <a href={accessAuthPath("/quen-mat-khau", context)}>Gửi yêu cầu khác</a>
     </div> : <form action={action} aria-busy={pending}>
       <AccessContextFields context={context} />
+      <p className="auth-instructions">Nhập địa chỉ email bạn đã dùng để đăng ký TechFest.</p>
       {state.error && <p role="alert" className="form-error">{state.error}</p>}
       <div className="field">
         <label htmlFor="recovery-email">Email đăng ký</label>

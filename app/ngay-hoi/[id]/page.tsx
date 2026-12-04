@@ -12,5 +12,7 @@ export default async function EventDetails({ params }: { params: Promise<{ id: s
   if (!site) notFound();
   const participant = await currentParticipant();
   const registered = Boolean(participant && hasProgramRegistration("events", id, participant.email));
-  return <main><EventProgram record={site} entryHref={festivalEntryPath(id)} registered={registered} /></main>;
+  return <main className="festival-page festival-program-detail" data-theme="event">
+    <EventProgram record={site} entryHref={festivalEntryPath(id)} registered={registered} />
+  </main>;
 }

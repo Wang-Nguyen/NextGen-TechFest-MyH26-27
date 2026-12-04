@@ -22,7 +22,7 @@ export default function News() {
           <time dateTime={published.toISOString()}>{announcementDate.format(published)}</time>
           <h3>{item.title}</h3><p>{item.body}</p>
         </article>;
-      })}</div> : <div className="tile announcement-empty"><p>Chưa có thông báo chính thức. Bạn có thể xem tài liệu chuẩn bị bên dưới.</p></div>}
+      })}</div> : <div className="tile"><p>Chưa có thông báo chính thức. Bạn có thể xem tài liệu chuẩn bị bên dưới.</p></div>}
     </section>
     <section className="section tint" id="tai-lieu"><div className="container">
       <div className="festival-section-heading">

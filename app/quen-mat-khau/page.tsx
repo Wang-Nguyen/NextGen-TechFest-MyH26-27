@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Quên mật khẩu", robots: { index
 
 export default async function ForgotPasswordPage({ searchParams }: { searchParams: Promise<AccessQuery> }) {
   const context = accessContext(await searchParams);
-  return <AccountAuthLayout description="Khôi phục quyền truy cập tài khoản TechFest của bạn.">
+  return <AccountAuthLayout>
     <section aria-labelledby="recovery-title">
       <span className="account-auth-icon"><KeyRound size={22} aria-hidden="true" /></span>
       <h1 id="recovery-title">Quên mật khẩu</h1>

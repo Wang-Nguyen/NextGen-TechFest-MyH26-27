@@ -134,6 +134,7 @@ export const participantPasswordMin = 10;
 export const participantPasswordMax = 30;
 export const participantPasswordPattern = String.raw`(?=.*\p{Lu})(?=.*\p{Ll})(?=.*[0-9])(?=.*[\p{P}\p{S}]).+`;
 export const participantPasswordRule = `Dùng ${participantPasswordMin}–${participantPasswordMax} ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.`;
+export const participantPasswordMismatch = "Mật khẩu xác nhận không khớp với mật khẩu mới.";
 const validParticipantPassword = new RegExp(`^(?:${participantPasswordPattern})$`, "u");
 export function isParticipantPassword(value: unknown): value is string {
   return typeof value === "string" && value.length >= participantPasswordMin &&

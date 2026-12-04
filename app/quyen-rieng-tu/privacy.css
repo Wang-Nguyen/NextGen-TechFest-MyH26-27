@@ -9,6 +9,10 @@
     linear-gradient(135deg, #191327, #251935);
 }
 
+.privacy-page .privacy-hero .breadcrumb [aria-current="page"] {
+  color: var(--hero-accent);
+}
+
 .privacy-hero-inner {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -164,5 +168,6 @@
 
   .privacy-nav {
     position: static;
+    padding-block: 12px;
   }
 }

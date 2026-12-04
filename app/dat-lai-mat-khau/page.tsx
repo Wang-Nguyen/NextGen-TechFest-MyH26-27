@@ -16,7 +16,7 @@ export default async function ResetPasswordPage({ searchParams }: { searchParams
   const success = !query.token && query["ket-qua"] === "thanh-cong" &&
     (await cookies()).get(passwordResetReceiptCookie)?.value === "1";
   const token = typeof query.token === "string" && hasParticipantPasswordReset(query.token, verificationMode()) ? query.token : undefined;
-  return <AccountAuthLayout description="Đặt mật khẩu mới cho tài khoản TechFest của bạn.">
+  return <AccountAuthLayout>
     <section aria-labelledby="password-reset-title">
       <span className="account-auth-icon"><LockKeyhole size={22} aria-hidden="true" /></span>
       <h1 id="password-reset-title">Đặt lại mật khẩu</h1>

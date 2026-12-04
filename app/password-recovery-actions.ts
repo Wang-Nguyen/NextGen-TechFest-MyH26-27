@@ -6,7 +6,7 @@ import { after } from "next/server";
 import { accessContextFromFields, accessContextParams } from "@/lib/access-context";
 import { appUrl, getVerificationDelivery, sendPasswordReset, verificationMode } from "@/lib/mail";
 import { hashPassword } from "@/lib/password";
-import { isParticipantPassword, isValidEmail, participantPasswordRule } from "@/lib/registration";
+import { isParticipantPassword, isValidEmail, participantPasswordMismatch, participantPasswordRule } from "@/lib/registration";
 import {
   allowParticipantPasswordReset, allowParticipantPasswordResetRequest, completeParticipantPasswordReset,
   discardParticipantPasswordReset, hasParticipantPasswordReset, participantEmailExists, passwordResetReceiptCookie,
@@ -14,6 +14,7 @@ import {
 } from "@/lib/store";
 
 type RecoveryState = { done?: boolean; error?: string };
+type ResetState = { error?: string; field?: "confirmPassword" };
 
 export async function requestPasswordReset(_previous: RecoveryState, form: FormData): Promise<RecoveryState> {
   const input = form.get("email");
@@ -45,14 +46,14 @@ export async function requestPasswordReset(_previous: RecoveryState, form: FormD
   return { done: true };
 }
 
-export async function resetParticipantPassword(_previous: RecoveryState, form: FormData): Promise<RecoveryState> {
+export async function resetParticipantPassword(_previous: ResetState, form: FormData): Promise<ResetState> {
   const token = form.get("token");
   const password = form.get("password");
   const mode = verificationMode();
   const invalid = { error: "Liên kết không còn hiệu lực. Hãy yêu cầu một liên kết mới." };
   if (typeof token !== "string" || !hasParticipantPasswordReset(token, mode)) return invalid;
   if (!isParticipantPassword(password)) return { error: participantPasswordRule };
-  if (password !== form.get("confirmPassword")) return { error: "Hai mật khẩu mới chưa khớp." };
+  if (password !== form.get("confirmPassword")) return { error: participantPasswordMismatch, field: "confirmPassword" };
   if (!allowParticipantPasswordReset(token, mode)) return { error: "Bạn đã thử quá nhiều lần. Hãy đợi một phút rồi thử lại." };
   if (!completeParticipantPasswordReset(token, mode, await hashPassword(password))) return invalid;
 
