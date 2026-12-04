@@ -31,7 +31,6 @@ const moduleIntro = {
   content: { text:"Soạn, gửi duyệt và xuất bản nội dung TechFest." },
   reports: { text:"Đối soát check-in, kết quả đánh giá và tải báo cáo theo phạm vi." },
   staff: { text:"Cấp quyền và quản lý tài khoản nhân sự." },
-  zones: { text:"Gom các điểm hoặc trường để phân quyền cho nhiều tài khoản." },
   audit: { text:"Tra cứu các thay đổi và người thực hiện." },
   participants: { title:"Quản lý tài khoản người tham gia", text:"Thêm tài khoản, cập nhật thông tin và quản lý quyền đăng nhập." },
 } satisfies Record<Module, { title?: string; text: string }>;

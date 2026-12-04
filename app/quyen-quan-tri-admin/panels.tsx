@@ -1,6 +1,6 @@
 import { adminPath } from "@/lib/admin-path";
 import Link from "next/link";
-import { Activity, ArrowUpRight, CalendarDays, ClipboardCheck, ClipboardList, Download, Eye, FileText, Inbox, Plus, Save, Ticket, Trophy, UsersRound, type LucideIcon } from "lucide-react";
+import { Activity, ArrowUpRight, CalendarDays, ClipboardCheck, ClipboardList, Download, Eye, FileText, Inbox, Plus, Ticket, Trophy, UsersRound, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { availableScopeTargets, can, canExportSupport, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolScope, schoolSignInPath, scopeFilter, siteScope, type Module, type Viewer, type ZoneKind } from "@/lib/admin-operations";
 import { allScope } from "@/lib/admin-scope";
@@ -8,7 +8,6 @@ import { appUrl, verificationMode } from "@/lib/mail";
 import { staffPasswordMax, staffPasswordMin } from "@/lib/password";
 import OperationForm from "./operation-form";
 import StaffDirectory, { StaffScopeFields, SuperAdminTotpField, type StaffAccount } from "./staff-directory";
-import ZoneFields from "./zone-fields";
 import ParticipantDirectory from "./participant-directory";
 import ContestDirectory from "./contest-directory";
 import { todayInVietnam } from "@/lib/registration";
@@ -27,7 +26,7 @@ import { programResponseTable } from "@/lib/program-response-table";
 export const moduleTitles = {
   events: "Ngày hội", sites: "Điểm và khung giờ", schools: "Trường và đoàn", attendance: "Check-in", tests: "Đánh giá",
   contests: "Cuộc thi", content: "Nội dung", reports: "Báo cáo",
-  participants: "Tài khoản người tham gia", staff: "Tài khoản và quyền", zones: "Phạm vi (Zone)", audit: "Nhật ký",
+  participants: "Tài khoản người tham gia", staff: "Tài khoản và quyền", audit: "Nhật ký",
 } satisfies Record<Module, string>;
 
 type DataRow = ReturnType<typeof rows>[number];
@@ -617,39 +616,6 @@ function zoneTargetOptions(kind: ZoneKind) {
   }));
 }
 
-function Zones() {
-  const sites = zoneTargetOptions("site");
-  const schools = zoneTargetOptions("school");
-  const zones = rows("SELECT id,label,kind FROM ops_zones ORDER BY kind,label");
-  const members = rows(`SELECT zone_id,site_id AS member_id FROM ops_zone_sites
-    UNION ALL SELECT zone_id,school_id FROM ops_zone_schools`);
-  const assignments = rows("SELECT scope,COUNT(*) AS total FROM ops_staff WHERE scope IS NOT NULL GROUP BY scope");
-  return <>
-    <Block title="Tạo Zone" icon={Plus}>
-      <OperationForm module="zones" operation="add" label="Tạo Zone" buttonIcon={<Plus size={17} aria-hidden="true" />} editorial>
-        <ZoneFields sites={sites} schools={schools} />
-      </OperationForm>
-    </Block>
-    <Block title="Zone đã tạo">
-      {zones.length === 0 && <p className="supporting">Chưa có Zone nào.</p>}
-      {zones.map(zone => {
-        const kind = zone.kind === "school" ? "school" : "site";
-        const selected = members.filter(member => member.zone_id === zone.id).map(member => s(member.member_id));
-        const count = Number(assignments.find(row => row.scope === zone.id)?.total ?? 0);
-        return <details className="ops-create" key={s(zone.id)}>
-          <summary>{s(zone.label)} <span className="supporting">{selected.length} {kind === "site" ? "điểm" : "trường"} · {count} tài khoản</span></summary>
-          <div className="ops-create-body">
-            <OperationForm module="zones" operation="edit" record={s(zone.id)} label="Lưu Zone" buttonTone="success"
-              buttonIcon={<Save size={16} aria-hidden="true" />} editorial>
-              <ZoneFields sites={sites} schools={schools} originalKind={kind} selected={selected} label={s(zone.label)} />
-            </OperationForm>
-          </div>
-        </details>;
-      })}
-    </Block>
-  </>;
-}
-
 function Staff({ v }: { v: Viewer }) {
   const mayManageSuper = isAdministrator(v);
   const people=rows(`SELECT a.id,a.username,a.label,a.role,a.active,a.scope AS scope_id,COALESCE('Zone · ' || z.label,s.label,h.label) AS scope,
@@ -751,7 +717,6 @@ export default function Panel({v,module}:{v:Viewer;module:Module}) {
     case "content": return <Content v={v}/>;
     case "reports": return <Reports v={v}/>;
     case "staff": return <Staff v={v}/>;
-    case "zones": return isAdministrator(v) ? <Zones /> : null;
     case "participants": return <ParticipantDirectory entries={listVerified(verificationMode()).map(entry => ({ ...entry }))}
       today={todayInVietnam()} canDelete={isAdministrator(v)} />;
     case "audit": return <Audit v={v}/>;

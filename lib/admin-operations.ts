@@ -35,14 +35,12 @@ export const permissions = {
   content: ["operations", "editor", "approver"],
   reports: ["operations", "coordinator", "school", "auditor"],
   staff: [],
-  zones: [],
   participants: [],
   audit: ["auditor"],
 } satisfies Record<string, Role[]>;
 export type Module = keyof typeof permissions;
 
 export function can(viewer: Viewer, module: Module) {
-  if (module === "zones") return isAdministrator(viewer);
   return hasAdminAccess(viewer) || (permissions[module] as Role[]).includes(viewer.role);
 }
 
@@ -955,30 +953,6 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         requireContentReviewer(viewer,target);
         requireRule(run("UPDATE ops_content SET status='archived' WHERE id=? AND status='published'",target).changes,"Nội dung chưa được xuất bản.");
         break;
-      case "zones/add":
-      case "zones/edit": {
-        requireRule(isAdministrator(viewer));
-        const kind = text("zoneKind", 10);
-        requireRule(kind === "site" || kind === "school", "Chọn loại Zone hợp lệ.", "zoneKind");
-        target = operation === "add" ? `zone-${id}` : text("id", 64);
-        const label = text("label", 80).normalize("NFC");
-        const members = [...new Set(form.getAll("zoneMember"))];
-        const available = new Set(availableScopeTargets(kind).map(row => row.id));
-        requireRule(members.length > 0 && members.length <= 200 && members.every(member => typeof member === "string" && available.has(member)),
-          "Chọn từ 1 đến 200 điểm hoặc trường hợp lệ.", "zoneMember");
-        requireRule(!one("SELECT 1 FROM ops_zones WHERE LOWER(label)=LOWER(?) AND kind=? AND id<>?", label, kind, target),
-          "Tên Zone này đã được sử dụng.", "label");
-        if (operation === "add") {
-          run("INSERT INTO ops_zones(id,label,kind) VALUES(?,?,?)", target, label, kind);
-        } else {
-          requireRule(run("UPDATE ops_zones SET label=? WHERE id=? AND kind=?", label, target, kind).changes,
-            "Không tìm thấy Zone cùng loại.");
-        }
-        const member = zoneTargets[kind];
-        run(`DELETE FROM ${member.table} WHERE zone_id=?`, target);
-        for (const item of members) run(`INSERT INTO ${member.table}(zone_id,${member.column}) VALUES(?,?)`, target, item as string);
-        break;
-      }
       case "staff/add": {
         requireRule(hasAdminAccess(viewer) && passwordHash);
         const username = text("username",64); const role = text("role",24); const scope = text("scope",64,false);

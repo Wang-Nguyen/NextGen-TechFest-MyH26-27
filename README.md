@@ -115,7 +115,7 @@ Tên biến được theo dõi trong [`.env.example`](.env.example). Thông tin 
 
 | Vai trò | Phạm vi | Mục và quyền chính |
 | --- | --- | --- |
-| **Quản trị viên** (`administrator`) | Toàn hệ thống | Có quyền công bố trực tiếp ngày hội, hạng mục và tin tức khi đủ điều kiện. Có thể sửa thông tin, khóa/mở khóa và xóa tài khoản cấp dưới (không sửa khóa TOTP), tạo và duyệt Super Admin, quản lý phạm vi Zone, gỡ ngày hội đã công bố khỏi website và danh sách quản trị. |
+| **Quản trị viên** (`administrator`) | Toàn hệ thống | Có quyền công bố trực tiếp ngày hội, hạng mục và tin tức khi đủ điều kiện. Có thể sửa thông tin, khóa/mở khóa và xóa tài khoản cấp dưới (không sửa khóa TOTP), tạo và duyệt Super Admin, gỡ ngày hội đã công bố khỏi website và danh sách quản trị. |
 | **Super Admin** (`super`) | Toàn hệ thống | Vận hành, duyệt và công bố theo quy trình. Xem danh sách nhân sự cấp dưới, có thể tạo và khóa tài khoản nhân sự thông thường. Quyền hiển thị tài khoản Quản trị viên và sửa, xóa nhân sự thuộc Quản trị viên. |
 | **Ban điều hành** (`operations`) | Toàn hệ thống nghiệp vụ | Ngày hội, điểm, trường và đoàn, check-in, đánh giá, cuộc thi, nội dung và báo cáo. Duyệt, công bố hoặc cấp suất theo điều kiện của từng nghiệp vụ. |
 | **Điều phối điểm** (`coordinator`) | Một điểm | Ngày hội, điểm và khung giờ, đoàn, check-in, ghi nhận đánh giá và báo cáo tại điểm được giao. |
@@ -129,7 +129,7 @@ Tên biến được theo dõi trong [`.env.example`](.env.example). Thông tin 
 
 Cả Quản trị viên và Super Admin có thể mời, sửa thông tin, khóa và mở khóa tài khoản người tham gia. Máy chủ kiểm tra quyền theo mục và tiếp tục kiểm tra phạm vi điểm, trường, người soạn hoặc hồ sơ được phân công trước khi thực hiện thao tác. [Quy tắc phân quyền](lib/admin-operations.ts)
 
-Trong **Tài khoản và quyền**, Phạm vi chỉ áp dụng cho Điều phối, check-in, mentor và đầu mối trường; các tài khoản này chọn một điểm/trường hoặc Zone cùng loại để giới hạn dữ liệu. Các vai trò khác dùng quyền và phân công sẵn có. Quản trị viên có thể sửa thông tin tài khoản nhân sự trừ tài khoản Quản trị viên; khóa TOTP không xuất hiện trong biểu mẫu sửa và máy chủ từ chối yêu cầu đổi khóa. Mục **Phạm vi (Zone)** cho phép gom các điểm hoặc trường để gán cho tài khoản cùng loại vai trò. Các điểm thử nghiệm `TEST` và `TEST NGÀY HỘI` không xuất hiện trong danh sách gán phạm vi.
+Trong **Tài khoản và quyền**, Phạm vi chỉ áp dụng cho Điều phối, check-in, mentor và đầu mối trường; các tài khoản này chọn một điểm/trường hoặc Zone cùng loại để giới hạn dữ liệu. Các vai trò khác dùng quyền và phân công sẵn có. Quản trị viên có thể sửa thông tin tài khoản nhân sự trừ tài khoản Quản trị viên; khóa TOTP không xuất hiện trong biểu mẫu sửa và máy chủ từ chối yêu cầu đổi khóa. Các Zone đã cấu hình vẫn có thể được gán cho tài khoản, nhưng trang quản lý Zone hiện không hiển thị trong menu quản trị.
 
 Super Admin tạo trong trang **Tài khoản và quyền** cần khóa TOTP Base32 riêng và phải được Quản trị viên duyệt trước khi đăng nhập. Mật khẩu tài khoản nhân sự do cổng quản trị tạo có độ dài từ 5 đến 128 ký tự. Nếu cần giữ Super Admin cấu hình sẵn, dùng `ADMIN_USERNAME` và `ADMIN_PASSWORD_HASH` hoặc `ADMIN_PASSWORD`.
 
