@@ -33,7 +33,7 @@ export const fields = [
 ] as const;
 
 export type Field = (typeof fields)[number]["name"];
-export const registrationPolicyVersion = "registration-v1";
+export const registrationPolicyVersion = "registration-v2";
 export type Registration = Record<Field, string>;
 export type RegistrationState = {
   status: "idle" | "error" | "sent" | "preview";
@@ -60,7 +60,7 @@ export function isValidEmail(value: string) {
   return value.length <= 254 && /^[a-z0-9!#$%&'*+/=?^`{|}~_.-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(value);
 }
 
-function registrationEmailError(value: string) {
+export function registrationEmailError(value: string) {
   const [local, domain] = value.trim().toLowerCase().split("@");
   if (!isValidEmail(value.trim()) || local.length > 64 || local.startsWith(".") || local.endsWith(".") || local.includes("..") ||
       domain.split(".").some(label => label.length > 63 || label.startsWith("-") || label.endsWith("-"))) {
@@ -130,6 +130,7 @@ export const verificationMinutes = 5;
 export const verificationDuration = verificationMinutes * 60_000;
 export const passwordResetMinutes = 15;
 export const passwordResetDuration = passwordResetMinutes * 60_000;
+export const participantAvatarMaxBytes = 800 * 1024;
 export const participantPasswordMin = 10;
 export const participantPasswordMax = 30;
 export const participantPasswordPattern = String.raw`(?=.*\p{Lu})(?=.*\p{Ll})(?=.*[0-9])(?=.*[\p{P}\p{S}]).+`;

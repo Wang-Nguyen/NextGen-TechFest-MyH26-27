@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import type { SQLInputValue } from "node:sqlite";
-import { adminCredentials, adminSessionKind, clearParticipantAccountAccess, db, hash, newToken, revokeAdminSessions, sessionDuration, type AdminSessionKind } from "./store";
+import { adminCredentials, adminSessionKind, clearParticipantAccountAccess, db, hash, newToken, participantForSession, revokeAdminSessions, sessionDuration, type AdminSessionKind } from "./store";
+import { pendingParticipantEmail } from "./participant-profile";
 import { isValidEmail, normalizePhone, readRegistration } from "./registration";
 import { normalizeTotpSecret } from "./totp";
 import { contestTeamRegistration, readTeamRegistration, type TeamRegistration } from "./team-registration";
@@ -1291,4 +1292,35 @@ export function participantPasses(email: string) {
       code: string; site_id: string; label: string; day: string; checked_at: number | null;
       digital: string | null; career: string | null; summary: string | null; score: number | null;
     }[];
+}
+
+export function completeParticipantEmailChange(session: Parameters<typeof pendingParticipantEmail>[0], token: string) {
+  const connection = storage();
+  const { email, mode } = session;
+  connection.exec("BEGIN IMMEDIATE");
+  try {
+    if (participantForSession(session.token, mode)?.email !== email) return false;
+    const newEmail = pendingParticipantEmail(session, token);
+    if (!newEmail || connection.prepare("SELECT 1 FROM registrations WHERE email=?").get(newEmail)) return false;
+    const current = connection.prepare("SELECT student_id FROM registrations WHERE email=?").get(email);
+    if (typeof current?.student_id !== "string") return false;
+
+    // The new row keeps the student ID empty until the old row releases the unique ID.
+    connection.prepare(`INSERT INTO registrations(email,first_name,last_name,birth_date,phone,student_id,verified_at,
+      delivery_mode,password_hash,consent_version,consented_at)
+      SELECT ?,first_name,last_name,birth_date,phone,'',?,delivery_mode,password_hash,consent_version,consented_at
+      FROM registrations WHERE email=?`).run(newEmail, Date.now(), email);
+    for (const table of ["registration_consents", "participant_profiles", "ops_school_members", "ops_roster", "ops_program_registrations"] as const) {
+      connection.prepare(`UPDATE ${table} SET email=? WHERE email=?`).run(newEmail, email);
+    }
+    connection.prepare("UPDATE participant_sessions SET email=? WHERE token_hash=? AND email=?")
+      .run(newEmail, hash(session.token), email);
+    connection.prepare("DELETE FROM participant_sessions WHERE email=?").run(email);
+    connection.prepare("DELETE FROM registrations WHERE email=?").run(email);
+    connection.prepare("UPDATE registrations SET student_id=? WHERE email=?").run(current.student_id, newEmail);
+    connection.exec("COMMIT");
+    return true;
+  } finally {
+    if (connection.isTransaction) connection.exec("ROLLBACK");
+  }
 }

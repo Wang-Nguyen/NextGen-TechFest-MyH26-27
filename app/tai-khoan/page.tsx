@@ -1,6 +1,6 @@
 import {
   BadgeCheck, BookOpenCheck, BriefcaseBusiness, CalendarDays, ClipboardCheck, GraduationCap,
-  LogOut, Mail, MapPin, QrCode, Ticket, Trophy, UserRound,
+  LogOut, Mail, MapPin, Pencil, Phone, QrCode, Ticket, Trophy, UserRound,
 } from "lucide-react";
 import { cookies } from "next/headers";
 import Image from "next/image";
@@ -10,6 +10,7 @@ import QRCode from "qrcode";
 import { participantPasses, participantProgramRegistrations } from "@/lib/admin-operations";
 import { accessAuthPath, accessContext, accessDestination, type AccessQuery } from "@/lib/access-context";
 import { verificationMode } from "@/lib/mail";
+import { participantProfile } from "@/lib/participant-profile";
 import { studentIdLabel } from "@/lib/registration";
 import { legacyParticipantCookieName, participantCookieName, participantForSession } from "@/lib/store";
 import { continueRegistration, signOutParticipant } from "../actions";
@@ -33,7 +34,8 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
   const context = accessContext(await searchParams);
   const jar = await cookies();
   const session = jar.get(participantCookieName);
-  const participant = participantForSession((session ?? jar.get(legacyParticipantCookieName))?.value, verificationMode());
+  const mode = verificationMode();
+  const participant = participantForSession((session ?? jar.get(legacyParticipantCookieName))?.value, mode);
   if (participant && session && context) redirect(accessDestination(context));
   if (!participant || context) return <AccountAuthLayout description={context ? "Dùng tài khoản đã xác nhận email để tiếp tục." : "Xem mã tham gia và kết quả đánh giá trong hồ sơ của bạn."}>
       <section aria-labelledby="profile-login-title">
@@ -49,8 +51,12 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
       </section>
   </AccountAuthLayout>;
 
+  const profile = participantProfile(participant.email, mode);
+  if (!profile) redirect("/tai-khoan");
   const name = `${participant.lastName} ${participant.firstName}`;
   const initials = [participant.lastName, participant.firstName].map(part => Array.from(part.trim())[0] ?? "").join("").toLocaleUpperCase("vi");
+  const birthday = new Date(profile.birthDate + "T00:00:00+07:00");
+  const gender = profile.gender === "male" ? "Nam" : profile.gender === "female" ? "Nữ" : "Chưa cung cấp";
   const programRegistrations = participantProgramRegistrations(participant.email);
   const issuedPasses = participantPasses(participant.email);
   const issuedSiteIds = new Set(issuedPasses.map(pass => pass.site_id));
@@ -63,7 +69,8 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
     <div className="profile-wrap">
       <header className="profile-banner">
         <div className="profile-identity" data-parallax-copy>
-          <span className="profile-avatar" aria-hidden="true">{initials}</span>
+          {profile.avatarAt ? <Image src={`/tai-khoan/anh-dai-dien?v=${profile.avatarAt}`} alt="" width={64} height={64}
+            className="profile-avatar" unoptimized /> : <span className="profile-avatar" aria-hidden="true">{initials}</span>}
           <div>
             <p>Hồ sơ cá nhân</p>
             <h1>Chào {participant.firstName}!</h1>
@@ -76,11 +83,19 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
 
       <div className="profile-grid">
         <section className="profile-card profile-details" aria-labelledby="profile-details-title">
-          <h2 id="profile-details-title">Thông tin tài khoản</h2>
+          <div className="profile-details-heading">
+            <h2 id="profile-details-title">Thông tin tài khoản</h2>
+            <Link href="/tai-khoan/chinh-sua" className="button secondary"><Pencil size={16} aria-hidden="true" /> Chỉnh sửa</Link>
+          </div>
           <dl>
             <div><dt><span className="profile-icon" aria-hidden="true"><UserRound size={17} /></span>Họ và tên</dt><dd>{name}</dd></div>
             <div><dt><span className="profile-icon" aria-hidden="true"><Mail size={17} /></span>Email đăng ký</dt><dd>{participant.email}
               <span className="profile-status" data-state="complete"><BadgeCheck size={15} aria-hidden="true" /> Đã xác nhận</span></dd></div>
+            <div><dt><span className="profile-icon" aria-hidden="true"><CalendarDays size={17} /></span>Ngày sinh</dt><dd>{
+              Number.isFinite(birthday.getTime()) ? <time dateTime={profile.birthDate}>{festivalDate.format(birthday)}</time> : "Chưa cung cấp"
+            }</dd></div>
+            <div><dt><span className="profile-icon" aria-hidden="true"><Phone size={17} /></span>Số điện thoại</dt><dd>{profile.phone || "Chưa cung cấp"}</dd></div>
+            <div><dt><span className="profile-icon" aria-hidden="true"><UserRound size={17} /></span>Giới tính</dt><dd>{gender}</dd></div>
             <div><dt><span className="profile-icon" aria-hidden="true"><GraduationCap size={18} /></span>{studentIdLabel}</dt><dd>{participant.studentId || "Chưa cung cấp"}</dd></div>
           </dl>
         </section>

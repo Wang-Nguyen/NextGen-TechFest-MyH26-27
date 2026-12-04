@@ -10,6 +10,9 @@ export default function SiteFooter() {
       <nav aria-label="Hỗ trợ tham gia"><h2>Hỗ trợ</h2><Link href="/huong-dan">Hướng dẫn tham gia</Link><Link href="/tin-tuc">Tin tức và tài liệu</Link><Link href="/cong-truong">Dành cho nhà trường</Link><Link href="/tai-khoan">Hồ sơ cá nhân</Link></nav>
       <nav aria-label="Đăng ký tham gia"><h2>Đăng ký</h2><Link href="/dang-ky-ngay-hoi">Tạo tài khoản <ArrowUpRight size={15} aria-hidden="true" /></Link><Link href="/ngay-hoi#lich">Xem lịch ngày hội <ArrowUpRight size={15} aria-hidden="true" /></Link><Link href="/dang-ky-du-thi">Đăng ký dự thi <ArrowUpRight size={15} aria-hidden="true" /></Link></nav>
     </div>
-    <div className="container footer-bottom"><span>© 2027 NEXTGEN TECHFEST</span><Link href="/quyen-rieng-tu">Quyền riêng tư</Link></div>
+    <div className="container footer-bottom"><span>© 2027 NEXTGEN TECHFEST</span><nav className="footer-policy-links" aria-label="Chính sách và điều khoản">
+      <Link href="/chinh-sach-bao-mat">Chính sách bảo mật</Link>
+      <Link href="/dieu-khoan-va-dieu-kien">Điều khoản và điều kiện</Link>
+    </nav></div>
   </footer>;
 }

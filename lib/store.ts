@@ -106,6 +106,21 @@ export function db() {
       consented_at INTEGER NOT NULL,
       confirmed_at INTEGER NOT NULL
     ) STRICT;
+
+    CREATE TABLE IF NOT EXISTS participant_profiles (
+      email TEXT PRIMARY KEY NOT NULL REFERENCES registrations(email) ON DELETE CASCADE,
+      gender TEXT CHECK(gender IN ('male', 'female')),
+      avatar BLOB,
+      avatar_at INTEGER
+    ) STRICT;
+
+    CREATE TABLE IF NOT EXISTS participant_email_changes (
+      email TEXT PRIMARY KEY NOT NULL REFERENCES registrations(email) ON DELETE CASCADE,
+      new_email TEXT NOT NULL,
+      token_hash TEXT NOT NULL UNIQUE,
+      session_hash TEXT NOT NULL,
+      expires_at INTEGER NOT NULL
+    ) STRICT;
   `);
   connection.exec("BEGIN IMMEDIATE");
   try {
@@ -220,6 +235,10 @@ export function allowRegistrationEmail(email: string, mode: DeliveryMode) {
 
 export function allowParticipantLogin(email: string) {
   return Boolean(recordLimitedAction(email, "participant-login", Date.now(), 5 * minute, 8, 40));
+}
+
+export function allowParticipantEmailChange(email: string) {
+  return Boolean(recordLimitedAction(email, "participant-email-change", Date.now(), 60 * minute, 5, 30));
 }
 
 export function allowVerificationAttempt(token: string, mode: DeliveryMode) {

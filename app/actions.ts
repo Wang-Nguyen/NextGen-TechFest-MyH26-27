@@ -22,7 +22,7 @@ export async function register(_previous: RegistrationState, form: FormData): Pr
   const { data, errors, values } = readRegistration(form, { signup: true });
   const password = form.get("password");
   const consentAccepted = form.get("consent") === registrationPolicyVersion;
-  if (!consentAccepted) errors.consent = "Bạn cần đồng ý cho xử lý thông tin để tạo tài khoản.";
+  if (!consentAccepted) errors.consent = "Bạn cần đồng ý với chính sách bảo mật và điều khoản để tạo tài khoản.";
   const validPassword = isParticipantPassword(password);
   if (!validPassword) errors.password = participantPasswordRule;
   if (!validPassword || Object.keys(errors).length) {
@@ -67,7 +67,7 @@ export async function verifyEmail(_previous: string, form: FormData) {
   }
   const consentAccepted = form.get("consent") === registrationPolicyVersion;
   const password = form.get("password");
-  if (activation.needsConsent && !consentAccepted) return "Bạn cần đồng ý cho xử lý thông tin để kích hoạt tài khoản.";
+  if (activation.needsConsent && !consentAccepted) return "Bạn cần đồng ý với chính sách bảo mật và điều khoản để kích hoạt tài khoản.";
   if (activation.needsConsent && !isParticipantPassword(password)) return participantPasswordRule;
   if (typeof password !== "string" || !password || password.length > passwordMax) return "Nhập mật khẩu để xác nhận tài khoản.";
   if (!allowVerificationAttempt(token, mode)) return "Bạn đã thử quá nhiều lần. Vui lòng yêu cầu một email xác nhận mới.";

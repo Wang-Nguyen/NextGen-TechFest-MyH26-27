@@ -33,6 +33,49 @@
 .profile-grid { display: grid; grid-template-columns: minmax(0, .86fr) minmax(0, 1.5fr); grid-template-rows: auto 1fr; align-items: start; gap: 18px; margin-top: 18px; }
 .profile-card { min-width: 0; padding: clamp(16px, 2.5vw, 26px); border: 1px solid var(--profile-edge); border-radius: 16px; background: white; }
 .profile-card h2 { margin: 0; color: var(--navy); font-size: 1.15rem; line-height: 1.35; }
+.profile-details-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.profile-details-heading .button { gap: 7px; min-height: 40px; padding: 7px 10px; font-size: .85rem; }
+img.profile-avatar { object-fit: cover; }
+.profile-edit-banner h1 { color: inherit; }
+.profile-edit-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); align-items: start; gap: 18px; margin-top: 18px; }
+.profile-edit-grid .field-grid { margin-top: 18px; gap: 14px; }
+.profile-edit-grid .field select {
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--ink);
+  background: #fcfdff;
+}
+.profile-avatar-edit { display: flex; align-items: start; gap: 14px; margin-top: 20px; }
+.profile-avatar-edit .field { flex: 1; min-width: 0; }
+.profile-avatar-edit input[type="file"]::file-selector-button {
+  margin-inline-end: 10px;
+  border: 0;
+  border-radius: 6px;
+  padding: 5px 8px;
+  font: inherit;
+  font-size: .84rem;
+  color: var(--profile-accent);
+  background: var(--festival-lavender);
+  cursor: pointer;
+}
+.profile-avatar-edit .field .check-option { display: flex; }
+.profile-avatar-edit .field input[type="checkbox"] { width: 18px; min-height: 18px; }
+.profile-avatar-edit small:not(.field-error), .profile-email-note { color: var(--profile-muted); }
+.profile-email-note { overflow-wrap: anywhere; }
+.profile-edit-grid .primary { background: var(--festival-lime); border-color: #c9dd67; color: var(--festival-night); }
+.profile-edit-grid .primary:hover { background: var(--festival-stage-action-hover); }
+.profile-edit-grid .secondary { margin-top: 16px; }
+
+@media (max-width: 760px) {
+  .profile-edit-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 460px) {
+  .profile-edit-grid .field-grid { grid-template-columns: minmax(0, 1fr); }
+}
 .profile-card dl, .profile-card dd { margin: 0; }
 .profile-details dl { margin-top: 8px; }
 .profile-details dl > div { position: relative; padding: 14px 0 14px 46px; min-height: 62px; }

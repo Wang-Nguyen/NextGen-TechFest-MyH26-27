@@ -7,11 +7,12 @@ import { accessAuthPath, type AccessContext } from "@/lib/access-context";
 import { register } from "./actions";
 import {
   fields, participantPasswordMax, participantPasswordMin, participantPasswordPattern, participantPasswordRule,
-  registrationNameError, registrationPolicyVersion, verificationMinutes, type RegistrationState,
+  registrationNameError, verificationMinutes, type RegistrationState,
 } from "@/lib/registration";
 import BirthDateFields from "./birth-date-fields";
 import AccessContextFields from "./access-context-fields";
 import PasswordField from "./password-field";
+import AccountConsent from "./account-consent";
 
 const initialState: RegistrationState = { status: "idle" };
 type NameField = "lastName" | "firstName";
@@ -118,15 +119,7 @@ export default function RegistrationForm({ today, context }: { today: string; co
               error={state.errors?.password} /></div>
           </div>
         </fieldset>
-        <div className="signup-consent">
-          <label className="check-option">
-            <input type="checkbox" name="consent" value={registrationPolicyVersion} required defaultChecked={state.consentAccepted}
-              aria-invalid={Boolean(state.errors?.consent)} aria-describedby={state.errors?.consent ? "signup-consent-error" : "signup-consent-policy"} />
-            <span>Tôi đồng ý với chính sách bảo mật cùng các điều khoản và điều kiện.</span>
-          </label>
-          <Link id="signup-consent-policy" href="/quyen-rieng-tu" target="_blank" rel="noopener">Đọc thông tin quyền riêng tư</Link>
-          {state.errors?.consent && <small className="field-error" id="signup-consent-error">{state.errors.consent}</small>}
-        </div>
+        <AccountConsent id="signup-consent" accepted={state.consentAccepted} error={state.errors?.consent} />
         <button className="button primary signup-submit" type="submit" disabled={pending}>
           {pending ? "Đang gửi…" : "Đăng ký tài khoản"}
         </button>

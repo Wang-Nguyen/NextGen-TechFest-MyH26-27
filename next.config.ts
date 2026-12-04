@@ -19,6 +19,7 @@ const config: NextConfig = {
       { source: "/tai-khoan/minh-hoa", destination: "/tai-khoan", permanent: false },
       { source: "/faq", destination: "/huong-dan#faq", permanent: false },
       { source: "/tai-lieu", destination: "/huong-dan#tai-lieu", permanent: false },
+      { source: "/quyen-rieng-tu", destination: "/chinh-sach-bao-mat", permanent: true },
     ];
   },
   async headers() {
@@ -33,7 +34,7 @@ const config: NextConfig = {
         { key: "X-Frame-Options", value: "DENY" },
         ...(https ? [{ key: "Strict-Transport-Security", value: "max-age=31536000" }] : []),
       ],
-    }, ...["/admin/:path*", "/tai-khoan", "/xac-nhan-email", "/quen-mat-khau", "/dat-lai-mat-khau"].map(source => ({
+    }, ...["/admin/:path*", "/tai-khoan/:path*", "/xac-nhan-email", "/quen-mat-khau", "/dat-lai-mat-khau"].map(source => ({
       source, headers: [{ key: "Cache-Control", value: "private, no-store" }],
     }))];
   },

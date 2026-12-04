@@ -113,6 +113,7 @@
 .footer-grid nav a:hover, .footer-bottom a:hover { color: var(--festival-lime); text-decoration: underline; }
 .footer-bottom { border-color: #ffffff2d; }
 .footer-bottom a { color: inherit; text-underline-offset: 4px; }
+.footer-policy-links { display: flex; flex-wrap: wrap; gap: 8px 18px; }
 
 @media (max-width: 1200px) {
   .festival-nav.is-open { gap: 4px; }

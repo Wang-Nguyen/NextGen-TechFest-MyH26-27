@@ -94,6 +94,16 @@ export function sendPasswordReset(delivery: AccountMailDelivery, email: string, 
   });
 }
 
+export function sendParticipantEmailChange(delivery: AccountMailDelivery, email: string, token: string) {
+  return sendAccountEmail(delivery, email, token, undefined, {
+    path: "/tai-khoan/xac-nhan-email-moi", subject: "Xác nhận email mới của tài khoản TechFest",
+    heading: "Xác nhận email mới", button: "Mở trang xác nhận",
+    introduction: "Bạn vừa yêu cầu đổi địa chỉ email cho tài khoản TechFest.",
+    instruction: "Mở liên kết bằng trình duyệt bạn dùng để gửi yêu cầu, rồi xác nhận địa chỉ email mới.",
+    minutes: verificationMinutes,
+  });
+}
+
 async function sendAccountEmail(delivery: AccountMailDelivery, email: string, token: string, context: AccessContext | undefined, content: {
   path: string; subject: string; heading: string; button: string; introduction: string; instruction: string; minutes: number;
 }) {
