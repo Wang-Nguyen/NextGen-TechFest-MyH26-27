@@ -44,16 +44,17 @@
 }
 .festival-logo-on-dark { mix-blend-mode: screen; }
 .festival-nav { gap: clamp(2px, .32vw, 6px); }
-.festival-nav > a, .profile-link { color: #3f3650; }
+.festival-nav > a { color: #3f3650; }
 .festival-nav > a { border-radius: 8px; padding-inline: clamp(6px, .65vw, 12px); font-size: .83rem; }
 .festival-nav > a[aria-current="page"], .festival-nav a:hover { color: var(--festival-purple); background: #f0e9f9; }
-.profile-link:hover, .profile-link[aria-current="page"] { color: var(--festival-purple); }
 .festival-nav > a[aria-current="page"] { box-shadow: none; }
 .nav-actions .festival-button.filled { background: var(--festival-night); box-shadow: none; border: 1px solid var(--festival-night); }
 .nav-actions .festival-button.filled:hover { background: var(--festival-purple); border-color: var(--festival-purple); }
-.register-choices { border-color: #e8e0ef; box-shadow: 0 14px 32px #21163525; }
-.register-choices a { justify-content: space-between; gap: 13px; color: var(--festival-type); }
-.register-choices a:hover { background: #f3edf9; }
+.nav-actions .festival-button.outlined { color: var(--festival-purple); border-color: #e7e0ed; }
+.nav-actions .festival-button.outlined:hover, .nav-actions .festival-button.outlined[aria-current="page"] { background: #f0e9f9; }
+.profile-choices { border-color: #e8e0ef; box-shadow: 0 14px 32px #21163525; }
+.profile-choices a { justify-content: space-between; gap: 13px; color: var(--festival-type); }
+.profile-choices a:hover, .profile-choices a[aria-current="page"] { background: #f3edf9; }
 
 [data-parallax-copy] {
   --parallax-distance: clamp(20px, 3.6vw, 50px);
@@ -140,6 +141,7 @@
 }
 @media (max-width: 600px) {
   :is(.home-stage, .interior-hero) { --banner-gutter: 18px; }
-  .festival-header .festival-logo { width: clamp(126px, 38vw, 154px); }
+  .festival-header .festival-brand { flex: 0 1 clamp(126px, 38vw, 154px); }
+  .festival-header .festival-logo { width: 100%; }
   .festival-footer .footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 19px; }
 }
