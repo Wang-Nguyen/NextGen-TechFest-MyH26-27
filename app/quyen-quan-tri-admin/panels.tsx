@@ -1,3 +1,4 @@
+import { adminPath } from "@/lib/admin-path";
 import Link from "next/link";
 import { Activity, ArrowUpRight, CalendarDays, ClipboardCheck, ClipboardList, Download, Eye, FileText, Inbox, Plus, Ticket, Trophy, UsersRound, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -223,7 +224,7 @@ function eventStatus(r: DataRow) {
 }
 
 export function programManagementPath(kind: ProgramKind, id: string) {
-  return `/admin/chuong-trinh/${kind === "events" ? "ngay-hoi" : "cuoc-thi"}/${encodeURIComponent(id)}`;
+  return `${adminPath}/chuong-trinh/${kind === "events" ? "ngay-hoi" : "cuoc-thi"}/${encodeURIComponent(id)}`;
 }
 
 function EventManagement({ v, r }: { v: Viewer; r: DataRow }) {
@@ -246,7 +247,7 @@ function EventManagement({ v, r }: { v: Viewer; r: DataRow }) {
         <OperationForm editorial module="events" operation="save" record={id} label="Lưu bản nháp mới"><ProgramFields row={r} /></OperationForm>
       </details>}
       <div className="action-row" key={version}>
-        {draft && <Link className="festival-button outlined" prefetch={false} href={`/admin/xem-truoc/ngay-hoi/${id}`}><Eye size={16} aria-hidden="true" /> Xem trước bản nháp</Link>}
+        {draft && <Link className="festival-button outlined" prefetch={false} href={`${adminPath}/xem-truoc/ngay-hoi/${id}`}><Eye size={16} aria-hidden="true" /> Xem trước bản nháp</Link>}
         {r.has_live===1 && <Link className="festival-button outlined" href={`/ngay-hoi/${id}`}>Xem trang công khai</Link>}
         {!mayPublishDirectly && !ended && draft && reviewState==="draft" && !missing.length &&
           <OperationForm module="events" operation="submit" record={id} version={version} label="Gửi duyệt" />}
@@ -336,7 +337,7 @@ function Sites({v}:{v:Viewer}) {
     </div> : <div className="ops-empty">
       <CalendarDays size={24} aria-hidden="true" />
       <p>Chưa có điểm tổ chức trong phạm vi của bạn.</p>
-      {ops(v) && <Link className="festival-button outlined" href="/admin?m=events#tao-ngay-hoi">Đến phần Ngày hội</Link>}
+      {ops(v) && <Link className="festival-button outlined" href={`${adminPath}?m=events#tao-ngay-hoi`}>Đến phần Ngày hội</Link>}
     </div>}
   </Block>;
 }
@@ -469,7 +470,7 @@ function ContestManagement({ v, r }: { v: Viewer; r: DataRow }) {
           <OperationForm editorial module="contests" operation="track-edit" record={id} label="Lưu bản nháp"><ProgramFields contest row={r} /></OperationForm>
         </details>}
       <div className="action-row">
-        {!r.published_at && <Link className="festival-button outlined" prefetch={false} href={`/admin/xem-truoc/cuoc-thi/${id}`}><Eye size={16} aria-hidden="true" /> Xem trước hạng mục</Link>}
+        {!r.published_at && <Link className="festival-button outlined" prefetch={false} href={`${adminPath}/xem-truoc/cuoc-thi/${id}`}><Eye size={16} aria-hidden="true" /> Xem trước hạng mục</Link>}
         {!mayPublishDirectly && !ended && draft && !missing.length && stillOpen && <OperationForm module="contests" operation="track-submit" record={id} label="Gửi duyệt" />}
         {!ended && !draft && !missing.length && !r.approved_at && r.author && r.author!==v.id && stillOpen && <OperationForm module="contests" operation="track-approve" record={id} label="Duyệt thể lệ" />}
         {!ended && !r.published_at && (r.approved_at || (mayPublishDirectly && !missing.length && stillOpen)) &&
@@ -674,8 +675,8 @@ function Reports({v}:{v:Viewer}) {
   ]} />
   <Block title="Đối soát theo điểm và trường" icon={Activity}><p className="supporting">Tỷ lệ đủ hai bài tính trên học sinh thực tế đã check-in. Bài giấy đếm theo từng bài đã nhập.</p>
     <div className="action-row">
-      <Link className="festival-button outlined" href="/admin/bao-cao/csv" prefetch={false}><Download size={16} aria-hidden="true" /> Tải báo cáo tổng hợp</Link>
-      {canExportSupport(v) && <Link className="festival-button outlined" href="/admin/bao-cao/csv?loai=ho-tro" prefetch={false}><Download size={16} aria-hidden="true" /> Tải danh sách cần hỗ trợ</Link>}
+      <Link className="festival-button outlined" href={`${adminPath}/bao-cao/csv`} prefetch={false}><Download size={16} aria-hidden="true" /> Tải báo cáo tổng hợp</Link>
+      {canExportSupport(v) && <Link className="festival-button outlined" href={`${adminPath}/bao-cao/csv?loai=ho-tro`} prefetch={false}><Download size={16} aria-hidden="true" /> Tải danh sách cần hỗ trợ</Link>}
     </div>
     <Table heads={["Điểm","Ngày","Trường","Đã cấp suất","Đã check-in","Đủ 2 bài","Tỷ lệ","Còn thiếu bài","Hồ sơ đã trả","Bài giấy đã nhập"]} count={data.length}>{data.map((r,i)=><tr key={i}>
       <td>{r.site}</td><td>{r.day}</td><td>{r.school}</td><td>{r.registered}</td><td>{r.checked}</td><td>{r.complete}</td>

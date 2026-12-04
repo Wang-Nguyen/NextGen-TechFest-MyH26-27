@@ -1,3 +1,4 @@
+import { adminPath } from "@/lib/admin-path";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -55,7 +56,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   }
 
   const mayOpenMailPreview = showMailPreview && isAdministrator(viewer);
-  if (openMailPreview && mayOpenMailPreview) redirect("/admin/thu-thu");
+  if (openMailPreview && mayOpenMailPreview) redirect(`${adminPath}/thu-thu`);
   const modules = (Object.keys(moduleTitles) as Module[]).filter(key => can(viewer, key));
   const key = params.m && Object.hasOwn(permissions, params.m) ? params.m as Module : null;
   const allowed = !params.m || (key && can(viewer, key));
@@ -86,7 +87,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           {shortcuts.slice(0, 2).map((module, index) => {
             const { icon: Icon } = adminNavigation[module];
             return <Link key={module} className={index === 0 ? "admin-primary" : "admin-primary admin-overview-secondary"}
-              href={`/admin?m=${module}`}><Icon size={18} aria-hidden="true" />{moduleTitles[module]}</Link>;
+              href={`${adminPath}?m=${module}`}><Icon size={18} aria-hidden="true" />{moduleTitles[module]}</Link>;
           })}
         </div>}
       </section>}
@@ -107,7 +108,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </div>
           <div className="admin-metric-footer">
             <p><strong>{value.toLocaleString("vi-VN")}</strong> {unit}</p>
-            {can(viewer, module) && <Link href={`/admin?m=${module}`} aria-label={moduleTitles[module]}>
+            {can(viewer, module) && <Link href={`${adminPath}?m=${module}`} aria-label={moduleTitles[module]}>
               Quản lý <ArrowUpRight size={15} aria-hidden="true" />
             </Link>}
           </div>
@@ -117,7 +118,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <h2 id="admin-shortcuts">Lối tắt thường dùng</h2>
         <div className="admin-shortcut-grid">{shortcuts.map(module => {
           const { icon: Icon, color } = adminNavigation[module];
-          return <Link key={module} href={`/admin?m=${module}`} data-color={color} className="admin-shortcut">
+          return <Link key={module} href={`${adminPath}?m=${module}`} data-color={color} className="admin-shortcut">
             <Icon size={21} aria-hidden="true" />
             <strong>{moduleTitles[module]}</strong>
           </Link>;
@@ -127,7 +128,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <div className="admin-list-heading">
           <div><h2 className="ops-block-heading"><span><UsersRound size={19} aria-hidden="true" /></span>Danh sách đăng ký</h2>
             <p className="supporting">{entries.length.toLocaleString("vi-VN")} tài khoản đã xác nhận email</p></div>
-          <Link className="festival-button outlined" href="/admin?m=participants">Quản lý tài khoản<ArrowUpRight size={16} aria-hidden="true" /></Link>
+          <Link className="festival-button outlined" href={`${adminPath}?m=participants`}>Quản lý tài khoản<ArrowUpRight size={16} aria-hidden="true" /></Link>
         </div>
         {entries.length === 0 ? <div className="ops-empty"><Inbox size={22} aria-hidden="true" /><p>Chưa có tài khoản nào xác nhận email.</p></div> : (
           <div className="table-scroll" role="region" aria-label="Danh sách đăng ký" tabIndex={0}>

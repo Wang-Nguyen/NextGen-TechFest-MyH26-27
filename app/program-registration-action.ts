@@ -1,5 +1,6 @@
 "use server";
 
+import { adminPath } from "@/lib/admin-path";
 import { revalidatePath } from "next/cache";
 import { programId } from "@/lib/access-context";
 import { submitProgramRegistration } from "@/lib/admin-operations";
@@ -17,7 +18,7 @@ export async function registerForProgram(kind: ProgramKind, id: string, schema: 
   if (!participant) return { ok: false, message: "Vui lòng đăng nhập lại để gửi đăng ký." };
   const result = submitProgramRegistration(kind, id, schema, participant, form, team);
   if (result.ok) {
-    revalidatePath("/admin");
+    revalidatePath(adminPath);
     revalidatePath("/tai-khoan");
     if (kind === "events") {
       revalidatePath("/ngay-hoi");

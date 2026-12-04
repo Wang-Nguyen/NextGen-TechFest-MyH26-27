@@ -1,3 +1,4 @@
+import { adminPath } from "@/lib/admin-path";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
@@ -18,8 +19,8 @@ export default async function MailPreviewPage() {
   if (!isMailPreview()) notFound();
   const session = (await cookies()).get(adminCookieName)?.value;
   const viewer = adminViewer(session);
-  if (!viewer) redirect("/admin?chuyen-den=thu-thu");
-  if (!isAdministrator(viewer)) redirect("/admin");
+  if (!viewer) redirect(`${adminPath}?chuyen-den=thu-thu`);
+  if (!isAdministrator(viewer)) redirect(adminPath);
   const links = (Object.keys(moduleTitles) as Module[]).filter(key => can(viewer, key)).map(key => ({ key, label: moduleTitles[key] }));
 
   const messages = await listMailPreviews();
@@ -33,7 +34,7 @@ export default async function MailPreviewPage() {
             <p className="supporting">30 thư xác nhận gần nhất được tạo khi chạy thử trên máy này.</p>
           </div>
         </div>
-        <a className="admin-primary" href="/admin/thu-thu"><RefreshCw size={16} aria-hidden="true" />Tải lại hộp thư</a>
+        <a className="admin-primary" href={`${adminPath}/thu-thu`}><RefreshCw size={16} aria-hidden="true" />Tải lại hộp thư</a>
       </div>
       <section className="admin-directory-panel" aria-label="Thư xác nhận gửi thử">
         {messages.length === 0 ? <p className="admin-directory-empty">Chưa có thư thử. Hãy gửi form đăng ký để tạo thư xác nhận.</p> : (

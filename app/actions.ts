@@ -1,5 +1,6 @@
 "use server";
 
+import { adminPath } from "@/lib/admin-path";
 import { timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -147,11 +148,11 @@ export async function signIn(_previous: string, form: FormData) {
     httpOnly: true,
     sameSite: "lax",
     secure,
-    path: "/admin",
+    path: adminPath,
     maxAge: sessionDuration / 1000,
   });
-  if (schoolAccount) redirect("/admin?m=schools");
-  redirect(kind === "administrator" && form.get("returnTo") === "thu-thu" && isMailPreview() ? "/admin/thu-thu" : "/admin");
+  if (schoolAccount) redirect(`${adminPath}?m=schools`);
+  redirect(kind === "administrator" && form.get("returnTo") === "thu-thu" && isMailPreview() ? `${adminPath}/thu-thu` : adminPath);
 }
 
 export async function signOut() {
@@ -160,8 +161,8 @@ export async function signOut() {
   const viewer = adminViewer(token);
   endAdminSession(token);
   endStaffSession(token);
-  jar.set(adminCookieName, "", { path: "/admin", maxAge: 0 });
-  redirect(viewer?.role === "school" ? schoolSignInPath(viewer.id) : "/admin");
+  jar.set(adminCookieName, "", { path: adminPath, maxAge: 0 });
+  redirect(viewer?.role === "school" ? schoolSignInPath(viewer.id) : adminPath);
 }
 
 export async function signInParticipant(_previous: string, form: FormData) {

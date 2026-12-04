@@ -355,8 +355,8 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .ops-module-intro .supporting { max-width: 66ch; font-size: .86rem; line-height: 1.5; }
 .ops-module-intro .admin-primary { background: #fff; color: #233d8e; border: 1px solid #c8d6ec; box-shadow: none; }
 .ops-module-intro .admin-primary:hover { background: #e1ecff; }
-.admin-side-navigation a[href="/admin"][aria-current="page"] { background: #2458c9; }
-.admin-side-navigation a[href="/admin"][aria-current="page"] .admin-nav-icon { color: #fff; }
+.admin-side-navigation a[href="/quyen-quan-tri-admin"][aria-current="page"] { background: #2458c9; }
+.admin-side-navigation a[href="/quyen-quan-tri-admin"][aria-current="page"] .admin-nav-icon { color: #fff; }
 .admin-overview-intro {
   flex-wrap: wrap;
   gap: 20px 28px;

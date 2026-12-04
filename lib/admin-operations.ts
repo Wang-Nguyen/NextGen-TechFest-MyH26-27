@@ -1,3 +1,4 @@
+import { adminPath } from "./admin-path";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { SQLInputValue } from "node:sqlite";
 import { adminCredentials, adminSessionKind, clearParticipantAccountAccess, db, hash, newToken, participantForSession, revokeAdminSessions, sessionDuration, type AdminSessionKind } from "./store";
@@ -257,7 +258,7 @@ export function activeSchoolAccount(id: string) {
 }
 
 export function schoolSignInPath(id: string) {
-  return `/admin/truong/${id}`;
+  return `${adminPath}/truong/${id}`;
 }
 
 export function startStaffSession(id: string) {

@@ -1,3 +1,4 @@
+import { adminPath } from "@/lib/admin-path";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -17,13 +18,13 @@ export default async function PreviewPage({ params }: { params: Promise<{ kind: 
   const contest = kind === "cuoc-thi";
   const url = editorialData(record.details).coverUrl;
   const coverSrc = url?.startsWith("/media-chuong-trinh/")
-    ? "/admin/xem-truoc/anh/" + url.slice("/media-chuong-trinh/".length) +
+    ? `${adminPath}/xem-truoc/anh/` + url.slice("/media-chuong-trinh/".length) +
       "?" + new URLSearchParams({ loai: kind, "chuong-trinh": id })
     : url;
   return <main>
     <div className="ops-preview-bar">
       <div className="container"><strong>Bản xem trước nội bộ</strong>
-        <Link className="festival-button outlined" href={`/admin/chuong-trinh/${kind}/${encodeURIComponent(id)}`}>Quay lại quản lý</Link>
+        <Link className="festival-button outlined" href={`${adminPath}/chuong-trinh/${kind}/${encodeURIComponent(id)}`}>Quay lại quản lý</Link>
       </div>
     </div>
     {contest ? <ContestProgram record={record} coverSrc={coverSrc} preview /> : <EventProgram record={record} coverSrc={coverSrc} />}

@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { adminPath } from "./lib/admin-path";
 
 const config: NextConfig = {
   agentRules: false,
@@ -9,7 +10,8 @@ const config: NextConfig = {
   poweredByHeader: false,
   async redirects() {
     return [
-      { source: "/quan-tri/:path*", destination: "/admin/:path*", permanent: false },
+      { source: "/admin/:path*", destination: `${adminPath}/:path*`, permanent: true },
+      { source: "/quan-tri/:path*", destination: `${adminPath}/:path*`, permanent: false },
       { source: "/dang-nhap", destination: "/tai-khoan", permanent: false },
       { source: "/danh-gia-nang-luc", destination: "/danh-gia", permanent: false },
       { source: "/test-so", destination: "/danh-gia#bai-danh-gia", permanent: false },
@@ -34,7 +36,7 @@ const config: NextConfig = {
         { key: "X-Frame-Options", value: "DENY" },
         ...(https ? [{ key: "Strict-Transport-Security", value: "max-age=31536000" }] : []),
       ],
-    }, ...["/admin/:path*", "/tai-khoan/:path*", "/xac-nhan-email", "/quen-mat-khau", "/dat-lai-mat-khau"].map(source => ({
+    }, ...[`${adminPath}/:path*`, "/tai-khoan/:path*", "/xac-nhan-email", "/quen-mat-khau", "/dat-lai-mat-khau"].map(source => ({
       source, headers: [{ key: "Cache-Control", value: "private, no-store" }],
     }))];
   },

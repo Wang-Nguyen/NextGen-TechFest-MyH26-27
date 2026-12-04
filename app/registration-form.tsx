@@ -1,5 +1,6 @@
 "use client";
 
+import { adminPath } from "@/lib/admin-path";
 import { useActionState, useState, type ClipboardEvent, type FormEvent } from "react";
 import { MailCheck, UserRoundPlus } from "lucide-react";
 import Link from "next/link";
@@ -64,7 +65,7 @@ export default function RegistrationForm({ today, context }: { today: string; co
           <>
             <p>Nếu <strong className="email-address">{state.email}</strong> đủ điều kiện, thư xác nhận sẽ có trong hộp thư thử.</p>
             <p>Mở liên kết trong {verificationMinutes} phút và nhập lại mật khẩu.</p>
-            <a className="button primary" href="/admin/thu-thu" target="_blank" rel="noopener">Mở hộp thư thử <span aria-hidden="true">↗</span></a>
+            <a className="button primary" href={`${adminPath}/thu-thu`} target="_blank" rel="noopener">Mở hộp thư thử <span aria-hidden="true">↗</span></a>
           </>
         ) : (
           <>

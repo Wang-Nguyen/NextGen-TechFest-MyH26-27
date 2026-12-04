@@ -1,5 +1,6 @@
 "use client";
 
+import { adminPath } from "@/lib/admin-path";
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
@@ -11,7 +12,7 @@ export default function ProgramUpdates() {
 
   useEffect(() => {
     const publicPage = pathname === "/" || /^\/(ngay-hoi|cuoc-thi|dang-ky-du-thi)(\/|$)/.test(pathname);
-    if (!publicPage && pathname !== "/admin") return;
+    if (!publicPage && pathname !== adminPath) return;
 
     function refreshVisiblePage() {
       if (document.visibilityState !== "visible") return;

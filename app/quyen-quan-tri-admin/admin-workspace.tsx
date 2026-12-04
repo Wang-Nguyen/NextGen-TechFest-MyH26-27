@@ -1,5 +1,6 @@
 "use client";
 
+import { adminPath } from "@/lib/admin-path";
 import { ArrowUpRight, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -80,7 +81,7 @@ export default function AdminWorkspace({ name, role, title, current, links, mail
     {mobileOpen && <div className="admin-scrim" aria-hidden="true" onClick={() => closeMobile(true)} />}
     <aside id="admin-sidebar" ref={sidebar} className="admin-sidebar" aria-label="Menu quản trị">
       <div className="admin-brand">
-        <Link href="/admin" onClick={navigateFromMenu} className="admin-brand-link" aria-label="TechFest quản trị, tổng quan">
+        <Link href={adminPath} onClick={navigateFromMenu} className="admin-brand-link" aria-label="TechFest quản trị, tổng quan">
           <span className="admin-brand-icon"><ShieldCheck size={21} aria-hidden="true" /></span>
           <span className="admin-brand-copy"><strong>TechFest</strong><small>Cổng quản trị</small></span>
         </Link>
@@ -93,16 +94,16 @@ export default function AdminWorkspace({ name, role, title, current, links, mail
         </button>
       </div>
       <nav className="admin-side-navigation" aria-label="Chức năng quản trị">
-        {navLink("overview", "Tổng quan", "/admin")}
+        {navLink("overview", "Tổng quan", adminPath)}
         {sections.map(section => {
           const visible = section.modules.flatMap(key => links.filter(link => link.key === key));
           if (!visible.length) return null;
           return <div key={section.title} className="admin-side-section">
             <p>{section.title}</p>
-            {visible.map(({ key, label }) => navLink(key, label, `/admin?m=${key}`))}
+            {visible.map(({ key, label }) => navLink(key, label, `${adminPath}?m=${key}`))}
           </div>;
         })}
-        {mailPreview && navLink("mail", "Hộp thư thử", "/admin/thu-thu")}
+        {mailPreview && navLink("mail", "Hộp thư thử", `${adminPath}/thu-thu`)}
       </nav>
       <div className="admin-sidebar-footer">
         <span className="admin-avatar admin-avatar-dark" aria-hidden="true">{initial}</span>

@@ -1,6 +1,6 @@
 # NEXTGEN TECHFEST 2027
 
-Website công khai và cổng vận hành dành cho Ban tổ chức NEXTGEN TECHFEST 2027. Người tham gia có thể xem lịch ngày hội, đọc thể lệ cuộc thi, tạo tài khoản, đăng ký chương trình và xem mã QR check-in khi được cấp suất. Ban tổ chức quản lý nội dung, đăng ký, điểm tổ chức, đoàn trường, đánh giá và báo cáo từ `/admin`.
+Website công khai và cổng vận hành dành cho Ban tổ chức NEXTGEN TECHFEST 2027. Người tham gia có thể xem lịch ngày hội, đọc thể lệ cuộc thi, tạo tài khoản, đăng ký chương trình và xem mã QR check-in khi được cấp suất. Ban tổ chức quản lý nội dung, đăng ký, điểm tổ chức, đoàn trường, đánh giá và báo cáo từ `/quyen-quan-tri-admin`.
 
 Dự án dùng **Next.js 16 (App Router), React và TypeScript**. Mặc định ứng dụng dùng SQLite qua `node:sqlite` và có thể dùng PostgreSQL trên Railway. Yêu cầu **Node.js 24 trở lên**. Email xác nhận hỗ trợ SMTP qua Nodemailer và HTTPS API của Brevo, Resend, Mailjet.
 
@@ -37,17 +37,17 @@ Dự án dùng **Next.js 16 (App Router), React và TypeScript**. Mặc định 
 | `/tai-khoan` | Người tham gia | Đăng nhập hoặc xem hồ sơ, suất được cấp, QR check-in và tiến độ đánh giá. Hồ sơ năng lực hiển thị sau khi được phát hành. |
 | `/danh-gia`, `/cong-truong` | Khách | Giới thiệu quy trình đánh giá năng lực và hướng dẫn cho đầu mối trường. |
 | `/tin-tuc`, `/quyen-rieng-tu` | Khách | Tin đã xuất bản, tài liệu và thông tin về xử lý dữ liệu cá nhân. |
-| `/admin`, `/admin/truong/[id]` | Nhân sự | Đăng nhập quản trị và cổng đăng nhập riêng của đầu mối trường. Hiển thị từng mục theo vai trò và phạm vi được cấp. |
-| `/admin/bao-cao/csv`, `/admin/bao-cao/csv?loai=ho-tro` | Nhân sự có quyền | Tải CSV tổng hợp hoặc danh sách cần hỗ trợ theo phạm vi. Xuất danh sách hỗ trợ có kiểm tra quyền riêng. |
-| `/admin/xem-truoc/[kind]/[id]` | Nhân sự có quyền | Xem nội dung chương trình trước khi công bố. API ảnh xem trước kiểm tra quyền với chương trình tương ứng. |
-| `/admin/thu-thu` | Quản trị viên trên local | Hộp thư xác nhận khi bật `MAIL_MODE=preview` trên máy phát triển. |
+| `/quyen-quan-tri-admin`, `/quyen-quan-tri-admin/truong/[id]` | Nhân sự | Đăng nhập quản trị và cổng đăng nhập riêng của đầu mối trường. Hiển thị từng mục theo vai trò và phạm vi được cấp. |
+| `/quyen-quan-tri-admin/bao-cao/csv`, `/quyen-quan-tri-admin/bao-cao/csv?loai=ho-tro` | Nhân sự có quyền | Tải CSV tổng hợp hoặc danh sách cần hỗ trợ theo phạm vi. Xuất danh sách hỗ trợ có kiểm tra quyền riêng. |
+| `/quyen-quan-tri-admin/xem-truoc/[kind]/[id]` | Nhân sự có quyền | Xem nội dung chương trình trước khi công bố. API ảnh xem trước kiểm tra quyền với chương trình tương ứng. |
+| `/quyen-quan-tri-admin/thu-thu` | Quản trị viên trên local | Hộp thư xác nhận khi bật `MAIL_MODE=preview` trên máy phát triển. |
 
 ### Tài khoản và biểu mẫu
 
 | Thành phần | Dữ liệu và quy tắc | Nơi xử lý |
 | --- | --- | --- |
 | Tự đăng ký tài khoản | Họ, tên, ngày sinh, điện thoại, email, mã học sinh tùy chọn, mật khẩu và chấp thuận xử lý thông tin. Mỗi trường họ và tên cần ít nhất 3 chữ cái. Điều kiện trên 18 tuổi xét khi gửi form theo ngày hiện tại tại Việt Nam. Mật khẩu người tham gia dài 10–30 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt. | [`app/actions.ts`](app/actions.ts), [`lib/registration.ts`](lib/registration.ts) |
-| Tài khoản được mời | Nhân sự có quyền nhập thông tin và gửi email kích hoạt. Người nhận tự đặt mật khẩu và chấp thuận xử lý dữ liệu. | [`app/admin/operations-actions.ts`](app/admin/operations-actions.ts), [`app/xac-nhan-email/`](app/xac-nhan-email) |
+| Tài khoản được mời | Nhân sự có quyền nhập thông tin và gửi email kích hoạt. Người nhận tự đặt mật khẩu và chấp thuận xử lý dữ liệu. | [`app/quyen-quan-tri-admin/operations-actions.ts`](app/quyen-quan-tri-admin/operations-actions.ts), [`app/xac-nhan-email/`](app/xac-nhan-email) |
 | Biểu mẫu TechFest | Gắn phản hồi với email tài khoản đã đăng nhập. Có tối đa 15 câu, nhãn mỗi câu tối đa 160 ký tự. Văn bản ngắn tối đa 250 ký tự, đoạn văn tối đa 2.000 ký tự. Ô tích bắt buộc phải được chọn. | [`lib/program-editorial.ts`](lib/program-editorial.ts), [`app/program-registration-action.ts`](app/program-registration-action.ts) |
 | Biểu mẫu ngoài | Quản trị cấu hình URL HTTPS. Khi chương trình đang mở, người tham gia đăng nhập để truy cập biểu mẫu do Ban tổ chức cung cấp. Phản hồi được xử lý tại dịch vụ biểu mẫu đó. | [`app/program-entry.tsx`](app/program-entry.tsx) |
 | Hình thức dự thi | Có thể cấu hình cá nhân, theo đội hoặc cho chọn một trong hai. Số thành viên trong cấu hình bao gồm đội trưởng. | [`lib/program-editorial.ts`](lib/program-editorial.ts), [`lib/team-registration.ts`](lib/team-registration.ts) |
@@ -83,8 +83,8 @@ npm run dev
 ```
 
 1. Mở [form tạo tài khoản](http://127.0.0.1:3000/dang-ky-ngay-hoi) và gửi bằng một địa chỉ thử thuộc miền được hỗ trợ như `gmail.com`. Chế độ `preview` lưu thư `.eml` trong `.data/mail` trên máy.
-2. Mở [Hộp thư thử](http://127.0.0.1:3000/admin/thu-thu), đăng nhập bằng tài khoản `OWNER_USERNAME`, mở liên kết trong vòng 5 phút và nhập lại mật khẩu người tham gia đã chọn. Với tài khoản do Ban tổ chức mời, người nhận tự đặt mật khẩu tại trang kích hoạt.
-3. Đăng nhập bằng tài khoản vừa xác nhận tại [trang tài khoản](http://127.0.0.1:3000/tai-khoan). Kiểm tra bản ghi trong [trang quản trị](http://127.0.0.1:3000/admin).
+2. Mở [Hộp thư thử](http://127.0.0.1:3000/quyen-quan-tri-admin/thu-thu), đăng nhập bằng tài khoản `OWNER_USERNAME`, mở liên kết trong vòng 5 phút và nhập lại mật khẩu người tham gia đã chọn. Với tài khoản do Ban tổ chức mời, người nhận tự đặt mật khẩu tại trang kích hoạt.
+3. Đăng nhập bằng tài khoản vừa xác nhận tại [trang tài khoản](http://127.0.0.1:3000/tai-khoan). Kiểm tra bản ghi trong [trang quản trị](http://127.0.0.1:3000/quyen-quan-tri-admin).
 
 Chế độ `preview` hoạt động khi chạy `npm run dev` với `APP_URL` là loopback. Có thể dùng `npm run typecheck` để kiểm tra TypeScript và `npm run build` để kiểm tra bản production. `npm start` chạy bản đã build và mặc định lắng nghe tại `127.0.0.1`.
 
@@ -100,7 +100,7 @@ Chế độ `preview` hoạt động khi chạy `npm run dev` với `APP_URL` l�
 | `OWNER_TOTP_SECRET` | Khóa Base32 riêng | Bắt buộc để Quản trị viên đăng nhập qua HTTPS. Trên local, tính năng được bật khi có khóa. |
 | `ADMIN_USERNAME` | Tùy chọn | Tên tài khoản Super Admin cấu hình sẵn qua môi trường. Super Admin tạo trong giao diện có bản ghi riêng trong SQLite. |
 | `ADMIN_PASSWORD_HASH`, `ADMIN_PASSWORD` | Tùy chọn | Mật khẩu của Super Admin cấu hình sẵn. Ứng dụng ưu tiên bản băm nếu cả hai cùng được đặt. |
-| `ADMIN_TOTP_SECRET` | Khóa Base32 riêng | Bắt buộc trên HTTPS nếu dùng Super Admin cấu hình sẵn. Tài khoản Super Admin tạo trong `/admin` có khóa riêng trong SQLite. |
+| `ADMIN_TOTP_SECRET` | Khóa Base32 riêng | Bắt buộc trên HTTPS nếu dùng Super Admin cấu hình sẵn. Tài khoản Super Admin tạo trong `/quyen-quan-tri-admin` có khóa riêng trong SQLite. |
 | `MAIL_MODE` | Mẫu `.env.example` dùng `smtp` | Chọn `preview`, `smtp`, `brevo`, `resend` hoặc `mailjet`. Xem bảng [Gửi email](#gửi-email) để biết biến đi kèm. |
 | `SMTP_URL` | URL `smtp://` hoặc `smtps://` | Host, cổng và thông tin xác thực do nhà cung cấp SMTP cấp. Dùng cùng `MAIL_FROM`. |
 | `MAIL_FROM` | Ví dụ `no-reply@example.org` | Địa chỉ gửi thư thật. Resend dùng giá trị này khi `RESEND_MAIL_FROM` để trống. |
@@ -163,7 +163,7 @@ Khi `APP_URL` dùng HTTPS, cấu hình `OWNER_TOTP_SECRET` cho Quản trị viê
 
 | `MAIL_MODE` | Phương thức | Biến cần cấu hình | Cách kiểm tra |
 | --- | --- | --- | --- |
-| `preview` | Nodemailer tạo tệp `.eml` tại máy local | `APP_URL` là loopback và chạy `npm run dev` | Mở `/admin/thu-thu` bằng tài khoản Quản trị viên và dùng liên kết trong thư thử. |
+| `preview` | Nodemailer tạo tệp `.eml` tại máy local | `APP_URL` là loopback và chạy `npm run dev` | Mở `/quyen-quan-tri-admin/thu-thu` bằng tài khoản Quản trị viên và dùng liên kết trong thư thử. |
 | `smtp` | Chuyển tiếp SMTP qua Nodemailer | `SMTP_URL` (`smtp://` hoặc `smtps://`) và `MAIL_FROM` | Dùng thông tin máy chủ và người gửi của nhà cung cấp, rồi theo dõi thư xác nhận trong hộp thư thử nghiệm. |
 | `brevo` | Brevo HTTPS API | `BREVO_API_KEY` và `MAIL_FROM` đã được xác minh | Kiểm tra nhật ký gửi giao dịch của Brevo và thư đến. |
 | `resend` | Resend HTTPS API | `RESEND_API_KEY` và `RESEND_MAIL_FROM` hoặc `MAIL_FROM` thuộc miền gửi đã xác minh | Xác minh DNS của miền gửi, rồi kiểm tra sự kiện gửi và thư đến. Nếu đặt cả hai địa chỉ, ứng dụng ưu tiên `RESEND_MAIL_FROM`. |
@@ -192,7 +192,7 @@ SMTP, Brevo, Resend và Mailjet dùng chung chế độ dữ liệu gửi thật
 3. Gắn volume có quyền ghi tại `/data` và đặt `DATABASE_PATH=/data/techfest.sqlite`. Ứng dụng tự tạo cấu trúc SQLite khi chạy. Nếu đã có dữ liệu, sao lưu trước khi thay đổi đường dẫn hoặc chuyển volume. [Volume trên Railway](https://docs.railway.com/volumes)
 
 Để xem dữ liệu trực tiếp trong tab **Data**, thêm dịch vụ **Postgres** vào cùng môi trường và đặt `TECHFEST_DATABASE_URL` trên dịch vụ website. Khi kết nối lần đầu, ứng dụng sao lưu SQLite trên volume, nhập toàn bộ các bảng và kiểm tra số lượng bản ghi trong một giao dịch PostgreSQL. Đích phải là database PostgreSQL trống cho lần nhập đầu. Những lần sau ứng dụng đọc và ghi trực tiếp trên PostgreSQL. [PostgreSQL trên Railway](https://docs.railway.com/databases/postgresql) · [Tab Data](https://docs.railway.com/databases/database-view)
-4. Đặt biến `OWNER_*` và cấu hình gửi email thật trong **Variables**. Sau khi triển khai, kiểm tra trang chủ, `/admin` và luồng đăng ký → nhận email → xác nhận → đăng nhập bằng tài khoản thử.
+4. Đặt biến `OWNER_*` và cấu hình gửi email thật trong **Variables**. Sau khi triển khai, kiểm tra trang chủ, `/quyen-quan-tri-admin` và luồng đăng ký → nhận email → xác nhận → đăng nhập bằng tài khoản thử.
 
 ### Lệnh và kiểm tra sau triển khai
 
@@ -202,7 +202,7 @@ SMTP, Brevo, Resend và Mailjet dùng chung chế độ dữ liệu gửi thật
 | Build production | `npm run build` | Next.js hoàn tất build và liệt kê các route. |
 | Chạy production trên máy | `npm start` sau khi build | Website lắng nghe tại `127.0.0.1`, cổng mặc định `3000`. |
 | Website trên Railway | Kiểm tra URL HTTPS và mục Deployments | Trang chủ trả về đúng nội dung ứng với bản triển khai. |
-| Phiên quản trị | Đăng nhập `/admin` bằng tài khoản Quản trị viên và mã TOTP | Sau đăng nhập, các mục quản trị hiển thị đúng quyền. |
+| Phiên quản trị | Đăng nhập `/quyen-quan-tri-admin` bằng tài khoản Quản trị viên và mã TOTP | Sau đăng nhập, các mục quản trị hiển thị đúng quyền. |
 | Gửi thư thật | Gửi một đăng ký thử, mở email và kích hoạt trong 5 phút | Xác nhận xong có thể đăng nhập và thấy bản ghi trong mục người tham gia. |
 | SQLite và sao lưu | Kiểm tra `DATABASE_PATH`, volume và cơ chế sao lưu | Tệp dữ liệu nằm trên volume bền vững. Khi chuyển dữ liệu, sử dụng bản sao SQLite nhất quán hoặc sao lưu volume. |
 

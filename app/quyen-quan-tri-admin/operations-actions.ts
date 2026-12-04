@@ -1,5 +1,6 @@
 "use server";
 
+import { adminPath } from "@/lib/admin-path";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -29,7 +30,7 @@ async function inviteParticipant(viewer: Viewer, form: FormData) {
     return { ok: false, message: "Chưa gửi được email kích hoạt. Vui lòng thử lại." };
   }
   audit(viewer, "participants.invite", data.email);
-  revalidatePath("/admin");
+  revalidatePath(adminPath);
   return { ok: true, message: "Đã gửi email kích hoạt. Tài khoản sẽ vào danh sách sau khi người nhận xác nhận email." };
 }
 
@@ -54,8 +55,8 @@ export async function operate(module: Module, _state: { ok: boolean; message: st
   try {
     if (module === "participants" && form.get("operation") === "add") return await inviteParticipant(viewer, form);
     message = await perform(viewer, module, form, verificationMode(), passwordHash);
-    revalidatePath("/admin");
-    if (module === "events" || module === "contests") revalidatePath("/admin/chuong-trinh/[kind]/[id]", "page");
+    revalidatePath(adminPath);
+    if (module === "events" || module === "contests") revalidatePath(`${adminPath}/chuong-trinh/[kind]/[id]`, "page");
     if (module === "events") {
       revalidatePath("/");
       revalidatePath("/ngay-hoi");
@@ -77,7 +78,7 @@ export async function operate(module: Module, _state: { ok: boolean; message: st
     return { ok: false, ...operationError(error) };
   }
   if ((module === "events" || module === "contests") && form.get("operation") === "delete") {
-    redirect(`/admin?m=${module}`);
+    redirect(`${adminPath}?m=${module}`);
   }
   return { ok: true, message };
 }

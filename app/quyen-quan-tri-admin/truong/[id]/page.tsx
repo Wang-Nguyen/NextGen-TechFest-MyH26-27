@@ -1,3 +1,4 @@
+import { adminPath } from "@/lib/admin-path";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { School } from "lucide-react";
@@ -11,7 +12,7 @@ export default async function SchoolSignInPage({ params }: { params: Promise<{ i
   const { id } = await params;
   if (!activeSchoolAccount(id)) notFound();
   const viewer = adminViewer((await cookies()).get(adminCookieName)?.value);
-  if (viewer?.role === "school" && viewer.id === id) redirect("/admin?m=schools");
+  if (viewer?.role === "school" && viewer.id === id) redirect(`${adminPath}?m=schools`);
 
   return <main className="admin-login">
     <section className="surface auth-form" data-page-intro>
