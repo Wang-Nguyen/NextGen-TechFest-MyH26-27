@@ -93,14 +93,6 @@
 .stage-primary:hover { background: var(--festival-stage-action-hover); }
 .stage-secondary { color: #fff; background: #1f1636bd; border-color: #cabcd688; }
 .stage-secondary:hover { background: #382b53; border-color: #f3eafa; }
-.home-stage-bottom { border-top: 1px solid #ffffff38; padding-block: 9px; }
-.home-featured-date { display: flex; gap: 12px; align-items: center; width: fit-content; min-height: 56px; color: #fff; text-decoration: none; }
-.home-featured-date > svg { color: var(--festival-lime); flex: none; }
-.home-featured-date > span { display: grid; gap: 3px; overflow-wrap: anywhere; }
-.home-featured-date small { color: #ded3ea; font-size: .72rem; }
-.home-featured-date strong { font-size: .96rem; }
-.home-featured-date span span { color: #ded3ea; font-size: .8rem; }
-.home-featured-date:hover strong { text-decoration: underline; text-underline-offset: 4px; }
 
 .home-section-nav { background: #fff; border-bottom: 1px solid #e1d8ec; }
 .home-section-nav .container { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }

@@ -14,7 +14,6 @@ export const dynamic = "force-dynamic";
 const announcementDate = new Intl.DateTimeFormat("vi-VN", {
   dateStyle: "short", timeZone: "Asia/Ho_Chi_Minh",
 });
-const localDay = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" });
 const participation = [
   {
     icon: CalendarDays, theme: "day", title: "Ngày hội", audience: "Dành cho học sinh THPT",
@@ -68,10 +67,7 @@ export default function Home() {
   })) : guides.map(guide => ({
     href: guide.href, label: guide.category, title: guide.title, description: guide.description,
   }));
-  const today = localDay.format(Date.now());
   const featuredDays = events.slice(0, 3);
-  const nextEvent = events.filter(site => !site.ended_at && String(editorialData(site.details).endDay || site.day) >= today)
-    .sort((left, right) => String(left.day).localeCompare(String(right.day)))[0];
 
   return <main className="festival-home">
     <section className="home-stage" aria-labelledby="techfest-title">
@@ -86,15 +82,6 @@ export default function Home() {
           </div>
         </div>
         <HomeBanner />
-      </div>
-      <div className="container home-stage-bottom">
-        <Link href={nextEvent ? `/ngay-hoi/${nextEvent.id}` : "/ngay-hoi#lich"} className="home-featured-date">
-          <CalendarDays size={23} aria-hidden="true" /><span>
-            <small>{nextEvent ? "Ngày hội sắp tới" : "Lịch ngày hội"}</small>
-            <strong>{nextEvent ? nextEvent.label : "Xem thông tin đã công bố"}</strong>
-            {nextEvent && <span>{eventDate(nextEvent)}</span>}
-          </span><ArrowUpRight size={19} aria-hidden="true" />
-        </Link>
       </div>
     </section>
 
