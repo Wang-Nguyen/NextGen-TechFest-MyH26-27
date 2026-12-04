@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, ChevronDown, Menu, X } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Menu, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -68,7 +68,7 @@ export default function SiteHeader({ signedIn }: { signedIn: boolean }) {
         {signedIn ? <div className="profile-menu" ref={profileMenu}>
           <button ref={profileButton} className="festival-button filled" type="button" aria-expanded={profileOpen} aria-controls="profile-choices"
             onClick={() => { setProfileOpen(!profileOpen); setOpen(false); }}>
-            Hồ sơ <ChevronDown size={15} aria-hidden="true" />
+            <UserRound size={17} aria-hidden="true" /> Hồ sơ <ChevronDown size={15} aria-hidden="true" />
           </button>
           <div className="profile-choices" id="profile-choices" hidden={!profileOpen}>
             {profileLinks.map(([href, label]) => <Link key={href} href={href}

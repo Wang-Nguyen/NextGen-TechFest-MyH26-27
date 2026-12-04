@@ -241,7 +241,7 @@ main { min-width: 0; }
   .festival-brand { gap: 6px; min-width: 0; flex-shrink: 1; }
   .nav-actions { gap: 7px; flex-shrink: 0; }
   .nav-actions .festival-button { font-size: .75rem; padding-inline: 8px; gap: 4px; }
-  .nav-actions .festival-button svg { width: 11px; }
+  .profile-menu .festival-button svg:last-child { width: 11px; }
 
 
 
