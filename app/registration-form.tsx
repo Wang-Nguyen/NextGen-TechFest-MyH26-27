@@ -114,7 +114,7 @@ export default function RegistrationForm({ today, context }: { today: string; co
               </div>;
             })}
             <div className="wide"><PasswordField create minLength={participantPasswordMin}
-              maxLength={participantPasswordMax} pattern={participantPasswordPattern} hint={participantPasswordRule}
+              maxLength={participantPasswordMax} pattern={participantPasswordPattern} hint={participantPasswordRule} showHint={false}
               error={state.errors?.password} /></div>
           </div>
         </fieldset>
@@ -122,7 +122,7 @@ export default function RegistrationForm({ today, context }: { today: string; co
           <label className="check-option">
             <input type="checkbox" name="consent" value={registrationPolicyVersion} required defaultChecked={state.consentAccepted}
               aria-invalid={Boolean(state.errors?.consent)} aria-describedby={state.errors?.consent ? "signup-consent-error" : "signup-consent-policy"} />
-            <span>Tôi đồng ý cho TechFest xử lý thông tin để tạo và xác nhận tài khoản.</span>
+            <span>Tôi đồng ý với chính sách bảo mật cùng các điều khoản và điều kiện.</span>
           </label>
           <Link id="signup-consent-policy" href="/quyen-rieng-tu" target="_blank" rel="noopener">Đọc thông tin quyền riêng tư</Link>
           {state.errors?.consent && <small className="field-error" id="signup-consent-error">{state.errors.consent}</small>}
