@@ -26,11 +26,12 @@ export function StaffScopeFields({ roles, sites, schools, defaultRole, defaultSc
   roles: Option[]; sites: Option[]; schools: Option[]; defaultRole?: string; defaultScope?: string; roleLocked?: boolean;
 }) {
   const [role, setRole] = useState(defaultRole ?? roles[0]?.value ?? "");
-  const [scope, setScope] = useState(defaultScope || allScope);
+  const [scope, setScope] = useState(defaultScope);
   const hasLocationScope = role === "school" || ["coordinator", "checkin", "mentor"].includes(role);
   const choices = role === "school" ? schools : ["coordinator", "checkin", "mentor"].includes(role) ? sites : [];
   const legacy = hasLocationScope && scope !== allScope && scope && scope === defaultScope && role === defaultRole &&
     !choices.some(item => item.value === scope);
+  const legacyAll = hasLocationScope && scope === allScope && defaultScope === allScope && role === defaultRole;
   return <>
     {!roleLocked && <OperationField required><span>Vai trò</span>
       <select name="role" required value={role} onChange={event => {
@@ -42,14 +43,15 @@ export function StaffScopeFields({ roles, sites, schools, defaultRole, defaultSc
       </select>
       <OperationFieldError name="role" />
     </OperationField>}
-    <OperationField required><span>Phạm vi</span>
+    {hasLocationScope ? <OperationField required><span>Phạm vi</span>
       <select name="scope" value={scope} required onChange={event => setScope(event.target.value)}>
-        <option value={allScope}>Toàn hệ thống</option>
+        <option value="" disabled>Chọn phạm vi</option>
+        {legacyAll && <option value={allScope}>Toàn hệ thống (hiện tại)</option>}
         {legacy && <option value={defaultScope}>Phạm vi hiện tại</option>}
         {choices.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
       </select>
       <OperationFieldError name="scope" />
-    </OperationField>
+    </OperationField> : <input type="hidden" name="scope" value="" />}
   </>;
 }
 

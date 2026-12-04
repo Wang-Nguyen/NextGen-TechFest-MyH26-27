@@ -699,7 +699,7 @@ function Staff({ v }: { v: Viewer }) {
     });
   }
   return <StaffDirectory accounts={accounts} roleLabels={roleLabels}>
-    <p className="supporting">Mọi vai trò đều có lựa chọn phạm vi. Điều phối, check-in, mentor và đầu mối trường có thể chọn Toàn hệ thống trong phạm vi quyền của vai trò, một điểm/trường hoặc Zone cùng loại; các vai trò khác dùng Toàn hệ thống theo quyền và phân công của vai trò.</p>
+    <p className="supporting">Phạm vi chỉ áp dụng cho Điều phối, check-in, mentor và đầu mối trường. Chọn một điểm/trường hoặc Zone cùng loại để giới hạn dữ liệu của tài khoản; các vai trò khác dùng quyền và phân công sẵn có.</p>
     {mayManageSuper && <p className="supporting">Super Admin cần khóa TOTP và chỉ đăng nhập được sau khi được duyệt.</p>}
     <OperationForm module="staff" operation="add" label="Tạo tài khoản"><div className="ops-grid staff-account-fields">
         <Input name="label" label="Tên hiển thị" /><Input name="username" label="Tên đăng nhập" maxLength={64} />

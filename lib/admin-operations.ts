@@ -377,10 +377,10 @@ function validateStaffUsername(username: string, staffId?: string) {
   "Tên đăng nhập không hợp lệ hoặc không khả dụng.", "username");
 }
 
-function validateStaffScope(role: Role, scope: string) {
+function validateStaffScope(role: Role, scope: string, preserveAll = false) {
   const kind = scopedSites.has(role) ? "site" : role === "school" ? "school" : null;
-  requireRule(scope === allScope || (kind && (availableScopeTargets(kind).some(row => row.id === scope) ||
-    one("SELECT 1 FROM ops_zones WHERE id=? AND kind=?", scope, kind))),
+  requireRule(kind ? (preserveAll && scope === allScope || availableScopeTargets(kind).some(row => row.id === scope) ||
+    one("SELECT 1 FROM ops_zones WHERE id=? AND kind=?", scope, kind)) : !scope,
   "Chọn điểm, trường hoặc Zone phù hợp với vai trò.", "scope");
 }
 
@@ -1023,7 +1023,9 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
             (staff.role === "super" ? role === "super" : role !== "super"),
           "Vai trò Quản trị viên và Super Admin được quản lý qua luồng cấp quyền riêng.", "role");
           validateStaffUsername(username, target);
-          if (staff.role !== role || staff.scope !== (scope || null)) validateStaffScope(role as Role, scope);
+          if (staff.role !== role || staff.scope !== (scope || null)) {
+            validateStaffScope(role as Role, scope, staff.role === role && staff.scope === allScope && scope === allScope);
+          }
           run("UPDATE ops_staff SET username=?,label=?,role=?,scope=?,password_hash=COALESCE(?,password_hash) WHERE id=?",
             username, text("label"), role, scope || null, passwordHash ?? null, target);
           if (passwordHash || staff.username !== username || staff.role !== role || staff.scope !== (scope || null)) {
