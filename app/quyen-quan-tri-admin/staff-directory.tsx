@@ -44,7 +44,7 @@ export function StaffScopeFields({ roles, sites, schools, defaultRole, defaultSc
     </OperationField>}
     <OperationField required><span>Phạm vi</span>
       <select name="scope" value={scope} required onChange={event => setScope(event.target.value)}>
-        <option value={allScope}>Toàn phạm vi</option>
+        <option value={allScope}>Toàn hệ thống</option>
         {legacy && <option value={defaultScope}>Phạm vi hiện tại</option>}
         {choices.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
       </select>

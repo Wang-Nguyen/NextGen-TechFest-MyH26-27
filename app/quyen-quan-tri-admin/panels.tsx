@@ -674,7 +674,7 @@ function Staff({ v }: { v: Viewer }) {
     const editable = mayManageSuper && r.role !== "administrator";
     return {
       id: s(r.id), name: s(r.label), username: s(r.username), role: s(r.role),
-      scope: s(r.scope_id) === allScope ? "Toàn phạm vi" : s(r.scope) || "Theo vai trò", status, operation,
+      scope: s(r.scope_id) === allScope ? "Toàn hệ thống" : s(r.scope) || "Theo vai trò", status, operation,
       edit: editable ? <OperationForm module="staff" operation="edit" record={s(r.id)} label="Lưu thay đổi" editorial>
         <div className="ops-grid staff-account-fields">
           <Input name="label" label="Tên hiển thị" value={s(r.label)} />
@@ -699,7 +699,7 @@ function Staff({ v }: { v: Viewer }) {
     });
   }
   return <StaffDirectory accounts={accounts} roleLabels={roleLabels}>
-    <p className="supporting">Mọi vai trò đều có lựa chọn phạm vi. Điều phối, check-in, mentor và đầu mối trường có thể chọn toàn phạm vi, một điểm/trường hoặc Zone cùng loại; các vai trò khác dùng toàn phạm vi theo quyền và phân công của vai trò.</p>
+    <p className="supporting">Mọi vai trò đều có lựa chọn phạm vi. Điều phối, check-in, mentor và đầu mối trường có thể chọn Toàn hệ thống trong phạm vi quyền của vai trò, một điểm/trường hoặc Zone cùng loại; các vai trò khác dùng Toàn hệ thống theo quyền và phân công của vai trò.</p>
     {mayManageSuper && <p className="supporting">Super Admin cần khóa TOTP và chỉ đăng nhập được sau khi được duyệt.</p>}
     <OperationForm module="staff" operation="add" label="Tạo tài khoản"><div className="ops-grid staff-account-fields">
         <Input name="label" label="Tên hiển thị" /><Input name="username" label="Tên đăng nhập" maxLength={64} />
