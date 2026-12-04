@@ -4,13 +4,6 @@
 
 .privacy-page .privacy-hero {
   padding-block: clamp(28px, 4.5vw, 58px);
-  background:
-    radial-gradient(ellipse at 82% 20%, #4b306e, transparent 56%),
-    linear-gradient(135deg, #191327, #251935);
-}
-
-.privacy-page .privacy-hero .breadcrumb [aria-current="page"] {
-  color: var(--hero-accent);
 }
 
 .privacy-hero-inner {
@@ -40,7 +33,7 @@
   border: 1px solid #dac1ff52;
   border-radius: 28%;
   background: linear-gradient(155deg, #e8d4ff24, #e8d4ff08);
-  color: #ead9ff;
+  color: var(--festival-lime);
 }
 
 .privacy-hero-icon svg {

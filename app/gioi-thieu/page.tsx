@@ -6,7 +6,9 @@ export const metadata = { title: "Giới thiệu" };
 
 export default function About() {
   return <main className="festival-page">
-    <InteriorHero category="Giới thiệu" title="Ngày hội công nghệ số và năng lực AI" description="NEXTGEN TECHFEST 2027 là chương trình trải nghiệm, thi tài và khám phá hướng nghề dành cho học sinh THPT." image="hero">
+    <InteriorHero category="Giới thiệu" title="Ngày hội công nghệ số và năng lực AI"
+      description="NEXTGEN TECHFEST 2027 là chương trình trải nghiệm, thi tài và khám phá hướng nghề dành cho học sinh THPT."
+      cover={{ src: "/techfest/techfest-stage-workshop.webp", alt: "Học sinh cùng thực hành tại khu trải nghiệm công nghệ" }}>
       <Link href="/ngay-hoi" className="festival-button filled">Khám phá ngày hội <ArrowRight size={18} aria-hidden="true" /></Link>
     </InteriorHero>
     <section className="section container">

@@ -1,9 +1,6 @@
 .home-stage {
   color: #fff;
-  background:
-    radial-gradient(ellipse at 92% 8%, #724aa080, transparent 52%),
-    linear-gradient(149deg, #171126 0%, #271938 65%, #1b1429 100%),
-    var(--festival-night);
+  background: var(--festival-stage-background);
 }
 .home-stage-art {
   position: absolute;
@@ -90,10 +87,10 @@
   letter-spacing: -.04em;
   color: var(--festival-lime);
 }
-.home-stage-description { margin: clamp(15px, 2.3vw, 29px) 0 25px; max-width: 465px; line-height: 1.67; color: #ebe3f3; font-size: clamp(.96rem, 1.35vw, 1.13rem); }
+.home-stage-description { margin: clamp(15px, 2.3vw, 29px) 0 25px; max-width: 465px; line-height: 1.67; color: var(--festival-stage-muted); font-size: clamp(.96rem, 1.35vw, 1.13rem); }
 .home-stage .festival-button { min-height: 52px; padding-inline: 16px; gap: 9px; }
 .stage-primary { color: var(--festival-night); background: var(--festival-lime); }
-.stage-primary:hover { background: #f0ffaa; }
+.stage-primary:hover { background: var(--festival-stage-action-hover); }
 .stage-secondary { color: #fff; background: #1f1636bd; border-color: #cabcd688; }
 .stage-secondary:hover { background: #382b53; border-color: #f3eafa; }
 .home-stage-bottom { border-top: 1px solid #ffffff38; padding-block: 9px; }

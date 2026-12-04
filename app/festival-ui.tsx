@@ -1,4 +1,4 @@
-import { ArrowUpRight, CalendarDays, ChevronRight, Compass, Monitor, Trophy } from "lucide-react";
+import { ArrowDown, ArrowUpRight, CalendarDays, ChevronRight, Compass, Monitor, Trophy } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -10,6 +10,14 @@ export function SectionTitle({ label, title, text }: { label?: string; title: st
     <h2>{title}</h2>
     {text && <p className="section-description">{text}</p>}
   </div>;
+}
+
+export function PageSections({ sections }: { sections: readonly (readonly [string, string])[] }) {
+  return <nav className="festival-page-sections" aria-label="Nội dung trên trang">
+    <div className="container">
+      {sections.map(([id, label]) => <a key={id} href={`#${id}`}>{label}<ArrowDown size={15} aria-hidden="true" /></a>)}
+    </div>
+  </nav>;
 }
 
 export function PrototypeImage({ name, className = "", sizes = "(max-width: 600px) 100vw, (max-width: 820px) 45vw, 390px", eager }: {

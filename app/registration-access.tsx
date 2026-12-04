@@ -5,7 +5,7 @@ export const registrationAccessMessage = "Bạn cần có tài khoản TechFest 
 
 export default function RegistrationAccess({ context }: { context: AccessContext }) {
   return <>
-    <Link href={accessAuthPath("/dang-ky-ngay-hoi", context)} className="festival-button filled">Tạo tài khoản</Link>
-    <Link href={accessAuthPath("/tai-khoan", context)} className="festival-button outlined">Đăng nhập</Link>
+    <Link href={accessAuthPath("/tai-khoan", context)} className="festival-button filled">Đăng nhập</Link>
+    <Link href={accessAuthPath("/dang-ky-ngay-hoi", context)} className="festival-button outlined">Tạo tài khoản</Link>
   </>;
 }

@@ -45,14 +45,15 @@
   overflow:hidden;
   overflow-wrap:anywhere;
   border:1px solid color-mix(in srgb, var(--page-edge, var(--border)) 65%, #fff);
-  border-radius:16px;
+  border-radius:20px;
   background:#fff;
+  box-shadow:0 8px 26px #2c1a4310;
 }
 .program-card-cover { position:relative; flex:none; aspect-ratio:1.85; background:#f2edf8; }
 .program-card-cover img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center 42%; }
 .program-card-content { display:flex; flex:1; flex-direction:column; gap:9px; padding:clamp(15px, 2vw, 22px); }
 .program-list-card h3, .program-list-card p { margin:0; }
-.program-list-card h3 { font-size:1.12rem; line-height:1.36; letter-spacing:-.02em; }
+.program-list-card h3 { font-size:clamp(1.1rem, 1.7vw, 1.35rem); line-height:1.3; letter-spacing:-.03em; }
 .program-list-card h3 a { display:flex; align-items:start; justify-content:space-between; gap:10px; color:var(--festival-type); text-decoration:none; }
 .program-list-card h3 a:hover { color:var(--page-accent); text-decoration:underline; text-underline-offset:3px; }
 .program-card-arrow {
@@ -73,6 +74,8 @@
 .program-card-count svg { flex:none; color:var(--page-accent); }
 .program-card-status { display:inline-flex; align-items:center; gap:6px; border-radius:8px; padding:5px 9px; font-size:.8rem; line-height:1.35; font-weight:700; text-decoration:none; }
 a.program-card-status { min-height:44px; padding-inline:12px; }
+.program-card-status.program-registration-action { color:var(--festival-night); background:var(--festival-lime); }
+.program-card-status.program-registration-action:hover { background:var(--festival-stage-action-hover); }
 .program-card-states { display:flex; flex-wrap:wrap; gap:6px; }
 .program-agenda { list-style:none; padding:0; margin:0; }
 .program-agenda li { display:grid; grid-template-columns:7rem minmax(0,1fr); gap:12px; padding:11px 0; }

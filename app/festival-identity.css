@@ -4,6 +4,12 @@
   --festival-purple: #5532a9;
   --festival-lavender: #eee8fa;
   --festival-lime: #e3f67e;
+  --festival-stage-background:
+    radial-gradient(ellipse at 92% 8%, #724aa080, transparent 52%),
+    linear-gradient(149deg, #171126 0%, #271938 65%, #1b1429 100%),
+    var(--festival-night);
+  --festival-stage-muted: #ebe3f3;
+  --festival-stage-action-hover: #f0ffaa;
 }
 
 .festival-header {

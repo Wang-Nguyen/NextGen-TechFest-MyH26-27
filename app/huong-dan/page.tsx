@@ -1,7 +1,7 @@
 import { ArrowDown } from "lucide-react";
 import Link from "next/link";
 import { journey } from "@/lib/festival";
-import { FaqList, InteriorHero, ResourceLinks, SectionTitle } from "../festival-ui";
+import { FaqList, InteriorHero, PageSections, ResourceLinks, SectionTitle } from "../festival-ui";
 
 export const metadata = { title: "Hướng dẫn" };
 
@@ -9,8 +9,8 @@ export default function Guide() {
   return <main className="festival-page" data-theme="guide">
     <InteriorHero category="Hướng dẫn" title="Chuẩn bị tham gia TechFest" description="Tìm cách đăng ký, kiểm tra lịch và làm quen với các hoạt động trước ngày hội." image="drone">
       <Link href="#cac-buoc" className="festival-button filled">Xem các bước tham gia <ArrowDown size={17} aria-hidden="true" /></Link>
-      <Link href="#faq" className="festival-button outlined">Câu hỏi thường gặp</Link>
     </InteriorHero>
+    <PageSections sections={[["cac-buoc", "Các bước tham gia"], ["tai-lieu", "Tài liệu"], ["faq", "Hỏi đáp"]]} />
     <section className="section container" id="cac-buoc"><SectionTitle title="Năm bước dành cho học sinh" /><ol className="journey">{journey.map(([title, detail], index) => <li key={title}><span className="step-number" aria-hidden="true">{index + 1}</span><h3>{title}</h3><p>{detail}</p></li>)}</ol></section>
     <section className="section container" id="tai-lieu"><SectionTitle title="Tài liệu chuẩn bị" /><ResourceLinks /></section>
     <section id="faq" className="section tint"><div className="container festival-split"><SectionTitle title="Câu hỏi thường gặp" /><FaqList /></div></section>
