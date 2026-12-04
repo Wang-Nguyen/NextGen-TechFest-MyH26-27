@@ -8,8 +8,9 @@ import { appUrl, getVerificationDelivery, sendPasswordReset, verificationMode } 
 import { hashPassword } from "@/lib/password";
 import { isParticipantPassword, isValidEmail, participantPasswordRule } from "@/lib/registration";
 import {
-  allowParticipantPasswordReset, completeParticipantPasswordReset, discardParticipantPasswordReset,
-  hasParticipantPasswordReset, passwordResetReceiptCookie, prepareParticipantPasswordReset,
+  allowParticipantPasswordReset, allowParticipantPasswordResetRequest, completeParticipantPasswordReset,
+  discardParticipantPasswordReset, hasParticipantPasswordReset, participantEmailExists, passwordResetReceiptCookie,
+  prepareParticipantPasswordReset,
 } from "@/lib/store";
 
 type RecoveryState = { done?: boolean; error?: string };
@@ -18,6 +19,11 @@ export async function requestPasswordReset(_previous: RecoveryState, form: FormD
   const input = form.get("email");
   const email = typeof input === "string" ? input.trim().toLowerCase() : "";
   if (!isValidEmail(email)) return { error: "Nhập email hợp lệ." };
+  if (!allowParticipantPasswordResetRequest(email, verificationMode())) {
+    return { error: "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau." };
+  }
+  if (!participantEmailExists(email)) return { error: "Email này chưa tồn tại trên bất kỳ tài khoản nào" };
+
   const context = accessContextFromFields(form);
 
   after(async () => {

@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { accessAuthPath, type AccessContext } from "@/lib/access-context";
-import { passwordResetMinutes } from "@/lib/registration";
 import AccessContextFields from "../access-context-fields";
 import { requestPasswordReset } from "../password-recovery-actions";
 
@@ -12,8 +11,7 @@ export default function RecoveryForm({ context }: { context?: AccessContext }) {
   return <>
     {state.done ? <div className="recovery-result" role="status">
       <strong>Kiểm tra hộp thư</strong>
-      <p>Nếu email đủ điều kiện, bạn sẽ nhận được liên kết đặt lại mật khẩu có hiệu lực {passwordResetMinutes} phút.</p>
-      <p>Chưa thấy thư? Kiểm tra mục Thư rác.</p>
+      <p>Mở email từ TechFest và nhấn vào liên kết để đặt lại mật khẩu.</p>
       <a href={accessAuthPath("/quen-mat-khau", context)}>Gửi yêu cầu khác</a>
     </div> : <form action={action} aria-busy={pending}>
       <AccessContextFields context={context} />

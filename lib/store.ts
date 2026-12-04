@@ -366,6 +366,10 @@ export function endAdminSession(token?: string) {
   if (token) db().prepare("DELETE FROM admin_sessions WHERE token_hash = ?").run(hash(token));
 }
 
+export function participantEmailExists(email: string) {
+  return Boolean(db().prepare("SELECT 1 FROM registrations WHERE email = ? AND deleted_at IS NULL").get(email));
+}
+
 export function participantPassword(email: string, mode: DeliveryMode) {
   const row = db().prepare(`
     SELECT password_hash FROM registrations WHERE email = ? AND delivery_mode = ? AND verified_at IS NOT NULL AND locked_at IS NULL
@@ -373,9 +377,12 @@ export function participantPassword(email: string, mode: DeliveryMode) {
   return typeof row?.password_hash === "string" ? row.password_hash : undefined;
 }
 
+export function allowParticipantPasswordResetRequest(email: string, mode: DeliveryMode) {
+  return Boolean(recordLimitedAction(email, `password-reset-request:${mode}`, Date.now(), 60 * minute, 5, 30));
+}
+
 export function prepareParticipantPasswordReset(email: string, mode: DeliveryMode) {
   const now = Date.now();
-  if (!recordLimitedAction(email, `password-reset-request:${mode}`, now, 60 * minute, 5, 30)) return;
   if (!participantPassword(email, mode)) return;
   if (!recordLimitedAction(email, `password-reset-mail:${mode}`, now, 60 * minute, 3, 30)) return;
 
