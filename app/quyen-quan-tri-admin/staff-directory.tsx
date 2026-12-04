@@ -2,6 +2,7 @@
 
 import { ChevronDown, LockKeyhole, LockKeyholeOpen, Pencil, Plus, Search, ShieldCheck, Trash2, UsersRound, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
+import { allScope } from "@/lib/admin-scope";
 import OperationForm from "./operation-form";
 import { OperationField, OperationFieldError } from "./operation-field-error";
 
@@ -25,9 +26,11 @@ export function StaffScopeFields({ roles, sites, schools, defaultRole, defaultSc
   roles: Option[]; sites: Option[]; schools: Option[]; defaultRole?: string; defaultScope?: string; roleLocked?: boolean;
 }) {
   const [role, setRole] = useState(defaultRole ?? roles[0]?.value ?? "");
-  const [scope, setScope] = useState(defaultScope);
-  const choices = role === "school" ? schools : ["coordinator", "checkin", "mentor"].includes(role) ? sites : null;
-  const legacy = scope && scope === defaultScope && role === defaultRole && !choices?.some(item => item.value === scope);
+  const [scope, setScope] = useState(defaultScope || allScope);
+  const hasLocationScope = role === "school" || ["coordinator", "checkin", "mentor"].includes(role);
+  const choices = role === "school" ? schools : ["coordinator", "checkin", "mentor"].includes(role) ? sites : [];
+  const legacy = hasLocationScope && scope !== allScope && scope && scope === defaultScope && role === defaultRole &&
+    !choices.some(item => item.value === scope);
   return <>
     {!roleLocked && <OperationField required><span>Vai trò</span>
       <select name="role" required value={role} onChange={event => {
@@ -39,14 +42,14 @@ export function StaffScopeFields({ roles, sites, schools, defaultRole, defaultSc
       </select>
       <OperationFieldError name="role" />
     </OperationField>}
-    {choices ? <OperationField required><span>Phạm vi</span>
+    <OperationField required><span>Phạm vi</span>
       <select name="scope" value={scope} required onChange={event => setScope(event.target.value)}>
-        <option value="" disabled>Chọn phạm vi</option>
+        <option value={allScope}>Toàn phạm vi</option>
         {legacy && <option value={defaultScope}>Phạm vi hiện tại</option>}
         {choices.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
       </select>
       <OperationFieldError name="scope" />
-    </OperationField> : <input type="hidden" name="scope" value={legacy ? defaultScope : ""} />}
+    </OperationField>
   </>;
 }
 

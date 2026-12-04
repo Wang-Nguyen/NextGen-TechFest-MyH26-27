@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Activity, ArrowUpRight, CalendarDays, ClipboardCheck, ClipboardList, Download, Eye, FileText, Inbox, Plus, Save, Ticket, Trophy, UsersRound, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { availableScopeTargets, can, canExportSupport, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolScope, schoolSignInPath, scopeFilter, siteScope, type Module, type Viewer, type ZoneKind } from "@/lib/admin-operations";
+import { allScope } from "@/lib/admin-scope";
 import { appUrl, verificationMode } from "@/lib/mail";
 import { staffPasswordMax, staffPasswordMin } from "@/lib/password";
 import OperationForm from "./operation-form";
@@ -673,7 +674,7 @@ function Staff({ v }: { v: Viewer }) {
     const editable = mayManageSuper && r.role !== "administrator";
     return {
       id: s(r.id), name: s(r.label), username: s(r.username), role: s(r.role),
-      scope: s(r.scope) || "Theo vai trò", status, operation,
+      scope: s(r.scope_id) === allScope ? "Toàn phạm vi" : s(r.scope) || "Theo vai trò", status, operation,
       edit: editable ? <OperationForm module="staff" operation="edit" record={s(r.id)} label="Lưu thay đổi" editorial>
         <div className="ops-grid staff-account-fields">
           <Input name="label" label="Tên hiển thị" value={s(r.label)} />
@@ -698,7 +699,7 @@ function Staff({ v }: { v: Viewer }) {
     });
   }
   return <StaffDirectory accounts={accounts} roleLabels={roleLabels}>
-    <p className="supporting">Điều phối, check-in và mentor dùng phạm vi điểm. Đầu mối trường dùng phạm vi trường. Bạn có thể chọn một mục hoặc một Zone cùng loại.</p>
+    <p className="supporting">Mọi vai trò đều có lựa chọn phạm vi. Điều phối, check-in, mentor và đầu mối trường có thể chọn toàn phạm vi, một điểm/trường hoặc Zone cùng loại; các vai trò khác dùng toàn phạm vi theo quyền và phân công của vai trò.</p>
     {mayManageSuper && <p className="supporting">Super Admin cần khóa TOTP và chỉ đăng nhập được sau khi được duyệt.</p>}
     <OperationForm module="staff" operation="add" label="Tạo tài khoản"><div className="ops-grid staff-account-fields">
         <Input name="label" label="Tên hiển thị" /><Input name="username" label="Tên đăng nhập" maxLength={64} />

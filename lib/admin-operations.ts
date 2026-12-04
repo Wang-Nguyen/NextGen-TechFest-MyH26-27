@@ -5,6 +5,7 @@ import { adminCredentials, adminSessionKind, clearParticipantAccountAccess, db, 
 import { pendingParticipantEmail } from "./participant-profile";
 import { isValidEmail, normalizePhone, readRegistration } from "./registration";
 import { normalizeTotpSecret } from "./totp";
+import { allScope } from "./admin-scope";
 import { contestTeamRegistration, readTeamRegistration, type TeamRegistration } from "./team-registration";
 import { contestFields, contestFormats, editorialData, eventFields, eventRegistrationDeadline, localProgramDateTime, maxProgramCapacity, missingProgramFields, programRegistrationStatus, programSchedule, programTimePattern, registrationAnswerLimits, registrationQuestions, teamSizeError, validProgramDay, type ProgramKind } from "./program-editorial";
 
@@ -300,8 +301,12 @@ export function audit(viewer: Viewer, action: string, target: string) {
 }
 
 const scopedSites = new Set<Role>(["coordinator", "checkin", "mentor"]);
-export function siteScope(viewer: Viewer) { return scopedSites.has(viewer.role) ? viewer.scope || "" : null; }
-export function schoolScope(viewer: Viewer) { return viewer.role === "school" ? viewer.scope || "" : null; }
+export function siteScope(viewer: Viewer) {
+  return scopedSites.has(viewer.role) ? viewer.scope === allScope ? null : viewer.scope || "" : null;
+}
+export function schoolScope(viewer: Viewer) {
+  return viewer.role === "school" ? viewer.scope === allScope ? null : viewer.scope || "" : null;
+}
 export const globalOperator = (viewer: Viewer) => hasAdminAccess(viewer) || viewer.role === "operations";
 
 export type ZoneKind = "site" | "school";
@@ -374,8 +379,8 @@ function validateStaffUsername(username: string, staffId?: string) {
 
 function validateStaffScope(role: Role, scope: string) {
   const kind = scopedSites.has(role) ? "site" : role === "school" ? "school" : null;
-  requireRule(kind ? (availableScopeTargets(kind).some(row => row.id === scope) ||
-    one("SELECT 1 FROM ops_zones WHERE id=? AND kind=?", scope, kind)) : !scope,
+  requireRule(scope === allScope || (kind && (availableScopeTargets(kind).some(row => row.id === scope) ||
+    one("SELECT 1 FROM ops_zones WHERE id=? AND kind=?", scope, kind))),
   "Chọn điểm, trường hoặc Zone phù hợp với vai trò.", "scope");
 }
 
