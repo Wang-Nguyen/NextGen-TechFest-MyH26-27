@@ -1,7 +1,8 @@
 "use server";
 
 import { adminPath } from "@/lib/admin-path";
-import { cookies } from "next/headers";
+import { isAdminNetworkAllowed } from "@/lib/admin-network";
+import { cookies, headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { adminViewer, audit, can, hasAdminAccess, operationError, perform, permissions, type Module, type Viewer } from "@/lib/admin-operations";
@@ -35,6 +36,9 @@ async function inviteParticipant(viewer: Viewer, form: FormData) {
 }
 
 export async function operate(module: Module, _state: { ok: boolean; message: string }, form: FormData) {
+  if (!isAdminNetworkAllowed(await headers())) {
+    return { ok: false, message: "Mạng của bạn chưa được phép truy cập cổng quản trị." };
+  }
   const viewer = adminViewer((await cookies()).get(adminCookieName)?.value);
   if (!viewer || !Object.hasOwn(permissions, module) || !can(viewer, module)) {
     return { ok: false, message: "Phiên đã hết hoặc bạn không có quyền thao tác." };

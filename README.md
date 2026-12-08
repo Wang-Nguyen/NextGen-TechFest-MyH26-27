@@ -196,6 +196,14 @@ SMTP, Brevo, Resend và Mailjet dùng chung chế độ dữ liệu gửi thật
 Để xem dữ liệu trực tiếp trong tab **Data**, thêm dịch vụ **Postgres** vào cùng môi trường và đặt `TECHFEST_DATABASE_URL` trên dịch vụ website. Khi kết nối lần đầu, ứng dụng sao lưu SQLite trên volume, nhập toàn bộ các bảng và kiểm tra số lượng bản ghi trong một giao dịch PostgreSQL. Đích phải là database PostgreSQL trống cho lần nhập đầu. Những lần sau ứng dụng đọc và ghi trực tiếp trên PostgreSQL. [PostgreSQL trên Railway](https://docs.railway.com/databases/postgresql) · [Tab Data](https://docs.railway.com/databases/database-view)
 4. Đặt biến `OWNER_*` và cấu hình gửi email thật trong **Variables**. Sau khi triển khai, kiểm tra trang chủ, `/quyen-quan-tri-admin` và luồng đăng ký → nhận email → xác nhận → đăng nhập bằng tài khoản thử.
 
+### Giới hạn cổng quản trị theo IP
+
+Trong **Variables** của dịch vụ website trên Railway, đặt `ADMIN_ALLOWED_IPS` thành danh sách IP công cộng hoặc dải CIDR được phép, phân tách bằng dấu phẩy. Ví dụ `203.0.113.10,198.51.100.0/24,2001:db8:1234::/48`. Thay các địa chỉ ví dụ bằng IP Internet của văn phòng hoặc VPN. Để trống biến này nếu muốn tắt giới hạn IP.
+
+Khi bật, giới hạn áp dụng cho toàn bộ `/quyen-quan-tri-admin`, gồm đăng nhập của đầu mối trường, các trang con, tải báo cáo và thao tác quản trị. Máy chủ trả `403` cho yêu cầu vào cổng từ IP ngoài danh sách, kể cả khi đã có phiên đăng nhập. Người dùng từ IP được phép vẫn phải đăng nhập và có quyền tương ứng. Trang công khai và tài khoản người tham gia tiếp tục hoạt động như trước.
+
+Cấu hình này đọc `X-Real-IP` do public HTTP edge của Railway ghi đè. Khi bật giới hạn, đưa toàn bộ lưu lượng công khai đến ứng dụng qua HTTP edge và giới hạn kết nối nội bộ đến ứng dụng cho các dịch vụ tin cậy. Sau khi triển khai, mở cổng từ cả một mạng được phép và một mạng ngoài danh sách để kiểm tra. [Thông tin về IP tại Railway Edge](https://docs.railway.com/networking/public-networking/specs-and-limits) · [Cách Railway xử lý header IP](https://station.railway.com/questions/express-trust-proxy-1-can-railway-in-66578809)
+
 ### Lệnh và kiểm tra sau triển khai
 
 | Mục | Lệnh hoặc thao tác | Kết quả cần thấy |

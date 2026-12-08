@@ -1,8 +1,9 @@
 "use server";
 
 import { adminPath } from "@/lib/admin-path";
+import { isAdminNetworkAllowed } from "@/lib/admin-network";
 import { timingSafeEqual } from "node:crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { adminViewer, audit, configuredAdmin, endStaffSession, redeemTotp, schoolSignInPath, staffAccount, startStaffSession } from "@/lib/admin-operations";
 import { totpTick } from "@/lib/totp";
@@ -97,6 +98,7 @@ export async function verifyEmail(_previous: string, form: FormData) {
 }
 
 export async function signIn(_previous: string, form: FormData) {
+  if (!isAdminNetworkAllowed(await headers())) return "Mạng của bạn chưa được phép truy cập cổng quản trị.";
   const username = form.get("username");
   const password = form.get("password");
   if (typeof username !== "string" || username.length > 64 || typeof password !== "string" || password.length > passwordMax) {
@@ -156,6 +158,7 @@ export async function signIn(_previous: string, form: FormData) {
 }
 
 export async function signOut() {
+  if (!isAdminNetworkAllowed(await headers())) redirect(adminPath);
   const jar = await cookies();
   const token = jar.get(adminCookieName)?.value;
   const viewer = adminViewer(token);
