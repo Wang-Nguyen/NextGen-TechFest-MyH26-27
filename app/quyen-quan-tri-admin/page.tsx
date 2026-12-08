@@ -3,15 +3,15 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, ArrowUpRight, BadgeCheck, ClipboardCheck, Inbox, ShieldCheck, Ticket, UsersRound } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, BadgeCheck, ClipboardCheck, Inbox, Plus, ShieldCheck, Ticket, UsersRound } from "lucide-react";
 import { appUrl, isMailPreview, verificationMode } from "@/lib/mail";
-import { adminViewer, can, hasAdminAccess, isAdministrator, permissions, reportFor, roles, type Module } from "@/lib/admin-operations";
+import { adminViewer, can, globalOperator, hasAdminAccess, isAdministrator, permissions, reportFor, roles, type Module } from "@/lib/admin-operations";
 import { fields } from "@/lib/registration";
 import { adminCookieName, listVerified } from "@/lib/store";
 import AdminWorkspace from "./admin-workspace";
 import SignIn from "./sign-in";
 import Panel, { moduleTitles } from "./panels";
-import { adminNavigation } from "./admin-navigation";
+import { adminNavigation, programCreation } from "./admin-navigation";
 
 export const metadata: Metadata = { title: "Quản trị TechFest" };
 const dateTime = new Intl.DateTimeFormat("vi-VN", {
@@ -68,6 +68,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const current = allowed ? key : null;
   const intro: { title?: string; text: string } | null = current ? moduleIntro[current] : null;
   const { icon: IntroIcon, color } = adminNavigation[current ?? "overview"];
+  const createProgram = (current === "events" || current === "contests") && globalOperator(viewer)
+    ? programCreation[current]
+    : null;
   const shortcuts = [...new Set([...shortcutOrder, ...modules])].filter(module => modules.includes(module)).slice(0, 4);
   const stats = totals ? [
     { label: "Đã cấp suất", value: totals.registered, unit: "suất", icon: Ticket, color: "blue", module: "sites" },
@@ -98,6 +101,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             {intro && <p className="supporting">{intro.text}</p>}
           </div>
         </div>
+        {createProgram && <Link className="admin-primary ops-create-link" href={createProgram.href}>
+          <Plus size={16} aria-hidden="true" />{createProgram.label}
+        </Link>}
       </div>}
       {params.m && (current ? <div className="admin-panel-body" data-color={color}><Panel v={viewer} module={current} /></div> :
         <p className="form-error" role="alert">Bạn không có quyền truy cập phần này.</p>)}

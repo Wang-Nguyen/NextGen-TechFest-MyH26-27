@@ -3,6 +3,12 @@ import {
   LayoutDashboard, MapPin, School, ShieldCheck, Trophy, UsersRound,
 } from "lucide-react";
 import type { Module } from "@/lib/admin-operations";
+import { adminPath } from "@/lib/admin-path";
+
+export const programCreation = {
+  events: { label: "Tạo ngày hội", href: `${adminPath}/chuong-trinh/tao/ngay-hoi` },
+  contests: { label: "Tạo cuộc thi", href: `${adminPath}/chuong-trinh/tao/cuoc-thi` },
+} as const;
 
 export const adminNavigation = {
   overview: { icon: LayoutDashboard, color: "blue" },

@@ -22,6 +22,7 @@ import { OperationField, OperationFieldError } from "./operation-field-error";
 import IntegerInput from "./integer-input";
 import { registrationNamePattern } from "@/lib/registration";
 import { programResponseTable } from "@/lib/program-response-table";
+import { programCreation } from "./admin-navigation";
 
 export const moduleTitles = {
   events: "Ngày hội", sites: "Điểm và khung giờ", schools: "Trường và đoàn", attendance: "Check-in", tests: "Đánh giá",
@@ -268,8 +269,24 @@ function EventManagement({ v, r }: { v: Viewer; r: DataRow }) {
   </>;
 }
 
-function Events({v}:{v:Viewer}) {
+export function ProgramCreationForm({ v, kind }: { v: Viewer; kind: "events" | "contests" }) {
   const mayPublishDirectly = isAdministrator(v);
+  const contest = kind === "contests";
+  const instructions = contest
+    ? (mayPublishDirectly ? "Lưu bản nháp rồi công bố khi đã điền đủ thể lệ và hạng mục còn hạn đăng ký." :
+      "Lưu bản nháp, xem trước rồi gửi duyệt. Một người khác duyệt thể lệ trước khi hạng mục có thể được công bố.")
+    : (mayPublishDirectly ? "Lưu bản nháp rồi công bố khi đã điền đủ nội dung." :
+      "Lưu bản nháp và gửi duyệt. Người khác sẽ duyệt ngày hội trước khi công bố.");
+  return <section className="ops-block ops-program-create-form" aria-label="Biểu mẫu tạo chương trình">
+    <p className="supporting">{instructions}</p>
+    <OperationForm editorial module={kind} operation={contest ? "track" : "save"}
+      label={contest ? "Lưu hạng mục nháp" : "Lưu ngày hội nháp"}>
+      <ProgramFields contest={contest} />
+    </OperationForm>
+  </section>;
+}
+
+function Events({v}:{v:Viewer}) {
   const scope=siteScope(v);
   const data=eventRows(v);
   const history=rows(`SELECT v.* FROM ops_site_versions v JOIN ops_sites s ON s.id=v.site_id
@@ -281,14 +298,6 @@ function Events({v}:{v:Viewer}) {
       {label:"Đang hiển thị trên website",value:data.filter(row=>row.has_live).length,icon:Eye},
       {label:"Bản nháp cần xử lý",value:data.filter(row=>row.status==="draft" && !row.ended_at).length,icon:FileText},
     ]} />
-    {ops(v) && <details className="ops-create" id="tao-ngay-hoi">
-      <summary><Plus size={20} aria-hidden="true" /> Tạo ngày hội</summary>
-      <div className="ops-create-body">
-        <p className="supporting">{mayPublishDirectly ? "Lưu bản nháp rồi công bố khi đã điền đủ nội dung." :
-          "Lưu bản nháp và gửi duyệt. Người khác sẽ duyệt ngày hội trước khi công bố."}</p>
-        <OperationForm editorial module="events" operation="save" label="Lưu ngày hội nháp"><ProgramFields /></OperationForm>
-      </div>
-    </details>}
     <Block title="Danh sách ngày hội" icon={CalendarDays}>
       {data.length===0 ? <div className="ops-empty"><CalendarDays size={24} aria-hidden="true" /><p>Chưa có ngày hội trong phạm vi của bạn.</p></div> :
       <div className="ops-program-list">{data.map(r=>{
@@ -338,7 +347,7 @@ function Sites({v}:{v:Viewer}) {
     </div> : <div className="ops-empty">
       <CalendarDays size={24} aria-hidden="true" />
       <p>Chưa có điểm tổ chức trong phạm vi của bạn.</p>
-      {ops(v) && <Link className="festival-button outlined" href={`${adminPath}?m=events#tao-ngay-hoi`}>Đến phần Ngày hội</Link>}
+      {ops(v) && <Link className="festival-button outlined" href={programCreation.events.href}>{programCreation.events.label}</Link>}
     </div>}
   </Block>;
 }
@@ -501,7 +510,6 @@ export function managedProgram(v: Viewer, kind: ProgramKind, id: string) {
 }
 
 function Contests({v}:{v:Viewer}) {
-  const mayPublishDirectly = isAdministrator(v);
   const all=ops(v);
   const now=Date.now();
   const tracks=trackRows(v);
@@ -529,13 +537,6 @@ function Contests({v}:{v:Viewer}) {
         {label:"Đang hiển thị trên website",value:tracks.filter(row=>row.published_at).length,icon:Eye},
         {label:"Hồ sơ dự thi",value:entries.length,icon:FileText},
       ]} />
-      <details className="ops-create" id="tao-hang-muc"><summary><Plus size={20} aria-hidden="true" /> Tạo hạng mục thi</summary>
-        <div className="ops-create-body">
-          <p className="supporting">{mayPublishDirectly ? "Lưu bản nháp rồi công bố khi đã điền đủ thể lệ và hạng mục còn hạn đăng ký." :
-            "Lưu bản nháp, xem trước rồi gửi duyệt. Một người khác duyệt thể lệ trước khi hạng mục có thể được công bố."}</p>
-          <OperationForm editorial module="contests" operation="track" label="Lưu hạng mục nháp"><ProgramFields contest /></OperationForm>
-        </div>
-      </details>
       <Block title="Hạng mục thi và thể lệ" icon={Trophy}>
         {tracks.length===0 ? <div className="ops-empty"><Trophy size={24} aria-hidden="true" /><p>Chưa có hạng mục do Ban tổ chức tạo.</p></div> :
         <ContestDirectory items={tracks.map(r=>{
