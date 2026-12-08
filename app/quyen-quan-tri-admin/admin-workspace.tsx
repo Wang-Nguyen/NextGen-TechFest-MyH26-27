@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Module } from "@/lib/admin-operations";
 import { signOut } from "../actions";
 import { adminNavigation as navigation } from "./admin-navigation";
+import { AdminThemeToggle } from "./admin-theme";
 
 type ModuleLink = { key: Module; label: string };
 const sections: { title: string; modules: Module[] }[] = [
@@ -120,6 +121,7 @@ export default function AdminWorkspace({ name, role, title, current, links, mail
           <strong>{title}</strong>
         </div>
         <div className="admin-topbar-actions">
+          <AdminThemeToggle />
           <Link href="/" className="admin-view-site" aria-label="Xem website công khai"><ArrowUpRight size={17} aria-hidden="true" /><span>Xem website</span></Link>
           <div className="admin-topbar-account"><span className="admin-avatar" aria-hidden="true">{initial}</span><span className="admin-user-text"><strong>{name}</strong><small>{role}</small></span></div>
         </div>

@@ -309,8 +309,8 @@ function Events({v}:{v:Viewer}) {
         </div>
         <p className="ops-program-meta"><UsersRound size={16} aria-hidden="true" /> Sức chứa {r.capacity} người · Phiên bản {r.version}</p>
         <div className="action-row">
-          <Link className="festival-button outlined" href={programManagementPath("events", s(r.id))}
-            aria-label={`Xem chi tiết ngày hội ${s(r.label)}`}>Xem chi tiết <ArrowUpRight size={16} aria-hidden="true" /></Link>
+          <Link className="festival-button outlined ops-program-detail-link" href={programManagementPath("events", s(r.id))}
+            aria-label={`Xem chi tiết ngày hội ${s(r.label)}`}>Xem chi tiết <ArrowUpRight size={14} aria-hidden="true" /></Link>
         </div>
       </article>})}</div>}
     </Block>
