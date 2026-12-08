@@ -223,6 +223,7 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .admin-content .ops-field input[type="file"] { min-width:0; color:var(--admin-muted); }
 .admin-content .ops-field input::file-selector-button { margin-right:8px; padding:4px 8px; background:light-dark(#e8eeff, #313d60); color:light-dark(#1e428b, #c1ccfb); border:0; border-radius:5px; font:inherit; cursor:pointer; }
 .admin-content .ops-success:not(:empty) { border-radius:8px; background: var(--admin-success-bg); color: var(--admin-success-ink); padding:8px 12px; }
+.admin-content .ops-grid > .ops-field { align-content: start; }
 .ops-grid.ops-grid-two { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .ops-program-list { display:grid; gap:12px; }
 .ops-program-card { display:grid; gap:10px; border:1px solid light-dark(#e1e7f6, #c8d6fa2e); border-radius:12px; padding:clamp(14px,2vw,20px); background: var(--admin-surface); }
