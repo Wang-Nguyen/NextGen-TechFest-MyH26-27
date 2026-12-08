@@ -3,20 +3,16 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, ClipboardCheck, Inbox, Plus, ShieldCheck, Ticket, UsersRound } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, ClipboardCheck, Plus, ShieldCheck, Ticket, UsersRound } from "lucide-react";
 import { appUrl, isMailPreview, verificationMode } from "@/lib/mail";
 import { adminViewer, can, globalOperator, hasAdminAccess, isAdministrator, permissions, reportFor, roles, type Module } from "@/lib/admin-operations";
-import { fields } from "@/lib/registration";
-import { adminCookieName, listVerified } from "@/lib/store";
+import { adminCookieName, countVerified } from "@/lib/store";
 import AdminWorkspace from "./admin-workspace";
 import SignIn from "./sign-in";
 import Panel, { moduleTitles } from "./panels";
 import { adminNavigation, programCreation } from "./admin-navigation";
 
 export const metadata: Metadata = { title: "Quản trị TechFest" };
-const dateTime = new Intl.DateTimeFormat("vi-VN", {
-  timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short",
-});
 const overviewDate = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh", dateStyle: "full",
 });
@@ -37,7 +33,7 @@ const moduleIntro = {
   participants: { title:"Quản lý tài khoản người tham gia", text:"Thêm tài khoản, cập nhật thông tin và quản lý quyền đăng nhập." },
 } satisfies Record<Module, { title?: string; text: string }>;
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ "chuyen-den"?: string; m?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ "chuyen-den"?: string; m?: string; trang?: string }> }) {
   const session = (await cookies()).get(adminCookieName)?.value;
   const viewer = adminViewer(session);
   const params = await searchParams;
@@ -46,7 +42,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   if (!viewer) {
     return (
       <main className="admin-login">
-        <section className="surface auth-form" data-page-intro>
+        <section className="surface auth-form">
           <span className="icon-box"><ShieldCheck aria-hidden="true" /></span>
           <h1>Đăng nhập quản trị</h1>
           <p className="supporting">{openMailPreview ? "Đăng nhập để xem hộp thư thử." : "Cổng điều phối và vận hành NEXTGEN TECHFEST."}</p>
@@ -62,7 +58,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const modules = (Object.keys(moduleTitles) as Module[]).filter(key => can(viewer, key));
   const key = params.m && Object.hasOwn(permissions, params.m) ? params.m as Module : null;
   const allowed = !params.m || (key && can(viewer, key));
-  const entries = !params.m && hasAdminAccess(viewer) ? listVerified(verificationMode()) : [];
+  const verifiedCount = !params.m && hasAdminAccess(viewer) ? countVerified(verificationMode()) : null;
   const totals = !params.m && can(viewer,"reports") ? reportFor(viewer).reduce<{registered:number;checked:number;complete:number}>((sum,row) => ({
     registered: sum.registered + Number(row.registered), checked: sum.checked + Number(row.checked), complete: sum.complete + Number(row.complete),
   }), { registered:0, checked:0, complete:0 }) : null;
@@ -110,7 +106,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <Plus size={16} aria-hidden="true" />{createProgram.label}
         </Link>}
       </div>}
-      {params.m && (current ? <div className="admin-panel-body" data-color={color}><Panel v={viewer} module={current} /></div> :
+      {params.m && (current ? <div className="admin-panel-body" data-color={color}><Panel v={viewer} module={current} page={Number(params.trang)} /></div> :
         <p className="form-error" role="alert">Bạn không có quyền truy cập phần này.</p>)}
       {stats.length > 0 && <section className="admin-overview-metrics" aria-label="Số liệu vận hành">
         {stats.map(({ label, value, unit, icon: Icon, color, module }) => <article className="admin-overview-metric" key={label} data-color={color}>
@@ -157,32 +153,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           })}</div>
         </section>}
       </div>}
-      {!params.m && hasAdminAccess(viewer) && <section className="ops-block" aria-label="Tài khoản đã xác nhận email">
+      {verifiedCount !== null && <section className="ops-block" aria-label="Tài khoản đã xác nhận email">
         <div className="admin-list-heading">
-          <div><h2 className="ops-block-heading"><span><UsersRound size={19} aria-hidden="true" /></span>Danh sách đăng ký</h2>
-            <p className="supporting">{entries.length.toLocaleString("vi-VN")} tài khoản đã xác nhận email</p></div>
-          <Link className="festival-button outlined" href={`${adminPath}?m=participants`}>Quản lý tài khoản<ArrowUpRight size={16} aria-hidden="true" /></Link>
+          <div><h2 className="ops-block-heading"><span><UsersRound size={19} aria-hidden="true" /></span>Tài khoản người tham gia</h2>
+            <p className="supporting">{numberFormat.format(verifiedCount)} tài khoản đã xác nhận email</p></div>
+          <Link className="festival-button outlined" href={`${adminPath}?m=participants`} prefetch={false}>Quản lý tài khoản<ArrowUpRight size={16} aria-hidden="true" /></Link>
         </div>
-        {entries.length === 0 ? <div className="ops-empty"><Inbox size={22} aria-hidden="true" /><p>Chưa có tài khoản nào xác nhận email.</p></div> : (
-          <div className="table-scroll" role="region" aria-label="Danh sách đăng ký" tabIndex={0}>
-            <table>
-              <thead><tr>
-                {fields.map(({ name, label }) => <th scope="col" key={name}>{name === "birthDate" ? "Ngày sinh" : label}</th>)}
-                <th scope="col">Xác nhận lúc</th>
-              </tr></thead>
-              <tbody>
-                {entries.map(entry => (
-                  <tr key={entry.email}>
-                    {fields.map(({ name }) => (
-                      <td key={name}>{name === "birthDate" ? entry.birthDate.split("-").reverse().join("/") : entry[name] || "—"}</td>
-                    ))}
-                    <td>{dateTime.format(entry.verifiedAt)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
       </section>}
     </AdminWorkspace>
   );

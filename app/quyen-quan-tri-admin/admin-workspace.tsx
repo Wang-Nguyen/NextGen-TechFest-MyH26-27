@@ -31,7 +31,7 @@ export default function AdminWorkspace({ name, role, title, current, links, mail
 
   function navLink(key: keyof typeof navigation, label: string, href: string) {
     const { icon: Icon, color } = navigation[key];
-    return <Link href={href} title={label} aria-label={label} aria-current={(current ?? "overview") === key ? "page" : undefined}
+    return <Link href={href} prefetch={false} title={label} aria-label={label} aria-current={(current ?? "overview") === key ? "page" : undefined}
       data-color={color} onClick={navigateFromMenu} key={key}>
       <span className="admin-nav-icon" aria-hidden="true"><Icon /></span>
       <span className="admin-nav-label">{label}</span>

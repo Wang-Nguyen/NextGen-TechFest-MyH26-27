@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
+import { usePathname } from "next/navigation";
+import { adminPath } from "@/lib/admin-path";
 
 const revealSelector = [
   "main section:not(.home-stage, .interior-hero, section section, [data-page-intro], [data-page-intro] section)",
@@ -13,7 +15,11 @@ const revealInset = 32;
 const pendingAttribute = "data-scroll-reveal-pending";
 
 export default function ScrollEffects() {
+  const pathname = usePathname();
+  const inAdmin = pathname === adminPath || pathname.startsWith(`${adminPath}/`);
+
   useEffect(() => {
+    if (inAdmin) return;
     const content = document.getElementById("noi-dung");
     if (!content) return;
 
@@ -102,7 +108,7 @@ export default function ScrollEffects() {
       window.removeEventListener("scroll", queueBannerUpdate);
       bannerCopy?.style.removeProperty("--parallax-position");
     };
-  }, []);
+  }, [inAdmin]);
 
   return null;
 }

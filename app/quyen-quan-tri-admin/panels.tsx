@@ -11,7 +11,7 @@ import StaffDirectory, { StaffScopeFields, SuperAdminTotpField, type StaffAccoun
 import ParticipantDirectory from "./participant-directory";
 import ContestDirectory from "./contest-directory";
 import { todayInVietnam } from "@/lib/registration";
-import { listVerified } from "@/lib/store";
+import { countVerified, listVerified } from "@/lib/store";
 import { contestFields, contestFormats, defaultRegistrationQuestions, editorialData, eventFields, maxProgramCapacity, missingProgramFields, registrationQuestions, registrationQuestionTypes, type ProgramKind } from "@/lib/program-editorial";
 import { ProgramEditor, ScheduleEditor } from "./program-editor";
 import ProgramPicker from "./program-picker";
@@ -309,7 +309,7 @@ function Events({v}:{v:Viewer}) {
         </div>
         <p className="ops-program-meta"><UsersRound size={16} aria-hidden="true" /> Sức chứa {r.capacity} người · Phiên bản {r.version}</p>
         <div className="action-row">
-          <Link className="festival-button outlined ops-program-detail-link" href={programManagementPath("events", s(r.id))}
+          <Link className="festival-button outlined ops-program-detail-link" href={programManagementPath("events", s(r.id))} prefetch={false}
             aria-label={`Xem chi tiết ngày hội ${s(r.label)}`}>Xem chi tiết <ArrowUpRight size={14} aria-hidden="true" /></Link>
         </div>
       </article>})}</div>}
@@ -707,7 +707,9 @@ function Audit({v}:{v:Viewer}) {
   </Table></Block>;
 }
 
-export default function Panel({v,module}:{v:Viewer;module:Module}) {
+const participantsPerPage = 25;
+
+export default function Panel({v,module,page}:{v:Viewer;module:Module;page:number}) {
   switch(module) {
     case "events": return <Events v={v}/>;
     case "sites": return <Sites v={v}/>;
@@ -718,8 +720,15 @@ export default function Panel({v,module}:{v:Viewer;module:Module}) {
     case "content": return <Content v={v}/>;
     case "reports": return <Reports v={v}/>;
     case "staff": return <Staff v={v}/>;
-    case "participants": return <ParticipantDirectory entries={listVerified(verificationMode()).map(entry => ({ ...entry }))}
-      today={todayInVietnam()} canDelete={isAdministrator(v)} />;
+    case "participants": {
+      const mode = verificationMode();
+      const total = countVerified(mode);
+      const pages = Math.max(1, Math.ceil(total / participantsPerPage));
+      const currentPage = Number.isSafeInteger(page) ? Math.min(Math.max(page, 1), pages) : 1;
+      const entries = total ? listVerified(mode, participantsPerPage, (currentPage - 1) * participantsPerPage) : [];
+      return <ParticipantDirectory entries={entries.map(entry => ({ ...entry }))} total={total} page={currentPage} pages={pages}
+        today={todayInVietnam()} canDelete={isAdministrator(v)} />;
+    }
     case "audit": return <Audit v={v}/>;
   }
 }

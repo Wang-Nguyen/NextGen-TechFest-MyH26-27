@@ -1,7 +1,9 @@
 "use client";
 
-import { Plus, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
+import Link from "next/link";
 import { useRef, useState } from "react";
+import { adminPath } from "@/lib/admin-path";
 import { fields, type Registration } from "@/lib/registration";
 import OperationForm from "./operation-form";
 
@@ -10,7 +12,9 @@ const dateTime = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short",
 });
 
-export default function ParticipantDirectory({ entries, today, canDelete }: { entries: Participant[]; today: string; canDelete: boolean }) {
+export default function ParticipantDirectory({ entries, today, canDelete, total, page, pages }: {
+  entries: Participant[]; today: string; canDelete: boolean; total: number; page: number; pages: number;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [editing, setEditing] = useState<Participant | null>(null);
 
@@ -22,7 +26,7 @@ export default function ParticipantDirectory({ entries, today, canDelete }: { en
   return <>
     <div className="admin-directory-toolbar">
       <button className="admin-primary" type="button" onClick={() => open(null)}><Plus size={19} aria-hidden="true" />Thêm tài khoản</button>
-      <p className="admin-result-count">{entries.length} tài khoản đã xác nhận email</p>
+      <p className="admin-result-count">{total.toLocaleString("vi-VN")} tài khoản đã xác nhận email</p>
     </div>
     <section className="admin-directory-panel participant-directory" aria-label="Tài khoản người tham gia">
       {entries.length ? <table className="admin-directory-table participant-table" role="table" aria-label="Danh sách tài khoản người tham gia">
@@ -58,6 +62,15 @@ export default function ParticipantDirectory({ entries, today, canDelete }: { en
         })}</tbody>
       </table> : <p className="admin-directory-empty">Chưa có tài khoản nào xác nhận email.</p>}
     </section>
+    {pages > 1 && <nav className="participant-pagination" aria-label="Phân trang tài khoản người tham gia">
+      {page > 1 && <Link className="festival-button outlined" prefetch={false} href={`${adminPath}?m=participants&trang=${page - 1}`}>
+        <ChevronLeft size={16} aria-hidden="true" /> Trang trước
+      </Link>}
+      <span>Trang {page} / {pages}</span>
+      {page < pages && <Link className="festival-button outlined" prefetch={false} href={`${adminPath}?m=participants&trang=${page + 1}`}>
+        Trang sau <ChevronRight size={16} aria-hidden="true" />
+      </Link>}
+    </nav>}
     <dialog ref={dialog} className="admin-staff-dialog" aria-labelledby="participant-dialog-title">
       <div className="admin-dialog-heading">
         <h2 id="participant-dialog-title">{editing ? "Sửa tài khoản" : "Thêm tài khoản người tham gia"}</h2>

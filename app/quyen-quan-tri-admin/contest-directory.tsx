@@ -41,7 +41,7 @@ export default function ContestDirectory({ items }: { items: ContestDirectoryIte
       </label>
     </div>
     {visible.length > 0 ? <div className="ops-contest-grid">{visible.map(item => <article key={item.id}>
-      <Link className="ops-contest-tile" href={item.href}>
+      <Link className="ops-contest-tile" href={item.href} prefetch={false}>
         <span className="ops-contest-tile-top">
           <span className="ops-contest-tile-icon"><Trophy size={18} aria-hidden="true" /></span>
           <span className="admin-status" data-program-state={item.state}>{item.status}</span>

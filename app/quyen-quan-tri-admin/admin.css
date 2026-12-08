@@ -281,6 +281,11 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .admin-lock-action .festival-button.filled:hover { background: light-dark(#fbe0e1, #603543); }
 .admin-lock-action .form-error { white-space: normal; max-width: 25ch; }
 .participant-directory { min-width: 0; container: participant-directory / inline-size; }
+.participant-pagination { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; color: var(--admin-muted); font-size: .8rem; }
+.participant-pagination span { grid-column: 2; grid-row: 1; }
+.participant-pagination .festival-button { grid-row: 1; min-height: 38px; gap: 4px; padding: 5px 8px; font-size: .78rem; }
+.participant-pagination a:first-child { grid-column: 1; justify-self: start; }
+.participant-pagination a:last-child { grid-column: 3; justify-self: end; }
 .participant-table { table-layout: fixed; }
 .participant-account-col { width: 29%; }
 .participant-contact-col { width: 18%; }
@@ -487,7 +492,7 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .admin-shortcut strong { flex: 1; overflow-wrap: anywhere; }
 .admin-shortcut-icon { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 9px; background: var(--admin-icon-bg); }
 .admin-shortcut svg { flex: none; color: var(--admin-icon-ink); }
-.admin-list-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+.admin-list-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
 .admin-list-heading .ops-block-heading { margin: 0 0 6px; }
 .admin-list-heading .supporting { margin: 0; }
 .admin-workspace :is(a, button, input, select, textarea, summary, [role="region"]):focus-visible,

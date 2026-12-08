@@ -330,13 +330,20 @@ export function registrationActivation(token: string, mode: DeliveryMode) {
     passwordHash: typeof row.pending_password_hash === "string" ? row.pending_password_hash : undefined } as const;
 }
 
-export function listVerified(mode: DeliveryMode) {
+const verifiedRegistrationFilter = "verified_at IS NOT NULL AND delivery_mode = ? AND deleted_at IS NULL";
+
+export function countVerified(mode: DeliveryMode) {
+  return Number(db().prepare(`SELECT COUNT(*) AS total FROM registrations WHERE ${verifiedRegistrationFilter}`).get(mode)?.total ?? 0);
+}
+
+export function listVerified(mode: DeliveryMode, limit: number, offset: number) {
   return db().prepare(`
     SELECT email, first_name AS "firstName", last_name AS "lastName", birth_date AS "birthDate",
       phone, student_id AS "studentId", verified_at AS "verifiedAt", locked_at AS "lockedAt"
-    FROM registrations WHERE verified_at IS NOT NULL AND delivery_mode = ? AND deleted_at IS NULL
+    FROM registrations WHERE ${verifiedRegistrationFilter}
     ORDER BY verified_at DESC, email
-  `).all(mode) as unknown as (Registration & { verifiedAt: number; lockedAt: number | null })[];
+    LIMIT ? OFFSET ?
+  `).all(mode, limit, offset) as unknown as (Registration & { verifiedAt: number; lockedAt: number | null })[];
 }
 
 export function recordAdminLoginAttempt(username: string) {

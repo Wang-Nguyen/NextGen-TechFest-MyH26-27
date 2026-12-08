@@ -15,7 +15,7 @@ export default async function SchoolSignInPage({ params }: { params: Promise<{ i
   if (viewer?.role === "school" && viewer.id === id) redirect(`${adminPath}?m=schools`);
 
   return <main className="admin-login">
-    <section className="surface auth-form" data-page-intro>
+    <section className="surface auth-form">
       <span className="icon-box"><School aria-hidden="true" /></span>
       <h1>Đăng nhập đầu mối trường</h1>
       <p className="supporting">Dùng tên đăng nhập và mật khẩu được Ban tổ chức cấp.</p>
