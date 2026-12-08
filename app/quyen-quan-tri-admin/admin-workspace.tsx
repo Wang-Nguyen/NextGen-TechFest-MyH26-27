@@ -14,7 +14,6 @@ const sections: { title: string; modules: Module[] }[] = [
   { title: "Nội dung và đối soát", modules: ["content", "reports"] },
   { title: "Hệ thống", modules: ["participants", "staff", "audit"] },
 ];
-const quickModules: Module[] = ["events", "contests", "attendance"];
 
 export default function AdminWorkspace({ name, role, title, current, links, mailPreview, children }: {
   name: string; role: string; title: string; current: Module | "mail" | null; links: ModuleLink[]; mailPreview: boolean; children: ReactNode;
@@ -28,7 +27,6 @@ export default function AdminWorkspace({ name, role, title, current, links, mail
   const initial = Array.from(name.trim())[0]?.toUpperCase() || "T";
   const active = navigation[current ?? "overview"];
   const ActiveIcon = active.icon;
-  const quickLinks = quickModules.flatMap(key => links.filter(link => link.key === key));
 
   function navLink(key: keyof typeof navigation, label: string, href: string) {
     const { icon: Icon, color } = navigation[key];
@@ -121,10 +119,6 @@ export default function AdminWorkspace({ name, role, title, current, links, mail
           <span className="admin-topbar-icon" aria-hidden="true"><ActiveIcon /></span>
           <strong>{title}</strong>
         </div>
-        {quickLinks.length > 0 && <nav className="admin-quick-nav" aria-label="Lối tắt chương trình">
-          {navLink("overview", "Tổng quan", adminPath)}
-          {quickLinks.map(({ key, label }) => navLink(key, label, `${adminPath}?m=${key}`))}
-        </nav>}
         <div className="admin-topbar-actions">
           <Link href="/" className="admin-view-site" aria-label="Xem website công khai"><ArrowUpRight size={17} aria-hidden="true" /><span>Xem website</span></Link>
           <div className="admin-topbar-account"><span className="admin-avatar" aria-hidden="true">{initial}</span><span className="admin-user-text"><strong>{name}</strong><small>{role}</small></span></div>
