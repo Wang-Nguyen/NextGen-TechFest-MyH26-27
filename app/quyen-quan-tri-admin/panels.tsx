@@ -25,7 +25,7 @@ import { programResponseTable } from "@/lib/program-response-table";
 import { programCreation } from "./admin-navigation";
 
 export const moduleTitles = {
-  events: "Ngày hội", sites: "Điểm và khung giờ", schools: "Trường và đoàn", attendance: "Check-in", tests: "Đánh giá",
+  events: "Ngày hội", sites: "Điểm và khung giờ", schools: "Trường và Đơn vị", attendance: "Check-in", tests: "Đánh giá",
   contests: "Cuộc thi", content: "Nội dung", reports: "Báo cáo",
   participants: "Tài khoản người tham gia", staff: "Tài khoản và quyền", audit: "Nhật ký",
 } satisfies Record<Module, string>;
@@ -366,17 +366,21 @@ function Schools({v}:{v:Viewer}) {
     ORDER BY s.day,h.label`,scope,school);
   const approved=groups.filter(r=>r.status==="approved" && r.closed_at===null && !r.ended_at).map(r=>({value:s(r.id),label:`${r.school} · ${r.site}`}));
   return <>
-    {ops(v) && <Block title="Danh mục trường"><OperationForm module="schools" operation="school" label="Thêm trường"><Input name="label" label="Tên trường THPT" /></OperationForm></Block>}
+    {ops(v) && <Block title="Trường và Đơn vị">
+      <OperationForm module="schools" operation="school" label="Thêm trường hoặc đơn vị">
+        <Input name="label" label="Tên trường hoặc đơn vị" />
+      </OperationForm>
+    </Block>}
     {sites.length>0 && schools.length>0 && <Block title="Đăng ký đoàn">
-    <p className="supporting">Mỗi trường đăng ký một đoàn tại mỗi điểm. Nhập ít nhất một kênh liên hệ của đầu mối.</p>
+    <p className="supporting">Mỗi trường hoặc đơn vị đăng ký một đoàn tại mỗi điểm. Nhập ít nhất một kênh liên hệ của đầu mối.</p>
     <OperationForm module="schools" operation="group" label="Gửi yêu cầu"><div className="ops-grid">
-      <Select name="school" label="Trường" items={options(schools)} /><Select name="site" label="Điểm tổ chức" items={options(sites)} />
+      <Select name="school" label="Trường hoặc đơn vị" items={options(schools)} /><Select name="site" label="Điểm tổ chức" items={options(sites)} />
       <Input name="expected" label="Số học sinh dự kiến" type="number" min={1} max={maxProgramCapacity} />
       <Input name="contact" label="Họ tên đầu mối" maxLength={100} personalName />
       <Input name="email" label="Email đầu mối" type="email" maxLength={254} required={false} />
       <Input name="phone" label="Điện thoại đầu mối" type="tel" maxLength={24} required={false} />
     </div></OperationForm></Block>}
-    <Block title="Đoàn theo trường và điểm"><Table heads={["Trường","Điểm","Đầu mối","Dự kiến","Trạng thái","Thao tác"]} count={groups.length}>
+    <Block title="Đoàn theo điểm tổ chức"><Table heads={["Trường hoặc đơn vị","Điểm","Đầu mối","Dự kiến","Trạng thái","Thao tác"]} count={groups.length}>
       {groups.map(r=><tr key={r.id}><td>{r.school}</td><td>{r.site}</td><td>{r.contact_name || "—"}
         {r.contact_email && <><br />{r.contact_email}</>}{r.contact_phone && <><br />{r.contact_phone}</>}</td>
         <td>{r.expected}</td><td>{r.closed_at ? "Đã đóng" : r.status==="approved" ? "Đã xác nhận" : "Chờ duyệt"}</td>
