@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, ArrowUpRight, BadgeCheck, ClipboardCheck, Inbox, Plus, ShieldCheck, Ticket, UsersRound } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, ClipboardCheck, Inbox, Plus, ShieldCheck, Ticket, UsersRound } from "lucide-react";
 import { appUrl, isMailPreview, verificationMode } from "@/lib/mail";
 import { adminViewer, can, globalOperator, hasAdminAccess, isAdministrator, permissions, reportFor, roles, type Module } from "@/lib/admin-operations";
 import { fields } from "@/lib/registration";
@@ -20,6 +20,8 @@ const dateTime = new Intl.DateTimeFormat("vi-VN", {
 const overviewDate = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh", dateStyle: "full",
 });
+const numberFormat = new Intl.NumberFormat("vi-VN");
+const percentFormat = new Intl.NumberFormat("vi-VN", { style: "percent", maximumFractionDigits: 1 });
 const shortcutOrder: Module[] = ["events", "contests", "participants", "reports"];
 const moduleIntro = {
   events: { title:"Quản lý ngày hội", text:"Soạn, xem trước, duyệt và công bố thông tin ngày hội theo phiên bản." },
@@ -72,6 +74,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     ? programCreation[current]
     : null;
   const shortcuts = [...new Set([...shortcutOrder, ...modules])].filter(module => modules.includes(module)).slice(0, 4);
+  const createActions = globalOperator(viewer)
+    ? (["events", "contests"] as const).filter(module => modules.includes(module)).map(module => programCreation[module])
+    : [];
+  const checkInRate = totals && totals.registered > 0 ? totals.checked / totals.registered : null;
   const stats = totals ? [
     { label: "Đã cấp suất", value: totals.registered, unit: "suất", icon: Ticket, color: "blue", module: "sites" },
     { label: "Đã check-in", value: totals.checked, unit: "lượt", icon: ClipboardCheck, color: "mint", module: "attendance" },
@@ -82,16 +88,15 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       links={modules.map(item => ({ key: item, label: moduleTitles[item] }))} mailPreview={mayOpenMailPreview}>
       {!params.m && <section className="admin-page-intro admin-overview-intro" aria-labelledby="admin-overview-title">
         <div className="admin-overview-copy">
-          <p className="admin-overview-date">{overviewDate.format(Date.now())}</p>
-          <h1 id="admin-overview-title">Xin chào, <span>{viewer.name}</span>!</h1>
-          <p className="supporting">Theo dõi số liệu và truy cập các chức năng vận hành TechFest trong phạm vi được phân công.</p>
+          <p className="admin-overview-date"><CalendarDays size={16} aria-hidden="true" />{overviewDate.format(Date.now())}</p>
+          <h1 id="admin-overview-title">Tổng quan vận hành</h1>
+          <p className="supporting">Theo dõi cấp suất, check-in và đánh giá của TechFest.</p>
         </div>
-        {shortcuts.length > 0 && <div className="admin-overview-actions">
-          {shortcuts.slice(0, 2).map((module, index) => {
-            const { icon: Icon } = adminNavigation[module];
-            return <Link key={module} className={index === 0 ? "admin-primary" : "admin-primary admin-overview-secondary"}
-              href={`${adminPath}?m=${module}`}><Icon size={18} aria-hidden="true" />{moduleTitles[module]}</Link>;
-          })}
+        {createActions.length > 0 && <div className="admin-overview-actions">
+          {createActions.map(({ href, label }, index) => <Link key={href}
+            className={index === 0 ? "admin-primary" : "admin-primary admin-overview-secondary"} href={href}>
+            <Plus size={17} aria-hidden="true" />{label}
+          </Link>)}
         </div>}
       </section>}
       {params.m && current !== "staff" && <div className="admin-page-intro ops-module-intro" data-color={color}>
@@ -113,23 +118,45 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <h2>{label}</h2><span className="admin-metric-icon"><Icon size={21} aria-hidden="true" /></span>
           </div>
           <div className="admin-metric-footer">
-            <p><strong>{value.toLocaleString("vi-VN")}</strong> {unit}</p>
+            <p><strong>{numberFormat.format(value)}</strong> {unit}</p>
             {can(viewer, module) && <Link href={`${adminPath}?m=${module}`} aria-label={moduleTitles[module]}>
-              Quản lý <ArrowUpRight size={15} aria-hidden="true" />
+              Xem chi tiết <ArrowUpRight size={15} aria-hidden="true" />
             </Link>}
           </div>
         </article>)}
       </section>}
-      {!params.m && shortcuts.length > 0 && <section className="ops-block admin-shortcuts" aria-labelledby="admin-shortcuts">
-        <h2 id="admin-shortcuts">Lối tắt thường dùng</h2>
-        <div className="admin-shortcut-grid">{shortcuts.map(module => {
-          const { icon: Icon, color } = adminNavigation[module];
-          return <Link key={module} href={`${adminPath}?m=${module}`} data-color={color} className="admin-shortcut">
-            <Icon size={21} aria-hidden="true" />
-            <strong>{moduleTitles[module]}</strong>
-          </Link>;
-        })}</div>
-      </section>}
+      {!params.m && (totals || shortcuts.length > 0) && <div className="admin-overview-panels">
+        {totals && <section className="ops-block admin-checkin-panel" aria-labelledby="admin-checkin-title">
+          <div className="admin-overview-panel-heading">
+            <h2 id="admin-checkin-title" className="ops-block-heading" data-color="mint">
+              <span><ClipboardCheck size={19} aria-hidden="true" /></span>Tiến độ check-in
+            </h2>
+            {can(viewer, "reports") && <Link className="admin-panel-link" href={`${adminPath}?m=reports`}>
+              Xem báo cáo <ArrowUpRight size={15} aria-hidden="true" />
+            </Link>}
+          </div>
+          <div className="admin-checkin-result">
+            <strong>{checkInRate === null ? "—" : percentFormat.format(checkInRate)}</strong>
+            <p>{checkInRate === null ? "Chưa có suất được cấp" : "tỷ lệ check-in theo số suất đã cấp"}</p>
+          </div>
+          {checkInRate !== null && <meter className="admin-checkin-meter" min={0} max={1}
+            value={checkInRate} aria-label="Tỷ lệ check-in theo số suất đã cấp" />}
+          <dl className="admin-checkin-counts">
+            <div><dt>Đã check-in</dt><dd>{numberFormat.format(totals.checked)}</dd></div>
+            <div><dt>Đã cấp suất</dt><dd>{numberFormat.format(totals.registered)}</dd></div>
+          </dl>
+        </section>}
+        {shortcuts.length > 0 && <section className="ops-block admin-shortcuts" aria-labelledby="admin-shortcuts">
+          <h2 id="admin-shortcuts" className="ops-block-heading">Lối tắt thường dùng</h2>
+          <div className="admin-shortcut-grid">{shortcuts.map(module => {
+            const { icon: Icon, color } = adminNavigation[module];
+            return <Link key={module} href={`${adminPath}?m=${module}`} data-color={color} className="admin-shortcut">
+              <span className="admin-shortcut-icon"><Icon size={18} aria-hidden="true" /></span>
+              <strong>{moduleTitles[module]}</strong><ArrowRight size={15} aria-hidden="true" />
+            </Link>;
+          })}</div>
+        </section>}
+      </div>}
       {!params.m && hasAdminAccess(viewer) && <section className="ops-block" aria-label="Tài khoản đã xác nhận email">
         <div className="admin-list-heading">
           <div><h2 className="ops-block-heading"><span><UsersRound size={19} aria-hidden="true" /></span>Danh sách đăng ký</h2>
