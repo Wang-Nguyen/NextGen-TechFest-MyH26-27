@@ -413,11 +413,11 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
   padding: clamp(14px, 1.7vw, 25px);
   background: linear-gradient(110deg, var(--admin-surface), light-dark(#f5f4ff, #252840));
 }
-.ops-module-intro .admin-intro-copy { gap: 12px; }
+.ops-module-intro .admin-intro-copy { flex: 1 1 auto; min-width: 0; gap: 12px; }
 .ops-module-intro .admin-intro-icon { width: 42px; height: 42px; }
 .ops-module-intro h1 { font-size: clamp(1.25rem, 2vw, 1.6rem); }
 .ops-module-intro .supporting { max-width: 66ch; font-size: .86rem; line-height: 1.5; }
-.ops-module-intro .ops-create-link { min-height: 40px; margin-inline-start: auto; text-decoration: none; }
+.ops-module-intro .ops-create-link { min-height: 40px; margin-inline-start: auto; align-self: flex-start; text-decoration: none; }
 .admin-overview-intro {
   flex-wrap: wrap;
   align-items: flex-end;
@@ -622,7 +622,7 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .ops-program-detail > .admin-page-intro { flex-direction: column; align-items: flex-start; gap: 9px; margin: 0; }
 .ops-program-detail h1 { overflow-wrap: anywhere; }
 .ops-program-back { display: inline-flex; align-items: center; gap: 7px; font-size: .875rem; font-weight: 700; }
-.ops-block-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 12px; }
+.ops-block-toolbar { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 12px; }
 .ops-block-toolbar .ops-block-heading { margin: 0; }
 .admin-heading-actions, .admin-editor-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
 .admin-heading-actions { justify-content: flex-end; margin-inline-start: auto; }

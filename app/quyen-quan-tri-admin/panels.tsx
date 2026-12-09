@@ -33,7 +33,7 @@ import CreateBlock from "./create-block";
 export const moduleTitles = {
   events: "Ngày hội", schools: "Trường và Đơn vị", tests: "Đánh giá",
   contests: "Cuộc thi", content: "Bài viết", reports: "Báo cáo",
-  participants: "Tài khoản người tham gia", staff: "Tài khoản và quyền", audit: "Nhật ký",
+  participants: "Tài khoản người tham gia", staff: "Tài khoản Quản trị", audit: "Nhật ký",
 } satisfies Record<AdminModule, string>;
 
 export function canViewAdminModule(v: Viewer, module: AdminModule) {

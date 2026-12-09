@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { currentParticipant } from "@/lib/participant-access";
+import { articleCategories } from "@/lib/admin-operations";
 import "@fontsource/be-vietnam-pro/400.css";
 import "@fontsource/be-vietnam-pro/500.css";
 import "@fontsource/be-vietnam-pro/600.css";
@@ -25,11 +26,12 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const signedIn = Boolean(await currentParticipant());
+  const categories = articleCategories();
   return (
     <html lang="vi">
       <body>
         <a className="skip-link" href="#noi-dung">Đến nội dung chính</a>
-        <SiteHeader key={signedIn ? "participant" : "guest"} signedIn={signedIn} />
+        <SiteHeader key={signedIn ? "participant" : "guest"} signedIn={signedIn} categories={categories} />
         <div id="noi-dung" className="site-content" tabIndex={-1}>{children}</div>
         <SiteFooter />
         <ScrollEffects />

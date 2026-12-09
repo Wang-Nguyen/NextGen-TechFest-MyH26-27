@@ -25,27 +25,35 @@ function subscribeToScroll(notify: () => void) {
 const hasScrolled = () => window.scrollY > 12;
 const startsAtTop = () => false;
 
-export default function SiteHeader({ signedIn }: { signedIn: boolean }) {
+export default function SiteHeader({ signedIn, categories }: {
+  signedIn: boolean;
+  categories: { id: string; name: string }[];
+}) {
   const path = usePathname();
   const scrolled = useSyncExternalStore(subscribeToScroll, hasScrolled, startsAtTop);
   const [open, setOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [newsOpen, setNewsOpen] = useState(false);
   const profileButton = useRef<HTMLButtonElement>(null);
   const navButton = useRef<HTMLButtonElement>(null);
   const navigation = useRef<HTMLElement>(null);
   const profileMenu = useRef<HTMLDivElement>(null);
-  const close = () => { setOpen(false); setProfileOpen(false); };
+  const close = () => { setOpen(false); setProfileOpen(false); setNewsOpen(false); };
 
   useEffect(() => {
     function escape(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
       if (profileOpen) { setProfileOpen(false); profileButton.current?.focus(); }
+      else if (newsOpen) { setNewsOpen(false); document.getElementById("news-menu-button")?.focus(); }
       else if (open) { setOpen(false); navButton.current?.focus(); }
     }
     function outside(event: PointerEvent) {
       if (!(event.target instanceof Node)) return;
       if (!profileMenu.current?.contains(event.target)) setProfileOpen(false);
-      if (!navigation.current?.contains(event.target) && !navButton.current?.contains(event.target)) setOpen(false);
+      if (!navigation.current?.contains(event.target) && !navButton.current?.contains(event.target)) {
+        setOpen(false);
+        setNewsOpen(false);
+      }
     }
     document.addEventListener("keydown", escape);
     document.addEventListener("pointerdown", outside);
@@ -53,7 +61,7 @@ export default function SiteHeader({ signedIn }: { signedIn: boolean }) {
       document.removeEventListener("keydown", escape);
       document.removeEventListener("pointerdown", outside);
     };
-  }, [open, profileOpen]);
+  }, [open, profileOpen, newsOpen]);
 
   return <header className="festival-header" data-scrolled={scrolled}>
     <div className="container header-inner">
@@ -61,6 +69,23 @@ export default function SiteHeader({ signedIn }: { signedIn: boolean }) {
       <nav ref={navigation} id="festival-navigation" className={`festival-nav ${open ? "is-open" : ""}`} aria-label="Điều hướng chính">
         {links.map(([href, name]) => {
           const active = path === href || (href !== "/" && path.startsWith(href + "/"));
+          if (href === "/tin-tuc" && categories.length > 0) return <div key={href} className="festival-nav-dropdown"
+            onMouseEnter={() => setNewsOpen(true)} onMouseLeave={() => setNewsOpen(false)}
+            onFocusCapture={() => setNewsOpen(true)}
+            onBlurCapture={event => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setNewsOpen(false);
+            }}>
+            <div className="festival-nav-news-link">
+              <Link href={href} aria-current={active ? "page" : undefined} onClick={close}>{name}</Link>
+              <button id="news-menu-button" type="button" aria-label="Mở chuyên mục Tin tức"
+                aria-expanded={newsOpen} aria-controls="news-category-menu"
+                onClick={() => setNewsOpen(!newsOpen)}><ChevronDown size={14} aria-hidden="true" /></button>
+            </div>
+            <div id="news-category-menu" className="festival-nav-submenu" hidden={!newsOpen}>
+              {categories.map(category => <Link key={category.id} href={`/tin-tuc#chuyen-muc-${encodeURIComponent(category.id)}`}
+                onClick={close}>{category.name}</Link>)}
+            </div>
+          </div>;
           return <Link href={href} key={href} aria-current={active ? "page" : undefined} onClick={close}>{name}</Link>;
         })}
       </nav>

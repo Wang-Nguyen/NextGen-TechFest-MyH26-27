@@ -15,7 +15,7 @@ export default function News() {
   const membership = articleCategoryIds(announcements.map(item => String(item.id)));
   const columns = articleCategories().map(category => ({ ...category,
     articles: announcements.filter(item => membership.get(String(item.id))?.includes(category.id)),
-  })).filter(category => category.articles.length);
+  }));
   const uncategorized = announcements.filter(item => !membership.get(String(item.id))?.length);
   if (uncategorized.length) columns.push({ id: "chua-phan-muc", name: columns.length ? "Tin khác" : "Tin mới", articles: uncategorized });
   const anchors = new Set<string>();
@@ -26,7 +26,7 @@ export default function News() {
     </InteriorHero>
     <section className="section container festival-split" id="thong-bao">
       <SectionTitle title="Thông báo từ Ban tổ chức" />
-      {columns.length ? <div className="news-category-grid">{columns.map(column => <section className="news-category" key={column.id}>
+      {columns.length || uncategorized.length ? <div className="news-category-grid">{columns.map(column => <section className="news-category" id={`chuyen-muc-${column.id}`} key={column.id}>
         <h3>{column.name}</h3>
         <div className="announcement-list">{column.articles.map(item => {
           const published = new Date(Number(item.published_at));
@@ -39,7 +39,7 @@ export default function News() {
             <h4><Link href={`/tin-tuc/${id}`}>{item.title}</Link></h4>
             <p>{articleExcerpt(String(item.body),170)}</p>
           </article>;
-        })}</div>
+        })}{column.articles.length === 0 && <p>Chưa có bài viết trong chuyên mục này.</p>}</div>
       </section>)}</div> : <div className="tile"><p>Chưa có thông báo chính thức. Bạn có thể xem tài liệu chuẩn bị bên dưới.</p></div>}
     </section>
     <section className="section tint" id="tai-lieu"><div className="container">

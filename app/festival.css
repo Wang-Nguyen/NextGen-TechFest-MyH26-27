@@ -31,6 +31,29 @@ main { min-width: 0; }
 }
 .festival-nav > a[aria-current="page"], .festival-nav a:hover { color: var(--blue-dark); }
 .festival-nav > a[aria-current="page"] { box-shadow: inset 0 -2px var(--blue); }
+.festival-nav-dropdown { position: relative; }
+.festival-nav-news-link { display: flex; align-items: center; }
+.festival-nav-news-link > a, .festival-nav-news-link > button {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px;
+  border: 0; background: transparent; color: #435571; text-decoration: none; cursor: pointer;
+}
+.festival-nav-news-link > a { gap: 5px; font-size: .875rem; font-weight: 600; white-space: nowrap; }
+.festival-nav-news-link > button { width: 25px; padding: 0; border-radius: 6px; }
+.festival-nav-news-link > a[aria-current="page"], .festival-nav-news-link > a:hover,
+.festival-nav-news-link > button:hover { color: var(--blue-dark); }
+.festival-nav-news-link > a[aria-current="page"] { box-shadow: inset 0 -2px var(--blue); }
+.festival-nav-submenu {
+  position: absolute; z-index: 12; top: 100%; left: 0; display: grid; min-width: 190px;
+  max-height: min(60vh, 360px); overflow-y: auto; padding: 6px;
+  border: 1px solid var(--border); border-radius: 10px; background: #fff;
+  box-shadow: 0 14px 32px #142c5e18;
+}
+.festival-nav-submenu[hidden] { display: none; }
+.festival-nav-submenu > a {
+  display: block; padding: 9px 10px; border-radius: 6px; color: #435571;
+  font-size: .84rem; text-decoration: none; white-space: nowrap;
+}
+.festival-nav-submenu > a:hover, .festival-nav-submenu > a:focus-visible { color: var(--blue-dark); background: #eef4ff; }
 .nav-actions { display: flex; align-items: center; gap: 12px; margin-left: 5px; }
 .profile-menu { position: relative; }
 .profile-choices { position: absolute; right: 0; top: calc(100% + 10px); min-width: 212px; padding: 6px; border: 1px solid var(--border); border-radius: 12px; background: white; box-shadow: 0 14px 32px #142c5e18; }
@@ -198,6 +221,12 @@ main { min-width: 0; }
   .festival-nav.is-open { display: grid; gap: 2px; }
   .festival-nav > a { padding-inline: 8px; }
   .festival-nav > a[aria-current="page"] { box-shadow: none; background: #eef4ff; border-radius: 6px; }
+  .festival-nav-dropdown { width: 100%; }
+  .festival-nav-news-link { min-height: 46px; }
+  .festival-nav-news-link > a { flex: 1; justify-content: flex-start; padding-inline: 8px; }
+  .festival-nav-news-link > button { width: 44px; min-height: 44px; }
+  .festival-nav-submenu { position: static; max-height: none; min-width: 0; margin: 0 0 5px 16px; border: 0; border-left: 2px solid #dfe7f5; border-radius: 0; box-shadow: none; }
+  .festival-nav-submenu > a { white-space: normal; }
   .nav-actions { margin: 0; align-items: center; }
 }
 @media (max-width: 820px) {
