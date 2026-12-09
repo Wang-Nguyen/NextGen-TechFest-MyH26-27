@@ -1297,7 +1297,7 @@ export function rosterFor(viewer: Viewer, supportOnly = false, siteId?: string) 
     WHERE ${scopeFilter("s.id")} AND ${scopeFilter("h.id", "school")}
       AND (? IS NULL OR s.id=?)
       AND (?=0 OR (r.checked_at IS NOT NULL AND (d.status IS NULL OR d.status<>'done' OR c.status IS NULL OR c.status<>'done')))
-    ORDER BY s.day,r.code${supportOnly ? "" : " LIMIT 500"}`,site,school,siteId ?? null,siteId ?? null,supportOnly ? 1 : 0);
+    ORDER BY r.rowid DESC`,site,school,siteId ?? null,siteId ?? null,supportOnly ? 1 : 0);
 }
 
 export function reportFor(viewer: Viewer) {
@@ -1319,7 +1319,7 @@ export function reportFor(viewer: Viewer) {
     LEFT JOIN ops_progress c ON c.member_id=r.id AND c.track='career'
     LEFT JOIN ops_profiles p ON p.member_id=r.id
     WHERE ${scopeFilter("s.id")} AND ${scopeFilter("h.id", "school")}
-    GROUP BY g.id,s.label,s.day,h.label ORDER BY s.day,h.label`, site,school);
+    GROUP BY g.id,s.label,s.day,h.label ORDER BY s.day DESC,h.label`, site,school);
 }
 
 export function publishedSites(id?: string) {

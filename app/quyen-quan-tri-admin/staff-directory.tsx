@@ -3,8 +3,10 @@
 import { ChevronDown, LockKeyhole, LockKeyholeOpen, Pencil, Plus, Search, ShieldCheck, Trash2, UsersRound, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { allScope } from "@/lib/admin-scope";
+import { paginate } from "@/lib/admin-pagination";
 import OperationForm from "./operation-form";
 import { OperationField, OperationFieldError } from "./operation-field-error";
+import { PaginationControls } from "./paginated-list";
 
 export type StaffAccount = {
   id: string;
@@ -99,6 +101,7 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
 }) {
   const [query, setQuery] = useState("");
   const [role, setRole] = useState("");
+  const [requestedPage, setRequestedPage] = useState(1);
   const [editingId, setEditingId] = useState<string>();
   const dialog = useRef<HTMLDialogElement>(null);
   const editDialog = useRef<HTMLDialogElement>(null);
@@ -108,6 +111,7 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
     (!role || account.role === role) &&
     (!term || fold([account.name, account.username, account.scope].join(" ")).includes(term))
   );
+  const resultPage = paginate(results, requestedPage);
 
   return <>
     <section className="admin-page-intro ops-module-intro" data-color="violet">
@@ -123,11 +127,17 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
     <div className="admin-directory-toolbar">
       <label className="admin-directory-input">
         <Search size={18} aria-hidden="true" />
-        <input type="search" aria-label="Tìm tài khoản" placeholder="Tìm tên, tài khoản, phạm vi…" value={query} onChange={event => setQuery(event.target.value)} />
+        <input type="search" aria-label="Tìm tài khoản" placeholder="Tìm tên, tài khoản, phạm vi…" value={query} onChange={event => {
+          setQuery(event.target.value);
+          setRequestedPage(1);
+        }} />
       </label>
       <label className="admin-directory-input admin-role-filter">
         <ShieldCheck size={18} aria-hidden="true" />
-        <select aria-label="Lọc vai trò" value={role} onChange={event => setRole(event.target.value)}>
+        <select aria-label="Lọc vai trò" value={role} onChange={event => {
+          setRole(event.target.value);
+          setRequestedPage(1);
+        }}>
           <option value="">Tất cả vai trò</option>
           {Object.entries(roleLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>
@@ -141,7 +151,7 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
           <thead><tr>{["Nhân sự", "Tên đăng nhập", "Vai trò", "Phạm vi", "Trạng thái", "Thao tác"].map(heading =>
             <th key={heading} scope="col">{heading}</th>
           )}</tr></thead>
-          <tbody>{results.map(account => <tr key={account.id}>
+          <tbody>{resultPage.items.map(account => <tr key={account.id}>
             <td><div className="admin-account-cell">
               <span className="admin-avatar" aria-hidden="true">{Array.from(account.name.trim())[0]?.toUpperCase() || "T"}</span>
               <strong>{account.name}</strong>
@@ -171,6 +181,8 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
           </tr>)}</tbody>
         </table>
       </div>
+      <PaginationControls page={resultPage.page} pages={resultPage.pages} total={resultPage.total}
+        label="tài khoản quản trị" onPageChange={setRequestedPage} />
       {results.length === 0 && <p className="admin-directory-empty">Không tìm thấy tài khoản phù hợp.</p>}
     </section>
     <dialog ref={dialog} className="admin-staff-dialog" aria-labelledby="admin-add-title">

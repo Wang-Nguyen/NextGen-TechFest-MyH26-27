@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Activity, ArrowUpRight, CalendarDays, ChevronDown, ClipboardCheck, ClipboardList, Download, Eye, FileText, Inbox, Pencil, Ticket, Trophy, UsersRound, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { articleCategories, articleCategoryIds, availableScopeTargets, can, canExportSupport, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, profileMentors, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolScope, schoolSignInPath, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
+import { articleCategoryIds, availableScopeTargets, can, canExportSupport, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, profileMentors, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolScope, schoolSignInPath, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
 import { reportTable, reportTitles, type ReportKind } from "@/lib/admin-reports";
 import { articleExcerpt } from "@/lib/article-document";
 import { allScope } from "@/lib/admin-scope";
@@ -25,10 +25,12 @@ import { OperationField, OperationFieldError } from "./operation-field-error";
 import IntegerInput from "./integer-input";
 import { registrationNamePattern } from "@/lib/registration";
 import { programResponseTable } from "@/lib/program-response-table";
+import { adminListPageSize } from "@/lib/admin-pagination";
 import type { AdminModule } from "./admin-navigation";
 import ArticleBody from "../article-body";
 import ArticleEditor from "./article-editor";
 import CreateBlock from "./create-block";
+import { PaginatedItems, PaginatedTable } from "./paginated-list";
 
 export const moduleTitles = {
   events: "Ngày hội", schools: "Trường và Đơn vị", tests: "Đánh giá",
@@ -67,9 +69,9 @@ function Block({ id, title, icon: Icon = ClipboardList, action, create, children
   return <section className="ops-block" id={id}>{action ? <div className="ops-block-toolbar">{heading}{action}</div> : heading}{children}</section>;
 }
 function Table({ heads, children, count }: {heads:string[];children:ReactNode;count:number}) {
-  return count ? <div className="table-scroll" role="region" aria-label={heads.join(", ")} tabIndex={0}><table>
-    <thead><tr>{heads.map(h=><th key={h} scope="col">{h}</th>)}</tr></thead><tbody>{children}</tbody>
-  </table></div> : <div className="ops-empty"><Inbox size={22} aria-hidden="true" /><p>Chưa có dữ liệu trong phạm vi của bạn.</p></div>;
+  return count ? <PaginatedTable label={heads.join(", ")} headers={<tr>{heads.map(h=><th key={h} scope="col">{h}</th>)}</tr>}>
+    {children}
+  </PaginatedTable> : <div className="ops-empty"><Inbox size={22} aria-hidden="true" /><p>Chưa có dữ liệu trong phạm vi của bạn.</p></div>;
 }
 function Input({label,name,type="text",value,min,max,minLength,maxLength=160,required=true,personalName=false}:{
   label:string;name:string;type?:string;value?:string;min?:number;max?:number;minLength?:number;maxLength?:number;required?:boolean;personalName?:boolean;
@@ -186,17 +188,15 @@ function ProgramResponses({ viewer, kind, id, internal }: {
     <a className="festival-button outlined" href={programManagementPath(kind, id) + "/phan-hoi/xlsx"}>
       <Download size={16} aria-hidden="true" /> Xuất Excel
     </a>}>
-    {data.length ? <div className="table-scroll" role="region" aria-label="Bảng phản hồi đăng ký" tabIndex={0}>
-      <table className="ops-response-table" role="table" aria-label="Phản hồi đăng ký">
-        <thead role="rowgroup"><tr role="row">{columns.map(title => <th key={title} scope="col" role="columnheader">{title}</th>)}</tr></thead>
-        <tbody role="rowgroup">{data.map((values, index) => <tr key={index} role="row">
+    {data.length ? <PaginatedTable label="Bảng phản hồi đăng ký" tableClassName="ops-response-table" tableRole="table"
+      tableLabel="Phản hồi đăng ký" headers={<tr role="row">{columns.map(title => <th key={title} scope="col" role="columnheader">{title}</th>)}</tr>}>
+        {data.map((values, index) => <tr key={index} role="row">
           {values.map((value, column) => <td key={columns[column]} role="cell">
             <span className="ops-response-cell-label" aria-hidden="true">{columns[column]}</span>
             <span>{typeof value === "number" ? <time dateTime={new Date(value).toISOString()}>{dateTime.format(value)}</time> : value || "—"}</span>
           </td>)}
-        </tr>)}</tbody>
-      </table>
-    </div> : <p className="ops-empty">Chưa có phản hồi đăng ký.</p>}
+        </tr>)}
+      </PaginatedTable> : <p className="ops-empty">Chưa có phản hồi đăng ký.</p>}
   </Block>;
 }
 
@@ -233,7 +233,8 @@ function eventRows(v: Viewer, id?: string) {
     LEFT JOIN ops_program_endings p ON p.site_id=s.id
     WHERE ${scopeFilter("s.id")} AND (? IS NULL OR s.id=?) AND s.id NOT IN (SELECT site_id FROM ops_removed_sites)
     AND (?=0 OR EXISTS(SELECT 1 FROM ops_groups g WHERE g.site_id=s.id AND ${scopeFilter("g.school_id", "school")}))
-    ORDER BY COALESCE(NULLIF(live.published_at,0),first.saved_at,0) DESC,s.id`,
+    ORDER BY COALESCE(p.ended_at,CASE WHEN COALESCE(v.saved_at,0)>COALESCE(NULLIF(live.published_at,0),first.saved_at,0)
+      THEN v.saved_at ELSE COALESCE(NULLIF(live.published_at,0),first.saved_at,0) END) DESC,s.rowid DESC`,
     scope,id ?? null,id ?? null,Number(v.role==="school"),schoolScope(v));
 }
 
@@ -320,7 +321,7 @@ function Events({v}:{v:Viewer}) {
   const data=eventRows(v);
   const history=can(v,"events") ? rows(`SELECT v.* FROM ops_site_versions v JOIN ops_sites s ON s.id=v.site_id
     WHERE ${scopeFilter("s.id")} AND s.id NOT IN (SELECT site_id FROM ops_removed_sites)
-    ORDER BY s.label,v.version DESC LIMIT 100`,scope) : [];
+    ORDER BY v.rowid DESC`,scope) : [];
   return <>
     <Metrics items={[
       {label:"Ngày hội trong phạm vi",value:data.length,icon:CalendarDays},
@@ -329,7 +330,7 @@ function Events({v}:{v:Viewer}) {
     ]} />
     <Block title="Danh sách ngày hội" icon={CalendarDays}>
       {data.length===0 ? <div className="ops-empty"><CalendarDays size={24} aria-hidden="true" /><p>Chưa có ngày hội trong phạm vi của bạn.</p></div> :
-      <div className="ops-program-list">{data.map(r=>{
+      <PaginatedItems className="ops-program-list" label="danh sách ngày hội">{data.map(r=>{
         const { state, label } = eventStatus(r);
         return <article className="ops-program-card" key={r.id}>
         <div className="ops-program-head">
@@ -341,7 +342,7 @@ function Events({v}:{v:Viewer}) {
           <Link className="festival-button outlined ops-program-detail-link" href={programManagementPath("events", s(r.id))} prefetch={false}
             aria-label={`Xem chi tiết ngày hội ${s(r.label)}`}>Xem chi tiết <ArrowUpRight size={14} aria-hidden="true" /></Link>
         </div>
-      </article>})}</div>}
+      </article>})}</PaginatedItems>}
     </Block>
     {history.length>0 && <Block title="Lịch sử phiên bản ngày hội">
       <Table heads={["Điểm","Phiên bản","Ngày tổ chức","Địa chỉ","Sức chứa","Công bố"]} count={history.length}>
@@ -353,7 +354,7 @@ function Events({v}:{v:Viewer}) {
 }
 
 function EventSlots({ site, capacity }: { site: string; capacity: number }) {
-  const slots = rows("SELECT id,team,starts,ends,capacity FROM ops_slots WHERE site_id=? ORDER BY starts,team", site);
+  const slots = rows("SELECT id,team,starts,ends,capacity FROM ops_slots WHERE site_id=? ORDER BY rowid DESC", site);
 
   return <Block title="Khung giờ theo cụm" icon={Ticket} create={{ label: "Thêm khung giờ", form:
     <div className="ops-slot-editor"><OperationForm module="sites" operation="slot" label="Lưu khung giờ">
@@ -377,7 +378,7 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
   const sites=v.role==="school" ? publishedSites().filter(row=>!row.ended_at) :
     rows(`SELECT s.id,s.label FROM ops_sites s LEFT JOIN ops_program_endings p ON p.site_id=s.id
       WHERE p.ended_at IS NULL AND ${scopeFilter("s.id")} ORDER BY s.day,s.label`,scope);
-  const schools=rows(`SELECT h.id,h.label FROM ops_schools h WHERE ${scopeFilter("h.id", "school")} ORDER BY h.label`,school);
+  const schools=rows(`SELECT h.id,h.label FROM ops_schools h WHERE ${scopeFilter("h.id", "school")} ORDER BY h.rowid DESC`,school);
   const groups=rows(`SELECT g.id,g.school_id,g.status,h.label AS school,s.label AS site,d.contact_name,d.contact_email,d.contact_phone,d.closed_at,p.ended_at,
     COALESCE(r.issued, 0) AS issued
     FROM ops_groups g JOIN ops_sites s ON s.id=g.site_id JOIN ops_schools h ON h.id=g.school_id
@@ -385,7 +386,7 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
     LEFT JOIN (SELECT group_id,COUNT(*) AS issued FROM ops_roster GROUP BY group_id) r ON r.group_id=g.id
     LEFT JOIN ops_program_endings p ON p.site_id=g.site_id
     WHERE ${scopeFilter("s.id")} AND ${scopeFilter("h.id", "school")} AND s.id NOT IN (SELECT site_id FROM ops_removed_sites)
-    ORDER BY s.day,h.label`,scope,school);
+    ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=g.id AND log.action LIKE 'schools.%'),g.rowid) DESC,g.rowid DESC`,scope,school);
   const approved=groups.filter(r=>r.status==="approved" && r.closed_at===null && !r.ended_at).map(r=>({value:s(r.id),label:`${r.school} · ${r.site}`}));
   const schoolTotals = new Map<string, { groups: number; issued: number }>();
   for (const group of groups) {
@@ -451,7 +452,8 @@ function EventAttendance({v, site}:{v:Viewer;site:string}) {
 function Tests({v}:{v:Viewer}) {
   const manage = ops(v);
   const data=rosterFor(v).filter(r=>r.checked_at);
-  const banks=manage?rows("SELECT id,track,title,version,status,author,questions FROM ops_banks ORDER BY track,version DESC"):[];
+  const banks=manage?rows(`SELECT b.id,b.track,b.title,b.version,b.status,b.author,b.questions FROM ops_banks b
+    ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=b.id AND log.action LIKE 'tests.%'),b.rowid) DESC,b.rowid DESC`):[];
   const marked = data.filter(r=>r.digital==="done" && r.career==="done" && !r.profile);
   const profiles = manage || v.role === "mentor" ? rows(`SELECT p.*,r.code,r.site_id,
     COALESCE(e.editor_id,p.author) AS editor, s.label AS editor_name
@@ -459,7 +461,8 @@ function Tests({v}:{v:Viewer}) {
     LEFT JOIN ops_profile_editors e ON e.member_id=p.member_id
     LEFT JOIN ops_staff s ON s.id=COALESCE(e.editor_id,p.author)
     WHERE ${scopeFilter("r.site_id")} AND (?=1 OR (p.released IS NULL AND COALESCE(e.editor_id,p.author)=?))
-    ORDER BY r.code`, siteScope(v), manage ? 1 : 0, v.id) : [];
+    ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=p.member_id AND log.action LIKE 'tests.%'),p.rowid) DESC,p.rowid DESC`,
+    siteScope(v), manage ? 1 : 0, v.id) : [];
   const mentorsBySite = new Map<string, DataRow[]>();
   if (manage) {
     for (const site of new Set(profiles.filter(profile=>profile.released===null).map(profile=>s(profile.site_id)))) {
@@ -530,7 +533,9 @@ function trackRows(v: Viewer, id?: string) {
     FROM ops_tracks t LEFT JOIN ops_track_approvals a ON a.track_id=t.id
     LEFT JOIN ops_track_editorial e ON e.track_id=t.id
     LEFT JOIN ops_program_endings p ON p.track_id=t.id
-    WHERE t.id NOT IN (SELECT track_id FROM ops_removed_tracks) AND (? IS NULL OR t.id=?) ORDER BY t.title`, id ?? null, id ?? null);
+    WHERE t.id NOT IN (SELECT track_id FROM ops_removed_tracks) AND (? IS NULL OR t.id=?)
+    ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=t.id AND log.action LIKE 'contests.track%'),
+      e.published_at,a.approved_at,t.rowid) DESC,t.rowid DESC`, id ?? null, id ?? null);
 }
 
 function contestStatus(r: DataRow) {
@@ -608,11 +613,15 @@ function Contests({v}:{v:Viewer}) {
     (SELECT COUNT(*) FROM ops_marks m WHERE m.entry_id=e.id) AS scored FROM ops_entries e JOIN ops_tracks t ON t.id=e.track_id
     LEFT JOIN ops_track_approvals q ON q.track_id=e.track_id
     LEFT JOIN ops_program_endings p ON p.track_id=e.track_id
-    WHERE NOT EXISTS(SELECT 1 FROM ops_removed_tracks x WHERE x.track_id=e.track_id) ORDER BY t.title,e.alias`):
+    WHERE NOT EXISTS(SELECT 1 FROM ops_removed_tracks x WHERE x.track_id=e.track_id)
+      ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=e.id AND log.action LIKE 'contests.%'),
+        (SELECT MAX(recorded) FROM ops_contest_submissions x WHERE x.entry_id=e.id),e.rowid) DESC,e.rowid DESC`):
     rows(`SELECT e.id,e.alias,e.submission,e.status,t.title,t.rules,m.score FROM ops_assignments a
       JOIN ops_entries e ON e.id=a.entry_id JOIN ops_tracks t ON t.id=e.track_id
       LEFT JOIN ops_marks m ON m.entry_id=e.id AND m.judge_id=a.judge_id WHERE a.judge_id=?
-      AND NOT EXISTS(SELECT 1 FROM ops_removed_tracks x WHERE x.track_id=e.track_id) ORDER BY t.title,e.alias`,v.id);
+      AND NOT EXISTS(SELECT 1 FROM ops_removed_tracks x WHERE x.track_id=e.track_id)
+      ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=e.id AND log.action LIKE 'contests.%'),
+        (SELECT MAX(recorded) FROM ops_contest_submissions x WHERE x.entry_id=e.id),e.rowid) DESC,e.rowid DESC`,v.id);
   const judges=all?rows("SELECT id,label FROM ops_staff WHERE role='judge' AND active=1 ORDER BY label"):[];
   const pendingAssignments = new Map<string, DataRow[]>();
   if (all) {
@@ -620,7 +629,7 @@ function Contests({v}:{v:Viewer}) {
       JOIN ops_entries e ON e.id=a.entry_id LEFT JOIN ops_staff s ON s.id=a.judge_id
       WHERE e.status='review' AND NOT EXISTS(SELECT 1 FROM ops_removed_tracks x WHERE x.track_id=e.track_id)
       AND NOT EXISTS(SELECT 1 FROM ops_marks m WHERE m.entry_id=a.entry_id AND m.judge_id=a.judge_id)
-      ORDER BY s.label,a.judge_id`)) {
+      ORDER BY a.rowid DESC`)) {
       const key = s(assignment.entry_id);
       const assignments = pendingAssignments.get(key) ?? [];
       assignments.push(assignment);
@@ -666,8 +675,10 @@ function Contests({v}:{v:Viewer}) {
         <td>{r.alias}{all && <><br />{r.label}</>}</td><td>{r.title}</td><td>{status(r.status)}{all && r.status==="review" && <><br />{r.scored}/{r.assigned} đã chấm</>}</td><td>{all?r.result:r.score}</td>
         <td><details><summary>Xem bài</summary><p className="ops-wrap">{r.submission}</p>{!all && <p className="ops-wrap">{r.rules}</p>}</details>
           {all && (revisions.get(s(r.id))?.length ?? 0)>1 && <details><summary>Lịch sử phiên bản</summary>
-            {(revisions.get(s(r.id)) || []).map(item=><div key={item.version}><strong>Phiên bản {item.version}</strong>
-              <p className="ops-wrap">{item.content}</p></div>)}
+            <PaginatedItems className="ops-contest-revision-list" label="phiên bản bài nộp">
+              {(revisions.get(s(r.id)) || []).map(item=><div key={item.version}><strong>Phiên bản {item.version}</strong>
+                <p className="ops-wrap">{item.content}</p></div>)}
+            </PaginatedItems>
           </details>}
           {all && !r.ended_at && r.status==="review" && r.approved_at!==null && Number(r.deadline)>now && r.assigned===0 &&
             <details><summary>Bổ sung bài nộp</summary><OperationForm module="contests" operation="revise" record={s(r.id)} label="Lưu phiên bản mới">
@@ -675,10 +686,12 @@ function Contests({v}:{v:Viewer}) {
             </OperationForm></details>}
           {!all && r.status==="review" && <OperationForm module="contests" operation="mark" label="Lưu điểm"><input type="hidden" name="entry" value={s(r.id)} /><Input name="score" label="Điểm / 100" type="number" min={0} max={100} value={s(r.score)} /></OperationForm>}
           {all && pendingAssignments.has(s(r.id)) && <details><summary>Giám khảo chưa chấm</summary>
-            {pendingAssignments.get(s(r.id))?.map(assignment=><OperationForm key={assignment.judge_id} module="contests" operation="unassign" label="Hủy phân công">
-              <input type="hidden" name="entry" value={s(r.id)} /><input type="hidden" name="judge" value={s(assignment.judge_id)} />
-              <p>{assignment.label ?? assignment.judge_id}{assignment.active===0 ? " · Đã khóa" : ""}</p>
-            </OperationForm>)}
+            <PaginatedItems className="ops-pending-assignment-list" label="giám khảo chưa chấm">
+              {pendingAssignments.get(s(r.id))?.map(assignment=><OperationForm key={assignment.judge_id} module="contests" operation="unassign" label="Hủy phân công">
+                <input type="hidden" name="entry" value={s(r.id)} /><input type="hidden" name="judge" value={s(assignment.judge_id)} />
+                <p>{assignment.label ?? assignment.judge_id}{assignment.active===0 ? " · Đã khóa" : ""}</p>
+              </OperationForm>)}
+            </PaginatedItems>
           </details>}
           {all && r.status==="review" && <OperationForm module="contests" operation="approve" label="Duyệt điểm"><input type="hidden" name="entry" value={s(r.id)} /></OperationForm>}
           {all && r.status==="approved" && <OperationForm module="contests" operation="publish" label="Công bố theo mã">
@@ -697,9 +710,13 @@ function Content({ v, category, article }: { v: Viewer; category?: string; artic
   const mayApprove = ops(v) || v.role === "approver";
   const data = rows(`SELECT a.*,c.alt AS cover_alt FROM ops_content a LEFT JOIN ops_content_reviewers r ON r.content_id=a.id
     LEFT JOIN ops_article_covers c ON c.article_id=a.id
-    WHERE (?=0 OR a.author=?) AND (?=0 OR r.reviewer_id=?) ORDER BY a.rowid DESC`,
+    WHERE (?=0 OR a.author=?) AND (?=0 OR r.reviewer_id=?)
+    ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=a.id AND log.action LIKE 'content.%'),a.rowid) DESC,a.rowid DESC`,
     Number(v.role === "editor"),v.id,Number(v.role === "approver"),v.id);
-  const categories = articleCategories();
+  const categories = rows(`SELECT c.id,c.name FROM ops_article_categories c
+    ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log
+      WHERE log.target=c.id AND log.action LIKE 'content.category-%'),c.rowid) DESC,c.rowid DESC`)
+    .map(row => ({ id: s(row.id), name: s(row.name) }));
   const membership = articleCategoryIds(data.map(row => s(row.id)));
   const filter = category === "chua-phan-muc" || categories.some(item => item.id === category) ? category : undefined;
   const listed = filter ? data.filter(row => {
@@ -743,7 +760,7 @@ function Content({ v, category, article }: { v: Viewer; category?: string; artic
       create={ops(v) ? { label: "Thêm chuyên mục", form: <OperationForm module="content" operation="category-add" label="Lưu chuyên mục">
           <Input name="categoryName" label="Tên chuyên mục" maxLength={80} />
         </OperationForm> } : undefined}>
-      {categories.length || uncategorized ? <div className="article-category-grid">
+      {categories.length || uncategorized ? <PaginatedItems className="article-category-grid" label="chuyên mục">
         {categories.map(item => <div className="article-category-card" key={item.id} data-active={filter === item.id}>
           <Link href={href(item.id)} aria-current={filter === item.id ? "page" : undefined}>{item.name} <span>{counts.get(item.id) ?? 0} bài</span></Link>
           {ops(v) && <details><summary>Quản lý chuyên mục</summary>
@@ -757,10 +774,10 @@ function Content({ v, category, article }: { v: Viewer; category?: string; artic
         {uncategorized > 0 && <div className="article-category-card" data-active={filter === "chua-phan-muc"}>
           <Link href={href("chua-phan-muc")} aria-current={filter === "chua-phan-muc" ? "page" : undefined}>Chưa phân mục <span>{uncategorized} bài</span></Link>
         </div>}
-      </div> : <p className="supporting">Chưa có chuyên mục.</p>}
+      </PaginatedItems> : <p className="supporting">Chưa có chuyên mục.</p>}
     </Block>
     <Block title="Danh sách bài viết" icon={FileText}>
-      <Table heads={["Bài viết","Chuyên mục","Trạng thái","Thao tác"]} count={listed.length}>
+      <Table key={filter ?? "all"} heads={["Bài viết","Chuyên mục","Trạng thái","Thao tác"]} count={listed.length}>
         {listed.map(row => {
           const id = s(row.id);
           const ids = membership.get(id) ?? [];
@@ -803,7 +820,9 @@ function Staff({ v }: { v: Viewer }) {
     FROM ops_staff a LEFT JOIN ops_super_admins p ON p.staff_id=a.id
     LEFT JOIN ops_sites s ON s.id=a.scope LEFT JOIN ops_schools h ON h.id=a.scope
     LEFT JOIN ops_zones z ON z.id=a.scope
-    WHERE ?=1 OR a.role<>'administrator' ORDER BY a.label`, Number(mayManageSuper));
+    WHERE ?=1 OR a.role<>'administrator'
+    ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=a.id AND log.action LIKE 'staff.%'),a.rowid) DESC,a.rowid DESC`,
+    Number(mayManageSuper));
   const zones = rows("SELECT id,label,kind FROM ops_zones ORDER BY label");
   const sites = [...options(zones.filter(zone => zone.kind === "site").map(zone => ({ ...zone, label: `Zone · ${zone.label}` }))),
     ...zoneTargetOptions("site").map(item => ({ ...item, label: `Điểm · ${item.label}` }))];
@@ -835,7 +854,7 @@ function Staff({ v }: { v: Viewer }) {
   for (const role of ["super", "administrator"] as const) {
     if (role === "administrator" && !mayManageSuper) continue;
     const account = configuredAdmin(role);
-    if (account) accounts.unshift({
+    if (account) accounts.push({
       id: account.id, name: account.label, username: account.username, role, scope: "Toàn hệ thống",
       status: account.active ? "active" : "locked",
       operation: role === "super" && mayManageSuper ? (account.active ? "disable" : "enable") : undefined,
@@ -869,14 +888,17 @@ function Reports({ v, chosen }: { v: Viewer; chosen?: string }) {
       {label:"Đủ hai bài đánh giá",value:data.reduce((total,row)=>total+Number(row.complete),0),icon:Activity},
     ]} />
     <Block title="Các báo cáo" icon={Activity}>
-      <div className="admin-report-grid">{types.map(kind => <div key={kind} className="article-category-card" data-active={kind === selected}>
+      <PaginatedItems className="admin-report-grid" label="các báo cáo" key={selected}
+        initialPage={Math.floor(types.indexOf(selected) / adminListPageSize) + 1}>
+        {types.map(kind => <div key={kind} className="article-category-card" data-active={kind === selected}>
         <Link href={`${adminPath}?m=reports&loai=${kind}#chi-tiet-bao-cao`} aria-current={kind === selected ? "page" : undefined}>{reportTitles[kind]}</Link>
         <a className="festival-button outlined" href={`${adminPath}/bao-cao/csv?loai=${kind}`} aria-label={`Tải CSV ${reportTitles[kind]}`}>
           <Download size={16} aria-hidden="true" /> Tải CSV</a>
-      </div>)}</div>
+      </div>)}
+      </PaginatedItems>
     </Block>
     <Block id="chi-tiet-bao-cao" title={reportTitles[selected]} icon={Activity}>
-      <Table heads={table.headings} count={table.records.length}>{table.records.map((record,index) => <tr key={index}>
+      <Table key={selected} heads={table.headings} count={table.records.length}>{table.records.map((record,index) => <tr key={index}>
         {record.map((value,column) => <td key={column}>{value === "" || value === null ? "—" : value}</td>)}
       </tr>)}</Table>
     </Block>
@@ -893,8 +915,6 @@ function Audit({v}:{v:Viewer}) {
   </Table></Block>;
 }
 
-const participantsPerPage = 25;
-
 export default function Panel({ v, module, page, category, article, report, addingUnit }: {
   v: Viewer; module: AdminModule; page: number; category?: string; article?: string; report?: string; addingUnit?: boolean;
 }) {
@@ -909,9 +929,9 @@ export default function Panel({ v, module, page, category, article, report, addi
     case "participants": {
       const mode = verificationMode();
       const total = countVerified(mode);
-      const pages = Math.max(1, Math.ceil(total / participantsPerPage));
+      const pages = Math.max(1, Math.ceil(total / adminListPageSize));
       const currentPage = Number.isSafeInteger(page) ? Math.min(Math.max(page, 1), pages) : 1;
-      const entries = total ? listVerified(mode, participantsPerPage, (currentPage - 1) * participantsPerPage) : [];
+      const entries = total ? listVerified(mode, adminListPageSize, (currentPage - 1) * adminListPageSize) : [];
       return <ParticipantDirectory entries={entries.map(entry => ({ ...entry }))} total={total} page={currentPage} pages={pages}
         today={todayInVietnam()} canDelete={isAdministrator(v)} />;
     }

@@ -9,6 +9,7 @@ import { listMailPreviews } from "@/lib/mail-preview";
 import { adminCookieName } from "@/lib/store";
 import AdminWorkspace from "../admin-workspace";
 import { adminModuleLinks } from "../panels";
+import { PaginatedTable } from "../paginated-list";
 
 export const metadata: Metadata = { title: "Hộp thư thử" };
 const dateTime = new Intl.DateTimeFormat("vi-VN", {
@@ -37,15 +38,12 @@ export default async function MailPreviewPage() {
       </div>
       <section className="admin-directory-panel" aria-label="Thư xác nhận gửi thử">
         {messages.length === 0 ? <p className="admin-directory-empty">Chưa có thư thử. Hãy gửi form đăng ký để tạo thư xác nhận.</p> : (
-          <div className="table-scroll" role="region" aria-label="Danh sách thư thử" tabIndex={0}>
-            <table className="admin-directory-table">
-              <thead><tr>
+          <PaginatedTable label="Danh sách thư thử" tableClassName="admin-directory-table" headers={<tr>
                 <th scope="col">Người nhận</th>
                 <th scope="col">Tiêu đề</th>
                 <th scope="col">Thời điểm</th>
                 <th scope="col">Liên kết</th>
-              </tr></thead>
-              <tbody>
+              </tr>}>
                 {messages.map(message => (
                   <tr key={message.id}>
                     <td>{message.email}</td>
@@ -56,9 +54,7 @@ export default async function MailPreviewPage() {
                     )}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
-          </div>
+          </PaginatedTable>
         )}
       </section>
     </AdminWorkspace>

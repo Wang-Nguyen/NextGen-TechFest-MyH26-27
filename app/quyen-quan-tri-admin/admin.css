@@ -282,6 +282,12 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .admin-lock-action .festival-button.filled:hover { background: light-dark(#fbe0e1, #603543); }
 .admin-lock-action .form-error { white-space: normal; max-width: 25ch; }
 .participant-directory { min-width: 0; container: participant-directory / inline-size; }
+.admin-pagination { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; gap: 8px; margin-top: 12px; color: var(--admin-muted); font-size: .8rem; }
+.admin-pagination > span { grid-column: 2; grid-row: 1; text-align: center; }
+.admin-pagination .festival-button { min-width: 0; min-height: 40px; padding: 6px 11px; border-radius: 10px; font-size: .79rem; white-space: nowrap; box-shadow: none; }
+.admin-pagination .festival-button:first-child { grid-column: 1; grid-row: 1; justify-self: start; }
+.admin-pagination .festival-button:last-child { grid-column: 3; grid-row: 1; justify-self: end; }
+.admin-pagination .festival-button:disabled { opacity: .48; cursor: default; }
 .participant-pagination { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; color: var(--admin-muted); font-size: .8rem; }
 .participant-pagination span { grid-column: 2; grid-row: 1; }
 .participant-pagination .festival-button { grid-row: 1; min-height: 38px; gap: 4px; padding: 5px 8px; font-size: .78rem; }
@@ -623,6 +629,7 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
   .ops-contest-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 .ops-program-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+.ops-contest-revision-list, .ops-pending-assignment-list { display: grid; gap: 8px; margin-block: 8px; }
 .ops-program-detail > .admin-page-intro { flex-direction: column; align-items: flex-start; gap: 9px; margin: 0; }
 .ops-program-detail h1 { overflow-wrap: anywhere; }
 .ops-program-back { display: inline-flex; align-items: center; gap: 7px; font-size: .875rem; font-weight: 700; }
@@ -684,8 +691,11 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .admin-report-grid .article-category-card { grid-template-rows: 1fr auto; }
 .article-title-link { color: var(--admin-ink); font-weight: 700; text-underline-offset: 3px; }
 .article-excerpt { margin: 4px 0 0; font-size: .87rem; }
-.article-list-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: start; }
-.article-list-actions .festival-button { min-height: 40px; padding: 6px 10px; }
+.article-list-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-start; }
+.article-list-actions > :is(a, form) { flex: 0 0 auto; min-width: 0; margin: 0; }
+.article-list-actions > .ops-form { display: flex; align-items: center; min-width: 108px; max-width: 100%; }
+.article-list-actions .ops-submit { align-items: center; gap: 6px; }
+.article-list-actions .festival-button { min-width: 108px; min-height: 42px; padding: 7px 12px; border-radius: 10px; font-size: .82rem; line-height: 1.2; white-space: nowrap; box-shadow: 0 3px 10px #263c7414; }
 .article-category-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 16px; margin: 0; padding: 8px 12px; min-inline-size: 0; border: 1px solid var(--admin-line); border-radius: 10px; }
 .article-category-picker > label { overflow-wrap: anywhere; min-width: 0; }
 .article-editor-shell { min-width: 0; border: 1px solid var(--admin-line); border-radius: 11px; background: var(--admin-surface); }
