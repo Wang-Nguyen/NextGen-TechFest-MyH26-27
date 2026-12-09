@@ -240,10 +240,11 @@ function eventRows(v: Viewer, id?: string) {
 
 function eventStatus(r: DataRow) {
   const ended = Boolean(r.ended_at);
-  const draft = r.status === "draft";
+  const published = Number(r.has_live) === 1;
+  const draft = r.status === "draft" && !published;
   const reviewState = r.approved_at ? "approved" : r.submitted_by ? "review" : "draft";
-  return { ended, draft, reviewState, state: ended ? "ended" : draft ? reviewState : "active",
-    label: ended ? "Đã kết thúc" : draft ? status(reviewState) : status(r.status) };
+  return { ended, draft, reviewState, state: ended ? "ended" : published || !draft ? "active" : reviewState,
+    label: ended ? "Đã kết thúc" : published ? "Đã công bố" : draft ? status(reviewState) : status(r.status) };
 }
 
 export function programManagementPath(kind: ProgramKind, id: string) {
@@ -275,9 +276,10 @@ function EventManagement({ v, r }: { v: Viewer; r: DataRow }) {
       <p className="ops-program-meta"><UsersRound size={16} aria-hidden="true" /> Sức chứa {r.capacity} người · Phiên bản {version}</p>
       {info.summary && <p className="ops-program-summary">{info.summary}</p>}
       {!ended && draft && <ProgramReadiness missing={missing} />}
-      {!ended && <ProgramEditDisclosure label="Chỉnh sửa nội dung">
+      {!ended && Number(r.has_live) !== 1 && <ProgramEditDisclosure label="Chỉnh sửa nội dung">
         <OperationForm editorial module="events" operation="save" record={id} label="Lưu bản nháp mới"><ProgramFields row={r} /></OperationForm>
       </ProgramEditDisclosure>}
+      {Number(r.has_live) === 1 && <p className="supporting">Ngày hội đã công khai; không thể chỉnh sửa. Nếu cần nội dung khác, hãy xóa ngày hội và tạo ngày hội mới.</p>}
       <div className="action-row" key={version}>
         {draft && <Link className="festival-button outlined" prefetch={false} href={`${adminPath}/xem-truoc/ngay-hoi/${id}`}><Eye size={16} aria-hidden="true" /> Xem trước bản nháp</Link>}
         {r.has_live===1 && <Link className="festival-button outlined" href={`/ngay-hoi/${id}`}>Xem trang công khai</Link>}
@@ -542,16 +544,18 @@ function contestStatus(r: DataRow) {
   const info = editorialData(r.details);
   const draft = !r.approved_at && info.reviewState === "draft";
   const ended = Boolean(r.ended_at);
+  const published = r.published_at !== null && r.published_at !== undefined;
   return { info, draft, ended,
-    state: ended ? "ended" : r.published_at ? "active" : r.approved_at ? "approved" : draft ? "draft" : "review",
-    label: ended ? "Đã kết thúc" : r.published_at ? "Đã công bố" : r.approved_at ? "Đã duyệt · Chờ công bố" : draft ? "Nháp" : r.author ? "Chờ duyệt" : "Chưa gửi duyệt",
+    published,
+    state: ended ? "ended" : published ? "active" : r.approved_at ? "approved" : draft ? "draft" : "review",
+    label: ended ? "Đã kết thúc" : published ? "Đã công bố" : r.approved_at ? "Đã duyệt · Chờ công bố" : draft ? "Nháp" : r.author ? "Chờ duyệt" : "Chưa gửi duyệt",
     deadline: r.deadline ? `Hạn nộp ${dateTime.format(Number(r.deadline))}` : "Chưa có hạn nộp",
   };
 }
 
 function ContestManagement({ v, r }: { v: Viewer; r: DataRow }) {
   const mayPublishDirectly = isAdministrator(v);
-  const { info, draft, ended, state, label, deadline } = contestStatus(r);
+  const { info, draft, ended, published, state, label, deadline } = contestStatus(r);
   const id = s(r.id);
   const stillOpen = Number(r.deadline) > Date.now();
   const missing = missingProgramFields(info, true);
@@ -565,17 +569,18 @@ function ContestManagement({ v, r }: { v: Viewer; r: DataRow }) {
       {info.summary && <p className="ops-program-summary">{info.summary}</p>}
       {!ended && !r.approved_at && missing.length > 0 && <ProgramReadiness missing={missing} />}
       {r.approved_at ? <details className="ops-edit"><summary>Xem thể lệ đã duyệt</summary><p className="ops-wrap">{r.rules}</p></details> :
-        !ended && <ProgramEditDisclosure label="Chỉnh sửa nội dung và thể lệ">
+        !ended && !published && <ProgramEditDisclosure label="Chỉnh sửa nội dung và thể lệ">
           <OperationForm editorial module="contests" operation="track-edit" record={id} label="Lưu bản nháp"><ProgramFields contest row={r} /></OperationForm>
         </ProgramEditDisclosure>}
+      {published && <p className="supporting">Hạng mục đã công khai; không thể chỉnh sửa. Nếu cần nội dung khác, hãy xóa hạng mục và tạo hạng mục mới.</p>}
       <div className="action-row">
-        {!r.published_at && <Link className="festival-button outlined" prefetch={false} href={`${adminPath}/xem-truoc/cuoc-thi/${id}`}><Eye size={16} aria-hidden="true" /> Xem trước hạng mục</Link>}
+        {!published && <Link className="festival-button outlined" prefetch={false} href={`${adminPath}/xem-truoc/cuoc-thi/${id}`}><Eye size={16} aria-hidden="true" /> Xem trước hạng mục</Link>}
         {!mayPublishDirectly && !ended && draft && !missing.length && stillOpen && <OperationForm module="contests" operation="track-submit" record={id} label="Gửi duyệt" />}
         {!ended && !draft && !missing.length && !r.approved_at && r.author && r.author!==v.id && stillOpen && <OperationForm module="contests" operation="track-approve" record={id} label="Duyệt thể lệ" />}
-        {!ended && !r.published_at && (r.approved_at || (mayPublishDirectly && !missing.length && stillOpen)) &&
+        {!ended && !published && (r.approved_at || (mayPublishDirectly && !missing.length && stillOpen)) &&
           <ProgramAction kind="contests" id={id} title={s(r.title)} action="publish" />}
-        {r.published_at && <Link className="festival-button outlined" href={`/cuoc-thi/${id}`}>Xem trang công khai</Link>}
-        {!ended && Boolean(r.published_at) && <ProgramAction kind="contests" id={id} title={s(r.title)} action="end" />}
+        {published && <Link className="festival-button outlined" href={`/cuoc-thi/${id}`}>Xem trang công khai</Link>}
+        {!ended && published && <ProgramAction kind="contests" id={id} title={s(r.title)} action="end" />}
         {mayPublishDirectly && <OperationForm module="contests" operation="delete" record={id}
           label="Xóa hạng mục" buttonTone="danger" confirmation={{
             actionLabel: "Xóa hạng mục",
@@ -724,7 +729,10 @@ function Content({ v, category, article }: { v: Viewer; category?: string; artic
     return filter === "chua-phan-muc" ? !ids.length : ids.includes(filter);
   }) : data;
   const selected = data.find(row => row.id === article);
-  const mayEdit = (row: DataRow) => administrator || (mayWrite && row.status === "draft" && row.author === v.id);
+  const wasPublic = (row: DataRow) => row.published_at !== null && row.published_at !== undefined ||
+    row.status === "published" || row.status === "archived";
+  const mayEdit = (row: DataRow) => !wasPublic(row) &&
+    (administrator || (mayWrite && row.status === "draft" && row.author === v.id));
   const newPost = article === "tao" && mayWrite;
   const edit = newPost || (selected && mayEdit(selected));
   const href = (categoryId?: string, articleId?: string) => `${adminPath}?m=content${categoryId ? `&muc=${encodeURIComponent(categoryId)}` : ""}${articleId ? `&bai=${encodeURIComponent(articleId)}` : ""}`;
@@ -752,6 +760,7 @@ function Content({ v, category, article }: { v: Viewer; category?: string; artic
         </fieldset>}
         <ArticleEditor body={s(selected?.body)} cover={selectedCover} coverAlt={s(selected?.cover_alt)} />
       </OperationForm> : <>
+        {selected && wasPublic(selected) && <p className="supporting">Bài viết đã công khai; không thể chỉnh sửa. Nếu cần nội dung khác, hãy xóa bài viết và tạo bài viết mới.</p>}
         {selectedCover && <Image className="article-cover-preview" src={selectedCover} alt={s(selected?.cover_alt)} width={480} height={270} unoptimized />}
         <ArticleBody body={s(selected?.body)} />
       </>}

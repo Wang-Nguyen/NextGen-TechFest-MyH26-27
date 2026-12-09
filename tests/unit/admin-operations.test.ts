@@ -238,6 +238,36 @@ describe("program covers", () => {
       expect(await sharp(image.content as Uint8Array).metadata()).toMatchObject({ format: "webp", width: 20, height: 10 });
     }
   });
+
+  it("locks a published event against edits and publishing an older draft, while allowing deletion", async () => {
+    addEvent();
+    await expect(operate("events", "save", { id: "site" })).rejects.toThrow("đã được công khai");
+
+    database.exec(`INSERT INTO ops_site_versions(site_id,version,label,venue,day,capacity,author,saved_at)
+      VALUES('site',2,'Bản nháp cũ','Địa điểm mới','2099-06-04',3,'administrator',2);
+      INSERT INTO ops_site_editorial(site_id,version,details) VALUES('site',2,'{}');
+      UPDATE ops_sites SET status='draft' WHERE id='site';`);
+    for (const operation of ["submit", "approve", "publish"]) {
+      await expect(operate("events", operation, { id: "site", version: "2" })).rejects.toThrow("đã được công khai");
+    }
+
+    await operate("events", "delete", { id: "site" });
+    expect(rows("SELECT site_id FROM ops_removed_sites")).toEqual([{ site_id: "site" }]);
+  });
+
+  it("locks a published contest against edits while allowing deletion", async () => {
+    database.exec(`INSERT INTO ops_tracks VALUES('track','Robot','Thể lệ',1);
+      INSERT INTO ops_track_approvals(track_id,author,deadline,approved_at) VALUES('track','organizer',4070908800000,1);
+      INSERT INTO ops_track_editorial(track_id,details,published_at) VALUES('track','{}',1);`);
+
+    await expect(operate("contests", "track-edit", {
+      id: "track", title: "Cuộc thi mới", rules: "Thể lệ mới", deadline: "2099-06-03T13:30", quota: "2",
+    })).rejects.toThrow("đã được công khai");
+    expect(rows("SELECT title FROM ops_tracks")).toEqual([{ title: "Robot" }]);
+
+    await operate("contests", "delete", { id: "track" });
+    expect(rows("SELECT track_id FROM ops_removed_tracks")).toEqual([{ track_id: "track" }]);
+  });
 });
 
 describe("articles", () => {
@@ -272,6 +302,12 @@ describe("articles", () => {
     await operate("content","category-delete",{ id: categories[0].id });
     expect(articleCategoryIds([String(id)]).get(String(id))).toEqual([categories[1].id]);
     expect(publishedArticle(String(id))).toBeDefined();
+    await expect(operate("content", "edit", { ...article, id: String(id), title: "Bài đã sửa" }))
+      .rejects.toThrow("đã công khai");
+    expect(rows("SELECT title FROM ops_content WHERE id=?", id)).toEqual([{ title: article.title }]);
+    await operate("content", "archive", { id: String(id) });
+    await expect(operate("content", "edit", { ...article, id: String(id), title: "Bài đã sửa" }))
+      .rejects.toThrow("đã công khai");
     await operate("content","delete",{ id: String(id) });
     expect(publishedArticle(String(id))).toBeUndefined();
     expect(rows("SELECT * FROM ops_article_category_links")).toHaveLength(0);

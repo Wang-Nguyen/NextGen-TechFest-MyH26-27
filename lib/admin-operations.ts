@@ -389,6 +389,15 @@ function requireProgramActive(kind: ProgramKind, id: string) {
   requireRule(!one(`SELECT 1 FROM ops_program_endings WHERE ${programColumn[kind]}=?`, id), "Chương trình đã kết thúc.");
 }
 
+function requireProgramUnpublished(kind: ProgramKind, id: string) {
+  const published = kind === "events"
+    ? one("SELECT 1 FROM ops_site_versions WHERE site_id=? AND published_at IS NOT NULL", id)
+    : one("SELECT 1 FROM ops_track_editorial WHERE track_id=? AND published_at IS NOT NULL", id);
+  const label = kind === "events" ? "Ngày hội" : "Hạng mục cuộc thi";
+  const replacement = kind === "events" ? "ngày hội mới" : "hạng mục mới";
+  requireRule(!published, `${label} đã được công khai và không thể chỉnh sửa hoặc xuất bản phiên bản mới. Hãy xóa và tạo ${replacement}.`);
+}
+
 function contestDeadline(local: string) {
   const deadline = localProgramDateTime(local);
   requireRule(deadline > Date.now(), "Hạn nộp phải là ngày giờ hợp lệ trong tương lai (giờ Việt Nam).", "deadline");
@@ -596,8 +605,11 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       case "events/save": {
         const currentId = text("id", 64, false);
         requireRule(globalOperator(viewer) || currentId);
-        if (currentId) scopeAllowed(viewer, currentId);
-        if (currentId) requireProgramActive("events", currentId);
+        if (currentId) {
+          scopeAllowed(viewer, currentId);
+          requireProgramActive("events", currentId);
+          requireProgramUnpublished("events", currentId);
+        }
         const day = text("day", 10);
         requireRule(validProgramDay(day), "Ngày tổ chức không hợp lệ.", "day");
         const capacity = num("capacity", 1, maxProgramCapacity);
@@ -643,6 +655,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         if (operation === "submit") scopeAllowed(viewer, target);
         else requireRule(globalOperator(viewer));
         requireProgramActive("events", target);
+        requireProgramUnpublished("events", target);
         const version = num("version", 1, 999_999_999);
         const draft = one(`SELECT v.version,v.author,v.published_at,e.details FROM ops_site_versions v
           LEFT JOIN ops_site_editorial e USING(site_id,version) WHERE v.site_id=? ORDER BY v.version DESC LIMIT 1`, target);
@@ -865,6 +878,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         requireRule(globalOperator(viewer));
         target = text("id",64);
         requireProgramActive("contests", target);
+        requireProgramUnpublished("contests", target);
         const approval = one("SELECT approved_at FROM ops_track_approvals WHERE track_id=?",target);
         requireRule(!approval || approval.approved_at===null,"Thể lệ đã được duyệt và đang khóa chỉnh sửa.");
         const deadline = contestDeadline(text("deadline",16));
@@ -1054,10 +1068,12 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         break;
       case "content/edit": {
         target = text("id",64);
-        const current = one("SELECT status,author FROM ops_content WHERE id=?", target);
+        const current = one("SELECT status,author,published_at FROM ops_content WHERE id=?", target);
         requireRule(current && (isAdministrator(viewer) || ((globalOperator(viewer) || viewer.role === "editor") &&
           current.status === "draft" && current.author === viewer.id)),
           "Bạn không có quyền sửa bài viết này hoặc bài viết đã bị xóa.");
+        requireRule(current.published_at === null && current.status !== "published" && current.status !== "archived",
+          "Bài viết đã công khai không thể chỉnh sửa. Hãy xóa bài viết và tạo bài viết mới.");
         run("UPDATE ops_content SET title=?,body=? WHERE id=?", text("title"), articleBody(), target);
         saveArticleExtras(target);
         break;
