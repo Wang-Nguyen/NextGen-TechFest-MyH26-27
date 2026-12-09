@@ -7,7 +7,7 @@ import ProgramPicker from "./program-picker";
 import ProgramTimeInput from "./program-time-input";
 import { OperationErrorContext, OperationField, OperationFieldError } from "./operation-field-error";
 
-export function ProgramEditor({ sections }: { sections: { title: string; content: ReactNode }[] }) {
+export function ProgramEditor({ sections }: { sections: { title: string; content: ReactNode; ownHeading?: boolean }[] }) {
   const [active, setActive] = useState(0);
   const id = useId();
   const editor = useRef<HTMLDivElement>(null);
@@ -33,8 +33,9 @@ export function ProgramEditor({ sections }: { sections: { title: string; content
       {sections.map(({ title }, index) => <button key={title} type="button" aria-controls={`${id}-${index}`}
         aria-current={active === index ? "step" : undefined} onClick={() => setActive(index)}>{title}</button>)}
     </nav>
-    {sections.map(({ title, content }, index) => <section key={title} id={`${id}-${index}`} hidden={active !== index}
-      aria-labelledby={`${id}-title-${index}`} className="ops-editor-step" onInvalidCapture={event => {
+    {sections.map(({ title, content, ownHeading }, index) => <section key={title} id={`${id}-${index}`} hidden={active !== index}
+      aria-labelledby={ownHeading ? undefined : `${id}-title-${index}`} aria-label={ownHeading ? title : undefined}
+      className="ops-editor-step" onInvalidCapture={event => {
         if (invalidField.current || !(event.target instanceof HTMLElement)) return;
         invalidField.current = event.target.matches("[data-picker-value]") ?
           event.target.parentElement?.querySelector(".ops-picker-trigger") ?? event.target : event.target;
@@ -44,7 +45,7 @@ export function ProgramEditor({ sections }: { sections: { title: string; content
           invalidField.current = null;
         });
       }}>
-      <h3 id={`${id}-title-${index}`}>{title}</h3>
+      {!ownHeading && <h3 id={`${id}-title-${index}`}>{title}</h3>}
       {content}
     </section>)}
     <div className="ops-editor-navigation">
@@ -67,6 +68,14 @@ export function ScheduleEditor({ value, contest }: { value?: string; contest: bo
     setItems(items => items.map(item => item.key === key ? { ...item, [field]: value } : item));
   }
   return <div className="ops-schedule">
+    <div className="admin-editor-heading">
+      <h3>{contest ? "Các vòng thi" : "Lịch hoạt động"}</h3>
+      <button className="ops-add-row" type="button" disabled={items.length >= 50}
+        onClick={() => {
+          const key = nextKey.current++;
+          setItems(items => [...items, { ...emptyItem, key }]);
+        }}><Plus size={17} aria-hidden="true" /> Thêm {name}</button>
+    </div>
     <p className="supporting">{contest ? "Thêm các mốc chính như sơ loại, chung kết và công bố kết quả. Có thể điền giờ khi đã xác nhận." :
       "Thêm các hoạt động như check-in, khai mạc, trải nghiệm. Để trống ngày nếu hoạt động diễn ra vào ngày bắt đầu."}</p>
     <OperationFieldError name={scheduleName} />
@@ -93,10 +102,5 @@ export function ScheduleEditor({ value, contest }: { value?: string; contest: bo
           aria-label={`Xóa ${name} ${index + 1}`}><Trash2 size={17} /></button>
       </fieldset>;
     })}
-    <button className="ops-add-row" type="button" disabled={items.length >= 50}
-      onClick={() => {
-        const key = nextKey.current++;
-        setItems(items => [...items, { ...emptyItem, key }]);
-      }}><Plus size={17} /> Thêm {name}</button>
   </div>;
 }

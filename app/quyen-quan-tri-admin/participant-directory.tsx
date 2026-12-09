@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, UsersRound, X } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { adminPath } from "@/lib/admin-path";
@@ -24,8 +24,14 @@ export default function ParticipantDirectory({ entries, today, canDelete, total,
   }
 
   return <>
+    <section className="admin-page-intro ops-module-intro" data-color="sky">
+      <div className="admin-intro-copy">
+        <span className="admin-intro-icon"><UsersRound size={22} aria-hidden="true" /></span>
+        <div><h1>Quản lý tài khoản người tham gia</h1><p className="supporting">Thêm tài khoản, cập nhật thông tin và quản lý quyền đăng nhập.</p></div>
+      </div>
+      <button className="admin-primary ops-create-link" type="button" onClick={() => open(null)}><Plus size={17} aria-hidden="true" />Thêm tài khoản</button>
+    </section>
     <div className="admin-directory-toolbar">
-      <button className="admin-primary" type="button" onClick={() => open(null)}><Plus size={19} aria-hidden="true" />Thêm tài khoản</button>
       <p className="admin-result-count">{total.toLocaleString("vi-VN")} tài khoản đã xác nhận email</p>
     </div>
     <section className="admin-directory-panel participant-directory" aria-label="Tài khoản người tham gia">

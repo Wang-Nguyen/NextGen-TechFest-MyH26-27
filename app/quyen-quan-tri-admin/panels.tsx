@@ -1,7 +1,7 @@
 import { adminPath } from "@/lib/admin-path";
 import Image from "next/image";
 import Link from "next/link";
-import { Activity, ArrowUpRight, CalendarDays, ChevronDown, ClipboardCheck, ClipboardList, Download, Eye, FileText, Inbox, Pencil, Plus, Ticket, Trophy, UsersRound, type LucideIcon } from "lucide-react";
+import { Activity, ArrowUpRight, CalendarDays, ChevronDown, ClipboardCheck, ClipboardList, Download, Eye, FileText, Inbox, Pencil, Ticket, Trophy, UsersRound, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { articleCategories, articleCategoryIds, availableScopeTargets, can, canExportSupport, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, profileMentors, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolScope, schoolSignInPath, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
 import { reportTable, reportTitles, type ReportKind } from "@/lib/admin-reports";
@@ -28,6 +28,7 @@ import { programResponseTable } from "@/lib/program-response-table";
 import type { AdminModule } from "./admin-navigation";
 import ArticleBody from "../article-body";
 import ArticleEditor from "./article-editor";
+import CreateBlock from "./create-block";
 
 export const moduleTitles = {
   events: "Ngày hội", schools: "Trường và Đơn vị", tests: "Đánh giá",
@@ -58,8 +59,11 @@ const options = (data: DataRow[], label = "label"): Option[] => data.map(r => ({
 const fixed = (values: readonly (readonly [string,string])[]): Option[] => values.map(([value,label])=>({value,label}));
 const tests = fixed([["digital","Năng lực số"],["career","Nghề nghiệp"]]);
 
-function Block({ id, title, icon: Icon = ClipboardList, action, children }: {id?:string; title:string; icon?:LucideIcon; action?:ReactNode; children:ReactNode}) {
+function Block({ id, title, icon: Icon = ClipboardList, action, create, children }: {
+  id?: string; title: string; icon?: LucideIcon; action?: ReactNode; create?: { label: string; form: ReactNode }; children?: ReactNode;
+}) {
   const heading = <h2 className="ops-block-heading"><span><Icon size={19} aria-hidden="true" /></span>{title}</h2>;
+  if (create) return <CreateBlock id={id} heading={heading} action={action} label={create.label} form={create.form}>{children}</CreateBlock>;
   return <section className="ops-block" id={id}>{action ? <div className="ops-block-toolbar">{heading}{action}</div> : heading}{children}</section>;
 }
 function Table({ heads, children, count }: {heads:string[];children:ReactNode;count:number}) {
@@ -125,7 +129,7 @@ function ProgramFields({ row, contest=false }: { row?:DataRow; contest?:boolean 
       {paragraph("description","Nội dung giới thiệu đầy đủ")}
       {contest ? paragraph("theme","Chủ đề, mục tiêu và đề bài") : paragraph("highlights","Điểm nổi bật, khách mời và hoạt động trải nghiệm")}
     </> },
-    { title:contest ? "Các vòng thi" : "Lịch hoạt động", content:<>
+    { title:contest ? "Các vòng thi" : "Lịch hoạt động", ownHeading:true, content:<>
       <ScheduleEditor value={contest ? info.rounds : info.agenda} contest={contest} />
       {contest && paragraph("milestones","Ghi chú các mốc thời gian", "Ví dụ: thời gian thông báo kết quả, lịch tập huấn hoặc lịch dự kiến.")}
     </> },
@@ -351,9 +355,8 @@ function Events({v}:{v:Viewer}) {
 function EventSlots({ site, capacity }: { site: string; capacity: number }) {
   const slots = rows("SELECT id,team,starts,ends,capacity FROM ops_slots WHERE site_id=? ORDER BY starts,team", site);
 
-  return <Block title="Khung giờ theo cụm" icon={Ticket}>
-    <div className="ops-slot-editor">
-      <OperationForm module="sites" operation="slot" label="Thêm khung giờ" buttonIcon={<Plus size={16} aria-hidden="true" />}>
+  return <Block title="Khung giờ theo cụm" icon={Ticket} create={{ label: "Thêm khung giờ", form:
+    <div className="ops-slot-editor"><OperationForm module="sites" operation="slot" label="Lưu khung giờ">
         <input type="hidden" name="site" value={site} />
         <div className="ops-grid">
           <Select name="team" label="Cụm" items={fixed([["A","A"],["B","B"],["C","C"]])} />
@@ -362,14 +365,14 @@ function EventSlots({ site, capacity }: { site: string; capacity: number }) {
           <Input name="capacity" label="Sức chứa" type="number" min={1} max={capacity} />
         </div>
       </OperationForm>
-      <Table heads={["Cụm","Khung giờ","Sức chứa"]} count={slots.length}>
-        {slots.map(r=><tr key={r.id}><td>{r.team}</td><td>{r.starts}–{r.ends}</td><td>{r.capacity}</td></tr>)}
-      </Table>
-    </div>
+    </div> }}>
+    <Table heads={["Cụm","Khung giờ","Sức chứa"]} count={slots.length}>
+      {slots.map(r=><tr key={r.id}><td>{r.team}</td><td>{r.starts}–{r.ends}</td><td>{r.capacity}</td></tr>)}
+    </Table>
   </Block>;
 }
 
-function Schools({v}:{v:Viewer}) {
+function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
   const scope=siteScope(v); const school=schoolScope(v);
   const sites=v.role==="school" ? publishedSites().filter(row=>!row.ended_at) :
     rows(`SELECT s.id,s.label FROM ops_sites s LEFT JOIN ops_program_endings p ON p.site_id=s.id
@@ -393,12 +396,13 @@ function Schools({v}:{v:Viewer}) {
     schoolTotals.set(id,totals);
   }
   return <>
+    {addingUnit && ops(v) && <Block title="Thêm trường hoặc đơn vị" id="them-don-vi"
+      action={<Link className="festival-button outlined" href={`${adminPath}?m=schools`}>Về danh sách</Link>}>
+      <OperationForm module="schools" operation="school" label="Lưu trường hoặc đơn vị">
+        <Input name="label" label="Tên trường hoặc đơn vị" />
+      </OperationForm>
+    </Block>}
     <Block title="Danh sách trường và đơn vị" action={<span className="admin-status">{schools.length} trường và đơn vị</span>}>
-      {ops(v) && <details className="admin-form-disclosure"><summary className="festival-button outlined"><Plus size={16} aria-hidden="true" /> Thêm trường hoặc đơn vị</summary>
-        <OperationForm module="schools" operation="school" label="Lưu trường hoặc đơn vị">
-          <Input name="label" label="Tên trường hoặc đơn vị" />
-        </OperationForm>
-      </details>}
       <Table heads={["Trường hoặc đơn vị","Số đoàn","Suất đã cấp"]} count={schools.length}>
         {schools.map(row => <tr key={row.id}><td>{row.label}</td>
           <td>{schoolTotals.get(s(row.id))?.groups ?? 0}</td><td>{schoolTotals.get(s(row.id))?.issued ?? 0}</td></tr>)}
@@ -498,10 +502,10 @@ function Tests({v}:{v:Viewer}) {
           </td></tr>;
       })}
     </Table></Block>}
-    {ops(v) && <Block title="Phiên bản bộ đề"><OperationForm module="tests" operation="bank" label="Tạo và gửi duyệt">
+    {ops(v) && <Block title="Phiên bản bộ đề" create={{ label: "Tạo bộ đề", form: <OperationForm module="tests" operation="bank" label="Lưu và gửi duyệt">
       <div className="ops-grid"><Select name="track" label="Bài đánh giá" items={tests} /><Input name="title" label="Tên bộ đề" /></div>
       <TextArea name="questions" label="Mỗi câu một dòng (20 câu bài số, 12 câu bài nghề)" maxLength={18000} />
-    </OperationForm>
+    </OperationForm> }}>
     <Table heads={["Bộ đề","Bài","Phiên bản","Trạng thái","Thao tác"]} count={banks.length}>{banks.map(r=><tr key={r.id}><td>{r.title}</td><td>{trackLabel(r.track)}</td><td>{r.version}</td><td>{status(r.status)}</td>
       <td><details><summary>Đọc nội dung bộ đề</summary><p className="ops-wrap">{r.questions}</p></details>
         {r.status==="review" && r.author!==v.id && <OperationForm module="tests" operation="approve" record={s(r.id)} label="Duyệt và khóa" />}</td></tr>)}</Table>
@@ -638,10 +642,10 @@ function Contests({v}:{v:Viewer}) {
         })} />}
       </Block>
     </>}
-    {all && openTracks.length>0 && <Block title="Tiếp nhận hồ sơ nội bộ"><OperationForm module="contests" operation="entry" label="Tạo hồ sơ">
+    {all && openTracks.length>0 && <Block title="Tiếp nhận hồ sơ nội bộ" create={{ label: "Tạo hồ sơ", form: <OperationForm module="contests" operation="entry" label="Lưu hồ sơ">
       <div className="ops-grid"><Select name="track" label="Hạng mục đã duyệt và còn hạn" items={options(openTracks,"title")} /><Input name="label" label="Tên đội hoặc tên hồ sơ nội bộ" /></div>
       <TextArea name="submission" label="Mô tả hoặc mã tham chiếu bài nộp" maxLength={4000} />
-    </OperationForm></Block>}
+    </OperationForm> }} />}
     {all && judges.length>0 && entries.some(r=>r.status==="review") && <Block title="Phân công chấm"><OperationForm module="contests" operation="assign" label="Phân công">
       <div className="ops-grid"><Select name="entry" label="Hồ sơ" items={options(entries.filter(r=>r.status==="review"),"alias")} />
       <Select name="judge" label="Giám khảo" items={options(judges)} /></div>
@@ -724,12 +728,10 @@ function Content({ v, category, article }: { v: Viewer; category?: string; artic
         <ArticleBody body={s(selected?.body)} />
       </>}
     </Block>}
-    <Block title="Chuyên mục" action={filter && <Link className="festival-button outlined" href={href()}>Tất cả bài viết</Link>}>
-      {ops(v) && <details className="admin-form-disclosure"><summary className="festival-button outlined"><Plus size={16} aria-hidden="true" /> Thêm chuyên mục</summary>
-        <OperationForm module="content" operation="category-add" label="Lưu chuyên mục">
+    <Block title="Chuyên mục" action={filter && <Link className="festival-button outlined" href={href()}>Tất cả bài viết</Link>}
+      create={ops(v) ? { label: "Thêm chuyên mục", form: <OperationForm module="content" operation="category-add" label="Lưu chuyên mục">
           <Input name="categoryName" label="Tên chuyên mục" maxLength={80} />
-        </OperationForm>
-      </details>}
+        </OperationForm> } : undefined}>
       {categories.length || uncategorized ? <div className="article-category-grid">
         {categories.map(item => <div className="article-category-card" key={item.id} data-active={filter === item.id}>
           <Link href={href(item.id)} aria-current={filter === item.id ? "page" : undefined}>{item.name} <span>{counts.get(item.id) ?? 0} bài</span></Link>
@@ -746,8 +748,7 @@ function Content({ v, category, article }: { v: Viewer; category?: string; artic
         </div>}
       </div> : <p className="supporting">Chưa có chuyên mục.</p>}
     </Block>
-    <Block title="Danh sách bài viết" icon={FileText} action={mayWrite && <Link className="admin-primary" href={href(filter,"tao")}>
-      <Plus size={16} aria-hidden="true" /> Tạo bài viết</Link>}>
+    <Block title="Danh sách bài viết" icon={FileText}>
       <Table heads={["Bài viết","Chuyên mục","Trạng thái","Thao tác"]} count={listed.length}>
         {listed.map(row => {
           const id = s(row.id);
@@ -883,12 +884,12 @@ function Audit({v}:{v:Viewer}) {
 
 const participantsPerPage = 25;
 
-export default function Panel({ v, module, page, category, article, report }: {
-  v: Viewer; module: AdminModule; page: number; category?: string; article?: string; report?: string;
+export default function Panel({ v, module, page, category, article, report, addingUnit }: {
+  v: Viewer; module: AdminModule; page: number; category?: string; article?: string; report?: string; addingUnit?: boolean;
 }) {
   switch(module) {
     case "events": return <Events v={v}/>;
-    case "schools": return <Schools v={v}/>;
+    case "schools": return <Schools v={v} addingUnit={addingUnit} />;
     case "tests": return <Tests v={v}/>;
     case "contests": return <Contests v={v}/>;
     case "content": return <Content v={v} category={category} article={article} />;

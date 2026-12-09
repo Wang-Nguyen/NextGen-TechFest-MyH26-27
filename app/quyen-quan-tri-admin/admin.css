@@ -397,7 +397,9 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
   .admin-topbar-account, .admin-view-site span { display: none; }
   .admin-view-site { width: 44px; justify-content: center; padding: 0; }
   .admin-content { gap: 12px; }
-  .ops-module-intro:has(.admin-primary) { align-items: flex-start; flex-direction: column; }
+  .ops-module-intro:has(.admin-primary) { align-items: flex-start; flex-wrap: wrap; }
+  .ops-module-intro:has(.admin-primary) .admin-intro-copy { flex: 1 1 12rem; min-width: 0; }
+  .ops-module-intro:has(.admin-primary) .admin-primary { margin-inline-start: auto; }
   .admin-directory-toolbar { padding: 12px; }
   .admin-directory-input:first-child { width: 100%; }
 }
@@ -622,6 +624,14 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .ops-program-back { display: inline-flex; align-items: center; gap: 7px; font-size: .875rem; font-weight: 700; }
 .ops-block-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 12px; }
 .ops-block-toolbar .ops-block-heading { margin: 0; }
+.admin-heading-actions, .admin-editor-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.admin-heading-actions { justify-content: flex-end; margin-inline-start: auto; }
+.admin-editor-heading { justify-content: space-between; }
+.admin-editor-heading :is(h3, h4) { margin: 0; font-size: 1rem; color: var(--admin-ink); }
+.admin-editor-heading .ops-add-row { margin-inline-start: auto; }
+.admin-create-form { min-inline-size: 0; margin-bottom: 14px; }
+.admin-create-form[hidden] { display: none; }
+#them-don-vi { scroll-margin-block-start: 78px; }
 .ops-response-table :is(th, td) {
   min-width: 9rem;
   max-width: 21rem;
@@ -655,11 +665,9 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .ops-edit > summary.festival-button::-webkit-details-marker { display: none; }
 .ops-edit[open] > summary { margin-bottom: 8px; }
 .ops-edit[open] .ops-edit-chevron { transform: rotate(180deg); }
-.admin-form-disclosure { margin-block: 0 15px; }
-.admin-form-disclosure > summary, .article-category-card > details > summary { list-style: none; cursor: pointer; }
-.admin-form-disclosure > summary::-webkit-details-marker, .article-category-card > details > summary::-webkit-details-marker { display: none; }
-.admin-form-disclosure > form, .article-category-card > details > form { margin-block-start: 10px; }
-.admin-form-disclosure > form { max-inline-size: 38rem; }
+.article-category-card > details > summary { list-style: none; cursor: pointer; }
+.article-category-card > details > summary::-webkit-details-marker { display: none; }
+.article-category-card > details > form { margin-block-start: 10px; }
 .article-category-grid, .admin-report-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 225px),1fr)); gap: 12px; align-items: start; }
 .admin-report-grid { align-items: stretch; }
 .article-category-card { min-width: 0; display: grid; align-content: start; gap: 9px; padding: 13px; overflow-wrap: anywhere; border: 1px solid var(--admin-line); border-radius: 11px; background: var(--admin-surface); }

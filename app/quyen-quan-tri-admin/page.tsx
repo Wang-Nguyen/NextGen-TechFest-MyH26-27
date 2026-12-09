@@ -19,7 +19,7 @@ const overviewDate = new Intl.DateTimeFormat("vi-VN", {
 const numberFormat = new Intl.NumberFormat("vi-VN");
 const percentFormat = new Intl.NumberFormat("vi-VN", { style: "percent", maximumFractionDigits: 1 });
 const shortcutOrder: AdminModule[] = ["events", "contests", "participants", "reports"];
-const moduleIntro = {
+const moduleIntro: Partial<Record<AdminModule, { title?: string; text: string }>> = {
   events: { title:"Quản lý ngày hội", text:"Soạn, xem trước, duyệt và công bố thông tin ngày hội theo phiên bản." },
   schools: { text:"Quản lý người đại diện, xác nhận đoàn và cấp suất tham gia." },
   tests: { text:"Ghi nhận tiến độ, duyệt bộ đề và phát hành hồ sơ năng lực." },
@@ -28,10 +28,9 @@ const moduleIntro = {
   reports: { text:"Xem và tải từng báo cáo theo phạm vi được cấp." },
   staff: { text:"Cấp quyền và quản lý tài khoản nhân sự." },
   audit: { text:"Tra cứu các thay đổi và người thực hiện." },
-  participants: { title:"Quản lý tài khoản người tham gia", text:"Thêm tài khoản, cập nhật thông tin và quản lý quyền đăng nhập." },
-} satisfies Record<AdminModule, { title?: string; text: string }>;
+};
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ "chuyen-den"?: string; m?: string; trang?: string; muc?: string; bai?: string; loai?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ "chuyen-den"?: string; m?: string; trang?: string; muc?: string; bai?: string; loai?: string; them?: string }> }) {
   const session = (await cookies()).get(adminCookieName)?.value;
   const viewer = adminViewer(session);
   const params = await searchParams;
@@ -66,11 +65,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   }), { registered:0, checked:0, complete:0 }) : null;
   const title = allowed && key ? moduleTitles[key] : "Tổng quan";
   const current = allowed ? key : null;
-  const intro: { title?: string; text: string } | null = current ? moduleIntro[current] : null;
+  const intro = current ? moduleIntro[current] : undefined;
   const { icon: IntroIcon, color } = adminNavigation[current ?? "overview"];
-  const createProgram = (current === "events" || current === "contests") && globalOperator(viewer)
-    ? programCreation[current]
-    : null;
+  const creatingUnit = current === "schools" && params.them === "don-vi" && globalOperator(viewer);
+  const createAction = (current === "events" || current === "contests") && globalOperator(viewer) ? programCreation[current] :
+    current === "schools" && globalOperator(viewer) && !creatingUnit ? { label: "Thêm đơn vị", href: `${adminPath}?m=schools&them=don-vi#them-don-vi` } :
+    current === "content" && (globalOperator(viewer) || viewer.role === "editor") && params.bai !== "tao"
+      ? { label: "Tạo bài viết", href: `${adminPath}?m=content${params.muc ? `&muc=${encodeURIComponent(params.muc)}` : ""}&bai=tao` } : null;
   const shortcuts = [...new Set([...shortcutOrder, ...modules])].filter(module => modules.includes(module)).slice(0, 4);
   const createActions = globalOperator(viewer)
     ? (["events", "contests"] as const).filter(module => modules.includes(module)).map(module => programCreation[module])
@@ -97,19 +98,19 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </Link>)}
         </div>}
       </section>}
-      {params.m && current !== "staff" && <div className="admin-page-intro ops-module-intro" data-color={color}>
+      {params.m && current !== "staff" && current !== "participants" && <div className="admin-page-intro ops-module-intro" data-color={color}>
         <div className="admin-intro-copy">
           <span className="admin-intro-icon"><IntroIcon size={22} aria-hidden="true" /></span>
           <div><h1>{intro?.title || title}</h1>
             {intro && <p className="supporting">{intro.text}</p>}
           </div>
         </div>
-        {createProgram && <Link className="admin-primary ops-create-link" href={createProgram.href}>
-          <Plus size={16} aria-hidden="true" />{createProgram.label}
+        {createAction && <Link className="admin-primary ops-create-link" href={createAction.href}>
+          <Plus size={16} aria-hidden="true" />{createAction.label}
         </Link>}
       </div>}
       {params.m && (current ? <div className="admin-panel-body" data-color={color}>
-        <Panel v={viewer} module={current} page={Number(params.trang)} category={params.muc} article={params.bai} report={params.loai} />
+        <Panel v={viewer} module={current} page={Number(params.trang)} category={params.muc} article={params.bai} report={params.loai} addingUnit={creatingUnit} />
       </div> :
         <p className="form-error" role="alert">Bạn không có quyền truy cập phần này.</p>)}
       {stats.length > 0 && <section className="admin-overview-metrics" aria-label="Số liệu vận hành">

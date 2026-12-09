@@ -36,6 +36,14 @@ export default function ProgramRegistrationEditor({ initialMode, initialUrl, ini
         onChange={event => setUrl(event.target.value)} />
       <OperationFieldError name="registrationUrl" />
     </OperationField> : <div className="ops-registration-builder">
+      <div className="admin-editor-heading">
+        <h4>Câu hỏi đăng ký</h4>
+        <button type="button" className="ops-add-row" disabled={questions.length >= maxRegistrationQuestions}
+          onClick={() => {
+            const key = nextKey.current++;
+            setQuestions(current => [...current, { key, label: "", type: "text", required: true }]);
+          }}><Plus size={17} aria-hidden="true" /> Thêm câu hỏi</button>
+      </div>
       <p className="supporting">Biểu mẫu dùng họ tên và email từ tài khoản TechFest. Bạn có thể thêm câu hỏi riêng cho chương trình.</p>
       {contest && <p className="supporting">Hạng mục có hình thức theo đội sẽ tự có phần thông tin đội thi và danh sách thành viên.</p>}
       <input type="hidden" name="registrationQuestions"
@@ -68,11 +76,6 @@ export default function ProgramRegistrationEditor({ initialMode, initialUrl, ini
             onClick={() => setQuestions(current => current.filter(item => item.key !== question.key))}><Trash2 size={17} /></button>
         </div>
       </fieldset>)}
-      <button type="button" className="ops-add-row" disabled={questions.length >= maxRegistrationQuestions}
-        onClick={() => {
-          const key = nextKey.current++;
-          setQuestions(current => [...current, { key, label: "", type: "text", required: true }]);
-        }}><Plus size={17} /> Thêm câu hỏi</button>
     </div>}
   </div>;
 }
