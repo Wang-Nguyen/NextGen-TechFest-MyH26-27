@@ -2,6 +2,7 @@ import { adminPath } from "./admin-path";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { SQLInputValue } from "node:sqlite";
 import sharp from "sharp";
+import { encodeArticleDocument } from "./article-document";
 import { adminCredentials, adminSessionKind, clearParticipantAccountAccess, db, hash, newToken, participantForSession, revokeAdminSessions, sessionDuration, type AdminSessionKind } from "./store";
 import { pendingParticipantEmail } from "./participant-profile";
 import { isValidEmail, normalizePhone, readRegistration } from "./registration";
@@ -204,6 +205,18 @@ function storage() {
     ) STRICT;
     CREATE TABLE IF NOT EXISTS ops_content_reviewers(
       content_id TEXT PRIMARY KEY REFERENCES ops_content(id), reviewer_id TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_article_categories(
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_article_category_links(
+      article_id TEXT NOT NULL REFERENCES ops_content(id) ON DELETE CASCADE,
+      category_id TEXT NOT NULL REFERENCES ops_article_categories(id) ON DELETE CASCADE,
+      PRIMARY KEY(article_id,category_id)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_article_covers(
+      article_id TEXT PRIMARY KEY REFERENCES ops_content(id) ON DELETE CASCADE,
+      alt TEXT NOT NULL, content BLOB NOT NULL
     ) STRICT;
     CREATE TABLE IF NOT EXISTS ops_staff (
       id TEXT PRIMARY KEY, username TEXT NOT NULL COLLATE NOCASE UNIQUE, label TEXT NOT NULL,
@@ -526,10 +539,36 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
     info.reviewState = "draft";
     return info;
   }
+  const richArticle = form.get("bodyFormat") === "rich";
+  function articleBody() {
+    const value = text("body", richArticle ? 36_000 : 12_000);
+    if (!richArticle) return value;
+    try { return encodeArticleDocument(value); }
+    catch { throw new RuleError("Nhập nội dung bài viết và kiểm tra định dạng hoặc mô tả ảnh đã chèn.", "body"); }
+  }
+  function saveArticleExtras(articleId: string) {
+    if (!richArticle) return;
+    const categoryIds = [...new Set(form.getAll("category"))];
+    requireRule(categoryIds.length <= 20 && categoryIds.every(category => typeof category === "string" &&
+      /^[a-f0-9-]{36}$/.test(category) && one("SELECT 1 FROM ops_article_categories WHERE id=?", category)),
+    "Chọn tối đa 20 chuyên mục đang tồn tại.", "category");
+    run("DELETE FROM ops_article_category_links WHERE article_id=?", articleId);
+    for (const category of categoryIds as string[]) run("INSERT INTO ops_article_category_links VALUES(?,?)", articleId, category);
+    const remove = form.get("removeCover") === "on";
+    requireRule(!remove || !image, "Bỏ chọn xóa ảnh trước khi tải ảnh mới.", "coverFile");
+    if (remove) run("DELETE FROM ops_article_covers WHERE article_id=?", articleId);
+    else if (image) {
+      run(`INSERT INTO ops_article_covers(article_id,alt,content) VALUES(?,?,?)
+        ON CONFLICT(article_id) DO UPDATE SET alt=excluded.alt,content=excluded.content`, articleId, text("coverAlt",160), image.bytes);
+    } else if (one("SELECT 1 FROM ops_article_covers WHERE article_id=?", articleId)) {
+      run("UPDATE ops_article_covers SET alt=? WHERE article_id=?", text("coverAlt",160), articleId);
+    }
+  }
   const operation = text("operation", 40);
   const id = randomUUID();
   requireRule(can(viewer, module));
-  const image = (module==="events" && operation==="save") ||
+  const articleSave = module === "content" && richArticle && ["draft", "edit"].includes(operation);
+  const image = articleSave || (module==="events" && operation==="save") ||
     (module==="contests" && ["track","track-edit"].includes(operation))
     ? await readProgramImage(form.get("coverFile")) : null;
   const connection = storage();
@@ -990,23 +1029,44 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         run("UPDATE ops_entries SET status='published',finalist=? WHERE id=?", finalist,target);
         break;
       }
+      case "content/category-add":
+      case "content/category-edit": {
+        requireRule(globalOperator(viewer));
+        const name = text("categoryName",80).normalize("NFC").replace(/\s+/g," ");
+        const key = name.toLocaleLowerCase("vi");
+        if (operation === "category-add") run("INSERT INTO ops_article_categories VALUES(?,?,?)",id,name,key);
+        else {
+          target = text("id",64);
+          requireRule(run("UPDATE ops_article_categories SET name=?,name_key=? WHERE id=?",name,key,target).changes,
+            "Chuyên mục không còn tồn tại.");
+        }
+        break;
+      }
+      case "content/category-delete":
+        requireRule(globalOperator(viewer));
+        target = text("id",64);
+        requireRule(run("DELETE FROM ops_article_categories WHERE id=?",target).changes,"Chuyên mục không còn tồn tại.");
+        break;
       case "content/draft":
         requireRule(globalOperator(viewer) || viewer.role === "editor");
-        run("INSERT INTO ops_content(id,title,body,author) VALUES(?,?,?,?)",id,text("title"),text("body",12000),viewer.id);
+        run("INSERT INTO ops_content(id,title,body,author) VALUES(?,?,?,?)",id,text("title"),articleBody(),viewer.id);
+        saveArticleExtras(id);
         break;
       case "content/edit": {
         target = text("id",64);
         const current = one("SELECT status,author FROM ops_content WHERE id=?", target);
-        requireRule(current && (isAdministrator(viewer) || (current.status === "draft" && current.author === viewer.id)),
-          "Bạn không có quyền sửa nội dung này hoặc nội dung đã bị xóa.");
-        run("UPDATE ops_content SET title=?,body=? WHERE id=?", text("title"), text("body",12000), target);
+        requireRule(current && (isAdministrator(viewer) || ((globalOperator(viewer) || viewer.role === "editor") &&
+          current.status === "draft" && current.author === viewer.id)),
+          "Bạn không có quyền sửa bài viết này hoặc bài viết đã bị xóa.");
+        run("UPDATE ops_content SET title=?,body=? WHERE id=?", text("title"), articleBody(), target);
+        saveArticleExtras(target);
         break;
       }
       case "content/delete":
         requireRule(isAdministrator(viewer));
         target = text("id",64);
         run("DELETE FROM ops_content_reviewers WHERE content_id=?", target);
-        requireRule(run("DELETE FROM ops_content WHERE id=?", target).changes, "Nội dung không còn tồn tại.");
+        requireRule(run("DELETE FROM ops_content WHERE id=?", target).changes, "Bài viết không còn tồn tại.");
         break;
       case "content/review": {
         target = text("id",64);
@@ -1028,12 +1088,12 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         requireContentReviewer(viewer,target);
         requireRule(run(`UPDATE ops_content SET status='published',published_at=? WHERE id=?
           AND (status='approved' OR (?=1 AND status IN ('draft','review')))`, Date.now(), target, Number(isAdministrator(viewer))).changes,
-        "Nội dung phải được duyệt hoặc đang chờ công bố.");
+        "Bài viết phải được duyệt hoặc đang chờ công bố.");
         break;
       case "content/archive":
         target = text("id",64);
         requireContentReviewer(viewer,target);
-        requireRule(run("UPDATE ops_content SET status='archived' WHERE id=? AND status='published'",target).changes,"Nội dung chưa được xuất bản.");
+        requireRule(run("UPDATE ops_content SET status='archived' WHERE id=? AND status='published'",target).changes,"Bài viết chưa được xuất bản.");
         break;
       case "staff/add": {
         requireRule(hasAdminAccess(viewer) && passwordHash);
@@ -1195,7 +1255,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       }
       default: throw new RuleError("Thao tác không hợp lệ.");
     }
-    if (image || replacedContestCover) pruneUnusedProgramImages();
+    if ((image && !articleSave) || replacedContestCover) pruneUnusedProgramImages();
     audit(viewer, `${module}.${operation}`, auditTarget ?? target);
     connection.exec("COMMIT");
     if (module === "participants" && operation === "delete") return "Đã xóa tài khoản người tham gia.";
@@ -1244,7 +1304,12 @@ export function reportFor(viewer: Viewer) {
   const site = siteScope(viewer); const school = schoolScope(viewer);
   return rows(`SELECT s.label AS site,s.day,h.label AS school,COUNT(r.id) AS registered,
     COUNT(r.checked_at) AS checked,
+    SUM(CASE WHEN r.checked_at IS NOT NULL AND d.status='done' THEN 1 ELSE 0 END) AS digital,
+    SUM(CASE WHEN r.checked_at IS NOT NULL AND c.status='done' THEN 1 ELSE 0 END) AS career,
+    SUM(CASE WHEN d.status='done' AND d.source='paper' THEN 1 ELSE 0 END) AS digital_paper,
+    SUM(CASE WHEN c.status='done' AND c.source='paper' THEN 1 ELSE 0 END) AS career_paper,
     SUM(CASE WHEN r.checked_at IS NOT NULL AND d.status='done' AND c.status='done' THEN 1 ELSE 0 END) AS complete,
+    COUNT(p.member_id) - COUNT(p.released) AS profile_drafts,
     COUNT(p.released) AS released,
     SUM(CASE WHEN d.status='done' AND d.source='paper' THEN 1 ELSE 0 END) +
       SUM(CASE WHEN c.status='done' AND c.source='paper' THEN 1 ELSE 0 END) AS paper
@@ -1412,7 +1477,44 @@ export function publishedProgramImage(id: string) {
     )`).get(id,url,url) as { mime:string; content:Uint8Array } | undefined;
 }
 export function publishedContent() {
-  return rows("SELECT id,title,body,published_at FROM ops_content WHERE status='published' ORDER BY published_at DESC LIMIT 30");
+  return rows(`SELECT a.id,a.title,a.body,a.published_at,c.alt AS cover_alt
+    FROM ops_content a LEFT JOIN ops_article_covers c ON c.article_id=a.id
+    WHERE a.status='published' ORDER BY a.published_at DESC,a.id LIMIT 30`);
+}
+
+export function publishedArticle(id: string) {
+  return one(`SELECT a.id,a.title,a.body,a.published_at,c.alt AS cover_alt
+    FROM ops_content a LEFT JOIN ops_article_covers c ON c.article_id=a.id
+    WHERE a.id=? AND a.status='published'`, id);
+}
+
+export function articleCategories() {
+  return rows("SELECT id,name FROM ops_article_categories ORDER BY name_key,id") as { id: string; name: string }[];
+}
+
+export function articleCategoryIds(ids: string[]) {
+  const groups = new Map<string,string[]>();
+  // Batch lookups to stay within SQLite's parameter limit on large editorial lists.
+  for (let offset = 0; offset < ids.length; offset += 200) {
+    const batch = ids.slice(offset,offset+200);
+    const links = rows(`SELECT article_id,category_id FROM ops_article_category_links WHERE article_id IN (${batch.map(() => "?").join(",")})`,...batch);
+    for (const link of links) {
+      const id = String(link.article_id);
+      const categories = groups.get(id) ?? [];
+      categories.push(String(link.category_id));
+      groups.set(id,categories);
+    }
+  }
+  return groups;
+}
+
+export function articleCover(id: string, viewer?: Viewer) {
+  const article = one(`SELECT a.status,a.author,r.reviewer_id FROM ops_content a
+    LEFT JOIN ops_content_reviewers r ON r.content_id=a.id WHERE a.id=?`, id);
+  if (!article || (article.status !== "published" && !(viewer && can(viewer,"content") &&
+    (globalOperator(viewer) || (viewer.role === "editor" && article.author === viewer.id) ||
+      (viewer.role === "approver" && article.reviewer_id === viewer.id))))) return;
+  return storage().prepare("SELECT content FROM ops_article_covers WHERE article_id=?").get(id)?.content as Uint8Array | undefined;
 }
 export function publicResults() {
   return rows(`SELECT e.alias,t.title,e.result,e.finalist,RANK() OVER(PARTITION BY e.track_id ORDER BY e.result DESC) AS rank,

@@ -24,14 +24,14 @@ const moduleIntro = {
   schools: { text:"Quản lý người đại diện, xác nhận đoàn và cấp suất tham gia." },
   tests: { text:"Ghi nhận tiến độ, duyệt bộ đề và phát hành hồ sơ năng lực." },
   contests: { title:"Quản lý cuộc thi", text:"Soạn thể lệ, công bố hạng mục, tiếp nhận hồ sơ và phân công chấm." },
-  content: { text:"Soạn, gửi duyệt và xuất bản nội dung TechFest." },
-  reports: { text:"Đối soát check-in, kết quả đánh giá và tải báo cáo theo phạm vi." },
+  content: { text:"Soạn bài, phân chuyên mục và xuất bản tin TechFest." },
+  reports: { text:"Xem và tải từng báo cáo theo phạm vi được cấp." },
   staff: { text:"Cấp quyền và quản lý tài khoản nhân sự." },
   audit: { text:"Tra cứu các thay đổi và người thực hiện." },
   participants: { title:"Quản lý tài khoản người tham gia", text:"Thêm tài khoản, cập nhật thông tin và quản lý quyền đăng nhập." },
 } satisfies Record<AdminModule, { title?: string; text: string }>;
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ "chuyen-den"?: string; m?: string; trang?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ "chuyen-den"?: string; m?: string; trang?: string; muc?: string; bai?: string; loai?: string }> }) {
   const session = (await cookies()).get(adminCookieName)?.value;
   const viewer = adminViewer(session);
   const params = await searchParams;
@@ -108,7 +108,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <Plus size={16} aria-hidden="true" />{createProgram.label}
         </Link>}
       </div>}
-      {params.m && (current ? <div className="admin-panel-body" data-color={color}><Panel v={viewer} module={current} page={Number(params.trang)} /></div> :
+      {params.m && (current ? <div className="admin-panel-body" data-color={color}>
+        <Panel v={viewer} module={current} page={Number(params.trang)} category={params.muc} article={params.bai} report={params.loai} />
+      </div> :
         <p className="form-error" role="alert">Bạn không có quyền truy cập phần này.</p>)}
       {stats.length > 0 && <section className="admin-overview-metrics" aria-label="Số liệu vận hành">
         {stats.map(({ label, value, unit, icon: Icon, color, module }) => <article className="admin-overview-metric" key={label} data-color={color}>

@@ -1,0 +1,85 @@
+const articlePrefix = "techfest-article-v1\n";
+const blocks = ["paragraph", "heading", "bulletList", "orderedList", "blockquote", "image"];
+const inline = ["text", "hardBreak"];
+const childrenByType = new Map([
+  ["doc", blocks], ["blockquote", blocks], ["listItem", blocks],
+  ["paragraph", inline], ["heading", inline], ["bulletList", ["listItem"]], ["orderedList", ["listItem"]],
+]);
+const marks = new Set(["bold", "italic", "underline", "strike"]);
+
+export type ArticleNode = {
+  type: string;
+  text?: string;
+  attrs?: { level?: number; src?: string; alt?: string };
+  marks?: { type: string }[];
+  content?: ArticleNode[];
+};
+
+export function articleImageUrl(value: unknown) {
+  if (typeof value !== "string" || !value || value.length > 1000) return;
+  const url = URL.parse(value);
+  if (url?.protocol === "https:" && !url.username && !url.password) return url.href;
+}
+
+function cleanNode(input: unknown, allowed: string[], depth = 0): ArticleNode {
+  if (!input || typeof input !== "object" || depth > 12) throw new Error("Invalid article node");
+  const node = input as ArticleNode;
+  if (!allowed.includes(node.type)) throw new Error("Unsupported article node");
+  const clean: ArticleNode = { type: node.type };
+  if (node.type === "text") {
+    if (typeof node.text !== "string" || !node.text) throw new Error("Invalid article text");
+    clean.text = node.text;
+    if (node.marks !== undefined) {
+      if (!Array.isArray(node.marks) || node.marks.length > marks.size || node.marks.some(mark => !marks.has(mark?.type))) {
+        throw new Error("Unsupported article formatting");
+      }
+      clean.marks = node.marks.map(({ type }) => ({ type }));
+    }
+  }
+  if (node.type === "heading") {
+    const level = node.attrs?.level;
+    if (level !== 2 && level !== 3) throw new Error("Invalid article heading");
+    clean.attrs = { level };
+  }
+  if (node.type === "image") {
+    const src = articleImageUrl(node.attrs?.src);
+    const alt = typeof node.attrs?.alt === "string" ? node.attrs.alt.trim() : "";
+    if (!src || !alt || alt.length > 160) throw new Error("Invalid article image");
+    clean.attrs = { src, alt };
+  }
+  if (node.content !== undefined) {
+    const childTypes = childrenByType.get(node.type);
+    if (!childTypes || !Array.isArray(node.content)) throw new Error("Invalid article content");
+    clean.content = node.content.map(child => cleanNode(child, childTypes, depth + 1));
+  }
+  if (["doc", "blockquote", "bulletList", "orderedList", "listItem"].includes(node.type) && !clean.content?.length) {
+    throw new Error("Empty article block");
+  }
+  if (node.type === "listItem" && clean.content?.[0].type !== "paragraph") throw new Error("Invalid list item");
+  return clean;
+}
+
+function articleText(node: ArticleNode): string {
+  return node.text ?? node.content?.map(articleText).join(["paragraph", "heading"].includes(node.type) ? "" : " ") ?? "";
+}
+
+export function encodeArticleDocument(value: string) {
+  const doc = cleanNode(JSON.parse(value), ["doc"]);
+  if (!articleText(doc).trim()) throw new Error("Empty article text");
+  return articlePrefix + JSON.stringify(doc);
+}
+
+export function readArticleDocument(body: string): ArticleNode {
+  if (body.startsWith(articlePrefix)) {
+    try { return cleanNode(JSON.parse(body.slice(articlePrefix.length)), ["doc"]); }
+    catch { return { type: "doc", content: [{ type: "paragraph" }] }; }
+  }
+  return { type: "doc", content: body.split(/\r?\n/).map(text => ({
+    type: "paragraph", content: text ? [{ type: "text", text }] : undefined,
+  })) };
+}
+
+export function articleExcerpt(body: string, limit = 220) {
+  const text = articleText(readArticleDocument(body)).replace(/\s+/g, " ").trim();
+  return text.length > limit ? text.slice(0, limit).replace(/\s+\S*$/, "") + "…" : text;
+}

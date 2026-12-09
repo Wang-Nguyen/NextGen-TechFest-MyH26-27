@@ -83,6 +83,7 @@ export async function operate(module: Module, _state: { ok: boolean; message: st
     }
     if (module === "content") {
       revalidatePath("/tin-tuc");
+      revalidatePath("/tin-tuc/[id]", "page");
       revalidatePath("/");
     }
   } catch (error) {

@@ -38,7 +38,7 @@ Dự án dùng **Next.js 16 (App Router), React và TypeScript**. Mặc định 
 | `/danh-gia`, `/cong-truong` | Khách | Giới thiệu quy trình đánh giá năng lực và hướng dẫn cho đại diện trường. |
 | `/tin-tuc`, `/quyen-rieng-tu` | Khách | Tin đã xuất bản, tài liệu và thông tin về xử lý dữ liệu cá nhân. |
 | `/quyen-quan-tri-admin`, `/quyen-quan-tri-admin/truong/[id]` | Nhân sự | Đăng nhập quản trị và cổng đăng nhập riêng của đại diện trường. Hiển thị từng mục theo vai trò và phạm vi được cấp. |
-| `/quyen-quan-tri-admin/bao-cao/csv`, `/quyen-quan-tri-admin/bao-cao/csv?loai=ho-tro` | Nhân sự có quyền | Tải CSV tổng hợp hoặc danh sách cần hỗ trợ theo phạm vi. Xuất danh sách hỗ trợ có kiểm tra quyền riêng. |
+| `/quyen-quan-tri-admin/bao-cao/csv?loai=…` | Nhân sự có quyền | Tải CSV riêng cho cấp suất, check-in, hai bài đánh giá, hồ sơ năng lực hoặc danh sách cần hỗ trợ. Danh sách hỗ trợ có kiểm tra quyền riêng. |
 | `/quyen-quan-tri-admin/xem-truoc/[kind]/[id]` | Nhân sự có quyền | Xem nội dung chương trình trước khi công bố. API ảnh xem trước kiểm tra quyền với chương trình tương ứng. |
 | `/quyen-quan-tri-admin/thu-thu` | Quản trị viên trên local | Hộp thư xác nhận khi bật `MAIL_MODE=preview` trên máy phát triển. |
 
@@ -145,8 +145,8 @@ Khi `APP_URL` dùng HTTPS, cấu hình `OWNER_TOTP_SECRET` cho Quản trị viê
 | Hồ sơ năng lực | Soạn nhận xét sau khi người tham gia hoàn thành hai bài. Ban điều hành có thể chuyển giao bản nháp cho Mentor đang hoạt động đúng phạm vi. | Người phát hành phải khác người soạn và người phụ trách. Nhật ký ghi người chuyển giao và hai người phụ trách trước, sau. |
 | Hạng mục và hồ sơ dự thi | Ban tổ chức phân công giám khảo và có thể hủy phân công chưa có điểm. Hạng mục đã gỡ dừng xử lý điểm. | Khi đủ phiếu chấm, Ban tổ chức duyệt và công bố theo mã. Xếp hạng còn tạm thời khi đang nhận bài hoặc còn hồ sơ chưa được công bố. Suất chung kết được chọn theo thể lệ trong giới hạn số suất. |
 | Ảnh bìa | Ảnh JPG, PNG và WebP tối đa 750 KB được giải mã, giới hạn 20 triệu điểm ảnh đầu vào và lưu lại dưới dạng WebP. | Lần tải ảnh hoặc thay ảnh cuộc thi tiếp theo sẽ dọn ảnh không còn được tham chiếu. Ảnh trong các phiên bản ngày hội được giữ để tra cứu. |
-| Tin tức | Soạn nháp → gửi duyệt → duyệt → xuất bản → lưu trữ. Quản trị viên có thể xuất bản trực tiếp theo quyền. | Trang `/tin-tuc` đọc nội dung đã xuất bản. |
-| Báo cáo | Đối soát theo điểm và trường → tải CSV tổng hợp hoặc danh sách cần hỗ trợ tùy quyền. | Tỷ lệ hoàn thành được tính trên số đã check-in. Danh sách hỗ trợ dùng mã tham gia và trạng thái hai bài. |
+| Bài viết | Soạn văn bản có định dạng, chèn ảnh, tải ảnh bìa và gắn nhiều chuyên mục trước khi xuất bản. Quản trị viên có thể xuất bản trực tiếp theo quyền. | Trang `/tin-tuc` nhóm các bài đã xuất bản theo chuyên mục. Mỗi bài có trang đọc riêng. |
+| Báo cáo | Chọn loại báo cáo để xem bảng và tải tệp CSV tương ứng với phạm vi được cấp. | Tỷ lệ hoàn thành được tính trên số đã check-in. Báo cáo hỗ trợ dùng mã tham gia và trạng thái hai bài. |
 
 ### Các cột của báo cáo CSV
 

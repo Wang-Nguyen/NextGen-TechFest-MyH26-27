@@ -4,7 +4,9 @@ import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import sharp from "sharp";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { participantPasses, perform, publicResults, rows, type Module, type Viewer } from "../../lib/admin-operations";
+import { articleCategories, articleCategoryIds, participantPasses, perform, publishedArticle, publicResults, rows, type Module, type Viewer } from "../../lib/admin-operations";
+import { reportTable } from "../../lib/admin-reports";
+import { readArticleDocument } from "../../lib/article-document";
 import { db } from "../../lib/store";
 
 const admin: Viewer = { id: "administrator", name: "Admin", role: "administrator", scope: null };
@@ -236,4 +238,57 @@ describe("program covers", () => {
       expect(await sharp(image.content as Uint8Array).metadata()).toMatchObject({ format: "webp", width: 20, height: 10 });
     }
   });
+});
+
+describe("articles", () => {
+  const article = {
+    title: "Lịch TechFest",
+    bodyFormat: "rich",
+    body: JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [
+      { type: "text", text: "Lịch công bố", marks: [{ type: "bold" }] },
+    ] }] }),
+  };
+
+  it("publishes a formatted article in several categories and retains it when one category is deleted", async () => {
+    await operate("content","category-add",{ categoryName: "Ngày hội" });
+    await operate("content","category-add",{ categoryName: "Cuộc thi" });
+    await expect(operate("content","category-add",{ categoryName: "CUỘC THI" })).rejects.toThrow("UNIQUE");
+    const categories = articleCategories();
+    // The editor uses repeated inputs named category.
+    const form = new FormData();
+    form.set("operation","draft");
+    for (const [name,value] of Object.entries(article)) form.set(name,value);
+    for (const { id } of categories) form.append("category",id);
+    await perform(admin,"content",form,"smtp");
+    const [{ id }] = rows("SELECT id FROM ops_content");
+    expect(publishedArticle(String(id))).toBeUndefined();
+    await operate("content","publish",{ id: String(id) });
+    expect(readArticleDocument(String(publishedArticle(String(id))?.body)).content?.[0].content?.[0]).toMatchObject({ text: "Lịch công bố", marks: [{ type: "bold" }] });
+    expect(articleCategoryIds([String(id)]).get(String(id))).toEqual(expect.arrayContaining(categories.map(item=>item.id)));
+    await operate("content","category-delete",{ id: categories[0].id });
+    expect(articleCategoryIds([String(id)]).get(String(id))).toEqual([categories[1].id]);
+    expect(publishedArticle(String(id))).toBeDefined();
+    await operate("content","delete",{ id: String(id) });
+    expect(publishedArticle(String(id))).toBeUndefined();
+    expect(rows("SELECT * FROM ops_article_category_links")).toHaveLength(0);
+  });
+
+  it("rejects an unsafe inline image without saving the draft", async () => {
+    const document = JSON.parse(article.body);
+    document.content.push({ type: "image", attrs: { src: "http://example.test/photo.png", alt: "Ảnh" } });
+    await expect(operate("content","draft",{ ...article, body: JSON.stringify(document) })).rejects.toMatchObject({ field: "body" });
+    expect(rows("SELECT id FROM ops_content")).toHaveLength(0);
+  });
+});
+
+it("exports separate datasets for each assessment and protects student support records", async () => {
+  addEvent();
+  addParticipant("an@example.edu.vn", "SV001");
+  database.exec(`INSERT INTO ops_roster VALUES('member','group','site','an@example.edu.vn','TF-TEST',1);
+    INSERT INTO ops_progress VALUES('member','digital','done','paper',85);`);
+  expect(reportTable(admin,"cap-suat")?.records[0].slice(3)).toEqual([1]);
+  expect(reportTable(admin,"bai-so")?.records[0].slice(3)).toEqual([1,1,0,1]);
+  expect(reportTable(admin,"bai-nghe")?.records[0].slice(3)).toEqual([1,0,1,0]);
+  expect(reportTable(admin,"ho-tro")?.records[0][0]).toBe("TF-TEST");
+  expect(reportTable({ id: "audit", name: "Audit", role: "auditor", scope: null },"ho-tro")).toBeUndefined();
 });

@@ -655,6 +655,37 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .ops-edit > summary.festival-button::-webkit-details-marker { display: none; }
 .ops-edit[open] > summary { margin-bottom: 8px; }
 .ops-edit[open] .ops-edit-chevron { transform: rotate(180deg); }
+.admin-form-disclosure { margin-block: 0 15px; }
+.admin-form-disclosure > summary, .article-category-card > details > summary { list-style: none; cursor: pointer; }
+.admin-form-disclosure > summary::-webkit-details-marker, .article-category-card > details > summary::-webkit-details-marker { display: none; }
+.admin-form-disclosure > form, .article-category-card > details > form { margin-block-start: 10px; }
+.admin-form-disclosure > form { max-inline-size: 38rem; }
+.article-category-grid, .admin-report-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 225px),1fr)); gap: 12px; align-items: start; }
+.admin-report-grid { align-items: stretch; }
+.article-category-card { min-width: 0; display: grid; align-content: start; gap: 9px; padding: 13px; overflow-wrap: anywhere; border: 1px solid var(--admin-line); border-radius: 11px; background: var(--admin-surface); }
+.article-category-card[data-active="true"] { border-color: var(--admin-blue); background: var(--admin-hover); }
+.article-category-card > a:first-child { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; color: var(--admin-ink); font-weight: 700; text-underline-offset: 3px; }
+.article-category-card > a > span { flex: none; color: var(--admin-muted); font-size: .84rem; font-weight: 500; }
+.article-category-card > details > summary { color: var(--admin-blue); font-size: .86rem; }
+.article-category-card > .festival-button { justify-self: start; min-height: 40px; padding: 6px 10px; }
+.admin-report-grid .article-category-card { grid-template-rows: 1fr auto; }
+.article-title-link { color: var(--admin-ink); font-weight: 700; text-underline-offset: 3px; }
+.article-excerpt { margin: 4px 0 0; font-size: .87rem; }
+.article-list-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: start; }
+.article-list-actions .festival-button { min-height: 40px; padding: 6px 10px; }
+.article-category-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 16px; margin: 0; padding: 8px 12px; min-inline-size: 0; border: 1px solid var(--admin-line); border-radius: 10px; }
+.article-category-picker > label { overflow-wrap: anywhere; min-width: 0; }
+.article-editor-shell { min-width: 0; border: 1px solid var(--admin-line); border-radius: 11px; background: var(--admin-surface); }
+.article-editor-tools { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; border-bottom: 1px solid var(--admin-line); }
+.article-editor-tools button { display: grid; place-items: center; width: 40px; min-height: 40px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--admin-ink); cursor: pointer; }
+.article-editor-tools button:hover:not(:disabled), .article-editor-tools button[aria-pressed="true"], .article-editor-tools button[aria-expanded="true"] { background: var(--admin-hover); border-color: var(--admin-line); }
+.article-editor-tools button:disabled { opacity: .5; cursor: default; }
+.article-editor-content .tiptap { min-height: 220px; padding: 12px; outline: none; }
+.article-editor-content .tiptap:focus-visible { outline: 2px solid var(--admin-blue); outline-offset: -2px; }
+.article-editor-image { display: grid; gap: 8px; padding: 10px; border-bottom: 1px solid var(--admin-line); }
+.article-editor-image button { justify-self: start; }
+.article-cover-preview { display: block; max-width: 100%; height: auto; border-radius: 8px; }
+#chi-tiet-bao-cao { min-inline-size: 0; scroll-margin-block-start: 78px; }
 .ops-editor { display: grid; gap: 13px; min-width: 0; }
 .ops-editor-nav { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; border: 1px solid light-dark(#e0e8f8, #c8d6fa2e); border-radius: 12px; background: light-dark(#eff3fb, #222a3e); }
 .ops-editor-nav button, .ops-editor-navigation button, .ops-add-row, .ops-remove {

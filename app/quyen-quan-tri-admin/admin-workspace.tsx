@@ -11,7 +11,7 @@ import { AdminThemeToggle } from "./admin-theme";
 type ModuleLink = { key: AdminModule; label: string };
 const sections: { title: string; modules: AdminModule[] }[] = [
   { title: "Vận hành chương trình", modules: ["events", "contests", "schools", "tests"] },
-  { title: "Nội dung và đối soát", modules: ["content", "reports"] },
+  { title: "Bài viết và báo cáo", modules: ["content", "reports"] },
   { title: "Hệ thống", modules: ["participants", "staff", "audit"] },
 ];
 

@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowRight, ArrowUpRight, CalendarDays, Check, Compass, School, Trophy } from "lucide-react";
 import Link from "next/link";
 import { publishedContent, publishedSites, publishedTracks } from "@/lib/admin-operations";
+import { articleExcerpt } from "@/lib/article-document";
 import { assessments, guides, prototypeImages, zones } from "@/lib/festival";
 import { editorialData } from "@/lib/program-editorial";
 import { AssessmentCards, FaqList, PrototypeImage, SectionTitle } from "./festival-ui";
@@ -60,10 +61,10 @@ export default function Home() {
   });
   const announcements = publishedContent().slice(0, 3);
   const resources = announcements.length ? announcements.map(notice => ({
-    href: `/tin-tuc#thong-bao-${notice.id}`,
+    href: `/tin-tuc/${notice.id}`,
     label: announcementDate.format(Number(notice.published_at)),
     title: notice.title,
-    description: notice.body,
+    description: articleExcerpt(String(notice.body ?? "")),
   })) : guides.map(guide => ({
     href: guide.href, label: guide.category, title: guide.title, description: guide.description,
   }));
