@@ -668,7 +668,10 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .article-category-card > details > summary { list-style: none; cursor: pointer; }
 .article-category-card > details > summary::-webkit-details-marker { display: none; }
 .article-category-card > details > form { margin-block-start: 10px; }
-.article-category-grid, .admin-report-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 225px),1fr)); gap: 12px; align-items: start; }
+.article-category-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; align-items: start; }
+.article-category-grid > :only-child { grid-column: 1 / -1; }
+.admin-report-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 225px),1fr)); gap: 12px; align-items: start; }
+@media (max-width: 640px) { .article-category-grid { grid-template-columns: minmax(0,1fr); } }
 .admin-report-grid { align-items: stretch; }
 .article-category-card { min-width: 0; display: grid; align-content: start; gap: 9px; padding: 13px; overflow-wrap: anywhere; border: 1px solid var(--admin-line); border-radius: 11px; background: var(--admin-surface); }
 .article-category-card[data-active="true"] { border-color: var(--admin-blue); background: var(--admin-hover); }

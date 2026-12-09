@@ -82,7 +82,7 @@ export default function SiteHeader({ signedIn, categories }: {
                 onClick={() => setNewsOpen(!newsOpen)}><ChevronDown size={14} aria-hidden="true" /></button>
             </div>
             <div id="news-category-menu" className="festival-nav-submenu" hidden={!newsOpen}>
-              {categories.map(category => <Link key={category.id} href={`/tin-tuc#chuyen-muc-${encodeURIComponent(category.id)}`}
+              {categories.map(category => <Link key={category.id} href={`/tin-tuc/chuyen-muc/${encodeURIComponent(category.id)}`}
                 onClick={close}>{category.name}</Link>)}
             </div>
           </div>;

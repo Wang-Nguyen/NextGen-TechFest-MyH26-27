@@ -1492,6 +1492,19 @@ export function articleCategories() {
   return rows("SELECT id,name FROM ops_article_categories ORDER BY name_key,id") as { id: string; name: string }[];
 }
 
+export function articleCategory(id: string) {
+  return one("SELECT id,name FROM ops_article_categories WHERE id=?", id) as { id: string; name: string } | undefined;
+}
+
+export function publishedCategoryArticles(categoryId: string) {
+  return rows(`SELECT a.id,a.title,a.body,a.published_at,c.alt AS cover_alt
+    FROM ops_content a
+    JOIN ops_article_category_links l ON l.article_id=a.id
+    LEFT JOIN ops_article_covers c ON c.article_id=a.id
+    WHERE a.status='published' AND l.category_id=?
+    ORDER BY a.published_at DESC,a.id`, categoryId);
+}
+
 export function articleCategoryIds(ids: string[]) {
   const groups = new Map<string,string[]>();
   // Batch lookups to stay within SQLite's parameter limit on large editorial lists.

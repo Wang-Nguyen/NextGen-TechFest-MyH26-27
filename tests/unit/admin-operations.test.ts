@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import sharp from "sharp";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { articleCategories, articleCategoryIds, participantPasses, perform, publishedArticle, publicResults, rows, type Module, type Viewer } from "../../lib/admin-operations";
+import { articleCategories, articleCategoryIds, participantPasses, perform, publishedArticle, publishedCategoryArticles, publicResults, rows, type Module, type Viewer } from "../../lib/admin-operations";
 import { reportTable } from "../../lib/admin-reports";
 import { readArticleDocument } from "../../lib/article-document";
 import { db } from "../../lib/store";
@@ -262,9 +262,13 @@ describe("articles", () => {
     await perform(admin,"content",form,"smtp");
     const [{ id }] = rows("SELECT id FROM ops_content");
     expect(publishedArticle(String(id))).toBeUndefined();
+    expect(publishedCategoryArticles(categories[0].id)).toEqual([]);
     await operate("content","publish",{ id: String(id) });
     expect(readArticleDocument(String(publishedArticle(String(id))?.body)).content?.[0].content?.[0]).toMatchObject({ text: "Lịch công bố", marks: [{ type: "bold" }] });
     expect(articleCategoryIds([String(id)]).get(String(id))).toEqual(expect.arrayContaining(categories.map(item=>item.id)));
+    expect(publishedCategoryArticles(categories[0].id)).toEqual([
+      expect.objectContaining({ id: String(id), title: article.title }),
+    ]);
     await operate("content","category-delete",{ id: categories[0].id });
     expect(articleCategoryIds([String(id)]).get(String(id))).toEqual([categories[1].id]);
     expect(publishedArticle(String(id))).toBeDefined();
