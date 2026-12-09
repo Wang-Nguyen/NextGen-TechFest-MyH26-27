@@ -68,14 +68,6 @@
   outline: none;
 }
 .account-input > svg { flex: none; align-self: center; margin-inline-start: 12px; }
-.account-input-prefix {
-  flex: none;
-  align-self: center;
-  border-inline-end: 1px solid var(--account-edge);
-  padding-inline: 11px;
-  font-size: .85rem;
-  font-weight: 700;
-}
 
 .signup-heading h1 { margin-bottom: 6px; }
 .signup-heading p { margin: 0 0 21px; color: var(--account-muted); font-size: .9rem; line-height: 1.5; }

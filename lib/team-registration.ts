@@ -1,5 +1,5 @@
 import { teamSizeError } from "./program-editorial";
-import { isValidEmail, normalizePhone, studentIdPattern } from "./registration";
+import { isValidEmail, readVietnamMobile, studentIdPattern, vietnamPhoneMaxLength } from "./registration";
 
 export type TeamRegistration = { format: "team" | "both"; min: number; max: number };
 export type TeamField = { label: string; type: "text" | "email" | "tel"; maxLength: number; required: boolean; pattern?: string };
@@ -7,7 +7,7 @@ export type TeamField = { label: string; type: "text" | "email" | "tel"; maxLeng
 export const teamFields = {
   name: { label: "Tên đội", type: "text", maxLength: 120, required: true },
   email: { label: "Email liên hệ của đội", type: "email", maxLength: 254, required: true },
-  phone: { label: "Số điện thoại liên hệ của đội", type: "tel", maxLength: 24, required: true },
+  phone: { label: "Số điện thoại liên hệ của đội", type: "tel", maxLength: vietnamPhoneMaxLength, required: true },
   mentor: { label: "Họ tên cố vấn", type: "text", maxLength: 120, required: false },
 } as const satisfies Record<string, TeamField>;
 
@@ -16,7 +16,7 @@ export const memberFields = {
   studentId: { label: "Mã số học sinh hoặc sinh viên", type: "text", maxLength: 25, required: true, pattern: studentIdPattern },
   className: { label: "Lớp hoặc ngành", type: "text", maxLength: 120, required: true },
   school: { label: "Trường hoặc khoa", type: "text", maxLength: 160, required: true },
-  phone: { label: "Số điện thoại", type: "tel", maxLength: 24, required: true },
+  phone: { label: "Số điện thoại", type: "tel", maxLength: vietnamPhoneMaxLength, required: true },
   email: { label: "Email", type: "email", maxLength: 254, required: true },
 } as const satisfies Record<string, TeamField>;
 
@@ -51,19 +51,28 @@ export function readTeamRegistration(team: TeamRegistration, form: FormData, cap
   answers.push({ label: "Số thành viên", answer: String(count) });
 
   const emails = new Set<string>();
+  const studentIdsBySchool = new Set<string>();
   for (let index = 0; index < count; index++) {
+    const member: Record<string, string> = {};
     const entries = [];
     for (const [key, spec] of Object.entries(memberFields)) {
       const field = `member-${index}-${key}`;
       const input = index === 0 && key === "name" ? captain.name : index === 0 && key === "email" ? captain.email : form.get(field);
       const value = readField(input, spec);
       if (value === undefined) return { ok: false, field, message: `Kiểm tra mục ${spec.label.toLowerCase()} của ${teamMemberLabel(index).toLowerCase()}.` };
-      if (key === "email") {
-        if (emails.has(value)) return { ok: false, field, message: "Email này đã được dùng cho một thành viên khác của đội." };
-        emails.add(value);
-      }
+      member[key] = value;
       entries.push(`${spec.label} — ${value}`);
     }
+    if (emails.has(member.email)) {
+      return { ok: false, field: `member-${index}-email`, message: "Email này đã được dùng cho một thành viên khác của đội." };
+    }
+    const school = member.school.normalize("NFC").replace(/\s+/g, " ").toLowerCase();
+    const studentIdAtSchool = `${school}\0${member.studentId.toUpperCase()}`;
+    if (studentIdsBySchool.has(studentIdAtSchool)) {
+      return { ok: false, field: `member-${index}-studentId`, message: "Mã học sinh hoặc sinh viên này đã được dùng cho một thành viên khác cùng trường hoặc khoa." };
+    }
+    emails.add(member.email);
+    studentIdsBySchool.add(studentIdAtSchool);
     answers.push({ label: teamMemberLabel(index), answer: entries.join("\n") });
   }
   return { ok: true, answers };
@@ -74,10 +83,7 @@ function readField(input: FormDataEntryValue | null, spec: TeamField) {
   if (!value) return !spec.required && (input === null || typeof input === "string") ? "" : undefined;
   if (value.length > spec.maxLength || /[\r\n\0]/.test(value)) return;
   if (spec.type === "email") return isValidEmail(value) ? value.toLowerCase() : undefined;
-  if (spec.type === "tel") {
-    const phone = normalizePhone(value);
-    return /^\+84[1-9]\d{8}$/.test(phone) ? phone : undefined;
-  }
+  if (spec.type === "tel") return readVietnamMobile(value);
   if (spec.pattern && !new RegExp(`^(?:${spec.pattern})$`).test(value)) return;
   return value;
 }

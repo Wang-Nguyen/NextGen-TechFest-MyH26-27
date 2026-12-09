@@ -10,11 +10,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ kin
   if (!viewer) return new Response("Không có quyền xuất phản hồi.", { status: 403 });
 
   const { kind, id } = await params;
-  const module = kind === "ngay-hoi" ? "events" : kind === "cuoc-thi" ? "contests" : undefined;
-  const program = module && programId(id) && programPreview(viewer, kind, id);
-  if (!program || !module) return new Response("Không tìm thấy chương trình.", { status: 404 });
+  const registrationModule = kind === "ngay-hoi" ? "events" : kind === "cuoc-thi" ? "contests" : undefined;
+  const program = registrationModule && programId(id) && programPreview(viewer, kind, id);
+  if (!program || !registrationModule) return new Response("Không tìm thấy chương trình.", { status: 404 });
 
-  const { columns, rows } = programResponseTable(programRegistrationResponses(viewer, module, id));
+  const { columns, rows } = programResponseTable(programRegistrationResponses(viewer, registrationModule, id));
   const data: SheetData = [
     columns.map(value => ({ type: String, value, fontWeight: "bold", backgroundColor: "#E8EFF9", textColor: "#1F3458", wrap: true })),
     ...rows.map(row => row.map(cell => {

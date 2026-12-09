@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useActionState, useState } from "react";
-import { earliestBirthYear, participantAvatarMaxBytes, registrationNamePattern, studentIdLabel, studentIdPattern, todayInVietnam } from "@/lib/registration";
+import { earliestBirthYear, participantAvatarMaxBytes, registrationNamePattern, studentIdLabel, studentIdPattern, todayInVietnam, vietnamPhoneMaxLength } from "@/lib/registration";
 import type { ProfileDetails } from "@/lib/participant-profile";
 import PasswordField from "../password-field";
 import { confirmProfileEmailChange, requestProfileEmailChange, updateProfile } from "./profile-actions";
@@ -11,7 +11,7 @@ const fields = [
   { name: "lastName", label: "Họ", autoComplete: "family-name", maxLength: 60, pattern: registrationNamePattern, required: true, type: "text" },
   { name: "firstName", label: "Tên", autoComplete: "given-name", maxLength: 60, pattern: registrationNamePattern, required: true, type: "text" },
   { name: "birthDate", label: "Ngày sinh", autoComplete: "bday", type: "date", min: `${earliestBirthYear}-01-01`, max: todayInVietnam() },
-  { name: "phone", label: "Số điện thoại", autoComplete: "tel-national", type: "tel", maxLength: 10 },
+  { name: "phone", label: "Số điện thoại", autoComplete: "tel-national", type: "tel", maxLength: vietnamPhoneMaxLength },
   { name: "studentId", label: studentIdLabel, type: "text", pattern: studentIdPattern, maxLength: 25 },
 ] as const;
 

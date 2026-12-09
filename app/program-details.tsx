@@ -4,7 +4,7 @@ import { BookOpen, CalendarDays, ClipboardCheck, CircleHelp, Headset, Info, Ligh
 import type { rows } from "@/lib/admin-operations";
 import { contestEntryPath } from "@/lib/access-context";
 import { contestFormats, editorialData, eventRegistrationDeadline, formatProgramFee, localProgramDateTime, programRegistrationStatus, programSchedule } from "@/lib/program-editorial";
-import { ProgramHero, ProgramSection, programDate, programDateTime, type ProgramIconTone } from "./program-public";
+import { ProgramHero, ProgramSection, programDate, programDateTime } from "./program-public";
 
 type Program = ReturnType<typeof rows>[number];
 

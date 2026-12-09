@@ -62,7 +62,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
   const issuedSiteIds = new Set(issuedPasses.map(pass => pass.site_id));
   const registrationsWithoutPass = programRegistrations.filter(program => program.kind === "contest" || !issuedSiteIds.has(program.id));
   const passes = await Promise.all(issuedPasses.map(async pass => ({
-    ...pass, qr: await QRCode.toDataURL(pass.code, { width: 176, margin: 4, errorCorrectionLevel: "M" }),
+    ...pass, qr: pass.code ? await QRCode.toDataURL(pass.code, { width: 176, margin: 4, errorCorrectionLevel: "M" }) : null,
   })));
 
   return <main className="profile-page">
@@ -110,21 +110,21 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
             <h3>Chưa có suất ngày hội</h3>
             <p>Địa điểm, mã tham gia và mã QR sẽ hiện ở đây khi Ban tổ chức cấp suất cho bạn.</p>
             <Link className="button secondary" href="/ngay-hoi">Xem thông tin ngày hội</Link>
-          </div> : <div className="profile-pass-list">{passes.map(pass => <article className="profile-pass" key={pass.code}>
+          </div> : <div className="profile-pass-list">{passes.map(pass => <article className="profile-pass" key={pass.id}>
             <div className="profile-pass-top">
               <div>
                 <h3><MapPin size={18} aria-hidden="true" />{pass.label}</h3>
                 <p className="profile-pass-date"><CalendarDays size={16} aria-hidden="true" />
                   <time dateTime={pass.day}>{festivalDate.format(new Date(pass.day + "T00:00:00+07:00"))}</time></p>
               </div>
-              <span className="profile-status" data-state={pass.checked_at ? "complete" : "waiting"}>
-                <ClipboardCheck size={15} aria-hidden="true" />{pass.checked_at ? "Đã check-in" : "Chưa check-in"}
+              <span className="profile-status" data-state={pass.cancelled ? "idle" : pass.checked_at ? "complete" : "waiting"}>
+                <ClipboardCheck size={15} aria-hidden="true" />{pass.cancelled ? "Đã hủy" : pass.checked_at ? "Đã check-in" : "Chưa check-in"}
               </span>
             </div>
-            <div className="profile-qr">
+            {pass.qr && <div className="profile-qr">
               <Image src={pass.qr} alt="Mã QR dùng để check-in tại ngày hội" width={176} height={176} unoptimized />
               <div><span>Mã tham gia</span><strong>{pass.code}</strong><p>Đưa mã QR này cho Ban tổ chức khi check-in.</p></div>
-            </div>
+            </div>}
             <div className="profile-assessments">
               <h4>Tiến độ đánh giá</h4>
               <dl>

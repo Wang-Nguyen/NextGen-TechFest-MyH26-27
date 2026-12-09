@@ -1,7 +1,7 @@
 "use client";
 
 import { adminPath } from "@/lib/admin-path";
-import { useActionState, useState, type ClipboardEvent, type FormEvent } from "react";
+import { useActionState, useState } from "react";
 import { MailCheck, UserRoundPlus } from "lucide-react";
 import Link from "next/link";
 import { accessAuthPath, type AccessContext } from "@/lib/access-context";
@@ -17,32 +17,6 @@ import AccountConsent from "./account-consent";
 
 const initialState: RegistrationState = { status: "idle" };
 type NameField = "lastName" | "firstName";
-
-function digitsOnly(value: string) {
-  return value.replace(/[^0-9]/g, "");
-}
-
-function filterPhoneInput(event: FormEvent<HTMLInputElement>) {
-  const input = event.currentTarget;
-  const digits = digitsOnly(input.value).slice(0, input.maxLength);
-  if (digits === input.value) return;
-  const caret = Math.min(digits.length, digitsOnly(input.value.slice(0, input.selectionStart ?? input.value.length)).length);
-  input.value = digits;
-  input.setSelectionRange(caret, caret);
-}
-
-function pastePhone(event: ClipboardEvent<HTMLInputElement>) {
-  event.preventDefault();
-  const input = event.currentTarget;
-  const pasted = event.clipboardData.getData("text").trim();
-  if (pasted.startsWith("+") && !pasted.startsWith("+84")) return;
-  const digits = digitsOnly(pasted.replace(/^\+84/, ""));
-  if (!digits) return;
-  const start = input.selectionStart ?? input.value.length;
-  const end = input.selectionEnd ?? start;
-  const available = input.maxLength - (input.value.length - (end - start));
-  input.setRangeText(digits.slice(0, Math.max(0, available)), start, end, "end");
-}
 
 export default function RegistrationForm({ today, context }: { today: string; context?: AccessContext }) {
   const [state, action, pending] = useActionState(register, initialState);
@@ -98,19 +72,11 @@ export default function RegistrationForm({ today, context }: { today: string; co
               const control = <input {...input} id={name} name={name} required={name !== "studentId"} defaultValue={state.values?.[name]}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? `${name}-error` : undefined}
-                onInput={isName ? event => updateNameFeedback(name, event.currentTarget, (event.nativeEvent as InputEvent).isComposing) :
-                  name === "phone" ? filterPhoneInput : undefined}
-                onCompositionEnd={isName ? event => updateNameFeedback(name, event.currentTarget) : undefined}
-                onPaste={name === "phone" ? pastePhone : undefined}
-                onBlur={name === "phone" ? event => {
-                  const input = event.currentTarget;
-                  if (input.validity.valid) input.value = input.value.replace(/^0/, "");
-                } : undefined} />;
+                onInput={isName ? event => updateNameFeedback(name, event.currentTarget, (event.nativeEvent as InputEvent).isComposing) : undefined}
+                onCompositionEnd={isName ? event => updateNameFeedback(name, event.currentTarget) : undefined} />;
               return <div className="field" key={name}>
                 <label htmlFor={name}>{label}</label>
-                {name === "phone" ? <div className="account-input">
-                  <span className="account-input-prefix">+84</span>{control}
-                </div> : control}
+                {control}
                 {isName ? <small className="field-error" id={`${name}-error`} aria-live="polite">{error}</small> :
                   error && <small className="field-error" id={`${name}-error`}>{error}</small>}
               </div>;

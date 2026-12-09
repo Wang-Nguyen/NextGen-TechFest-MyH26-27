@@ -1,0 +1,217 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { DatabaseSync } from "node:sqlite";
+import sharp from "sharp";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { participantPasses, perform, publicResults, rows, type Module, type Viewer } from "../../lib/admin-operations";
+import { db } from "../../lib/store";
+
+const admin: Viewer = { id: "administrator", name: "Admin", role: "administrator", scope: null };
+const judge: Viewer = { id: "judge-a", name: "Judge A", role: "judge", scope: null };
+const directory = mkdtempSync(join(tmpdir(), "techfest-admin-test-"));
+const globals = globalThis as typeof globalThis & { techfestDb?: ReturnType<typeof db> };
+let database: DatabaseSync;
+let databaseNumber = 0;
+
+beforeEach(() => {
+  vi.stubEnv("TECHFEST_DATABASE_URL", "");
+  vi.stubEnv("DATABASE_PATH", join(directory, `${++databaseNumber}.sqlite`));
+  database = db() as DatabaseSync;
+  rows("SELECT 1");
+});
+
+afterEach(() => {
+  database.close();
+  delete globals.techfestDb;
+  vi.unstubAllEnvs();
+});
+
+afterAll(() => rmSync(directory, { recursive: true }));
+
+function operate(module: Module, operation: string, values: Record<string, string | File> = {}, viewer = admin) {
+  const form = new FormData();
+  form.set("operation", operation);
+  for (const [key, value] of Object.entries(values)) form.set(key, value);
+  return perform(viewer, module, form, "smtp");
+}
+
+function addParticipant(email: string, studentId: string, locked = false) {
+  database.prepare(`INSERT INTO registrations(email,first_name,last_name,birth_date,phone,student_id,verified_at,delivery_mode,locked_at)
+    VALUES(?,'An','Lê','2000-01-01','+84901234567',?,1,'smtp',?)`).run(email, studentId, locked ? 1 : null);
+}
+
+function addEvent() {
+  database.exec(`INSERT INTO ops_sites VALUES('site','Ngày hội','Hội trường','2099-06-03',3,'published');
+    INSERT INTO ops_site_versions(site_id,version,label,venue,day,capacity,published_at)
+    VALUES('site',1,'Ngày hội','Hội trường','2099-06-03',3,1);
+    INSERT INTO ops_schools VALUES('school','Trường A');
+    INSERT INTO ops_groups VALUES('group','site','school',1,'approved');`);
+}
+
+function addStaff(id: string, role: "mentor" | "judge", scope: string | null, active = true) {
+  database.prepare("INSERT INTO ops_staff VALUES(?,?,?,?,?,?,?)").run(id, id, id, "unused", role, scope, Number(active));
+}
+
+function addContest() {
+  database.exec(`INSERT INTO ops_tracks VALUES('track','Robot','Thể lệ',1);
+    INSERT INTO ops_track_approvals(track_id,author,deadline,approved_at) VALUES('track','organizer',1,1);
+    INSERT INTO ops_track_editorial VALUES('track','{}',1);
+    INSERT INTO ops_program_endings(track_id,ended_at) VALUES('track',1);`);
+}
+
+function addEntry(id: string, result?: number) {
+  database.prepare(`INSERT INTO ops_entries(id,track_id,alias,label,submission,status,result)
+    VALUES(?,'track',?,?, 'Bài dự thi',?,?)`).run(id, id, id, result === undefined ? "review" : "approved", result ?? null);
+}
+
+describe("festival operations", () => {
+  it("cancels a removed event pass, hides its code and retains the pass history", async () => {
+    addEvent();
+    addParticipant("an@example.edu.vn", "SV001");
+    await operate("schools", "enrol", { group: "group", students: "SV001" });
+    const [pass] = participantPasses("an@example.edu.vn");
+    expect(pass).toMatchObject({ cancelled: 0, code: expect.stringMatching(/^TF-/) });
+    await operate("events", "delete", { id: "site" });
+    expect(participantPasses("an@example.edu.vn")).toEqual([
+      expect.objectContaining({ id: pass.id, cancelled: 1, code: null, checked_at: null }),
+    ]);
+    await expect(operate("attendance", "check", { code: pass.code! })).rejects.toThrow("Mã tham gia không hợp lệ");
+    expect(rows("SELECT checked_at FROM ops_roster")).toEqual([{ checked_at: null }]);
+  });
+
+  it("rejects locked participants on both lookup paths and rolls back the whole list", async () => {
+    addEvent();
+    addParticipant("an@example.edu.vn", "SV001");
+    addParticipant("binh@example.edu.vn", "SV002", true);
+    addParticipant("chi@example.edu.vn", "", true);
+    await expect(operate("schools", "enrol", { group: "group", students: "SV001 SV002" })).rejects.toThrow("đang bị khóa");
+    expect(rows("SELECT * FROM ops_roster")).toHaveLength(0);
+    expect(rows("SELECT * FROM ops_school_members")).toHaveLength(0);
+    await expect(operate("schools", "enrol", { group: "group", students: "chi@example.edu.vn" })).rejects.toThrow("đang bị khóa");
+  });
+
+  it("uses the site capacity and suspends an existing code while its account is locked", async () => {
+    addEvent();
+    for (const id of ["A", "B", "C", "D"]) addParticipant(`${id.toLowerCase()}@example.edu.vn`, id);
+    await operate("schools", "enrol", { group: "group", students: "A B C" });
+    expect(rows("SELECT * FROM ops_roster")).toHaveLength(3);
+    await expect(operate("schools", "enrol", { group: "group", students: "D" })).rejects.toThrow("không còn đủ sức chứa");
+    const [{ code }] = participantPasses("a@example.edu.vn");
+    await operate("participants", "lock", { id: "a@example.edu.vn" });
+    await expect(operate("attendance", "check", { code: code! })).rejects.toThrow("Mã tham gia không hợp lệ");
+    await operate("participants", "unlock", { id: "a@example.edu.vn" });
+    await operate("attendance", "check", { code: code! });
+    expect(participantPasses("a@example.edu.vn")[0].checked_at).toBeGreaterThan(0);
+  });
+});
+
+describe("contest scoring", () => {
+  it("blocks assignment, removal, scoring, approval and publication for a removed track", async () => {
+    addContest();
+    addEntry("review");
+    addEntry("approved", 80);
+    addStaff(judge.id, "judge", null);
+    await operate("contests", "assign", { entry: "review", judge: judge.id });
+    await operate("contests", "delete", { id: "track" });
+    await expect(operate("contests", "assign", { entry: "review", judge: judge.id })).rejects.toThrow("đã bị xóa");
+    await expect(operate("contests", "unassign", { entry: "review", judge: judge.id })).rejects.toThrow("đã bị xóa");
+    await expect(operate("contests", "mark", { entry: "review", score: "85" }, judge)).rejects.toThrow("đã bị xóa");
+    await expect(operate("contests", "approve", { entry: "review" })).rejects.toThrow("đã bị xóa");
+    await expect(operate("contests", "publish", { entry: "approved" })).rejects.toThrow("đã bị xóa");
+  });
+
+  it("lets staff remove an unscored assignment after closing submissions and retains a scored assignment", async () => {
+    addContest();
+    addEntry("entry");
+    addStaff(judge.id, "judge", null);
+    addStaff("judge-b", "judge", null);
+    await operate("contests", "assign", { entry: "entry", judge: judge.id });
+    await operate("contests", "assign", { entry: "entry", judge: "judge-b" });
+    await operate("contests", "mark", { entry: "entry", score: "85" }, judge);
+    await operate("staff", "disable", { id: "judge-b" });
+    await expect(operate("contests", "approve", { entry: "entry" })).rejects.toThrow("Cần đủ điểm");
+    await expect(operate("contests", "unassign", { entry: "entry", judge: judge.id })).rejects.toThrow("chưa có điểm");
+    await operate("contests", "unassign", { entry: "entry", judge: "judge-b" });
+    await operate("contests", "approve", { entry: "entry" });
+    await operate("contests", "publish", { entry: "entry" });
+    expect(publicResults()).toMatchObject([{ alias: "entry", result: 85, provisional: 0 }]);
+    expect(rows("SELECT action,target FROM ops_audit WHERE action='contests.unassign'")).toEqual([
+      { action: "contests.unassign", target: JSON.stringify({ entry: "entry", judge: "judge-b" }) },
+    ]);
+  });
+
+  it("labels partial rankings and enforces the manually allocated finalist quota", async () => {
+    addContest();
+    addEntry("A", 90);
+    addEntry("B", 95);
+    await operate("contests", "publish", { entry: "A", finalist: "on" });
+    expect(publicResults()).toMatchObject([{ alias: "A", rank: 1, provisional: 1 }]);
+    await expect(operate("contests", "publish", { entry: "B", finalist: "on" })).rejects.toThrow("hết suất chung kết");
+    await operate("contests", "publish", { entry: "B" });
+    expect(publicResults()).toMatchObject([{ alias: "B", rank: 1, provisional: 0 }, { alias: "A", rank: 2, provisional: 0 }]);
+  });
+});
+
+it("hands an unpublished profile to an active mentor in scope and audits the handover", async () => {
+  addEvent();
+  addParticipant("an@example.edu.vn", "SV001");
+  database.exec(`INSERT INTO ops_roster VALUES('member','group','site','an@example.edu.vn','TF-TEST',1);
+    INSERT INTO ops_progress VALUES('member','digital','done','device',85),('member','career','done','device',NULL);
+    INSERT INTO ops_profiles VALUES('member','Bản nháp','old-mentor',NULL);
+    INSERT INTO ops_zones VALUES('zone','Zone','site'); INSERT INTO ops_zone_sites VALUES('zone','site');`);
+  addStaff("old-mentor", "mentor", "site", false);
+  addStaff("new-mentor", "mentor", "zone");
+  addStaff("other-mentor", "mentor", "another-site");
+  const mentor: Viewer = { id: "new-mentor", name: "Mentor", role: "mentor", scope: "zone" };
+  const transfer = { id: "member", editor: "old-mentor" };
+  await expect(operate("tests", "profile-transfer", { ...transfer, mentor: "other-mentor" })).rejects.toThrow("có quyền tại điểm");
+  await expect(operate("tests", "profile-transfer", { ...transfer, mentor: mentor.id }, mentor)).rejects.toThrow("không có quyền");
+  await operate("tests", "profile-transfer", { ...transfer, mentor: mentor.id });
+  await expect(operate("tests", "profile-transfer", { ...transfer, mentor: mentor.id })).rejects.toThrow("đã thay đổi");
+  await expect(operate("tests", "profile", { member: "member", summary: "Ghi đè" })).rejects.toThrow("Chỉ người phụ trách");
+  await operate("tests", "profile", { member: "member", summary: "Đã hoàn thiện" }, mentor);
+  await operate("tests", "release", { id: "member" });
+  expect(participantPasses("an@example.edu.vn")[0].summary).toBe("Đã hoàn thiện");
+  expect(rows("SELECT target FROM ops_audit WHERE action='tests.profile-transfer'")).toEqual([
+    { target: JSON.stringify({ member: "member", from: "old-mentor", to: "new-mentor" }) },
+  ]);
+  await expect(operate("tests", "profile-transfer", { id: "member", editor: mentor.id, mentor: "other-mentor" })).rejects.toThrow("chưa phát hành");
+});
+
+describe("program covers", () => {
+  const event = { label: "Ngày hội", venue: "Hội trường", day: "2099-06-03", capacity: "10", coverAlt: "Ảnh ngày hội" };
+  const contest = { title: "Robot", deadline: "2099-06-03T13:30", quota: "2", coverAlt: "Ảnh cuộc thi" };
+
+  async function png() {
+    const bytes = await sharp({ create: { width: 20, height: 10, channels: 3, background: "blue" } }).png().toBuffer();
+    return new File([new Uint8Array(bytes)], "cover.png", { type: "image/png" });
+  }
+
+  it("rejects unreadable uploads with a matching signature", async () => {
+    const invalid = new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], "cover.png", { type: "image/png" });
+    await expect(operate("events", "save", { ...event, coverFile: invalid })).rejects.toMatchObject({ field: "coverFile" });
+    expect(rows("SELECT id FROM ops_program_images")).toHaveLength(0);
+    expect(rows("SELECT id FROM ops_sites")).toHaveLength(0);
+  });
+
+  it("stores decoded WebP, reclaims unreferenced covers and keeps older event versions", async () => {
+    const coverFile = await png();
+    await operate("events", "save", { ...event, coverFile });
+    const [{ id: site }] = rows("SELECT id FROM ops_sites");
+    const [{ id: historical }] = rows("SELECT id FROM ops_program_images");
+    await operate("events", "save", { ...event, id: String(site), removeCover: "on" });
+    await operate("contests", "track", { ...contest, coverFile });
+    const [{ id: track }] = rows("SELECT id FROM ops_tracks");
+    const [{ id: replaced }] = rows("SELECT id FROM ops_program_images WHERE id<>?", historical);
+    await operate("contests", "track-edit", { ...contest, id: String(track), coverFile });
+    const images = database.prepare("SELECT id,mime,content FROM ops_program_images").all();
+    expect(images).toHaveLength(2);
+    expect(images.map(image=>image.id)).toContain(historical);
+    expect(images.map(image=>image.id)).not.toContain(replaced);
+    for (const image of images) {
+      expect(image.mime).toBe("image/webp");
+      expect(await sharp(image.content as Uint8Array).metadata()).toMatchObject({ format: "webp", width: 20, height: 10 });
+    }
+  });
+});

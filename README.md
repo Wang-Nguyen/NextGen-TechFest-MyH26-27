@@ -18,7 +18,7 @@ Dự án dùng **Next.js 16 (App Router), React và TypeScript**. Mặc định 
 
 ## Các luồng chính
 
-- **Tài khoản người tham gia.** Tạo tài khoản tại `/dang-ky-ngay-hoi` với thông tin cá nhân và mật khẩu. Form kiểm tra điều kiện trên 18 tuổi khi gửi. Liên kết xác nhận email có hiệu lực trong 5 phút. Sau khi xác nhận, người tham gia đăng nhập tại `/tai-khoan` bằng email và mật khẩu đã chọn.
+- **Tài khoản người tham gia.** Tạo tài khoản tại `/dang-ky-ngay-hoi` với thông tin cá nhân và mật khẩu. Form kiểm tra điều kiện từ đủ 18 tuổi khi gửi. Liên kết xác nhận email có hiệu lực trong 5 phút. Sau khi xác nhận, người tham gia đăng nhập tại `/tai-khoan` bằng email và mật khẩu đã chọn.
 - **Ngày hội và cuộc thi.** `/ngay-hoi` và `/cuoc-thi` hiển thị các chương trình đã công bố, ưu tiên chương trình mới công bố. Ban tổ chức chọn biểu mẫu ngoài hoặc tạo biểu mẫu trên TechFest với câu trả lời dạng văn bản ngắn, đoạn văn và ô tích. Hạng mục có thể nhận đăng ký cá nhân, theo đội hoặc cả hai. Biểu mẫu theo đội thu thông tin liên hệ của đội, đội trưởng và các thành viên theo số lượng được cấu hình.
 - **Vận hành tại điểm.** Ban tổ chức cấu hình điểm, cụm và khung giờ, duyệt đoàn trường, cấp suất cho người đã xác nhận email, rồi check-in bằng mã tham gia hoặc đầu đọc QR hoạt động ở chế độ bàn phím. Đầu mối trường dùng liên kết đăng nhập riêng do Ban tổ chức cấp.
 - **Hồ sơ và đối soát.** Cổng quản trị hỗ trợ ghi nhận đánh giá số và nghề, phát hành hồ sơ năng lực, phân công giám khảo, nhập điểm và công bố kết quả theo mã hồ sơ. Báo cáo CSV có bản tổng hợp và danh sách hỗ trợ theo quyền truy cập.
@@ -46,13 +46,13 @@ Dự án dùng **Next.js 16 (App Router), React và TypeScript**. Mặc định 
 
 | Thành phần | Dữ liệu và quy tắc | Nơi xử lý |
 | --- | --- | --- |
-| Tự đăng ký tài khoản | Họ, tên, ngày sinh, điện thoại, email, mã học sinh tùy chọn, mật khẩu và chấp thuận xử lý thông tin. Mỗi trường họ và tên cần ít nhất 3 chữ cái. Điều kiện trên 18 tuổi xét khi gửi form theo ngày hiện tại tại Việt Nam. Mật khẩu người tham gia dài 10–30 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt. | [`app/actions.ts`](app/actions.ts), [`lib/registration.ts`](lib/registration.ts) |
+| Tự đăng ký tài khoản | Họ và tên mỗi trường cần ít nhất 2 chữ cái. Điều kiện từ đủ 18 tuổi được tính theo ngày tại Việt Nam. Email hợp lệ, kể cả email trường học, cần được xác nhận. Số di động Việt Nam được lưu theo dạng `+84`. Mã học sinh là tùy chọn. Mật khẩu dài 10–30 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt. Người đăng ký cần chấp thuận xử lý thông tin. | [`app/actions.ts`](app/actions.ts), [`lib/registration.ts`](lib/registration.ts) |
 | Tài khoản được mời | Nhân sự có quyền nhập thông tin và gửi email kích hoạt. Người nhận tự đặt mật khẩu và chấp thuận xử lý dữ liệu. | [`app/quyen-quan-tri-admin/operations-actions.ts`](app/quyen-quan-tri-admin/operations-actions.ts), [`app/xac-nhan-email/`](app/xac-nhan-email) |
 | Biểu mẫu TechFest | Gắn phản hồi với email tài khoản đã đăng nhập. Có tối đa 15 câu, nhãn mỗi câu tối đa 160 ký tự. Văn bản ngắn tối đa 250 ký tự, đoạn văn tối đa 2.000 ký tự. Ô tích bắt buộc phải được chọn. | [`lib/program-editorial.ts`](lib/program-editorial.ts), [`app/program-registration-action.ts`](app/program-registration-action.ts) |
 | Biểu mẫu ngoài | Quản trị cấu hình URL HTTPS. Khi chương trình đang mở, người tham gia đăng nhập để truy cập biểu mẫu do Ban tổ chức cung cấp. Phản hồi được xử lý tại dịch vụ biểu mẫu đó. | [`app/program-entry.tsx`](app/program-entry.tsx) |
 | Hình thức dự thi | Có thể cấu hình cá nhân, theo đội hoặc cho chọn một trong hai. Số thành viên trong cấu hình bao gồm đội trưởng. | [`lib/program-editorial.ts`](lib/program-editorial.ts), [`lib/team-registration.ts`](lib/team-registration.ts) |
 | Thông tin đội | Tên đội, email và điện thoại liên hệ là bắt buộc. Tên cố vấn là tùy chọn. | [`app/contest-team-fields.tsx`](app/contest-team-fields.tsx) |
-| Thành viên | Họ tên, mã học sinh hoặc sinh viên, lớp hoặc ngành, trường hoặc khoa, điện thoại và email. Họ tên và email đội trưởng lấy từ tài khoản đăng nhập. Email của các thành viên phải khác nhau trong một đội. | [`lib/team-registration.ts`](lib/team-registration.ts) |
+| Thành viên | Họ tên, mã học sinh hoặc sinh viên, lớp hoặc ngành, trường hoặc khoa, điện thoại và email. Họ tên và email đội trưởng lấy từ tài khoản đăng nhập. Trong một đội, email phải khác nhau và mã học sinh hoặc sinh viên phải khác nhau giữa các thành viên khai cùng trường hoặc khoa. Số di động của đội và thành viên được lưu theo dạng `+84`. | [`lib/team-registration.ts`](lib/team-registration.ts) |
 | Mở và đóng đăng ký | Kiểm tra đồng thời trạng thái đã công bố, đã kết thúc và mốc đăng ký. Nếu bỏ trống giờ đóng, ngày hội dùng 23:59 của ngày cuối và hạng mục dùng hạn nộp. Máy chủ đối chiếu phiên bản biểu mẫu trước khi lưu và giới hạn một phản hồi nội bộ cho mỗi email trên mỗi chương trình. | [`lib/program-editorial.ts`](lib/program-editorial.ts), [`lib/admin-operations.ts`](lib/admin-operations.ts) |
 
 ## Chạy local và thử xác nhận email
@@ -82,11 +82,11 @@ Lưu chuỗi `scrypt-v1:...` vào `OWNER_PASSWORD_HASH`, rồi khởi động m�
 npm run dev
 ```
 
-1. Mở [form tạo tài khoản](http://127.0.0.1:3000/dang-ky-ngay-hoi) và gửi bằng một địa chỉ thử thuộc miền được hỗ trợ như `gmail.com`. Chế độ `preview` lưu thư `.eml` trong `.data/mail` trên máy.
+1. Mở [form tạo tài khoản](http://127.0.0.1:3000/dang-ky-ngay-hoi) và gửi bằng một địa chỉ thử như `ban@student.example.edu.vn`. Chế độ `preview` lưu thư `.eml` trong `.data/mail` trên máy.
 2. Mở [Hộp thư thử](http://127.0.0.1:3000/quyen-quan-tri-admin/thu-thu), đăng nhập bằng tài khoản `OWNER_USERNAME`, mở liên kết trong vòng 5 phút và nhập lại mật khẩu người tham gia đã chọn. Với tài khoản do Ban tổ chức mời, người nhận tự đặt mật khẩu tại trang kích hoạt.
 3. Đăng nhập bằng tài khoản vừa xác nhận tại [trang tài khoản](http://127.0.0.1:3000/tai-khoan). Kiểm tra bản ghi trong [trang quản trị](http://127.0.0.1:3000/quyen-quan-tri-admin).
 
-Chế độ `preview` hoạt động khi chạy `npm run dev` với `APP_URL` là loopback. Có thể dùng `npm run typecheck` để kiểm tra TypeScript và `npm run build` để kiểm tra bản production. `npm start` chạy bản đã build và mặc định lắng nghe tại `127.0.0.1`.
+Chế độ `preview` hoạt động khi chạy `npm run dev` với `APP_URL` là loopback. `npm start` chạy bản đã build và lắng nghe trên `0.0.0.0` tại cổng `PORT` hoặc `3000` nếu chưa đặt biến này.
 
 ### Biến môi trường
 
@@ -139,11 +139,12 @@ Khi `APP_URL` dùng HTTPS, cấu hình `OWNER_TOTP_SECRET` cho Quản trị viê
 
 | Nghiệp vụ | Luồng xử lý | Dữ liệu hoặc kết quả |
 | --- | --- | --- |
-| Ngày hội | Lưu bản nháp → xem trước → gửi duyệt → người khác duyệt → công bố. Quản trị viên có thể công bố trực tiếp khi đủ nội dung. Kết thúc chương trình dừng nhận đăng ký. | Website hiển thị phiên bản công bố. Thao tác gỡ ngày hội đánh dấu bản ghi để ẩn khỏi các danh sách tương ứng. |
-| Điểm, khung giờ và đoàn | Tạo điểm và sức chứa → chia khung giờ theo cụm → đăng ký đoàn → duyệt đoàn → cấp suất. Có thể đóng cấp suất cho đoàn. | Mỗi tài khoản có tối đa một suất tại mỗi điểm. Chủ tài khoản xem mã tham gia và QR trong hồ sơ. |
-| Check-in và đánh giá | Nhập mã hoặc quét QR → ghi nhận có mặt → ghi trạng thái bài số và bài nghề. | Phiếu giấy chờ nhập được theo dõi riêng. Đủ hai bài hợp lệ sau check-in mới đáp ứng điều kiện lập hồ sơ năng lực. |
-| Hồ sơ năng lực | Soạn nhận xét sau khi người tham gia hoàn thành hai bài → người khác có quyền phát hành. | Hồ sơ đã phát hành hiển thị trên tài khoản người tham gia. |
-| Hạng mục và hồ sơ dự thi | Tạo thể lệ → duyệt hoặc công bố trực tiếp theo quyền → tiếp nhận đăng ký. Ban tổ chức ghi hồ sơ dự thi, ghi phiên bản bổ sung và phân công giám khảo. | Phản hồi biểu mẫu và hồ sơ chấm thi có bảng lưu trữ riêng. Điểm được tổng hợp khi đủ phiếu chấm. Kết quả công khai theo mã dự thi và suất chung kết. |
+| Ngày hội | Lưu bản nháp → xem trước → gửi duyệt → người khác duyệt → công bố. Quản trị viên có thể công bố trực tiếp khi đủ nội dung. Kết thúc chương trình dừng nhận đăng ký. | Khi gỡ ngày hội, suất đã cấp xuất hiện trong hồ sơ dưới trạng thái Đã hủy và mã check-in mất hiệu lực. |
+| Điểm, khung giờ và đoàn | Tạo điểm và sức chứa → chia khung giờ theo cụm → đăng ký đoàn → duyệt đoàn → cấp suất. Có thể đóng cấp suất cho đoàn. | Mỗi tài khoản đang hoạt động có tối đa một suất tại mỗi điểm. Hệ thống hiển thị số suất đã cấp cạnh số dự kiến và kiểm tra sức chứa của điểm khi cấp suất. |
+| Check-in và đánh giá | Nhập mã hoặc quét QR → ghi nhận có mặt → ghi trạng thái bài số và bài nghề. Mã của tài khoản đang bị khóa không dùng được. | Phiếu giấy chờ nhập được theo dõi riêng. Đủ hai bài hợp lệ sau check-in mới đáp ứng điều kiện lập hồ sơ năng lực. |
+| Hồ sơ năng lực | Soạn nhận xét sau khi người tham gia hoàn thành hai bài. Ban điều hành có thể chuyển giao bản nháp cho Mentor đang hoạt động đúng phạm vi. | Người phát hành phải khác người soạn và người phụ trách. Nhật ký ghi người chuyển giao và hai người phụ trách trước, sau. |
+| Hạng mục và hồ sơ dự thi | Ban tổ chức phân công giám khảo và có thể hủy phân công chưa có điểm. Hạng mục đã gỡ dừng xử lý điểm. | Khi đủ phiếu chấm, Ban tổ chức duyệt và công bố theo mã. Xếp hạng còn tạm thời khi đang nhận bài hoặc còn hồ sơ chưa được công bố. Suất chung kết được chọn theo thể lệ trong giới hạn số suất. |
+| Ảnh bìa | Ảnh JPG, PNG và WebP tối đa 750 KB được giải mã, giới hạn 20 triệu điểm ảnh đầu vào và lưu lại dưới dạng WebP. | Lần tải ảnh hoặc thay ảnh cuộc thi tiếp theo sẽ dọn ảnh không còn được tham chiếu. Ảnh trong các phiên bản ngày hội được giữ để tra cứu. |
 | Tin tức | Soạn nháp → gửi duyệt → duyệt → xuất bản → lưu trữ. Quản trị viên có thể xuất bản trực tiếp theo quyền. | Trang `/tin-tuc` đọc nội dung đã xuất bản. |
 | Báo cáo | Đối soát theo điểm và trường → tải CSV tổng hợp hoặc danh sách cần hỗ trợ tùy quyền. | Tỷ lệ hoàn thành được tính trên số đã check-in. Danh sách hỗ trợ dùng mã tham gia và trạng thái hai bài. |
 
@@ -190,7 +191,7 @@ SMTP, Brevo, Resend và Mailjet dùng chung chế độ dữ liệu gửi thật
 ## Triển khai trên Railway
 
 1. Kết nối repository GitHub với dịch vụ Railway và chọn nhánh `master`. Dùng Node.js 24 trở lên và chạy `npm run build` khi build. [Lệnh build và start trên Railway](https://docs.railway.com/builds/build-and-start-commands)
-2. Cấu hình **Start Command** là `npx next start --hostname 0.0.0.0`. Next.js sẽ dùng `PORT` do Railway cấp. Bật public networking và đặt `APP_URL` theo URL bên ngoài, ví dụ `https://nextgen-techfest.up.railway.app`. [Public Networking](https://docs.railway.com/networking/public-networking)
+2. Mặc định Railway dùng `npm start`. Nếu dịch vụ có **Start Command** tùy chỉnh, đặt giá trị thành `npm start`. Next.js lắng nghe trên `0.0.0.0` và dùng `PORT` do Railway cấp. Bật public networking và đặt `APP_URL` theo URL bên ngoài, ví dụ `https://nextgen-techfest.up.railway.app`. [Start Command](https://docs.railway.com/deployments/start-command) · [Public Networking](https://docs.railway.com/networking/public-networking)
 3. Gắn volume có quyền ghi tại `/data` và đặt `DATABASE_PATH=/data/techfest.sqlite`. Ứng dụng tự tạo cấu trúc SQLite khi chạy. Nếu đã có dữ liệu, sao lưu trước khi thay đổi đường dẫn hoặc chuyển volume. [Volume trên Railway](https://docs.railway.com/volumes)
 
 Để xem dữ liệu trực tiếp trong tab **Data**, thêm dịch vụ **Postgres** vào cùng môi trường và đặt `TECHFEST_DATABASE_URL` trên dịch vụ website. Khi kết nối lần đầu, ứng dụng sao lưu SQLite trên volume, nhập toàn bộ các bảng và kiểm tra số lượng bản ghi trong một giao dịch PostgreSQL. Đích phải là database PostgreSQL trống cho lần nhập đầu. Những lần sau ứng dụng đọc và ghi trực tiếp trên PostgreSQL. [PostgreSQL trên Railway](https://docs.railway.com/databases/postgresql) · [Tab Data](https://docs.railway.com/databases/database-view)
@@ -209,8 +210,11 @@ Cấu hình này đọc `X-Real-IP` do public HTTP edge của Railway ghi đè. 
 | Mục | Lệnh hoặc thao tác | Kết quả cần thấy |
 | --- | --- | --- |
 | Kiểm tra TypeScript | `npm run typecheck` | Lệnh hoàn tất thành công. |
+| Kiểm tra mã nguồn | `npm run lint` | ESLint kiểm tra mã Next.js và TypeScript. |
+| Kiểm thử nghiệp vụ | `npm test` | Vitest kiểm tra xác thực dữ liệu tài khoản và đội thi. |
+| Kiểm thử trên trình duyệt | `npx playwright install chromium` (một lần), sau đó `npm run test:e2e` | Playwright chạy luồng đăng ký, xác nhận email và đăng nhập trên Chromium với SQLite riêng và thư thử cục bộ. |
 | Build production | `npm run build` | Next.js hoàn tất build và liệt kê các route. |
-| Chạy production trên máy | `npm start` sau khi build | Website lắng nghe tại `127.0.0.1`, cổng mặc định `3000`. |
+| Chạy production trên máy | `npm start` sau khi build | Website lắng nghe trên `0.0.0.0`, cổng mặc định `3000`. |
 | Website trên Railway | Kiểm tra URL HTTPS và mục Deployments | Trang chủ trả về đúng nội dung ứng với bản triển khai. |
 | Phiên quản trị | Đăng nhập `/quyen-quan-tri-admin` bằng tài khoản Quản trị viên và mã TOTP | Sau đăng nhập, các mục quản trị hiển thị đúng quyền. |
 | Gửi thư thật | Gửi một đăng ký thử, mở email và kích hoạt trong 5 phút | Xác nhận xong có thể đăng nhập và thấy bản ghi trong mục người tham gia. |
@@ -686,6 +690,7 @@ Schema được khởi tạo từ ứng dụng. `db()` tạo bảng tài khoản
 | `ops_career_paper_answers` | PK `history_id`<br>FK `history_id` → `ops_progress_history(id)` | TEXT `answers` | Câu trả lời JSON của bài nghề nhập từ phiếu giấy, gắn với một lần ghi nhận. |
 | `ops_banks` | PK `id`<br>UK `track, version` | TEXT `title, questions, author, status` | Bộ đề bài số hoặc bài nghề theo phiên bản và trạng thái duyệt. |
 | `ops_profiles` | PK `member_id`<br>FK `member_id` → `ops_roster(id)` | TEXT `summary, author`<br>INTEGER `released` | Nhận xét hồ sơ năng lực theo suất. `released` là thời điểm phát hành cho người tham gia. |
+| `ops_profile_editors` | PK `member_id`<br>FK `member_id` → `ops_profiles(member_id)` | TEXT `editor_id` | Người phụ trách hiện tại nếu bản nháp đã được chuyển giao. |
 
 ### Hồ sơ dự thi, điểm và nội dung
 

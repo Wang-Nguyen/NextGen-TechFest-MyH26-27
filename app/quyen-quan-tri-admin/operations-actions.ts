@@ -64,6 +64,7 @@ export async function operate(module: Module, _state: { ok: boolean; message: st
     revalidatePath(adminPath);
     if (module === "events" || module === "contests") revalidatePath(`${adminPath}/chuong-trinh/[kind]/[id]`, "page");
     if (module === "events") {
+      revalidatePath("/tai-khoan");
       revalidatePath("/");
       revalidatePath("/ngay-hoi");
       revalidatePath("/ngay-hoi/[id]","page");

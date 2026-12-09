@@ -3,8 +3,6 @@ const nameLetter = String.raw`\p{L}\p{M}*`;
 const nameCharacters = new RegExp(`^${nameLetter}(?: *${nameLetter})*$`, "u");
 export const registrationNamePattern = ` *${nameLetter}(?: *${nameLetter})+ *`;
 const validName = new RegExp(`^${registrationNamePattern}$`, "u");
-const signupNamePattern = ` *${nameLetter}(?: *${nameLetter}){2,} *`;
-const validSignupName = new RegExp(`^${signupNamePattern}$`, "u");
 const vietnamMobileCodes = [
   "3[2-9]|86|9[678]", // Viettel
   "8[1-5]|88|9[14]", // VinaPhone
@@ -13,23 +11,18 @@ const vietnamMobileCodes = [
   "59|99", // Gmobile
   "87|55|75", // iTel, Wintel, Pottel
 ].join("|");
-const vietnamPhonePattern = `0?(?:${vietnamMobileCodes})[0-9]{7}`;
+const vietnamMobileNumber = new RegExp(`^(?:${vietnamMobileCodes})[0-9]{7}$`);
 const invalidVietnamPhone = "Nhập số di động Việt Nam hợp lệ.";
+export const vietnamPhoneMaxLength = 24;
 export const studentIdPattern = String.raw`[A-Za-z0-9][A-Za-z0-9._\/\-]{0,24}`;
-const supportedRegistrationDomains = [
-  "gmail.com", "outlook.com", "hotmail.com", "live.com", "msn.com", "outlook.co.uk",
-  "yahoo.com", "myyahoo.com", "yahoo.co.uk", "yahoo.fr",
-  "icloud.com", "me.com", "mac.com",
-  "proton.me", "protonmail.com", "pm.me", "protonmail.ch",
-] as const;
 
 export const fields = [
-  { name: "lastName", label: "Họ", type: "text", placeholder: "Nguyễn", autoComplete: "family-name", maxLength: 60, pattern: signupNamePattern },
-  { name: "firstName", label: "Tên", type: "text", placeholder: "Minh Anh", autoComplete: "given-name", maxLength: 60, pattern: signupNamePattern },
+  { name: "lastName", label: "Họ", type: "text", placeholder: "Nguyễn", autoComplete: "family-name", maxLength: 60, pattern: registrationNamePattern },
+  { name: "firstName", label: "Tên", type: "text", placeholder: "Minh Anh", autoComplete: "given-name", maxLength: 60, pattern: registrationNamePattern },
   { name: "birthDate", label: "Ngày tháng năm sinh", maxLength: 10 },
   { name: "studentId", label: studentIdLabel, type: "text", placeholder: "VD: HS2027001", autoComplete: "off", maxLength: 25, pattern: studentIdPattern, title: "Tối đa 25 ký tự, bắt đầu bằng chữ hoặc số." },
-  { name: "phone", label: "Số điện thoại", type: "tel", placeholder: "901234567", autoComplete: "tel-national", inputMode: "numeric", maxLength: 10, pattern: vietnamPhonePattern, title: invalidVietnamPhone },
-  { name: "email", label: "Email", type: "email", placeholder: "ban@gmail.com", autoComplete: "email", maxLength: 254 },
+  { name: "phone", label: "Số điện thoại", type: "tel", placeholder: "0901234567", autoComplete: "tel", maxLength: vietnamPhoneMaxLength, title: invalidVietnamPhone },
+  { name: "email", label: "Email", type: "email", placeholder: "ban@example.com", autoComplete: "email", maxLength: 254 },
 ] as const;
 
 export type Field = (typeof fields)[number]["name"];
@@ -44,16 +37,21 @@ export type RegistrationState = {
   message?: string;
 };
 
-export function registrationNameError(value: string, signup = true) {
+export function registrationNameError(value: string) {
   const name = value.trim().normalize("NFC");
   if (name && !nameCharacters.test(name)) return "Không được nhập số hoặc ký tự đặc biệt.";
-  if (signup) return validSignupName.test(name) ? undefined : "Vui lòng kiểm tra lại thông tin này.";
   if (!validName.test(name)) return "Nhập ít nhất 2 chữ cái.";
 }
 
 export function normalizePhone(value: string) {
   const digits = value.replace(/[ ().-]/g, "");
+  if (vietnamMobileNumber.test(digits)) return "+84" + digits;
   return /^0\d{9,10}$/.test(digits) ? "+84" + digits.slice(1) : digits;
+}
+
+export function readVietnamMobile(value: string) {
+  const phone = normalizePhone(value);
+  if (phone.startsWith("+84") && vietnamMobileNumber.test(phone.slice(3))) return phone;
 }
 
 export function isValidEmail(value: string) {
@@ -66,9 +64,6 @@ export function registrationEmailError(value: string) {
       domain.split(".").some(label => label.length > 63 || label.startsWith("-") || label.endsWith("-"))) {
     return "Nhập địa chỉ email hợp lệ.";
   }
-  if (!supportedRegistrationDomains.some(supported => supported === domain)) {
-    return "Địa chỉ email này chưa được hỗ trợ. Hãy dùng một địa chỉ email khác.";
-  }
 }
 
 export const earliestBirthYear = 1900;
@@ -76,11 +71,13 @@ export function todayInVietnam() {
   return new Intl.DateTimeFormat("fr-CA", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit" }).format();
 }
 
-export const signupAgeRequirement = "Người đăng ký phải trên 18 tuổi.";
+export const signupAgeRequirement = "Người đăng ký phải từ đủ 18 tuổi.";
 
 export function latestSignupBirthDate(today: string) {
   const [year, month, day] = today.split("-").map(Number);
-  return new Date(Date.UTC(year - 18, month - 1, day - 1)).toISOString().slice(0, 10);
+  const birthYear = year - 18;
+  const lastDayOfMonth = new Date(Date.UTC(birthYear, month, 0)).getUTCDate();
+  return new Date(Date.UTC(birthYear, month - 1, Math.min(day, lastDayOfMonth))).toISOString().slice(0, 10);
 }
 
 export function readRegistration(form: FormData, { signup = false } = {}) {
@@ -95,7 +92,7 @@ export function readRegistration(form: FormData, { signup = false } = {}) {
 
   for (const name of ["lastName", "firstName"] as const) {
     const value = data[name].normalize("NFC").replace(/ +/g, " ");
-    const error = registrationNameError(value, signup);
+    const error = registrationNameError(value);
     if (error) errors[name] ??= error;
     data[name] = value;
   }
@@ -110,10 +107,9 @@ export function readRegistration(form: FormData, { signup = false } = {}) {
     errors.birthDate ??= signupAgeRequirement;
   }
 
-  if (!new RegExp(`^${vietnamPhonePattern}$`).test(data.phone)) {
-    errors.phone ??= invalidVietnamPhone;
-  }
-  data.phone = "+84" + data.phone.replace(/^0/, "");
+  const phone = readVietnamMobile(data.phone);
+  if (phone) data.phone = phone;
+  else errors.phone ??= invalidVietnamPhone;
 
   data.email = data.email.toLowerCase();
   const emailError = registrationEmailError(data.email);

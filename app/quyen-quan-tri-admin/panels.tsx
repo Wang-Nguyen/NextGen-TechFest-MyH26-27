@@ -2,7 +2,7 @@ import { adminPath } from "@/lib/admin-path";
 import Link from "next/link";
 import { Activity, ArrowUpRight, CalendarDays, ClipboardCheck, ClipboardList, Download, Eye, FileText, Inbox, Plus, Ticket, Trophy, UsersRound, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { availableScopeTargets, can, canExportSupport, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolScope, schoolSignInPath, scopeFilter, siteScope, type Module, type Viewer, type ZoneKind } from "@/lib/admin-operations";
+import { availableScopeTargets, can, canExportSupport, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, profileMentors, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolScope, schoolSignInPath, scopeFilter, siteScope, type Module, type Viewer, type ZoneKind } from "@/lib/admin-operations";
 import { allScope } from "@/lib/admin-scope";
 import { appUrl, verificationMode } from "@/lib/mail";
 import { staffPasswordMax, staffPasswordMin } from "@/lib/password";
@@ -358,9 +358,11 @@ function Schools({v}:{v:Viewer}) {
     rows(`SELECT s.id,s.label FROM ops_sites s LEFT JOIN ops_program_endings p ON p.site_id=s.id
       WHERE p.ended_at IS NULL AND ${scopeFilter("s.id")} ORDER BY s.day,s.label`,scope);
   const schools=rows(`SELECT h.id,h.label FROM ops_schools h WHERE ${scopeFilter("h.id", "school")} ORDER BY h.label`,school);
-  const groups=rows(`SELECT g.*,h.label AS school,s.label AS site,d.contact_name,d.contact_email,d.contact_phone,d.closed_at,p.ended_at
+  const groups=rows(`SELECT g.*,h.label AS school,s.label AS site,d.contact_name,d.contact_email,d.contact_phone,d.closed_at,p.ended_at,
+    COALESCE(r.issued, 0) AS issued
     FROM ops_groups g JOIN ops_sites s ON s.id=g.site_id JOIN ops_schools h ON h.id=g.school_id
     LEFT JOIN ops_group_details d ON d.group_id=g.id
+    LEFT JOIN (SELECT group_id,COUNT(*) AS issued FROM ops_roster GROUP BY group_id) r ON r.group_id=g.id
     LEFT JOIN ops_program_endings p ON p.site_id=g.site_id
     WHERE ${scopeFilter("s.id")} AND ${scopeFilter("h.id", "school")} AND s.id NOT IN (SELECT site_id FROM ops_removed_sites)
     ORDER BY s.day,h.label`,scope,school);
@@ -380,10 +382,11 @@ function Schools({v}:{v:Viewer}) {
       <Input name="email" label="Email đầu mối" type="email" maxLength={254} required={false} />
       <Input name="phone" label="Điện thoại đầu mối" type="tel" maxLength={24} required={false} />
     </div></OperationForm></Block>}
-    <Block title="Đoàn theo điểm tổ chức"><Table heads={["Trường hoặc đơn vị","Điểm","Đầu mối","Dự kiến","Trạng thái","Thao tác"]} count={groups.length}>
+    <Block title="Đoàn theo điểm tổ chức"><Table heads={["Trường hoặc đơn vị","Điểm","Đầu mối","Dự kiến","Đã cấp","Trạng thái","Thao tác"]} count={groups.length}>
       {groups.map(r=><tr key={r.id}><td>{r.school}</td><td>{r.site}</td><td>{r.contact_name || "—"}
         {r.contact_email && <><br />{r.contact_email}</>}{r.contact_phone && <><br />{r.contact_phone}</>}</td>
-        <td>{r.expected}</td><td>{r.closed_at ? "Đã đóng" : r.status==="approved" ? "Đã xác nhận" : "Chờ duyệt"}</td>
+        <td>{r.expected}</td><td>{r.issued}{Number(r.issued)>Number(r.expected) && <small> · Vượt dự kiến</small>}</td>
+        <td>{r.closed_at ? "Đã đóng" : r.status==="approved" ? "Đã xác nhận" : "Chờ duyệt"}</td>
         <td>{ops(v) && r.status==="pending" && <OperationForm module="schools" operation="approve" record={s(r.id)} label="Duyệt đoàn" />}
           {ops(v) && r.status==="approved" && !r.closed_at && <details><summary>Đóng cấp suất</summary>
             <p className="supporting ops-wrap">Đoàn sẽ dừng nhận thêm học sinh. Suất đã cấp vẫn dùng được.</p>
@@ -410,10 +413,23 @@ function Attendance({v}:{v:Viewer}) {
 }
 
 function Tests({v}:{v:Viewer}) {
+  const manage = ops(v);
   const data=rosterFor(v).filter(r=>r.checked_at);
-  const banks=ops(v)?rows("SELECT id,track,title,version,status,author,questions FROM ops_banks ORDER BY track,version DESC"):[];
-  const marked = data.filter(r=>r.digital==="done" && r.career==="done");
-  const review = ops(v)?rows("SELECT p.*,r.code FROM ops_profiles p JOIN ops_roster r ON r.id=p.member_id ORDER BY r.code"):[];
+  const banks=manage?rows("SELECT id,track,title,version,status,author,questions FROM ops_banks ORDER BY track,version DESC"):[];
+  const marked = data.filter(r=>r.digital==="done" && r.career==="done" && !r.profile);
+  const profiles = manage || v.role === "mentor" ? rows(`SELECT p.*,r.code,r.site_id,
+    COALESCE(e.editor_id,p.author) AS editor, s.label AS editor_name
+    FROM ops_profiles p JOIN ops_roster r ON r.id=p.member_id
+    LEFT JOIN ops_profile_editors e ON e.member_id=p.member_id
+    LEFT JOIN ops_staff s ON s.id=COALESCE(e.editor_id,p.author)
+    WHERE ${scopeFilter("r.site_id")} AND (?=1 OR (p.released IS NULL AND COALESCE(e.editor_id,p.author)=?))
+    ORDER BY r.code`, siteScope(v), manage ? 1 : 0, v.id) : [];
+  const mentorsBySite = new Map<string, DataRow[]>();
+  if (manage) {
+    for (const site of new Set(profiles.filter(profile=>profile.released===null).map(profile=>s(profile.site_id)))) {
+      mentorsBySite.set(site, profileMentors(site));
+    }
+  }
   return <>
     {v.role!=="school" && <Block title="Ghi nhận bài đánh giá"><p className="supporting">Phiếu giấy chờ nhập chưa được tính vào số hoàn thành. Nhập điểm bài số theo thang 100 khi ghi hoàn tất.</p>
       <OperationForm module="tests" operation="progress" label="Lưu trạng thái"><div className="ops-grid">
@@ -429,9 +445,26 @@ function Tests({v}:{v:Viewer}) {
         <Select name="member" label="Suất đủ hai bài" items={options(marked,"code")} /><TextArea name="summary" label="Nhận xét và gợi ý hướng khám phá" maxLength={4000} />
       </OperationForm>
     </Block>}
-    {ops(v) && <Block title="Duyệt và phát hành hồ sơ"><Table heads={["Mã tham gia","Nhận xét","Trạng thái","Thao tác"]} count={review.length}>
-      {review.map(r=><tr key={r.member_id}><td>{r.code}</td><td className="ops-wrap">{r.summary}</td><td>{r.released?"Đã phát hành":"Chờ duyệt"}</td>
-        <td>{!r.released && r.author!==v.id && <OperationForm module="tests" operation="release" record={s(r.member_id)} label="Duyệt và phát hành" />}</td></tr>)}
+    {(manage || v.role === "mentor") && <Block title={manage?"Duyệt và phát hành hồ sơ":"Bản nháp được giao"}>
+      <Table heads={["Mã tham gia","Nhận xét","Người phụ trách","Trạng thái","Thao tác"]} count={profiles.length}>
+      {profiles.map(r=>{
+        const mentors=(mentorsBySite.get(s(r.site_id)) ?? []).filter(mentor=>mentor.id!==r.editor);
+        return <tr key={r.member_id}><td>{r.code}</td><td className="ops-wrap">{r.summary}</td><td>{r.editor_name ?? r.editor}</td>
+          <td>{r.released?"Đã phát hành":"Chờ duyệt"}</td><td>
+            {!r.released && r.editor===v.id && <details><summary>Sửa bản nháp</summary>
+              <OperationForm key={s(r.summary)} module="tests" operation="profile" label="Lưu bản nháp">
+                <input type="hidden" name="member" value={s(r.member_id)} />
+                <TextArea name="summary" label="Nhận xét và gợi ý hướng khám phá" value={s(r.summary)} maxLength={4000} />
+              </OperationForm></details>}
+            {manage && !r.released && mentors.length>0 && <details><summary>Chuyển giao hồ sơ</summary>
+              <OperationForm key={s(r.editor)} module="tests" operation="profile-transfer" record={s(r.member_id)} label="Chuyển giao">
+                <input type="hidden" name="editor" value={s(r.editor)} />
+                <Select name="mentor" label="Mentor nhận hồ sơ" items={options(mentors)} />
+              </OperationForm></details>}
+            {manage && !r.released && r.author!==v.id && r.editor!==v.id &&
+              <OperationForm module="tests" operation="release" record={s(r.member_id)} label="Duyệt và phát hành" />}
+          </td></tr>;
+      })}
     </Table></Block>}
     {ops(v) && <Block title="Phiên bản bộ đề"><OperationForm module="tests" operation="bank" label="Tạo và gửi duyệt">
       <div className="ops-grid"><Select name="track" label="Bài đánh giá" items={tests} /><Input name="title" label="Tên bộ đề" /></div>
@@ -518,14 +551,31 @@ function Contests({v}:{v:Viewer}) {
   const now=Date.now();
   const tracks=trackRows(v);
   const openTracks=tracks.filter(r=>!r.ended_at && r.approved_at!==null && Number(r.deadline)>now);
-  const entries=all?rows(`SELECT e.*,t.title,q.deadline,q.approved_at,p.ended_at,(SELECT COUNT(*) FROM ops_assignments a WHERE a.entry_id=e.id) AS assigned,
+  const entries=all?rows(`SELECT e.*,t.title,t.quota,q.deadline,q.approved_at,p.ended_at,
+    RANK() OVER(PARTITION BY e.track_id ORDER BY e.result DESC NULLS LAST) AS score_rank,
+    SUM(e.finalist) OVER(PARTITION BY e.track_id) AS finalist_count,(SELECT COUNT(*) FROM ops_assignments a WHERE a.entry_id=e.id) AS assigned,
     (SELECT COUNT(*) FROM ops_marks m WHERE m.entry_id=e.id) AS scored FROM ops_entries e JOIN ops_tracks t ON t.id=e.track_id
     LEFT JOIN ops_track_approvals q ON q.track_id=e.track_id
-    LEFT JOIN ops_program_endings p ON p.track_id=e.track_id ORDER BY t.title,e.alias`):
+    LEFT JOIN ops_program_endings p ON p.track_id=e.track_id
+    WHERE NOT EXISTS(SELECT 1 FROM ops_removed_tracks x WHERE x.track_id=e.track_id) ORDER BY t.title,e.alias`):
     rows(`SELECT e.id,e.alias,e.submission,e.status,t.title,t.rules,m.score FROM ops_assignments a
       JOIN ops_entries e ON e.id=a.entry_id JOIN ops_tracks t ON t.id=e.track_id
-      LEFT JOIN ops_marks m ON m.entry_id=e.id AND m.judge_id=a.judge_id WHERE a.judge_id=? ORDER BY t.title,e.alias`,v.id);
+      LEFT JOIN ops_marks m ON m.entry_id=e.id AND m.judge_id=a.judge_id WHERE a.judge_id=?
+      AND NOT EXISTS(SELECT 1 FROM ops_removed_tracks x WHERE x.track_id=e.track_id) ORDER BY t.title,e.alias`,v.id);
   const judges=all?rows("SELECT id,label FROM ops_staff WHERE role='judge' AND active=1 ORDER BY label"):[];
+  const pendingAssignments = new Map<string, DataRow[]>();
+  if (all) {
+    for (const assignment of rows(`SELECT a.entry_id,a.judge_id,s.label,s.active FROM ops_assignments a
+      JOIN ops_entries e ON e.id=a.entry_id LEFT JOIN ops_staff s ON s.id=a.judge_id
+      WHERE e.status='review' AND NOT EXISTS(SELECT 1 FROM ops_removed_tracks x WHERE x.track_id=e.track_id)
+      AND NOT EXISTS(SELECT 1 FROM ops_marks m WHERE m.entry_id=a.entry_id AND m.judge_id=a.judge_id)
+      ORDER BY s.label,a.judge_id`)) {
+      const key = s(assignment.entry_id);
+      const assignments = pendingAssignments.get(key) ?? [];
+      assignments.push(assignment);
+      pendingAssignments.set(key, assignments);
+    }
+  }
   const versions=all?rows("SELECT entry_id,version,content,recorded FROM ops_contest_submissions ORDER BY entry_id,version DESC"):[];
   const revisions=new Map<string,DataRow[]>();
   for (const revision of versions) {
@@ -573,8 +623,18 @@ function Contests({v}:{v:Viewer}) {
               <TextArea name="submission" label="Nội dung bài nộp" value={s(r.submission)} maxLength={4000} />
             </OperationForm></details>}
           {!all && r.status==="review" && <OperationForm module="contests" operation="mark" label="Lưu điểm"><input type="hidden" name="entry" value={s(r.id)} /><Input name="score" label="Điểm / 100" type="number" min={0} max={100} value={s(r.score)} /></OperationForm>}
+          {all && pendingAssignments.has(s(r.id)) && <details><summary>Giám khảo chưa chấm</summary>
+            {pendingAssignments.get(s(r.id))?.map(assignment=><OperationForm key={assignment.judge_id} module="contests" operation="unassign" label="Hủy phân công">
+              <input type="hidden" name="entry" value={s(r.id)} /><input type="hidden" name="judge" value={s(assignment.judge_id)} />
+              <p>{assignment.label ?? assignment.judge_id}{assignment.active===0 ? " · Đã khóa" : ""}</p>
+            </OperationForm>)}
+          </details>}
           {all && r.status==="review" && <OperationForm module="contests" operation="approve" label="Duyệt điểm"><input type="hidden" name="entry" value={s(r.id)} /></OperationForm>}
-          {all && r.status==="approved" && <OperationForm module="contests" operation="publish" label="Công bố theo mã"><input type="hidden" name="entry" value={s(r.id)} /><label className="check-option"><input type="checkbox" name="finalist" /> Chọn vào chung kết</label></OperationForm>}
+          {all && r.status==="approved" && <OperationForm module="contests" operation="publish" label="Công bố theo mã">
+            <input type="hidden" name="entry" value={s(r.id)} />
+            <p className="supporting">Hạng {r.score_rank} theo điểm đã duyệt · Còn {Math.max(0, Number(r.quota)-Number(r.finalist_count))} suất chung kết</p>
+            {Number(r.quota)>Number(r.finalist_count) && <label className="check-option"><input type="checkbox" name="finalist" /> Chọn vào chung kết theo thể lệ</label>}
+          </OperationForm>}
         </td></tr>)}</Table>
     </Block>
   </>;
