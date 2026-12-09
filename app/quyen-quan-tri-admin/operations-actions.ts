@@ -63,6 +63,10 @@ export async function operate(module: Module, _state: { ok: boolean; message: st
     message = await perform(viewer, module, form, verificationMode(), passwordHash);
     revalidatePath(adminPath);
     if (module === "events" || module === "contests") revalidatePath(`${adminPath}/chuong-trinh/[kind]/[id]`, "page");
+    if (module === "sites" || module === "attendance") {
+      const site = form.get("site");
+      if (typeof site === "string") revalidatePath(`${adminPath}/chuong-trinh/ngay-hoi/${encodeURIComponent(site.trim())}`);
+    }
     if (module === "events") {
       revalidatePath("/tai-khoan");
       revalidatePath("/");

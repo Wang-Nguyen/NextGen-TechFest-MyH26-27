@@ -16,7 +16,7 @@ export const roles = {
   operations: "Ban điều hành",
   coordinator: "Điều phối điểm",
   checkin: "Nhân viên check-in",
-  school: "Đầu mối trường",
+  school: "Đại diện trường",
   mentor: "Mentor",
   judge: "Giám khảo",
   editor: "Biên tập viên",
@@ -652,17 +652,18 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         const site = text("site", 64); const school = text("school", 64);
         scopeAllowed(viewer, site, school);
         requireProgramActive("events", site);
-        const selected = one("SELECT capacity,EXISTS(SELECT 1 FROM ops_site_versions WHERE site_id=ops_sites.id AND published_at IS NOT NULL) AS published FROM ops_sites WHERE id=?", site);
+        const selected = one("SELECT EXISTS(SELECT 1 FROM ops_site_versions WHERE site_id=ops_sites.id AND published_at IS NOT NULL) AS published FROM ops_sites WHERE id=?", site);
         requireRule(selected && (viewer.role !== "school" || selected.published) &&
           one("SELECT id FROM ops_schools WHERE id=?", school), "Điểm hoặc trường chưa sẵn sàng.");
         requireRule(!one("SELECT id FROM ops_groups WHERE site_id=? AND school_id=?", site, school), "Trường đã có đoàn đăng ký tại điểm này.");
         const contact = text("contact",100).normalize("NFC").replace(/ +/g," ");
         const email = text("email",254,false).toLowerCase();
         const phone = normalizePhone(text("phone",24,false));
-        requireRule(/^\p{L}[\p{L}\p{M} .’'-]{1,99}$/u.test(contact), "Nhập họ tên đầu mối từ 2 đến 100 ký tự.");
+        requireRule(/^\p{L}[\p{L}\p{M} .’'-]{1,99}$/u.test(contact), "Nhập họ tên người đại diện từ 2 đến 100 ký tự.");
         requireRule((email || phone) && (!email || isValidEmail(email)) && (!phone || /^\+84[1-9]\d{8,9}$/.test(phone)),
-          "Nhập email hoặc số điện thoại Việt Nam hợp lệ của đầu mối.");
-        run("INSERT INTO ops_groups(id,site_id,school_id,expected) VALUES(?,?,?,?)", id, site, school, num("expected", 1, Number(selected.capacity)));
+          "Nhập email hoặc số điện thoại Việt Nam hợp lệ của người đại diện.");
+        // Existing databases require a positive value in this retired column.
+        run("INSERT INTO ops_groups(id,site_id,school_id,expected) VALUES(?,?,?,1)", id, site, school);
         run("INSERT INTO ops_group_details(group_id,contact_name,contact_email,contact_phone) VALUES(?,?,?,?)",id,contact,email || null,phone || null);
         break;
       }
@@ -716,12 +717,13 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       }
       case "attendance/check": {
         requireRule(globalOperator(viewer) || viewer.role === "coordinator" || viewer.role === "checkin");
+        const event = text("site", 64);
         const site = siteScope(viewer);
         const member = one(`SELECT r.id,r.checked_at FROM ops_roster r JOIN registrations a ON a.email=r.email
-          WHERE r.code=? AND ${scopeFilter("r.site_id")} AND a.delivery_mode=? AND a.verified_at IS NOT NULL
+          WHERE r.code=? AND r.site_id=? AND ${scopeFilter("r.site_id")} AND a.delivery_mode=? AND a.verified_at IS NOT NULL
           AND a.deleted_at IS NULL AND a.locked_at IS NULL
           AND NOT EXISTS (SELECT 1 FROM ops_removed_sites x WHERE x.site_id=r.site_id)`,
-          text("code", 40).toUpperCase(), site, mode);
+          text("code", 40).toUpperCase(), event, site, mode);
         requireRule(member, "Mã tham gia không hợp lệ.");
         if (member.checked_at !== null) {
           connection.exec("COMMIT");
@@ -1222,7 +1224,7 @@ export function canExportSupport(viewer: Viewer) {
   return globalOperator(viewer) || viewer.role === "coordinator" || viewer.role === "school";
 }
 
-export function rosterFor(viewer: Viewer, supportOnly = false) {
+export function rosterFor(viewer: Viewer, supportOnly = false, siteId?: string) {
   if (!can(viewer,"attendance") || viewer.role === "checkin" || (supportOnly && !canExportSupport(viewer))) return [];
   const site = siteScope(viewer); const school = schoolScope(viewer);
   return rows(`SELECT r.id,r.code,r.checked_at,s.label AS site,h.label AS school,g.id AS group_id,
@@ -1233,8 +1235,9 @@ export function rosterFor(viewer: Viewer, supportOnly = false) {
     LEFT JOIN ops_progress c ON c.member_id=r.id AND c.track='career'
     LEFT JOIN ops_profiles p ON p.member_id=r.id
     WHERE ${scopeFilter("s.id")} AND ${scopeFilter("h.id", "school")}
+      AND (? IS NULL OR s.id=?)
       AND (?=0 OR (r.checked_at IS NOT NULL AND (d.status IS NULL OR d.status<>'done' OR c.status IS NULL OR c.status<>'done')))
-    ORDER BY s.day,r.code${supportOnly ? "" : " LIMIT 500"}`,site,school,supportOnly ? 1 : 0);
+    ORDER BY s.day,r.code${supportOnly ? "" : " LIMIT 500"}`,site,school,siteId ?? null,siteId ?? null,supportOnly ? 1 : 0);
 }
 
 export function reportFor(viewer: Viewer) {

@@ -5,12 +5,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, ClipboardCheck, Plus, ShieldCheck, Ticket, UsersRound } from "lucide-react";
 import { appUrl, isMailPreview, verificationMode } from "@/lib/mail";
-import { adminViewer, can, globalOperator, hasAdminAccess, isAdministrator, permissions, reportFor, roles, type Module } from "@/lib/admin-operations";
+import { adminViewer, can, globalOperator, hasAdminAccess, isAdministrator, reportFor, roles } from "@/lib/admin-operations";
 import { adminCookieName, countVerified } from "@/lib/store";
 import AdminWorkspace from "./admin-workspace";
 import SignIn from "./sign-in";
-import Panel, { moduleTitles } from "./panels";
-import { adminNavigation, programCreation } from "./admin-navigation";
+import Panel, { adminModuleLinks, canViewAdminModule, moduleTitles } from "./panels";
+import { adminNavigation, programCreation, type AdminModule } from "./admin-navigation";
 
 export const metadata: Metadata = { title: "Quản trị TechFest" };
 const overviewDate = new Intl.DateTimeFormat("vi-VN", {
@@ -18,12 +18,10 @@ const overviewDate = new Intl.DateTimeFormat("vi-VN", {
 });
 const numberFormat = new Intl.NumberFormat("vi-VN");
 const percentFormat = new Intl.NumberFormat("vi-VN", { style: "percent", maximumFractionDigits: 1 });
-const shortcutOrder: Module[] = ["events", "contests", "participants", "reports"];
+const shortcutOrder: AdminModule[] = ["events", "contests", "participants", "reports"];
 const moduleIntro = {
   events: { title:"Quản lý ngày hội", text:"Soạn, xem trước, duyệt và công bố thông tin ngày hội theo phiên bản." },
-  sites: { text:"Phân bổ khung giờ và sức chứa theo cụm tại từng điểm tổ chức." },
-  schools: { text:"Quản lý đầu mối, xác nhận đoàn và cấp suất tham gia." },
-  attendance: { text:"Quét hoặc nhập mã tham gia và theo dõi các suất đã check-in." },
+  schools: { text:"Quản lý người đại diện, xác nhận đoàn và cấp suất tham gia." },
   tests: { text:"Ghi nhận tiến độ, duyệt bộ đề và phát hành hồ sơ năng lực." },
   contests: { title:"Quản lý cuộc thi", text:"Soạn thể lệ, công bố hạng mục, tiếp nhận hồ sơ và phân công chấm." },
   content: { text:"Soạn, gửi duyệt và xuất bản nội dung TechFest." },
@@ -31,7 +29,7 @@ const moduleIntro = {
   staff: { text:"Cấp quyền và quản lý tài khoản nhân sự." },
   audit: { text:"Tra cứu các thay đổi và người thực hiện." },
   participants: { title:"Quản lý tài khoản người tham gia", text:"Thêm tài khoản, cập nhật thông tin và quản lý quyền đăng nhập." },
-} satisfies Record<Module, { title?: string; text: string }>;
+} satisfies Record<AdminModule, { title?: string; text: string }>;
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ "chuyen-den"?: string; m?: string; trang?: string }> }) {
   const session = (await cookies()).get(adminCookieName)?.value;
@@ -55,9 +53,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
   const mayOpenMailPreview = showMailPreview && isAdministrator(viewer);
   if (openMailPreview && mayOpenMailPreview) redirect(`${adminPath}/thu-thu`);
-  const modules = (Object.keys(moduleTitles) as Module[]).filter(key => can(viewer, key));
-  const key = params.m && Object.hasOwn(permissions, params.m) ? params.m as Module : null;
-  const allowed = !params.m || (key && can(viewer, key));
+  if ((params.m === "sites" || params.m === "attendance") && canViewAdminModule(viewer,"events")) {
+    redirect(`${adminPath}?m=events`);
+  }
+  const links = adminModuleLinks(viewer);
+  const modules = links.map(({ key }) => key);
+  const key = params.m && Object.hasOwn(moduleTitles, params.m) ? params.m as AdminModule : null;
+  const allowed = !params.m || (key && canViewAdminModule(viewer, key));
   const verifiedCount = !params.m && hasAdminAccess(viewer) ? countVerified(verificationMode()) : null;
   const totals = !params.m && can(viewer,"reports") ? reportFor(viewer).reduce<{registered:number;checked:number;complete:number}>((sum,row) => ({
     registered: sum.registered + Number(row.registered), checked: sum.checked + Number(row.checked), complete: sum.complete + Number(row.complete),
@@ -75,13 +77,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     : [];
   const checkInRate = totals && totals.registered > 0 ? totals.checked / totals.registered : null;
   const stats = totals ? [
-    { label: "Đã cấp suất", value: totals.registered, unit: "suất", icon: Ticket, color: "blue", module: "sites" },
-    { label: "Đã check-in", value: totals.checked, unit: "lượt", icon: ClipboardCheck, color: "mint", module: "attendance" },
+    { label: "Đã cấp suất", value: totals.registered, unit: "suất", icon: Ticket, color: "blue", module: "schools" },
+    { label: "Đã check-in", value: totals.checked, unit: "lượt", icon: ClipboardCheck, color: "mint", module: "events" },
     { label: "Đủ hai bài đánh giá", value: totals.complete, unit: "người", icon: BadgeCheck, color: "violet", module: "tests" },
   ] as const : [];
   return (
     <AdminWorkspace name={viewer.name} role={roles[viewer.role]} title={title} current={current}
-      links={modules.map(item => ({ key: item, label: moduleTitles[item] }))} mailPreview={mayOpenMailPreview}>
+      links={links} mailPreview={mayOpenMailPreview}>
       {!params.m && <section className="admin-page-intro admin-overview-intro" aria-labelledby="admin-overview-title">
         <div className="admin-overview-copy">
           <p className="admin-overview-date"><CalendarDays size={16} aria-hidden="true" />{overviewDate.format(Date.now())}</p>
@@ -115,7 +117,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </div>
           <div className="admin-metric-footer">
             <p><strong>{numberFormat.format(value)}</strong> {unit}</p>
-            {can(viewer, module) && <Link href={`${adminPath}?m=${module}`} aria-label={moduleTitles[module]}>
+            {canViewAdminModule(viewer, module) && <Link href={`${adminPath}?m=${module}`} aria-label={moduleTitles[module]}>
               Xem chi tiết <ArrowUpRight size={15} aria-hidden="true" />
             </Link>}
           </div>

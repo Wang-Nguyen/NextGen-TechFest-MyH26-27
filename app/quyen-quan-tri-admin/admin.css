@@ -530,7 +530,7 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 }
 @container (min-width: 54rem) {
   .ops-slot-editor > .ops-form { grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px 12px; }
-  .ops-slot-editor .ops-grid { grid-template-columns: minmax(0, 1.8fr) repeat(4, minmax(0, 1fr)); }
+  .ops-slot-editor .ops-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .ops-slot-editor .ops-submit { display: contents; }
   .ops-slot-editor .ops-submit > .festival-button { grid-column: 2; margin-block-start: calc(.88rem * 1.4 + 5px); }
   .ops-slot-editor .ops-submit > :is(.form-error, .ops-success) { grid-column: 1 / -1; }

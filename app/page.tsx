@@ -26,7 +26,7 @@ const participation = [
     href: "/cuoc-thi", action: "Chọn hạng mục thi",
   },
   {
-    icon: School, theme: "school", title: "Đoàn trường", audience: "Dành cho giáo viên và đầu mối trường",
+    icon: School, theme: "school", title: "Đoàn trường", audience: "Dành cho giáo viên và đại diện trường",
     details: ["Xem hướng dẫn đăng ký đoàn", "Chuẩn bị danh sách và phương án phân nhóm", "Tìm hiểu quy trình check-in và đối soát"],
     href: "/cong-truong", action: "Đến cổng trường THPT",
   },

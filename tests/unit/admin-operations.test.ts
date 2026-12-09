@@ -76,7 +76,7 @@ describe("festival operations", () => {
     expect(participantPasses("an@example.edu.vn")).toEqual([
       expect.objectContaining({ id: pass.id, cancelled: 1, code: null, checked_at: null }),
     ]);
-    await expect(operate("attendance", "check", { code: pass.code! })).rejects.toThrow("Mã tham gia không hợp lệ");
+    await expect(operate("attendance", "check", { site: "site", code: pass.code! })).rejects.toThrow("Mã tham gia không hợp lệ");
     expect(rows("SELECT checked_at FROM ops_roster")).toEqual([{ checked_at: null }]);
   });
 
@@ -99,10 +99,32 @@ describe("festival operations", () => {
     await expect(operate("schools", "enrol", { group: "group", students: "D" })).rejects.toThrow("không còn đủ sức chứa");
     const [{ code }] = participantPasses("a@example.edu.vn");
     await operate("participants", "lock", { id: "a@example.edu.vn" });
-    await expect(operate("attendance", "check", { code: code! })).rejects.toThrow("Mã tham gia không hợp lệ");
+    await expect(operate("attendance", "check", { site: "site", code: code! })).rejects.toThrow("Mã tham gia không hợp lệ");
     await operate("participants", "unlock", { id: "a@example.edu.vn" });
-    await operate("attendance", "check", { code: code! });
+    await operate("attendance", "check", { site: "site", code: code! });
     expect(participantPasses("a@example.edu.vn")[0].checked_at).toBeGreaterThan(0);
+  });
+
+  it("registers a delegation without an expected headcount and checks in only at its own event", async () => {
+    addEvent();
+    database.exec(`INSERT INTO ops_schools VALUES('another-school','Trường B');
+      INSERT INTO ops_sites VALUES('another-site','Ngày hội B','Hội trường','2099-06-04',3,'draft');`);
+    addParticipant("an@example.edu.vn", "SV001");
+    await operate("schools", "group", {
+      site: "site", school: "another-school", contact: "Lê An", email: "an@example.edu.vn",
+    });
+    const [group] = rows("SELECT id,status FROM ops_groups WHERE school_id='another-school'");
+    expect(group.status).toBe("pending");
+    expect(rows("SELECT contact_name,contact_email FROM ops_group_details WHERE group_id=?", group.id)).toEqual([
+      { contact_name: "Lê An", contact_email: "an@example.edu.vn" },
+    ]);
+    await operate("schools", "approve", { id: String(group.id) });
+    await operate("schools", "enrol", { group: String(group.id), students: "SV001" });
+    const [{ code }] = participantPasses("an@example.edu.vn");
+    await expect(operate("attendance", "check", { site: "another-site", code: code! })).rejects.toThrow("Mã tham gia không hợp lệ");
+    expect(rows("SELECT checked_at FROM ops_roster")).toEqual([{ checked_at: null }]);
+    await operate("attendance", "check", { site: "site", code: code! });
+    expect(participantPasses("an@example.edu.vn")[0].checked_at).toBeGreaterThan(0);
   });
 });
 

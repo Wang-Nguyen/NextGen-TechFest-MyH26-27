@@ -5,7 +5,7 @@ import { InteriorHero, SectionTitle } from "../festival-ui";
 export const metadata = { title: "Trường THPT" };
 
 const tasks = [
-  [School, "Chuẩn bị đăng ký đoàn", "Thống nhất giáo viên phụ trách, số học sinh dự kiến và điểm tham gia phù hợp."],
+  [School, "Chuẩn bị đăng ký đoàn", "Thống nhất người đại diện của trường và chọn điểm tham gia phù hợp."],
   [UsersRound, "Phối hợp phân nhóm", "Chuẩn bị danh sách lớp và phương án luân chuyển qua ba cụm trải nghiệm theo lịch được công bố."],
   [ClipboardList, "Đối soát tiến độ", "Theo dõi số học sinh đã check-in và hoàn thành từng bài đánh giá qua kênh dành cho trường khi được cấp quyền."],
 ] as const;

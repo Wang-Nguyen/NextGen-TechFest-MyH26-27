@@ -3,12 +3,12 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { Inbox, RefreshCw } from "lucide-react";
-import { adminViewer, can, isAdministrator, roles, type Module } from "@/lib/admin-operations";
+import { adminViewer, isAdministrator, roles } from "@/lib/admin-operations";
 import { isMailPreview } from "@/lib/mail";
 import { listMailPreviews } from "@/lib/mail-preview";
 import { adminCookieName } from "@/lib/store";
 import AdminWorkspace from "../admin-workspace";
-import { moduleTitles } from "../panels";
+import { adminModuleLinks } from "../panels";
 
 export const metadata: Metadata = { title: "Hộp thư thử" };
 const dateTime = new Intl.DateTimeFormat("vi-VN", {
@@ -21,12 +21,11 @@ export default async function MailPreviewPage() {
   const viewer = adminViewer(session);
   if (!viewer) redirect(`${adminPath}?chuyen-den=thu-thu`);
   if (!isAdministrator(viewer)) redirect(adminPath);
-  const links = (Object.keys(moduleTitles) as Module[]).filter(key => can(viewer, key)).map(key => ({ key, label: moduleTitles[key] }));
 
   const messages = await listMailPreviews();
   const now = Date.now();
   return (
-    <AdminWorkspace name={viewer.name} role={roles[viewer.role]} title="Hộp thư thử" current="mail" links={links} mailPreview>
+    <AdminWorkspace name={viewer.name} role={roles[viewer.role]} title="Hộp thư thử" current="mail" links={adminModuleLinks(viewer)} mailPreview>
       <div className="admin-page-intro ops-module-intro" data-color="mint">
         <div className="admin-intro-copy">
           <span className="admin-intro-icon"><Inbox size={22} aria-hidden="true" /></span>

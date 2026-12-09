@@ -4,20 +4,19 @@ import { adminPath } from "@/lib/admin-path";
 import { ArrowUpRight, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { Module } from "@/lib/admin-operations";
 import { signOut } from "../actions";
-import { adminNavigation as navigation } from "./admin-navigation";
+import { adminNavigation as navigation, type AdminModule } from "./admin-navigation";
 import { AdminThemeToggle } from "./admin-theme";
 
-type ModuleLink = { key: Module; label: string };
-const sections: { title: string; modules: Module[] }[] = [
-  { title: "Vận hành chương trình", modules: ["events", "contests", "sites", "schools", "attendance", "tests"] },
+type ModuleLink = { key: AdminModule; label: string };
+const sections: { title: string; modules: AdminModule[] }[] = [
+  { title: "Vận hành chương trình", modules: ["events", "contests", "schools", "tests"] },
   { title: "Nội dung và đối soát", modules: ["content", "reports"] },
   { title: "Hệ thống", modules: ["participants", "staff", "audit"] },
 ];
 
 export default function AdminWorkspace({ name, role, title, current, links, mailPreview, children }: {
-  name: string; role: string; title: string; current: Module | "mail" | null; links: ModuleLink[]; mailPreview: boolean; children: ReactNode;
+  name: string; role: string; title: string; current: AdminModule | "mail" | null; links: ModuleLink[]; mailPreview: boolean; children: ReactNode;
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);

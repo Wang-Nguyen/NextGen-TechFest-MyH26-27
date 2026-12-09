@@ -87,7 +87,7 @@ function SchoolLink({ url }: { url: string }) {
   }
   return <details className="admin-school-link">
     <summary>Link đăng nhập riêng</summary>
-    <input type="url" aria-label="Link đăng nhập đầu mối trường" ref={address} value={url} readOnly onFocus={event => event.currentTarget.select()} />
+    <input type="url" aria-label="Link đăng nhập đại diện trường" ref={address} value={url} readOnly onFocus={event => event.currentTarget.select()} />
     <button type="button" className="festival-button outlined" onClick={copy}>{copied ? "Đã sao chép" : "Sao chép link"}</button>
   </details>;
 }

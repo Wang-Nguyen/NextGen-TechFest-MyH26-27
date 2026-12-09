@@ -20,7 +20,7 @@ Dự án dùng **Next.js 16 (App Router), React và TypeScript**. Mặc định 
 
 - **Tài khoản người tham gia.** Tạo tài khoản tại `/dang-ky-ngay-hoi` với thông tin cá nhân và mật khẩu. Form kiểm tra điều kiện từ đủ 18 tuổi khi gửi. Liên kết xác nhận email có hiệu lực trong 5 phút. Sau khi xác nhận, người tham gia đăng nhập tại `/tai-khoan` bằng email và mật khẩu đã chọn.
 - **Ngày hội và cuộc thi.** `/ngay-hoi` và `/cuoc-thi` hiển thị các chương trình đã công bố, ưu tiên chương trình mới công bố. Ban tổ chức chọn biểu mẫu ngoài hoặc tạo biểu mẫu trên TechFest với câu trả lời dạng văn bản ngắn, đoạn văn và ô tích. Hạng mục có thể nhận đăng ký cá nhân, theo đội hoặc cả hai. Biểu mẫu theo đội thu thông tin liên hệ của đội, đội trưởng và các thành viên theo số lượng được cấu hình.
-- **Vận hành tại điểm.** Ban tổ chức cấu hình điểm, cụm và khung giờ, duyệt đoàn trường, cấp suất cho người đã xác nhận email, rồi check-in bằng mã tham gia hoặc đầu đọc QR hoạt động ở chế độ bàn phím. Đầu mối trường dùng liên kết đăng nhập riêng do Ban tổ chức cấp.
+- **Vận hành tại điểm.** Ban tổ chức cấu hình điểm, cụm và khung giờ, duyệt đoàn trường, cấp suất cho người đã xác nhận email, rồi check-in bằng mã tham gia hoặc đầu đọc QR hoạt động ở chế độ bàn phím. Đại diện trường dùng liên kết đăng nhập riêng do Ban tổ chức cấp.
 - **Hồ sơ và đối soát.** Cổng quản trị hỗ trợ ghi nhận đánh giá số và nghề, phát hành hồ sơ năng lực, phân công giám khảo, nhập điểm và công bố kết quả theo mã hồ sơ. Báo cáo CSV có bản tổng hợp và danh sách hỗ trợ theo quyền truy cập.
 
 ### Đường dẫn website
@@ -35,9 +35,9 @@ Dự án dùng **Next.js 16 (App Router), React và TypeScript**. Mặc định 
 | `/cuoc-thi/ket-qua` | Khách | Kết quả đã công bố theo mã dự thi, hạng mục, thứ hạng, điểm và kết quả vào chung kết. |
 | `/dang-ky-ngay-hoi`, `/xac-nhan-email` | Người tạo tài khoản | Tạo tài khoản TechFest và xác nhận qua email. Bước tham gia ngày hội hoặc cuộc thi diễn ra tại trang đăng ký chương trình. |
 | `/tai-khoan` | Người tham gia | Đăng nhập hoặc xem hồ sơ, suất được cấp, QR check-in và tiến độ đánh giá. Hồ sơ năng lực hiển thị sau khi được phát hành. |
-| `/danh-gia`, `/cong-truong` | Khách | Giới thiệu quy trình đánh giá năng lực và hướng dẫn cho đầu mối trường. |
+| `/danh-gia`, `/cong-truong` | Khách | Giới thiệu quy trình đánh giá năng lực và hướng dẫn cho đại diện trường. |
 | `/tin-tuc`, `/quyen-rieng-tu` | Khách | Tin đã xuất bản, tài liệu và thông tin về xử lý dữ liệu cá nhân. |
-| `/quyen-quan-tri-admin`, `/quyen-quan-tri-admin/truong/[id]` | Nhân sự | Đăng nhập quản trị và cổng đăng nhập riêng của đầu mối trường. Hiển thị từng mục theo vai trò và phạm vi được cấp. |
+| `/quyen-quan-tri-admin`, `/quyen-quan-tri-admin/truong/[id]` | Nhân sự | Đăng nhập quản trị và cổng đăng nhập riêng của đại diện trường. Hiển thị từng mục theo vai trò và phạm vi được cấp. |
 | `/quyen-quan-tri-admin/bao-cao/csv`, `/quyen-quan-tri-admin/bao-cao/csv?loai=ho-tro` | Nhân sự có quyền | Tải CSV tổng hợp hoặc danh sách cần hỗ trợ theo phạm vi. Xuất danh sách hỗ trợ có kiểm tra quyền riêng. |
 | `/quyen-quan-tri-admin/xem-truoc/[kind]/[id]` | Nhân sự có quyền | Xem nội dung chương trình trước khi công bố. API ảnh xem trước kiểm tra quyền với chương trình tương ứng. |
 | `/quyen-quan-tri-admin/thu-thu` | Quản trị viên trên local | Hộp thư xác nhận khi bật `MAIL_MODE=preview` trên máy phát triển. |
@@ -118,9 +118,9 @@ Tên biến được theo dõi trong [`.env.example`](.env.example). Thông tin 
 | **Quản trị viên** (`administrator`) | Toàn hệ thống | Có quyền công bố trực tiếp ngày hội, hạng mục và tin tức khi đủ điều kiện. Có thể sửa thông tin, khóa/mở khóa và xóa tài khoản cấp dưới (không sửa khóa TOTP), tạo và duyệt Super Admin, gỡ ngày hội đã công bố khỏi website và danh sách quản trị. |
 | **Super Admin** (`super`) | Toàn hệ thống | Vận hành, duyệt và công bố theo quy trình. Xem danh sách nhân sự cấp dưới, có thể tạo và khóa tài khoản nhân sự thông thường. Quyền hiển thị tài khoản Quản trị viên và sửa, xóa nhân sự thuộc Quản trị viên. |
 | **Ban điều hành** (`operations`) | Toàn hệ thống nghiệp vụ | Ngày hội, điểm, trường và đoàn, check-in, đánh giá, cuộc thi, nội dung và báo cáo. Duyệt, công bố hoặc cấp suất theo điều kiện của từng nghiệp vụ. |
-| **Điều phối điểm** (`coordinator`) | Một điểm | Ngày hội, điểm và khung giờ, đoàn, check-in, ghi nhận đánh giá và báo cáo tại điểm được giao. |
+| **Điều phối điểm** (`coordinator`) | Một điểm | Quản lý ngày hội, đoàn, check-in, đánh giá và báo cáo tại điểm được giao. |
 | **Nhân viên check-in** (`checkin`) | Một điểm | Ghi nhận có mặt bằng mã tham gia tại điểm được giao. |
-| **Đầu mối trường** (`school`) | Một trường | Đăng ký đoàn trên lịch đã công bố, cấp suất cho tài khoản đã đối chiếu đúng trường, xem check-in, tiến độ và báo cáo của trường. Đăng nhập qua liên kết riêng. |
+| **Đại diện trường** (`school`) | Một trường | Đăng ký đoàn trên lịch đã công bố, cấp suất cho tài khoản đã đối chiếu đúng trường, xem check-in, tiến độ và báo cáo của trường. Đăng nhập qua liên kết riêng. |
 | **Mentor** (`mentor`) | Một điểm | Xem danh sách suất, ghi nhận đánh giá và soạn hồ sơ năng lực tại điểm được giao. |
 | **Giám khảo** (`judge`) | Hồ sơ được phân công | Xem thể lệ, bài nộp được phân công và ghi điểm trong giai đoạn chấm. |
 | **Biên tập viên** (`editor`) | Nội dung do mình soạn | Tạo bản nháp, sửa bản nháp của mình và gửi duyệt. |
@@ -129,7 +129,7 @@ Tên biến được theo dõi trong [`.env.example`](.env.example). Thông tin 
 
 Cả Quản trị viên và Super Admin có thể mời, sửa thông tin, khóa và mở khóa tài khoản người tham gia. Máy chủ kiểm tra quyền theo mục và tiếp tục kiểm tra phạm vi điểm, trường, người soạn hoặc hồ sơ được phân công trước khi thực hiện thao tác. [Quy tắc phân quyền](lib/admin-operations.ts)
 
-Trong **Tài khoản và quyền**, Phạm vi chỉ áp dụng cho Điều phối, check-in, mentor và đầu mối trường; các tài khoản này chọn một điểm/trường hoặc Zone cùng loại để giới hạn dữ liệu. Các vai trò khác dùng quyền và phân công sẵn có. Quản trị viên có thể sửa thông tin tài khoản nhân sự trừ tài khoản Quản trị viên; khóa TOTP không xuất hiện trong biểu mẫu sửa và máy chủ từ chối yêu cầu đổi khóa. Các Zone đã cấu hình vẫn có thể được gán cho tài khoản, nhưng trang quản lý Zone hiện không hiển thị trong menu quản trị.
+Trong **Tài khoản và quyền**, Phạm vi chỉ áp dụng cho Điều phối, check-in, mentor và đại diện trường; các tài khoản này chọn một điểm/trường hoặc Zone cùng loại để giới hạn dữ liệu. Các vai trò khác dùng quyền và phân công sẵn có. Quản trị viên có thể sửa thông tin tài khoản nhân sự trừ tài khoản Quản trị viên; khóa TOTP không xuất hiện trong biểu mẫu sửa và máy chủ từ chối yêu cầu đổi khóa. Các Zone đã cấu hình vẫn có thể được gán cho tài khoản, nhưng trang quản lý Zone hiện không hiển thị trong menu quản trị.
 
 Super Admin tạo trong trang **Tài khoản và quyền** cần khóa TOTP Base32 riêng và phải được Quản trị viên duyệt trước khi đăng nhập. Mật khẩu tài khoản nhân sự do cổng quản trị tạo có độ dài từ 5 đến 128 ký tự. Nếu cần giữ Super Admin cấu hình sẵn, dùng `ADMIN_USERNAME` và `ADMIN_PASSWORD_HASH` hoặc `ADMIN_PASSWORD`.
 
@@ -140,8 +140,8 @@ Khi `APP_URL` dùng HTTPS, cấu hình `OWNER_TOTP_SECRET` cho Quản trị viê
 | Nghiệp vụ | Luồng xử lý | Dữ liệu hoặc kết quả |
 | --- | --- | --- |
 | Ngày hội | Lưu bản nháp → xem trước → gửi duyệt → người khác duyệt → công bố. Quản trị viên có thể công bố trực tiếp khi đủ nội dung. Kết thúc chương trình dừng nhận đăng ký. | Khi gỡ ngày hội, suất đã cấp xuất hiện trong hồ sơ dưới trạng thái Đã hủy và mã check-in mất hiệu lực. |
-| Điểm, khung giờ và đoàn | Tạo điểm và sức chứa → chia khung giờ theo cụm → đăng ký đoàn → duyệt đoàn → cấp suất. Có thể đóng cấp suất cho đoàn. | Mỗi tài khoản đang hoạt động có tối đa một suất tại mỗi điểm. Hệ thống hiển thị số suất đã cấp cạnh số dự kiến và kiểm tra sức chứa của điểm khi cấp suất. |
-| Check-in và đánh giá | Nhập mã hoặc quét QR → ghi nhận có mặt → ghi trạng thái bài số và bài nghề. Mã của tài khoản đang bị khóa không dùng được. | Phiếu giấy chờ nhập được theo dõi riêng. Đủ hai bài hợp lệ sau check-in mới đáp ứng điều kiện lập hồ sơ năng lực. |
+| Điểm, khung giờ và đoàn | Tạo điểm và sức chứa → chia khung giờ theo cụm → đăng ký đoàn → duyệt đoàn → cấp suất. Có thể đóng cấp suất cho đoàn. | Mỗi tài khoản đang hoạt động có tối đa một suất tại mỗi điểm. Hệ thống hiển thị số suất đã cấp và kiểm tra sức chứa của điểm khi cấp suất. |
+| Check-in và đánh giá | Mở chi tiết ngày hội để thêm khung giờ, nhập mã hoặc quét QR. Mục Đánh giá dùng để ghi trạng thái bài số và bài nghề. Mã của tài khoản đang bị khóa không dùng được. | Phiếu giấy chờ nhập được theo dõi riêng. Đủ hai bài hợp lệ sau check-in mới đáp ứng điều kiện lập hồ sơ năng lực. |
 | Hồ sơ năng lực | Soạn nhận xét sau khi người tham gia hoàn thành hai bài. Ban điều hành có thể chuyển giao bản nháp cho Mentor đang hoạt động đúng phạm vi. | Người phát hành phải khác người soạn và người phụ trách. Nhật ký ghi người chuyển giao và hai người phụ trách trước, sau. |
 | Hạng mục và hồ sơ dự thi | Ban tổ chức phân công giám khảo và có thể hủy phân công chưa có điểm. Hạng mục đã gỡ dừng xử lý điểm. | Khi đủ phiếu chấm, Ban tổ chức duyệt và công bố theo mã. Xếp hạng còn tạm thời khi đang nhận bài hoặc còn hồ sơ chưa được công bố. Suất chung kết được chọn theo thể lệ trong giới hạn số suất. |
 | Ảnh bìa | Ảnh JPG, PNG và WebP tối đa 750 KB được giải mã, giới hạn 20 triệu điểm ảnh đầu vào và lưu lại dưới dạng WebP. | Lần tải ảnh hoặc thay ảnh cuộc thi tiếp theo sẽ dọn ảnh không còn được tham chiếu. Ảnh trong các phiên bản ngày hội được giữ để tra cứu. |
@@ -201,7 +201,7 @@ SMTP, Brevo, Resend và Mailjet dùng chung chế độ dữ liệu gửi thật
 
 Trong **Variables** của dịch vụ website trên Railway, đặt `ADMIN_ALLOWED_IPS` thành danh sách IP công cộng hoặc dải CIDR được phép, phân tách bằng dấu phẩy. Ví dụ `203.0.113.10,198.51.100.0/24,2001:db8:1234::/48`. Thay các địa chỉ ví dụ bằng IP Internet của văn phòng hoặc VPN. Để trống biến này nếu muốn tắt giới hạn IP.
 
-Khi bật, giới hạn áp dụng cho toàn bộ `/quyen-quan-tri-admin`, gồm đăng nhập của đầu mối trường, các trang con, tải báo cáo và thao tác quản trị. Máy chủ trả `403` cho yêu cầu vào cổng từ IP ngoài danh sách, kể cả khi đã có phiên đăng nhập. Khi mở trang bằng trình duyệt, người dùng thấy thông báo IP bị từ chối và được chuyển đến trang đăng nhập chính `/tai-khoan` sau 5 giây. Người dùng từ IP được phép vẫn phải đăng nhập và có quyền tương ứng. Trang công khai và tài khoản người tham gia tiếp tục hoạt động như trước.
+Khi bật, giới hạn áp dụng cho toàn bộ `/quyen-quan-tri-admin`, gồm đăng nhập của đại diện trường, các trang con, tải báo cáo và thao tác quản trị. Máy chủ trả `403` cho yêu cầu vào cổng từ IP ngoài danh sách, kể cả khi đã có phiên đăng nhập. Khi mở trang bằng trình duyệt, người dùng thấy thông báo IP bị từ chối và được chuyển đến trang đăng nhập chính `/tai-khoan` sau 5 giây. Người dùng từ IP được phép vẫn phải đăng nhập và có quyền tương ứng. Trang công khai và tài khoản người tham gia tiếp tục hoạt động như trước.
 
 Cấu hình này đọc `X-Real-IP` do public HTTP edge của Railway ghi đè. Khi bật giới hạn, đưa toàn bộ lưu lượng công khai đến ứng dụng qua HTTP edge và giới hạn kết nối nội bộ đến ứng dụng cho các dịch vụ tin cậy. Sau khi triển khai, mở cổng từ cả một mạng được phép và một mạng ngoài danh sách để kiểm tra. [Thông tin về IP tại Railway Edge](https://docs.railway.com/networking/public-networking/specs-and-limits) · [Cách Railway xử lý header IP](https://station.railway.com/questions/express-trust-proxy-1-can-railway-in-66578809)
 
@@ -516,7 +516,7 @@ erDiagram
     ops_schools ||..o{ ops_groups : "đăng ký đoàn"
     ops_schools ||..o{ ops_school_members : "đối chiếu học sinh"
     registrations ||--o| ops_school_members : "thuộc trường"
-    ops_groups ||--o| ops_group_details : "có đầu mối"
+    ops_groups ||--o| ops_group_details : "có đại diện"
     ops_groups ||..o{ ops_roster : "cấp suất"
     ops_sites ||..o{ ops_roster : "tổ chức check-in"
     registrations ||..o{ ops_roster : "nhận suất"
@@ -682,8 +682,8 @@ Schema được khởi tạo từ ứng dụng. `db()` tạo bảng tài khoản
 | `ops_slots` | PK `id`<br>FK `site_id` → `ops_sites(id)`<br>UK `site_id, team, starts` | TEXT `ends`<br>INTEGER `capacity` | Khung giờ, cụm và sức chứa ở một điểm. Ứng dụng kiểm tra thứ tự giờ và các khung trùng nhau trong cùng cụm. |
 | `ops_schools` | PK `id`<br>UK `label` | — | Danh mục trường. Tên trường duy nhất không phân biệt hoa thường. |
 | `ops_school_members` | PK `email`<br>FK `school_id` → `ops_schools(id)`<br>FK `email` → `registrations(email)` | — | Ánh xạ tài khoản người tham gia đã đối chiếu sang một trường. |
-| `ops_groups` | PK `id`<br>FK `school_id` → `ops_schools(id)`<br>FK `site_id` → `ops_sites(id)`<br>UK `site_id, school_id` | INTEGER `expected`<br>TEXT `status` | Đoàn trường tại một điểm. Trạng thái gồm `pending` và `approved`. Mỗi cặp điểm và trường chỉ có một đoàn. |
-| `ops_group_details` | PK `group_id`<br>FK `group_id` → `ops_groups(id)` | TEXT `contact_name, contact_email, contact_phone`<br>INTEGER `closed_at` | Thông tin liên hệ đầu mối và thời điểm đóng cấp suất của đoàn. |
+| `ops_groups` | PK `id`<br>FK `school_id` → `ops_schools(id)`<br>FK `site_id` → `ops_sites(id)`<br>UK `site_id, school_id` | INTEGER `expected`<br>TEXT `status` | Đoàn trường tại một điểm. Cột `expected` được giữ để tương thích với dữ liệu cũ. Trạng thái gồm `pending` và `approved`. Mỗi cặp điểm và trường chỉ có một đoàn. |
+| `ops_group_details` | PK `group_id`<br>FK `group_id` → `ops_groups(id)` | TEXT `contact_name, contact_email, contact_phone`<br>INTEGER `closed_at` | Thông tin liên hệ đại diện và thời điểm đóng cấp suất của đoàn. |
 | `ops_roster` | PK `id`<br>FK `email` → `registrations(email)`<br>FK `site_id` → `ops_sites(id)`<br>FK `group_id` → `ops_groups(id)`<br>UK `code`<br>UK `site_id, email` | INTEGER `checked_at` | Suất được cấp cho tài khoản, mã dùng cho QR và thời điểm check-in. Mỗi tài khoản có tối đa một suất tại mỗi điểm. |
 | `ops_progress` | PK `member_id, track`<br>FK `member_id` → `ops_roster(id)` | TEXT `status, source`<br>INTEGER `score` | Trạng thái hiện tại của bài số hoặc bài nghề theo suất. Lưu trạng thái chờ phiếu giấy hoặc đã xong và điểm nếu có. |
 | `ops_progress_history` | PK `id`<br>FK `member_id` → `ops_roster(id)` | TEXT `track, status, source, actor`<br>INTEGER `score, recorded` | Lịch sử từng lần ghi nhận đánh giá, kèm điểm, người ghi và thời điểm. |

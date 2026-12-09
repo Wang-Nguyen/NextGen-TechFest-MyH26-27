@@ -2,7 +2,7 @@ import { adminPath } from "@/lib/admin-path";
 import Link from "next/link";
 import { Activity, ArrowUpRight, CalendarDays, ChevronDown, ClipboardCheck, ClipboardList, Download, Eye, FileText, Inbox, Pencil, Plus, Ticket, Trophy, UsersRound, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { availableScopeTargets, can, canExportSupport, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, profileMentors, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolScope, schoolSignInPath, scopeFilter, siteScope, type Module, type Viewer, type ZoneKind } from "@/lib/admin-operations";
+import { availableScopeTargets, can, canExportSupport, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, profileMentors, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolScope, schoolSignInPath, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
 import { allScope } from "@/lib/admin-scope";
 import { appUrl, verificationMode } from "@/lib/mail";
 import { staffPasswordMax, staffPasswordMin } from "@/lib/password";
@@ -22,13 +22,22 @@ import { OperationField, OperationFieldError } from "./operation-field-error";
 import IntegerInput from "./integer-input";
 import { registrationNamePattern } from "@/lib/registration";
 import { programResponseTable } from "@/lib/program-response-table";
-import { programCreation } from "./admin-navigation";
+import type { AdminModule } from "./admin-navigation";
 
 export const moduleTitles = {
-  events: "Ngày hội", sites: "Điểm và khung giờ", schools: "Trường và Đơn vị", attendance: "Check-in", tests: "Đánh giá",
+  events: "Ngày hội", schools: "Trường và Đơn vị", tests: "Đánh giá",
   contests: "Cuộc thi", content: "Nội dung", reports: "Báo cáo",
   participants: "Tài khoản người tham gia", staff: "Tài khoản và quyền", audit: "Nhật ký",
-} satisfies Record<Module, string>;
+} satisfies Record<AdminModule, string>;
+
+export function canViewAdminModule(v: Viewer, module: AdminModule) {
+  return can(v, module) || (module === "events" && can(v, "attendance"));
+}
+
+export function adminModuleLinks(v: Viewer) {
+  return (Object.keys(moduleTitles) as AdminModule[]).filter(key => canViewAdminModule(v, key))
+    .map(key => ({ key, label: moduleTitles[key] }));
+}
 
 type DataRow = ReturnType<typeof rows>[number];
 type Option = { value: string; label: string };
@@ -147,7 +156,7 @@ function ProgramFields({ row, contest=false }: { row?:DataRow; contest?:boolean 
     </> },
     { title:"Ảnh bìa và liên hệ", content:<>
       <ProgramCoverInput current={info.coverUrl} alt={info.coverAlt} />
-      {paragraph("contact","Đầu mối hoặc kênh hỗ trợ công khai", "Ví dụ: tên bộ phận, email, số điện thoại và giờ hỗ trợ.")}
+      {paragraph("contact","Đại diện hoặc kênh hỗ trợ công khai", "Ví dụ: tên bộ phận, email, số điện thoại và giờ hỗ trợ.")}
     </> },
   ]} />;
 }
@@ -214,7 +223,9 @@ function eventRows(v: Viewer, id?: string) {
     LEFT JOIN ops_site_reviews a ON a.site_id=v.site_id AND a.version=v.version
     LEFT JOIN ops_program_endings p ON p.site_id=s.id
     WHERE ${scopeFilter("s.id")} AND (? IS NULL OR s.id=?) AND s.id NOT IN (SELECT site_id FROM ops_removed_sites)
-    ORDER BY COALESCE(NULLIF(live.published_at,0),first.saved_at,0) DESC,s.rowid DESC`,scope,id ?? null,id ?? null);
+    AND (?=0 OR EXISTS(SELECT 1 FROM ops_groups g WHERE g.site_id=s.id AND ${scopeFilter("g.school_id", "school")}))
+    ORDER BY COALESCE(NULLIF(live.published_at,0),first.saved_at,0) DESC,s.id`,
+    scope,id ?? null,id ?? null,Number(v.role==="school"),schoolScope(v));
 }
 
 function eventStatus(r: DataRow) {
@@ -298,9 +309,9 @@ export function ProgramCreationForm({ v, kind }: { v: Viewer; kind: "events" | "
 function Events({v}:{v:Viewer}) {
   const scope=siteScope(v);
   const data=eventRows(v);
-  const history=rows(`SELECT v.* FROM ops_site_versions v JOIN ops_sites s ON s.id=v.site_id
+  const history=can(v,"events") ? rows(`SELECT v.* FROM ops_site_versions v JOIN ops_sites s ON s.id=v.site_id
     WHERE ${scopeFilter("s.id")} AND s.id NOT IN (SELECT site_id FROM ops_removed_sites)
-    ORDER BY s.label,v.version DESC LIMIT 100`,scope);
+    ORDER BY s.label,v.version DESC LIMIT 100`,scope) : [];
   return <>
     <Metrics items={[
       {label:"Ngày hội trong phạm vi",value:data.length,icon:CalendarDays},
@@ -332,32 +343,24 @@ function Events({v}:{v:Viewer}) {
   </>;
 }
 
-function Sites({v}:{v:Viewer}) {
-  const scope = siteScope(v);
-  const sites = rows(`SELECT s.id,s.label FROM ops_sites s
-    WHERE ${scopeFilter("s.id")} AND s.id NOT IN (SELECT site_id FROM ops_removed_sites) ORDER BY s.day,s.label`, scope);
-  const slots = rows(`SELECT t.*,s.label FROM ops_slots t JOIN ops_sites s ON s.id=t.site_id
-    WHERE ${scopeFilter("s.id")} AND s.id NOT IN (SELECT site_id FROM ops_removed_sites) ORDER BY s.day,t.starts`, scope);
+function EventSlots({ site, capacity }: { site: string; capacity: number }) {
+  const slots = rows("SELECT id,team,starts,ends,capacity FROM ops_slots WHERE site_id=? ORDER BY starts,team", site);
 
   return <Block title="Khung giờ theo cụm" icon={Ticket}>
-    {sites.length ? <div className="ops-slot-editor">
+    <div className="ops-slot-editor">
       <OperationForm module="sites" operation="slot" label="Thêm khung giờ" buttonIcon={<Plus size={16} aria-hidden="true" />}>
+        <input type="hidden" name="site" value={site} />
         <div className="ops-grid">
-          <Select name="site" label="Điểm" items={options(sites)} />
           <Select name="team" label="Cụm" items={fixed([["A","A"],["B","B"],["C","C"]])} />
           <Input name="starts" label="Bắt đầu" type="time" />
           <Input name="ends" label="Kết thúc" type="time" />
-          <Input name="capacity" label="Sức chứa" type="number" min={1} max={maxProgramCapacity} />
+          <Input name="capacity" label="Sức chứa" type="number" min={1} max={capacity} />
         </div>
       </OperationForm>
-      <Table heads={["Điểm","Cụm","Khung giờ","Sức chứa"]} count={slots.length}>
-        {slots.map(r=><tr key={r.id}><td>{r.label}</td><td>{r.team}</td><td>{r.starts}–{r.ends}</td><td>{r.capacity}</td></tr>)}
+      <Table heads={["Cụm","Khung giờ","Sức chứa"]} count={slots.length}>
+        {slots.map(r=><tr key={r.id}><td>{r.team}</td><td>{r.starts}–{r.ends}</td><td>{r.capacity}</td></tr>)}
       </Table>
-    </div> : <div className="ops-empty">
-      <CalendarDays size={24} aria-hidden="true" />
-      <p>Chưa có điểm tổ chức trong phạm vi của bạn.</p>
-      {ops(v) && <Link className="festival-button outlined" href={programCreation.events.href}>{programCreation.events.label}</Link>}
-    </div>}
+    </div>
   </Block>;
 }
 
@@ -367,7 +370,7 @@ function Schools({v}:{v:Viewer}) {
     rows(`SELECT s.id,s.label FROM ops_sites s LEFT JOIN ops_program_endings p ON p.site_id=s.id
       WHERE p.ended_at IS NULL AND ${scopeFilter("s.id")} ORDER BY s.day,s.label`,scope);
   const schools=rows(`SELECT h.id,h.label FROM ops_schools h WHERE ${scopeFilter("h.id", "school")} ORDER BY h.label`,school);
-  const groups=rows(`SELECT g.*,h.label AS school,s.label AS site,d.contact_name,d.contact_email,d.contact_phone,d.closed_at,p.ended_at,
+  const groups=rows(`SELECT g.id,g.status,h.label AS school,s.label AS site,d.contact_name,d.contact_email,d.contact_phone,d.closed_at,p.ended_at,
     COALESCE(r.issued, 0) AS issued
     FROM ops_groups g JOIN ops_sites s ON s.id=g.site_id JOIN ops_schools h ON h.id=g.school_id
     LEFT JOIN ops_group_details d ON d.group_id=g.id
@@ -383,18 +386,17 @@ function Schools({v}:{v:Viewer}) {
       </OperationForm>
     </Block>}
     {sites.length>0 && schools.length>0 && <Block title="Đăng ký đoàn">
-    <p className="supporting">Mỗi trường hoặc đơn vị đăng ký một đoàn tại mỗi điểm. Nhập ít nhất một kênh liên hệ của đầu mối.</p>
+    <p className="supporting">Mỗi trường hoặc đơn vị đăng ký một đoàn tại mỗi điểm. Nhập ít nhất một kênh liên hệ của người đại diện.</p>
     <OperationForm module="schools" operation="group" label="Gửi yêu cầu"><div className="ops-grid">
       <Select name="school" label="Trường hoặc đơn vị" items={options(schools)} /><Select name="site" label="Điểm tổ chức" items={options(sites)} />
-      <Input name="expected" label="Số học sinh dự kiến" type="number" min={1} max={maxProgramCapacity} />
-      <Input name="contact" label="Họ tên đầu mối" maxLength={100} personalName />
-      <Input name="email" label="Email đầu mối" type="email" maxLength={254} required={false} />
-      <Input name="phone" label="Điện thoại đầu mối" type="tel" maxLength={24} required={false} />
+      <Input name="contact" label="Họ tên người đại diện" maxLength={100} personalName />
+      <Input name="email" label="Email người đại diện" type="email" maxLength={254} required={false} />
+      <Input name="phone" label="Điện thoại người đại diện" type="tel" maxLength={24} required={false} />
     </div></OperationForm></Block>}
-    <Block title="Đoàn theo điểm tổ chức"><Table heads={["Trường hoặc đơn vị","Điểm","Đầu mối","Dự kiến","Đã cấp","Trạng thái","Thao tác"]} count={groups.length}>
+    <Block title="Đoàn theo điểm tổ chức"><Table heads={["Trường hoặc đơn vị","Điểm","Người đại diện","Đã cấp","Trạng thái","Thao tác"]} count={groups.length}>
       {groups.map(r=><tr key={r.id}><td>{r.school}</td><td>{r.site}</td><td>{r.contact_name || "—"}
         {r.contact_email && <><br />{r.contact_email}</>}{r.contact_phone && <><br />{r.contact_phone}</>}</td>
-        <td>{r.expected}</td><td>{r.issued}{Number(r.issued)>Number(r.expected) && <small> · Vượt dự kiến</small>}</td>
+        <td>{r.issued}</td>
         <td>{r.closed_at ? "Đã đóng" : r.status==="approved" ? "Đã xác nhận" : "Chờ duyệt"}</td>
         <td>{ops(v) && r.status==="pending" && <OperationForm module="schools" operation="approve" record={s(r.id)} label="Duyệt đoàn" />}
           {ops(v) && r.status==="approved" && !r.closed_at && <details><summary>Đóng cấp suất</summary>
@@ -409,12 +411,14 @@ function Schools({v}:{v:Viewer}) {
   </>;
 }
 
-function Attendance({v}:{v:Viewer}) {
+function EventAttendance({v, site}:{v:Viewer;site:string}) {
   const canCheck=ops(v) || v.role === "coordinator" || v.role === "checkin";
-  const data=v.role==="checkin"?[]:rosterFor(v);
+  const data=v.role==="checkin"?[]:rosterFor(v,false,site);
   return <>
     {canCheck && <Block title="Ghi nhận có mặt" icon={ClipboardCheck}><p className="supporting">Nhập mã tham gia hoặc quét QR bằng đầu đọc ở chế độ bàn phím.</p>
-      <OperationForm module="attendance" operation="check" label="Xác nhận check-in"><Input name="code" label="Mã tham gia" maxLength={40} /></OperationForm></Block>}
+      <OperationForm module="attendance" operation="check" label="Xác nhận check-in">
+        <input type="hidden" name="site" value={site} /><Input name="code" label="Mã tham gia" maxLength={40} />
+      </OperationForm></Block>}
     {v.role!=="checkin" && <Block title="Danh sách suất tham gia"><Table heads={["Mã tham gia","Trường","Điểm","Check-in","Bài số","Bài nghề"]} count={data.length}>
       {data.map(r=><tr key={r.id}><td><code>{r.code}</code></td><td>{r.school}</td><td>{r.site}</td><td>{r.checked_at?dateTime.format(Number(r.checked_at)):"Chưa có mặt"}</td><td>{status(r.digital)}</td><td>{status(r.career)}</td></tr>)}
     </Table></Block>}
@@ -545,10 +549,14 @@ function ContestManagement({ v, r }: { v: Viewer; r: DataRow }) {
 }
 
 export function managedProgram(v: Viewer, kind: ProgramKind, id: string) {
-  if (!can(v, kind)) return;
+  if (!canViewAdminModule(v, kind)) return;
   if (kind === "events") {
     const [event] = eventRows(v, id);
-    if (event) return { title: s(event.label), content: <EventManagement v={v} r={event} /> };
+    if (event) return { title: s(event.label), content: <>
+      {can(v,"events") && <EventManagement v={v} r={event} />}
+      {can(v,"sites") && <EventSlots site={id} capacity={Number(event.capacity)} />}
+      {can(v,"attendance") && <EventAttendance v={v} site={id} />}
+    </> };
   } else {
     const [track] = trackRows(v, id);
     if (track) return { title: s(track.title), content: <ContestManagement v={v} r={track} /> };
@@ -739,7 +747,7 @@ function Staff({ v }: { v: Viewer }) {
     });
   }
   return <StaffDirectory accounts={accounts} roleLabels={roleLabels}>
-    <p className="supporting">Phạm vi chỉ áp dụng cho Điều phối, check-in, mentor và đầu mối trường. Chọn một điểm/trường hoặc Zone cùng loại để giới hạn dữ liệu của tài khoản; các vai trò khác dùng quyền và phân công sẵn có.</p>
+    <p className="supporting">Phạm vi chỉ áp dụng cho Điều phối, check-in, mentor và đại diện trường. Chọn một điểm/trường hoặc Zone cùng loại để giới hạn dữ liệu của tài khoản; các vai trò khác dùng quyền và phân công sẵn có.</p>
     {mayManageSuper && <p className="supporting">Super Admin cần khóa TOTP và chỉ đăng nhập được sau khi được duyệt.</p>}
     <OperationForm module="staff" operation="add" label="Tạo tài khoản"><div className="ops-grid staff-account-fields">
         <Input name="label" label="Tên hiển thị" /><Input name="username" label="Tên đăng nhập" maxLength={64} />
@@ -782,12 +790,10 @@ function Audit({v}:{v:Viewer}) {
 
 const participantsPerPage = 25;
 
-export default function Panel({v,module,page}:{v:Viewer;module:Module;page:number}) {
+export default function Panel({v,module,page}:{v:Viewer;module:AdminModule;page:number}) {
   switch(module) {
     case "events": return <Events v={v}/>;
-    case "sites": return <Sites v={v}/>;
     case "schools": return <Schools v={v}/>;
-    case "attendance": return <Attendance v={v}/>;
     case "tests": return <Tests v={v}/>;
     case "contests": return <Contests v={v}/>;
     case "content": return <Content v={v}/>;

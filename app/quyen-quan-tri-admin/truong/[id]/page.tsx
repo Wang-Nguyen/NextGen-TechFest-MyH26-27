@@ -6,7 +6,7 @@ import { activeSchoolAccount, adminViewer } from "@/lib/admin-operations";
 import { adminCookieName } from "@/lib/store";
 import SignIn from "../../sign-in";
 
-export const metadata = { title: "Đăng nhập đầu mối trường" };
+export const metadata = { title: "Đăng nhập đại diện trường" };
 
 export default async function SchoolSignInPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -17,7 +17,7 @@ export default async function SchoolSignInPage({ params }: { params: Promise<{ i
   return <main className="admin-login">
     <section className="surface auth-form">
       <span className="icon-box"><School aria-hidden="true" /></span>
-      <h1>Đăng nhập đầu mối trường</h1>
+      <h1>Đăng nhập đại diện trường</h1>
       <p className="supporting">Dùng tên đăng nhập và mật khẩu được Ban tổ chức cấp.</p>
       <SignIn schoolAccount={id} />
     </section>

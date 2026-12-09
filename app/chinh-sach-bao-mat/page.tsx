@@ -22,7 +22,7 @@ export default function PrivacyPolicy() {
     { id: "quyen-truy-cap", title: "Ai có thể xem thông tin?", icon: ShieldCheck, content: <p>Nhân sự Ban tổ chức phải đăng nhập và chỉ được xem dữ liệu trong phạm vi quyền được cấp.</p> },
     { id: "chinh-sach", title: "Cập nhật thông tin", icon: UserRound, content: <>
       <p>Bạn có thể chỉnh sửa thông tin trong <Link href="/tai-khoan">Hồ sơ cá nhân</Link>. Khi đổi email, hãy xác nhận địa chỉ mới qua liên kết TechFest gửi cho bạn.</p>
-      <p>TechFest sẽ cập nhật tại đây thời hạn lưu thông tin và đầu mối tiếp nhận yêu cầu về dữ liệu cá nhân sau khi Ban tổ chức phê duyệt.</p>
+      <p>TechFest sẽ cập nhật tại đây thời hạn lưu thông tin và người đại diện tiếp nhận yêu cầu về dữ liệu cá nhân sau khi Ban tổ chức phê duyệt.</p>
     </> },
   ]} />;
 }
