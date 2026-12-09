@@ -651,7 +651,10 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .ops-readiness strong { margin-right: 4px; }
 .ops-readiness[data-ready="true"] { background: light-dark(#e8f7ef, #224239); color: light-dark(#186444, #a3e3ca); }
 .ops-edit { border-top: 1px solid var(--admin-line); }
+.ops-edit > summary.festival-button { width: fit-content; max-width: 100%; margin-top: 9px; list-style: none; }
+.ops-edit > summary.festival-button::-webkit-details-marker { display: none; }
 .ops-edit[open] > summary { margin-bottom: 8px; }
+.ops-edit[open] .ops-edit-chevron { transform: rotate(180deg); }
 .ops-editor { display: grid; gap: 13px; min-width: 0; }
 .ops-editor-nav { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; border: 1px solid light-dark(#e0e8f8, #c8d6fa2e); border-radius: 12px; background: light-dark(#eff3fb, #222a3e); }
 .ops-editor-nav button, .ops-editor-navigation button, .ops-add-row, .ops-remove {

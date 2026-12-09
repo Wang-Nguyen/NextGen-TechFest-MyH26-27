@@ -1,6 +1,6 @@
 import { adminPath } from "@/lib/admin-path";
 import Link from "next/link";
-import { Activity, ArrowUpRight, CalendarDays, ClipboardCheck, ClipboardList, Download, Eye, FileText, Inbox, Plus, Ticket, Trophy, UsersRound, type LucideIcon } from "lucide-react";
+import { Activity, ArrowUpRight, CalendarDays, ChevronDown, ClipboardCheck, ClipboardList, Download, Eye, FileText, Inbox, Pencil, Plus, Ticket, Trophy, UsersRound, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { availableScopeTargets, can, canExportSupport, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, profileMentors, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolScope, schoolSignInPath, scopeFilter, siteScope, type Module, type Viewer, type ZoneKind } from "@/lib/admin-operations";
 import { allScope } from "@/lib/admin-scope";
@@ -229,6 +229,15 @@ export function programManagementPath(kind: ProgramKind, id: string) {
   return `${adminPath}/chuong-trinh/${kind === "events" ? "ngay-hoi" : "cuoc-thi"}/${encodeURIComponent(id)}`;
 }
 
+function ProgramEditDisclosure({ label, children }: { label: string; children: ReactNode }) {
+  return <details className="ops-edit">
+    <summary className="festival-button outlined">
+      <Pencil size={16} aria-hidden="true" /> {label} <ChevronDown className="ops-edit-chevron" size={16} aria-hidden="true" />
+    </summary>
+    {children}
+  </details>;
+}
+
 function EventManagement({ v, r }: { v: Viewer; r: DataRow }) {
   const mayPublishDirectly = isAdministrator(v);
   const info = editorialData(r.details);
@@ -245,9 +254,9 @@ function EventManagement({ v, r }: { v: Viewer; r: DataRow }) {
       <p className="ops-program-meta"><UsersRound size={16} aria-hidden="true" /> Sức chứa {r.capacity} người · Phiên bản {version}</p>
       {info.summary && <p className="ops-program-summary">{info.summary}</p>}
       {!ended && draft && <ProgramReadiness missing={missing} />}
-      {!ended && <details className="ops-edit"><summary>Chỉnh sửa nội dung</summary>
+      {!ended && <ProgramEditDisclosure label="Chỉnh sửa nội dung">
         <OperationForm editorial module="events" operation="save" record={id} label="Lưu bản nháp mới"><ProgramFields row={r} /></OperationForm>
-      </details>}
+      </ProgramEditDisclosure>}
       <div className="action-row" key={version}>
         {draft && <Link className="festival-button outlined" prefetch={false} href={`${adminPath}/xem-truoc/ngay-hoi/${id}`}><Eye size={16} aria-hidden="true" /> Xem trước bản nháp</Link>}
         {r.has_live===1 && <Link className="festival-button outlined" href={`/ngay-hoi/${id}`}>Xem trang công khai</Link>}
@@ -513,9 +522,9 @@ function ContestManagement({ v, r }: { v: Viewer; r: DataRow }) {
       {info.summary && <p className="ops-program-summary">{info.summary}</p>}
       {!ended && !r.approved_at && missing.length > 0 && <ProgramReadiness missing={missing} />}
       {r.approved_at ? <details className="ops-edit"><summary>Xem thể lệ đã duyệt</summary><p className="ops-wrap">{r.rules}</p></details> :
-        !ended && <details className="ops-edit"><summary>Chỉnh sửa nội dung và thể lệ</summary>
+        !ended && <ProgramEditDisclosure label="Chỉnh sửa nội dung và thể lệ">
           <OperationForm editorial module="contests" operation="track-edit" record={id} label="Lưu bản nháp"><ProgramFields contest row={r} /></OperationForm>
-        </details>}
+        </ProgramEditDisclosure>}
       <div className="action-row">
         {!r.published_at && <Link className="festival-button outlined" prefetch={false} href={`${adminPath}/xem-truoc/cuoc-thi/${id}`}><Eye size={16} aria-hidden="true" /> Xem trước hạng mục</Link>}
         {!mayPublishDirectly && !ended && draft && !missing.length && stillOpen && <OperationForm module="contests" operation="track-submit" record={id} label="Gửi duyệt" />}
