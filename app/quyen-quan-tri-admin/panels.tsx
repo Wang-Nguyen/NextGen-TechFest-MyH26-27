@@ -468,12 +468,23 @@ function Tests({v}:{v:Viewer}) {
   }
   return <>
     {v.role!=="school" && <Block title="Ghi nhận bài đánh giá"><p className="supporting">Phiếu giấy chờ nhập chưa được tính vào số hoàn thành. Nhập điểm bài số theo thang 100 khi ghi hoàn tất.</p>
-      <OperationForm module="tests" operation="progress" label="Lưu trạng thái"><div className="ops-grid">
-        <Select name="member" label="Suất đã check-in" items={data.map(r=>({value:s(r.id),label:`${r.code} · ${r.site}`}))} />
-        <Select name="track" label="Bài đánh giá" items={tests} /><Select name="status" label="Trạng thái" items={fixed([["paper","Phiếu giấy chờ nhập"],["done","Hoàn tất"]])} />
-        <Select name="source" label="Nguồn" items={fixed([["paper","Phiếu giấy"],["device","Thiết bị"]])} /><Input name="score" label="Điểm bài số (nếu hoàn tất)" type="number" min={0} max={100} required={false} />
-      </div><TextArea name="careerAnswers" label="Câu trả lời bài nghề trên giấy" required={false} maxLength={3700}
-        placeholder="Nếu ghi hoàn tất bài nghề từ phiếu giấy, nhập 12 câu trả lời theo thứ tự, mỗi câu một dòng." /></OperationForm></Block>}
+      <OperationForm module="tests" operation="progress" label="Lưu trạng thái">
+        <fieldset className="ops-assessment-group">
+          <legend>Thông tin bài đánh giá</legend>
+          <div className="ops-grid ops-grid-two">
+            <Select name="member" label="Suất đã check-in" items={data.map(r=>({value:s(r.id),label:`${r.code} · ${r.site}`}))} />
+            <Select name="track" label="Bài đánh giá" items={tests} />
+            <Select name="status" label="Trạng thái" items={fixed([["paper","Phiếu giấy chờ nhập"],["done","Hoàn tất"]])} />
+            <Select name="source" label="Nguồn" items={fixed([["paper","Phiếu giấy"],["device","Thiết bị"]])} />
+          </div>
+        </fieldset>
+        <fieldset className="ops-assessment-group ops-assessment-result">
+          <legend>Kết quả bài làm</legend>
+          <Input name="score" label="Điểm bài số (nếu hoàn tất)" type="number" min={0} max={100} required={false} />
+          <TextArea name="careerAnswers" label="Câu trả lời bài nghề trên giấy" required={false} maxLength={3700}
+            placeholder="Nếu ghi hoàn tất bài nghề từ phiếu giấy, nhập 12 câu trả lời theo thứ tự, mỗi câu một dòng." />
+        </fieldset>
+      </OperationForm></Block>}
     <Block title="Tiến độ tại điểm"><Table heads={["Mã tham gia","Điểm","Bài số","Bài nghề"]} count={data.length}>
       {data.map(r=><tr key={r.id}><td>{r.code}</td><td>{r.site}</td><td>{status(r.digital)}</td><td>{status(r.career)}</td></tr>)}</Table></Block>
     {(ops(v) || v.role==="mentor") && marked.length>0 && <Block title="Soạn hồ sơ năng lực">
