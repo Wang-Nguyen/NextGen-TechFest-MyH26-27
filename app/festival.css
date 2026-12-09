@@ -170,6 +170,14 @@ main { min-width: 0; }
 .auth-form > .icon-box { margin-bottom: 15px; }
 .auth-form h1 { color: var(--navy); font-size: clamp(1.7rem, 4.5vw, 2.3rem); }
 .auth-fields { display: grid; gap: 15px; }
+.authenticator-setup { display: grid; gap: 10px; }
+.authenticator-setup h2 { font-size: 1.2rem; margin: 0; }
+.authenticator-setup p { margin: 0; }
+.authenticator-setup img { max-width: 100%; height: auto; border-radius: 8px; }
+.authenticator-setup summary { cursor: pointer; font-weight: 600; }
+.authenticator-setup details > code { overflow-wrap: anywhere; }
+.authenticator-setup ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 5px 12px; padding: 0; margin: 10px 0; list-style: none; }
+.authenticator-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .auth-form .field input { background: #f7faff; }
 .auth-form .field input:focus { background: white; }
 .auth-footnote { padding-top: 15px; margin: 17px 0 0; border-top: 1px solid var(--border); text-align: center; color: var(--muted); line-height: 1.55; font-size: .9rem; }

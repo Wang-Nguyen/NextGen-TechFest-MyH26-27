@@ -75,6 +75,13 @@ export function verificationMode(): DeliveryMode {
 
 type AccountMailDelivery = NonNullable<ReturnType<typeof getVerificationDelivery>>;
 
+export function sendAuthenticatorCode(delivery: AccountMailDelivery, email: string, code: string) {
+  return deliverAccountMessage(delivery, {
+    from: delivery.from, to: email, subject: "Thiết lập Authenticator cho TechFest",
+    text: `Mã xác nhận: ${code}\n\nMã có hiệu lực trong 10 phút. Chỉ nhập mã trên website TechFest. Nếu bạn không yêu cầu liên kết Authenticator, hãy bỏ qua email này.`,
+  });
+}
+
 export function sendVerification(delivery: AccountMailDelivery, email: string, token: string, context?: AccessContext, managed = false) {
   const introduction = managed ? "Ban tổ chức đã tạo tài khoản NEXTGEN TECHFEST 2027 cho bạn." : "Bạn vừa đăng ký tham gia NEXTGEN TECHFEST 2027.";
   const instruction = managed ? "Mở liên kết sau để tự đặt mật khẩu và đồng ý xử lý thông tin." : "Mở liên kết sau và nhập lại mật khẩu bạn đã chọn để xác nhận email.";
@@ -122,9 +129,8 @@ async function sendAccountEmail(delivery: AccountMailDelivery, email: string, to
     text: `${introduction}\n\n${instruction}\n${link.href}\n\n${expiry} ${ignore}${local ? `\n\n${localNote}` : ""}`,
   };
 
-  if (delivery.transport !== "preview") {
-    const htmlLink = link.href.replaceAll("&", "&amp;");
-    const html = `<!doctype html><html lang="vi"><body style="font-family:Arial,sans-serif;color:#142c5e">
+  const htmlLink = link.href.replaceAll("&", "&amp;");
+  const html = `<!doctype html><html lang="vi"><body style="font-family:Arial,sans-serif;color:#142c5e">
         <h1>${heading}</h1>
         <p>${introduction} ${instruction}</p>
         <p><a href="${htmlLink}" style="display:inline-block;background:#255cc7;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none">${button}</a></p>
@@ -133,7 +139,13 @@ async function sendAccountEmail(delivery: AccountMailDelivery, email: string, to
         <p>${expiry} ${ignore}</p>
         ${local ? `<p>${localNote}</p>` : ""}
       </body></html>`;
+  return deliverAccountMessage(delivery, message, html);
+}
 
+async function deliverAccountMessage(delivery: AccountMailDelivery, message: {
+  from: string; to: string; subject: string; text: string;
+}, html?: string) {
+  if (delivery.transport !== "preview") {
     if (delivery.transport === "brevo") {
       const response = await fetch("https://api.brevo.com/v3/smtp/email", {
         method: "POST",

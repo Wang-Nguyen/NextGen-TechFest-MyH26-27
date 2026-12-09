@@ -121,6 +121,15 @@ export function db() {
       session_hash TEXT NOT NULL,
       expires_at INTEGER NOT NULL
     ) STRICT;
+
+    CREATE TABLE IF NOT EXISTS participant_authenticators (
+      email TEXT PRIMARY KEY REFERENCES registrations(email) ON DELETE CASCADE ON UPDATE CASCADE,
+      secret TEXT NOT NULL, last_tick INTEGER NOT NULL, recovery_codes TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS authenticator_challenges (
+      token_hash TEXT PRIMARY KEY, payload TEXT NOT NULL, expires_at INTEGER NOT NULL
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS authenticator_challenge_expiry ON authenticator_challenges(expires_at);
   `);
   connection.exec("BEGIN IMMEDIATE");
   try {
@@ -235,6 +244,14 @@ export function allowRegistrationEmail(email: string, mode: DeliveryMode) {
 
 export function allowParticipantLogin(email: string) {
   return Boolean(recordLimitedAction(email, "participant-login", Date.now(), 5 * minute, 8, 40));
+}
+
+export function allowAuthenticatorAttempt(account: string) {
+  return Boolean(recordLimitedAction(account, "authenticator", Date.now(), 5 * minute, 10, 120));
+}
+
+export function allowAuthenticatorEmail(email: string) {
+  return Boolean(recordLimitedAction(email, "authenticator-email", Date.now(), 60 * minute, 5, 30));
 }
 
 export function allowParticipantEmailChange(email: string) {

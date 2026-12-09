@@ -225,6 +225,10 @@ function storage() {
     CREATE TABLE IF NOT EXISTS ops_staff_sessions (
       token_hash TEXT PRIMARY KEY, staff_id TEXT NOT NULL REFERENCES ops_staff(id), expires INTEGER NOT NULL
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS staff_authenticators (
+      staff_id TEXT PRIMARY KEY REFERENCES ops_staff(id) ON DELETE CASCADE,
+      secret TEXT NOT NULL, last_tick INTEGER NOT NULL, recovery_codes TEXT NOT NULL
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS ops_super_admins (
       staff_id TEXT PRIMARY KEY REFERENCES ops_staff(id), totp_secret TEXT NOT NULL,
       approved_at INTEGER, approved_by TEXT

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { readdir, readFile, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -6,12 +6,22 @@ import { expect, test } from "@playwright/test";
 import { simpleParser } from "mailparser";
 import { latestSignupBirthDate, todayInVietnam } from "../../lib/registration";
 
+function currentAuthenticatorCode(secret: string) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  const bits = [...secret].map(character => alphabet.indexOf(character).toString(2).padStart(5, "0")).join("");
+  const key = Buffer.from(bits.match(/.{8}/g)!.map(byte => Number.parseInt(byte, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+  const digest = createHmac("sha1", key).update(counter).digest();
+  return String((digest.readUInt32BE(digest[19] & 15) & 0x7fff_ffff) % 1_000_000).padStart(6, "0");
+}
+
 test("verifies a school email, signs in and hides a cancelled pass code", async ({ page }) => {
   const email = `${randomUUID()}@student.example.edu.vn`;
   const password = "TestTechFest24!";
   const mailDirectory = join(".data", "mail");
   const startedAt = Date.now();
-  let previewPath: string | undefined;
+  const previews: string[] = [];
 
   try {
     await page.goto("/dang-ky-ngay-hoi");
@@ -37,9 +47,12 @@ test("verifies a school email, signs in and hides a cancelled pass code", async 
       const mail = await simpleParser(await readFile(path));
       const recipients = Array.isArray(mail.to) ? mail.to : [mail.to];
       if (!recipients.some(recipient => recipient?.value.some(address => address.address === email))) continue;
-      previewPath = path;
-      activationLink = mail.text?.match(/https?:\/\/[^\s]+\/xac-nhan-email\?token=[a-f0-9]{64}/)?.[0];
-      break;
+      const link = mail.text?.match(/https?:\/\/[^\s]+\/xac-nhan-email\?token=[a-f0-9]{64}/)?.[0];
+      if (link) {
+        previews.push(path);
+        activationLink = link;
+        break;
+      }
     }
     expect(activationLink).toBeDefined();
     await page.goto(activationLink!);
@@ -51,6 +64,32 @@ test("verifies a school email, signs in and hides a cancelled pass code", async 
     await page.getByLabel("Email đăng ký").fill(email);
     await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+    await expect(page.getByLabel("Mã xác nhận email")).toBeVisible();
+    await expect(page.getByText("+84901234567", { exact: true })).toHaveCount(0);
+    let emailCode: string | undefined;
+    for (const filename of await readdir(mailDirectory)) {
+      if (!filename.endsWith(".eml") || Number(filename.split("-")[0]) < startedAt) continue;
+      const path = join(mailDirectory, filename);
+      const mail = await simpleParser(await readFile(path));
+      const recipients = Array.isArray(mail.to) ? mail.to : [mail.to];
+      if (!recipients.some(recipient => recipient?.value.some(address => address.address === email))) continue;
+      const code = mail.text?.match(/Mã xác nhận: (\d{6})/)?.[1];
+      if (code) {
+        previews.push(path);
+        emailCode = code;
+        break;
+      }
+    }
+    expect(emailCode).toBeDefined();
+    await page.getByLabel("Mã xác nhận email").fill(emailCode!);
+    await page.getByRole("button", { name: "Xác thực", exact: true }).click();
+    await expect(page.getByRole("img", { name: "Mã QR thiết lập Authenticator" })).toBeVisible();
+    await page.getByText("Nhập khóa thiết lập thủ công", { exact: true }).click();
+    const secret = await page.locator("details").filter({ hasText: "Nhập khóa thiết lập thủ công" }).locator("code").innerText();
+    const recoveryCode = await page.locator("details").filter({ hasText: "Mã khôi phục" }).locator("li code").first().innerText();
+    await page.getByLabel("Tôi đã lưu mã khôi phục").check();
+    await page.getByLabel("Mã từ Authenticator").fill(currentAuthenticatorCode(secret));
+    await page.getByRole("button", { name: "Xác thực", exact: true }).click();
     await expect(page.getByText("+84901234567", { exact: true })).toBeVisible();
 
     await test.step("shows the cancelled pass without its old code or QR", async () => {
@@ -87,7 +126,39 @@ test("verifies a school email, signs in and hides a cancelled pass code", async 
         database.close();
       }
     });
+    await test.step("requires Authenticator after enrollment and consumes recovery codes once", async () => {
+      await page.getByRole("button", { name: "Đăng xuất" }).click();
+      await page.getByLabel("Email đăng ký").fill(email);
+      await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
+      await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+      await expect(page.getByLabel("Mã từ Authenticator")).toBeVisible();
+      await page.getByRole("button", { name: "Dùng mã khôi phục" }).click();
+      await page.getByLabel("Mã khôi phục", { exact: true }).fill(recoveryCode);
+      await page.getByRole("button", { name: "Xác thực", exact: true }).click();
+      await expect(page.getByText("+84901234567", { exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "Đăng xuất" }).click();
+      await page.getByLabel("Email đăng ký").fill(email);
+      await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
+      await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+      await page.getByRole("button", { name: "Dùng mã khôi phục" }).click();
+      await page.getByLabel("Mã khôi phục", { exact: true }).fill(recoveryCode);
+      await page.getByRole("button", { name: "Xác thực", exact: true }).click();
+      await expect(page.getByText("Mã xác thực không đúng hoặc đã dùng.", { exact: true })).toBeVisible();
+    });
   } finally {
-    if (previewPath) await unlink(previewPath);
+    for (const path of previews) await unlink(path);
   }
+});
+
+test("requires the existing Authenticator code before creating an admin session", async ({ page }) => {
+  await page.goto("/quyen-quan-tri-admin");
+  await page.getByLabel("Tên đăng nhập").fill("playwright-admin");
+  await page.getByLabel("Mật khẩu quản trị", { exact: true }).fill("Playwright-Local-Only");
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await expect(page.getByLabel("Mã từ Authenticator")).toBeVisible();
+  expect((await page.context().cookies()).some(cookie => cookie.name === "techfest_admin_v2")).toBe(false);
+  await page.getByLabel("Mã từ Authenticator").fill(currentAuthenticatorCode(process.env.PLAYWRIGHT_ADMIN_TOTP!));
+  await page.getByRole("button", { name: "Xác thực", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Đăng nhập quản trị" })).toHaveCount(0);
+  expect((await page.context().cookies()).some(cookie => cookie.name === "techfest_admin_v2")).toBe(true);
 });

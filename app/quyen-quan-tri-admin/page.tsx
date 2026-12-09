@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, ClipboardCheck, Plus, ShieldCheck, Ticket, UsersRound } from "lucide-react";
-import { appUrl, isMailPreview, verificationMode } from "@/lib/mail";
+import { isMailPreview, verificationMode } from "@/lib/mail";
 import { adminViewer, can, globalOperator, hasAdminAccess, isAdministrator, reportFor, roles } from "@/lib/admin-operations";
 import { adminCookieName, countVerified } from "@/lib/store";
 import AdminWorkspace from "./admin-workspace";
@@ -43,7 +43,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <span className="icon-box"><ShieldCheck aria-hidden="true" /></span>
           <h1>Đăng nhập quản trị</h1>
           <p className="supporting">{openMailPreview ? "Đăng nhập để xem hộp thư thử." : "Cổng điều phối và vận hành NEXTGEN TECHFEST."}</p>
-          <SignIn openMailPreview={openMailPreview} showOtp={Boolean(process.env.OWNER_USERNAME || process.env.ADMIN_TOTP_SECRET) || appUrl().protocol === "https:"} />
+          <SignIn openMailPreview={openMailPreview} />
           <p className="auth-footnote"><Link href="/"><ArrowLeft size={16} aria-hidden="true" /> Về trang chủ TechFest</Link></p>
         </section>
       </main>
