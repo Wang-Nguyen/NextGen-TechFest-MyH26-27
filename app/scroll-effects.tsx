@@ -6,6 +6,7 @@ import { adminPath } from "@/lib/admin-path";
 
 const revealSelector = [
   "main section:not(.home-stage, .interior-hero, section section, [data-page-intro], [data-page-intro] section)",
+  "main .home-facts",
   "main .closing-wrap",
   "main .profile-shortcuts",
   ".festival-footer .footer-grid",
@@ -18,7 +19,7 @@ export default function ScrollEffects() {
   const inAdmin = pathname === adminPath || pathname.startsWith(`${adminPath}/`);
 
   useEffect(() => {
-    if (inAdmin || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (inAdmin) return;
     const content = document.getElementById("noi-dung");
     if (!content) return;
 
@@ -48,8 +49,8 @@ export default function ScrollEffects() {
         if (!wasPending || target.matches(":focus-within")) continue;
 
         const animation = target.animate(
-          [{ translate: "0 12px", opacity: .6 }, { translate: "0 0", opacity: 1 }],
-          { duration: 240, easing: "ease-out" },
+          [{ translate: "0 32px", opacity: 0 }, { translate: "0 0", opacity: 1 }],
+          { duration: 720, easing: "cubic-bezier(.25, .65, .3, 1)" },
         );
         animations.set(target, animation);
         const clear = () => animations.delete(target);

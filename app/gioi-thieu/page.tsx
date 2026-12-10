@@ -1,6 +1,6 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { InteriorHero, PageSections, SectionTitle, ZoneCards } from "../festival-ui";
+import { InteriorHero, SectionTitle, ZoneCards } from "../festival-ui";
 
 export const metadata = { title: "Giới thiệu" };
 
@@ -11,12 +11,11 @@ export default function About() {
       cover={{ src: "/techfest/techfest-stage-workshop.webp", alt: "Học sinh cùng thực hành tại khu trải nghiệm công nghệ" }}>
       <Link href="/ngay-hoi" className="festival-button filled">Khám phá ngày hội <ArrowRight size={18} aria-hidden="true" /></Link>
     </InteriorHero>
-    <PageSections sections={[["hoat-dong", "Hoạt động trải nghiệm"], ["lich-va-dia-diem", "Lịch và địa điểm"]]} />
-    <section className="section container" id="hoat-dong">
+    <section className="section container">
       <SectionTitle title="Học qua trải nghiệm thực hành" text="Học sinh thử các nhiệm vụ công nghệ, làm hai bài đánh giá cá nhân và tìm hiểu các hướng nghề cùng mentor." />
       <ZoneCards />
     </section>
-    <section className="section tint" id="lich-va-dia-diem"><div className="container">
+    <section className="section tint"><div className="container">
       <div className="festival-callout">
         <SectionTitle title="Lịch và địa điểm" text="Theo dõi lịch tổ chức và thông tin của từng điểm do Ban tổ chức công bố." />
         <Link href="/ngay-hoi#lich" className="festival-button outlined">Xem lịch ngày hội <ArrowRight size={18} aria-hidden="true" /></Link>

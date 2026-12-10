@@ -7,7 +7,7 @@ export const metadata = { title: "Hướng dẫn" };
 
 export default function Guide() {
   return <main className="festival-page" data-theme="guide">
-    <InteriorHero category="Hướng dẫn" title="Chuẩn bị tham gia TechFest" description="Tìm cách đăng ký, kiểm tra lịch và làm quen với các hoạt động trước ngày hội." image="drone" hideImageOnMobile>
+    <InteriorHero category="Hướng dẫn" title="Chuẩn bị tham gia TechFest" description="Tìm cách đăng ký, kiểm tra lịch và làm quen với các hoạt động trước ngày hội." image="drone">
       <Link href="#cac-buoc" className="festival-button filled">Xem các bước tham gia <ArrowDown size={17} aria-hidden="true" /></Link>
     </InteriorHero>
     <PageSections sections={[["cac-buoc", "Các bước tham gia"], ["tai-lieu", "Tài liệu"], ["faq", "Hỏi đáp"]]} />

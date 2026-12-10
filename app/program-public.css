@@ -128,19 +128,5 @@ a.program-card-status { min-height:44px; padding-inline:12px; }
 .program-entry-form .field select[aria-invalid] { border-color:var(--danger); }
 .program-entry-form .program-team-grid :is(input, select) { background:#fff; }
 .program-entry-form .program-team-grid input[readonly] { background:#edf2fa; }
-.program-detail-public {
-  grid-template-columns: minmax(0, .85fr) minmax(0, 1.45fr);
-  gap: clamp(14px, 3vw, 30px);
-}
-.program-detail-public > div:first-child { align-content: start; }
-.program-detail-public > div:empty { display: none; }
-.program-detail-public:has(> div:last-child:empty) { grid-template-columns: minmax(0, 680px); }
-.program-detail-public > div:first-child > .program-section:first-child { background: var(--page-soft); }
-.program-detail-public .program-section h2 { color: var(--page-ink); }
-.program-detail-public .program-prose { line-height: 1.75; }
-.festival-page .program-card-grid { gap: clamp(12px, 2vw, 20px); }
-.festival-page .program-list-card { border-color: var(--page-edge); border-radius: 14px; box-shadow: none; }
-.festival-page .program-card-summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-.festival-page .program-entry-form { max-width: 42rem; }
 @media (max-width:760px) { .program-detail { grid-template-columns:minmax(0,1fr); } }
 @media (max-width:440px) { .program-agenda li { grid-template-columns:5.4rem minmax(0,1fr); } }

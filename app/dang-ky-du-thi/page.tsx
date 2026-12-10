@@ -24,7 +24,7 @@ export default async function CompetitionEntry({ searchParams }: { searchParams:
   const registered = registeredProgramIds("contests", (await currentParticipant())?.email);
   return <main className="festival-page" data-theme="contest">
     <InteriorHero category="Đăng ký dự thi" title="Đăng ký dự thi"
-      description="Chọn hạng mục đang nhận đăng ký. Bạn cần đăng nhập bằng tài khoản TechFest đã xác nhận email để mở biểu mẫu.">
+      description="Chọn hạng mục đang nhận đăng ký. Bạn cần đăng nhập bằng tài khoản TechFest đã xác nhận email để mở biểu mẫu." image="robot">
       <Link href="/cuoc-thi" className="festival-button outlined">Xem các hạng mục đã công bố</Link>
     </InteriorHero>
     <section className="section container">

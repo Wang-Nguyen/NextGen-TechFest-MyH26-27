@@ -1,10 +1,10 @@
-import { ArrowRight, ArrowUpRight, CalendarDays, Check, Compass, School, Trophy } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, CalendarDays, Check, Compass, School, Trophy } from "lucide-react";
 import Link from "next/link";
 import { publishedContent, publishedSites, publishedTracks } from "@/lib/admin-operations";
 import { articleExcerpt } from "@/lib/article-document";
-import { guides, prototypeImages, zones } from "@/lib/festival";
+import { assessments, guides, prototypeImages, zones } from "@/lib/festival";
 import { editorialData } from "@/lib/program-editorial";
-import { AssessmentCards, FaqList, PageSections, PrototypeImage, SectionTitle } from "./festival-ui";
+import { AssessmentCards, FaqList, PrototypeImage, SectionTitle } from "./festival-ui";
 import { programDate, programDateTime } from "./program-public";
 import HomeBanner from "./home-banner";
 import HomeContestShowcase from "./home-contest-showcase";
@@ -42,6 +42,12 @@ function eventDate(site: ReturnType<typeof publishedSites>[number]) {
 export default function Home() {
   const events = publishedSites();
   const contests = publishedTracks();
+  const figures = [
+    [events.length, "Ngày hội đã công bố"],
+    [contests.length, "Hạng mục đã công bố"],
+    [zones.length, "Cụm trải nghiệm"],
+    [assessments.length, "Bài đánh giá năng lực"],
+  ] as const;
   const contestShowcase = contests.slice(0, 3).map(item => {
     const info = editorialData(item.details);
     return {
@@ -80,27 +86,17 @@ export default function Home() {
       </div>
     </section>
 
-    <PageSections sections={[
-      ["lich-techfest", "Lịch ngày hội"], ["tham-gia", "Cách tham gia"],
-      ["hang-muc-noi-bat", "Cuộc thi"], ["trai-nghiem", "Trải nghiệm"], ["cap-nhat", "Tin và tài liệu"],
-    ]} />
+    <nav className="home-section-nav" aria-label="Nội dung trên trang chủ"><div className="container">
+      <a href="#tham-gia">Cách tham gia <ArrowDown size={15} aria-hidden="true" /></a>
+      <a href="#trai-nghiem">Trải nghiệm <ArrowDown size={15} aria-hidden="true" /></a>
+      <a href="#lich-techfest">Lịch ngày hội <ArrowDown size={15} aria-hidden="true" /></a>
+      <a href="#hang-muc-noi-bat">Cuộc thi <ArrowDown size={15} aria-hidden="true" /></a>
+    </div></nav>
 
-    <section id="lich-techfest" className="section home-calendar">
-      <div className="container">
-        <div className="home-section-head">
-          <SectionTitle title="Lịch và địa điểm ngày hội" />
-          <Link className="home-section-link" href="/ngay-hoi#lich">Xem toàn bộ lịch ngày hội <ArrowUpRight size={18} aria-hidden="true" /></Link>
-        </div>
-        {featuredDays.length ? <div className="home-calendar-grid">
-          <PrototypeImage name="event" className="home-calendar-photo" sizes="(max-width: 820px) 100vw, 620px" />
-          <ul className="home-date-list">{featuredDays.map(site =>
-            <li key={site.id}><Link href={`/ngay-hoi/${site.id}`}>
-              <CalendarDays size={21} aria-hidden="true" /><span><strong>{site.label}</strong><small>{eventDate(site)}</small><small>{site.venue}</small>{site.ended_at && <small>Đã kết thúc</small>}</span><ArrowUpRight size={18} aria-hidden="true" />
-            </Link></li>
-          )}</ul>
-        </div> : <p className="tile">Chưa có ngày hội nào được công bố.</p>}
-      </div>
-    </section>
+    <div className="home-facts">
+      <dl className="container">{figures.map(([value, label]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+      </dl>
+    </div>
 
     <section id="tham-gia" className="section home-participation">
       <div className="container">
@@ -117,15 +113,6 @@ export default function Home() {
             </ul>
             <Link href={href} className="festival-button home-entry-action">{action} <ArrowUpRight size={17} aria-hidden="true" /></Link>
           </article>)}</div>
-      </div>
-    </section>
-
-    <section id="hang-muc-noi-bat" className="section home-contests">
-      <div className="container">
-        {contestShowcase.length ? <HomeContestShowcase entries={contestShowcase} /> : <>
-          <SectionTitle title="Hạng mục dự thi" />
-          <p className="tile">Chưa có hạng mục nào được công bố.</p>
-        </>}
       </div>
     </section>
 
@@ -150,6 +137,32 @@ export default function Home() {
       </div>
     </section>
 
+    <section id="lich-techfest" className="section home-calendar">
+      <div className="container">
+        <div className="home-section-head">
+          <SectionTitle label="Lịch ngày hội" title="Tìm điểm tổ chức gần bạn" text={featuredDays.length ? "Xem thời gian, địa điểm và hướng dẫn tại từng điểm đã công bố." : undefined} />
+          <Link className="home-section-link" href="/ngay-hoi#lich">Xem toàn bộ lịch ngày hội <ArrowUpRight size={18} aria-hidden="true" /></Link>
+        </div>
+        {featuredDays.length ? <div className="home-calendar-grid">
+          <PrototypeImage name="event" className="home-calendar-photo" sizes="(max-width: 820px) 100vw, 620px" />
+          <ul className="home-date-list">{featuredDays.map(site =>
+            <li key={site.id}><Link href={`/ngay-hoi/${site.id}`}>
+              <CalendarDays size={21} aria-hidden="true" /><span><strong>{site.label}</strong><small>{eventDate(site)}</small><small>{site.venue}</small>{site.ended_at && <small>Đã kết thúc</small>}</span><ArrowUpRight size={18} aria-hidden="true" />
+            </Link></li>
+          )}</ul>
+        </div> : <p className="tile">Chưa có ngày hội nào được công bố.</p>}
+      </div>
+    </section>
+
+    <section id="hang-muc-noi-bat" className="section home-contests">
+      <div className="container">
+        {contestShowcase.length ? <HomeContestShowcase entries={contestShowcase} /> : <>
+          <SectionTitle title="Hạng mục dự thi" />
+          <p className="tile">Chưa có hạng mục nào được công bố.</p>
+        </>}
+      </div>
+    </section>
+
     <section className="section home-assessment"><div className="container home-assessment-grid">
       <div>
         <SectionTitle label="Đánh giá năng lực" title="Hiểu mình qua hai bài đánh giá" text="Tìm hiểu năng lực số và sở thích nghề nghiệp. Kết quả được cập nhật trong hồ sơ cá nhân sau khi phát hành." />
@@ -158,9 +171,9 @@ export default function Home() {
       <AssessmentCards />
     </div></section>
 
-    <section className="section container home-resources" id="cap-nhat">
+    <section className="section container home-resources">
       <div className="home-section-head">
-        <SectionTitle title={announcements.length ? "Cập nhật từ Ban tổ chức" : "Chuẩn bị trước ngày hội"} />
+        <SectionTitle label={announcements.length ? "Thông báo chính thức" : "Tài liệu tham gia"} title={announcements.length ? "Cập nhật từ Ban tổ chức" : "Chuẩn bị trước ngày hội"} />
         <Link className="home-section-link" href="/tin-tuc">Tin tức và tài liệu <ArrowUpRight size={18} aria-hidden="true" /></Link>
       </div>
       <div className="home-resources-grid">
