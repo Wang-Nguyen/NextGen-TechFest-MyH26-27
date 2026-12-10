@@ -78,7 +78,7 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
   await mockSignIn(page, { email, objectId });
   await page.getByRole("button", { name: googleButton }).click();
   await expect(page.getByRole("heading", { name: "Tài khoản của bạn" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Chưa có suất ngày hội" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bạn chưa đăng ký chương trình nào" })).toBeVisible();
   await page.getByRole("link", { name: "Chỉnh sửa", exact: true }).click();
   await page.getByLabel("Họ", { exact: true }).fill("Lê");
   await page.getByLabel("Tên", { exact: true }).fill("An");
@@ -90,7 +90,9 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
     const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
     database.exec("PRAGMA busy_timeout=5000");
     const id = randomUUID();
+    const track = randomUUID();
     const label = `Ngày hội kiểm thử ${id}`;
+    const contestTitle = `Cuộc thi kiểm thử ${track}`;
     const code = `TF-${id.slice(0, 8).toUpperCase()}`;
     try {
       database.prepare("INSERT INTO ops_sites VALUES(?,?,'Hội trường','2099-06-03',10,'published')").run(id, label);
@@ -114,19 +116,36 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
       expect(issued?.registration_code).toMatch(/^[a-f0-9]{32}$/);
       const { data, info } = await sharp(Buffer.from(originalQr!.split(",")[1], "base64")).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
       expect(decodeQr(new Uint8ClampedArray(data), info.width, info.height)?.data).toBe(programAttendancePayload(String(issued!.registration_code)));
+      database.prepare("INSERT INTO ops_tracks VALUES(?,?,'Thể lệ',10)").run(track, contestTitle);
+      database.prepare("INSERT INTO ops_track_approvals(track_id,author,deadline,approved_at) VALUES(?,'operator',1,1)").run(track);
+      database.prepare("INSERT INTO ops_track_editorial VALUES(?,'{}',1)").run(track);
+      database.prepare(`INSERT INTO ops_program_registrations(track_id,email,participant_name,answers,submitted_at,registration_code)
+        VALUES(?,?,'Lê An','[]',1,?)`).run(track, email, track.replaceAll("-", ""));
 
       const desktop = page.viewportSize()!;
       await page.setViewportSize({ width: 375, height: 800 });
-      await page.getByRole("link", { name: "Xem suất trong hồ sơ" }).click();
+      await page.getByRole("link", { name: "Xem chương trình trong hồ sơ" }).click();
       const registrations = page.getByRole("region", { name: "Chương trình đã đăng ký" });
-      await expect(registrations.getByRole("link", { name: label })).toBeVisible();
-      const savedQr = registrations.getByRole("img", { name: `Mã QR đăng ký ${label}` });
+      const events = registrations.getByRole("region", { name: "Ngày hội", exact: true });
+      const contests = registrations.getByRole("region", { name: "Cuộc thi", exact: true });
+      await expect(events.getByRole("link", { name: label })).toBeVisible();
+      await expect(contests.getByRole("link", { name: contestTitle })).toBeVisible();
+      const eventCard = events.getByRole("article").filter({ hasText: label });
+      const cardHeight = (await eventCard.boundingBox())!.height;
+      const trigger = eventCard.getByRole("button", { name: /^Hiện QR/ });
+      const qrDialog = page.getByRole("dialog", { name: "Mã QR đăng ký" });
+      const savedQr = qrDialog.getByRole("img", { name: `Mã QR đăng ký ${label}` });
       await expect(savedQr).not.toBeVisible();
-      await registrations.getByText("Hiện QR", { exact: true }).click();
+      await trigger.click();
       await expect(savedQr).toBeVisible();
       await expect(savedQr).toHaveAttribute("src", originalQr!);
-      await registrations.getByText("Ẩn QR", { exact: true }).click();
-      await expect(savedQr).not.toBeVisible();
+      const dialogBounds = (await qrDialog.boundingBox())!;
+      expect(Math.abs(dialogBounds.x + dialogBounds.width / 2 - 187.5)).toBeLessThan(3);
+      expect(Math.abs(dialogBounds.y + dialogBounds.height / 2 - 400)).toBeLessThan(3);
+      expect((await eventCard.boundingBox())!.height).toBe(cardHeight);
+      await qrDialog.getByRole("button", { name: "Đóng", exact: true }).click();
+      await expect(qrDialog).not.toBeVisible();
+      await expect(trigger).toBeFocused();
       const profile = page.locator(".profile-wrap");
       expect(await profile.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
 
@@ -134,10 +153,14 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
 
       await page.reload();
       const pass = page.getByRole("article").filter({ has: page.getByRole("heading", { name: label }) });
-      await expect(pass.getByText(code, { exact: true })).toBeVisible();
-      const checkInQr = pass.getByRole("img", { name: "Mã QR dùng để check-in tại ngày hội" });
+      await expect(events.getByRole("article")).toHaveCount(1);
+      await pass.getByRole("button", { name: /^QR suất đã cấp/ }).click();
+      const checkInDialog = page.getByRole("dialog", { name: "Mã QR check-in" });
+      await expect(checkInDialog.getByText(code, { exact: true })).toBeVisible();
+      const checkInQr = checkInDialog.getByRole("img", { name: "Mã QR dùng để check-in tại ngày hội" });
       await expect(checkInQr).toBeVisible();
-      await expect(registrations).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(checkInDialog).not.toBeVisible();
       await page.setViewportSize(desktop);
 
       database.prepare("INSERT INTO ops_removed_sites VALUES(?)").run(id);
@@ -147,6 +170,10 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
       await expect(pass.getByRole("img", { name: /Mã QR/ })).toHaveCount(0);
     } finally {
       database.prepare("DELETE FROM ops_removed_sites WHERE site_id=?").run(id);
+      database.prepare("DELETE FROM ops_program_registrations WHERE track_id=?").run(track);
+      database.prepare("DELETE FROM ops_track_editorial WHERE track_id=?").run(track);
+      database.prepare("DELETE FROM ops_track_approvals WHERE track_id=?").run(track);
+      database.prepare("DELETE FROM ops_tracks WHERE id=?").run(track);
       database.prepare("DELETE FROM ops_program_registrations WHERE site_id=?").run(id);
       database.prepare("DELETE FROM ops_roster WHERE id=?").run(id);
       database.prepare("DELETE FROM ops_groups WHERE id=?").run(id);

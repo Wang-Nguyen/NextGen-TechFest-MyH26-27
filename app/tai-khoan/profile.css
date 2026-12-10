@@ -96,28 +96,36 @@ img.profile-avatar { object-fit: cover; }
 .profile-empty .profile-icon { width: 48px; height: 48px; background: var(--festival-lavender); }
 .profile-empty h3, .profile-empty p { margin: 0; }
 .profile-empty h3 { color: var(--navy); font-size: 1.02rem; }
-.profile-empty p { color: var(--profile-muted); max-width: 42ch; line-height: 1.55; }
+.profile-empty-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 8px; }
 .profile-empty a { margin-top: 4px; gap: 7px; min-height: 44px; font-size: .875rem; }
 .profile-empty a svg { flex: none; }
-.profile-pass-list { display: grid; gap: 14px; }
-.profile-pass { padding: clamp(13px, 2vw, 19px); border: 1px solid var(--profile-edge); border-radius: 13px; }
-.profile-pass-top { display: flex; gap: 8px 14px; align-items: start; justify-content: space-between; flex-wrap: wrap; }
-.profile-pass-top > div { min-width: 0; }
-.profile-pass h3, .profile-pass-date { display: flex; align-items: center; gap: 8px; margin: 0; }
-.profile-pass h3 { color: var(--navy); font-size: 1rem; overflow-wrap: anywhere; }
-.profile-pass-date { margin-top: 6px; font-size: .875rem; color: var(--profile-muted); }
-.profile-pass h3 svg, .profile-pass-date svg { flex: none; color: var(--profile-accent); }
+.profile-program-group + .profile-program-group { margin-top: 24px; }
+.profile-program-group > h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 9px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: #f5f0fa;
+  color: var(--festival-type);
+  font-size: .9rem;
+}
+.profile-program-group > h3 svg, .profile-pass-date svg { flex: none; color: var(--profile-accent); }
+.profile-pass-list { display: grid; gap: 8px; }
+.profile-pass { padding: clamp(12px, 2vw, 17px); border: 1px solid var(--profile-edge); border-radius: 11px; }
+.profile-pass-top { display: flex; gap: 10px 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.profile-program-info { flex: 1 1 190px; min-width: 0; }
+.profile-program-info h4 { margin: 0; color: var(--festival-type); font-size: 1rem; line-height: 1.35; overflow-wrap: anywhere; }
+.profile-program-info h4 a { color: inherit; text-decoration: none; text-underline-offset: 3px; }
+.profile-program-info h4 a:hover { color: var(--profile-accent); text-decoration: underline; }
+.profile-pass-date { display: flex; align-items: center; gap: 6px; margin: 5px 0 0; font-size: .85rem; color: var(--profile-muted); }
+.profile-program-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .profile-status { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 99px; background: #edf1f6; color: #465873; font-size: .875rem; line-height: 1.35; font-weight: 600; }
 .profile-status svg { flex: none; }
 .profile-status[data-state="complete"] { background: #e6f7ef; color: #155c43; }
 .profile-status[data-state="waiting"] { background: #fff2d9; color: #754509; }
-.profile-qr { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 14px; border: 1px solid #e7def3; border-radius: 11px; margin-top: 15px; background: #f6f2fb; }
-.profile-qr img { width: 152px; max-width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--profile-edge); }
-.profile-qr div { flex: 1 1 145px; min-width: 0; overflow-wrap: anywhere; }
-.profile-qr span { color: var(--profile-muted); font-size: .875rem; }
-.profile-qr strong { display: block; color: var(--navy); font-size: 1rem; margin-top: 3px; }
-.profile-qr p { margin: 5px 0 0; color: var(--profile-muted); }
-.profile-assessments h4, .profile-assessment-result h4 { margin: 0 0 8px; color: var(--navy); font-size: 1rem; }
+.profile-assessments h5, .profile-assessment-result h5 { margin: 0 0 8px; color: var(--navy); font-size: 1rem; }
 .profile-assessments, .profile-assessment-result { margin-top: 17px; }
 .profile-assessments { padding-top: 14px; border-top: 1px solid var(--profile-edge); }
 .profile-assessments dl > div { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 8px 0; }
@@ -126,15 +134,6 @@ img.profile-avatar { object-fit: cover; }
 .profile-assessments dt svg { flex: none; color: #6048b0; }
 .profile-assessment-result { padding: 15px; border-radius: 10px; background: #f1ecff; }
 .profile-assessment-result p { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.profile-registration { padding: 12px 0; border: 0; border-radius: 0; }
-.profile-pass-list + .profile-registration-group { border-top: 1px solid var(--profile-edge); margin-top: 18px; padding-top: 16px; }
-.profile-registration-group > .profile-section-head { gap: 8px; margin-bottom: 12px; }
-.profile-registration-group > .profile-section-head .profile-icon { width: 32px; height: 32px; border-radius: 8px; }
-.profile-registration-group > .profile-section-head h3 { margin: 0; color: var(--festival-type); font-size: 1rem; }
-.profile-registration:first-child { padding-top: 0; }
-.profile-registration:last-child { padding-bottom: 0; }
-.profile-registration + .profile-registration { border-top: 1px solid var(--profile-edge); }
-.profile-registration a { color: var(--profile-accent); text-underline-offset: 3px; }
 .profile-shortcuts { display: grid; gap: 6px; }
 .profile-shortcuts h2 { margin-bottom: 6px; }
 .profile-shortcuts a { display: flex; gap: 10px; align-items: center; min-height: 44px; padding: 5px 8px; border-radius: 9px; color: var(--festival-type); text-decoration: none; font-size: .9rem; font-weight: 700; }
@@ -152,8 +151,7 @@ img.profile-avatar { object-fit: cover; }
   .profile-banner { align-items: flex-start; flex-direction: column; gap: 14px; }
   .profile-banner-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
   .profile-banner-actions .button { width: 100%; padding-inline: 6px; }
-  .profile-qr { justify-content: center; text-align: center; }
-  .profile-qr div { flex-basis: 100%; }
+  .profile-program-info { flex-basis: 100%; }
   .profile-assessments dl > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
   .profile-assessments dt { line-height: 1.3; }
   .profile-assessments .profile-status { max-width: 8rem; }

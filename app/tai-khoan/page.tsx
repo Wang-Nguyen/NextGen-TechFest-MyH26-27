@@ -1,6 +1,6 @@
 import {
   ArrowRight, BadgeCheck, BookOpenCheck, BriefcaseBusiness, CalendarDays, ChevronRight, ClipboardCheck, ClipboardList, GraduationCap,
-  LogOut, Mail, MapPin, Pencil, Phone, QrCode, Ticket, Trophy, UserRound,
+  LogOut, Mail, Pencil, Phone, Ticket, Trophy, UserRound,
 } from "lucide-react";
 import { cookies } from "next/headers";
 import Image from "next/image";
@@ -15,6 +15,7 @@ import { studentIdLabel } from "@/lib/registration";
 import { legacyParticipantCookieName, participantCookieName, participantForSession } from "@/lib/store";
 import { signOutParticipant } from "../actions";
 import ProgramRegistrationQr from "../program-registration-qr";
+import RegistrationQrDialog from "../registration-qr-dialog";
 import "./profile.css";
 
 export const metadata = { title: "Hồ sơ cá nhân" };
@@ -26,6 +27,28 @@ const festivalDate = new Intl.DateTimeFormat("vi-VN", {
 function AssessmentStatus({ value }: { value: string | null }) {
   const label = value === "done" ? "Đã hoàn tất" : value === "paper" ? "Chờ nhập phiếu giấy" : "Chưa hoàn tất";
   return <span className="profile-status" data-state={value === "done" ? "complete" : value === "paper" ? "waiting" : "idle"}>{label}</span>;
+}
+
+function ProgramRegistrationItems({ programs }: { programs: ReturnType<typeof participantProgramRegistrations> }) {
+  return programs.map(program => {
+    const href = `${program.kind === "event" ? "/ngay-hoi" : "/cuoc-thi"}/${encodeURIComponent(program.id)}`;
+    return <article className="profile-pass" key={program.id}>
+      <div className="profile-pass-top">
+        <div className="profile-program-info">
+          <h4><Link href={href}>{program.label}</Link></h4>
+          {program.day && <p className="profile-pass-date"><CalendarDays size={15} aria-hidden="true" />
+            <time dateTime={program.day}>{festivalDate.format(new Date(program.day + "T00:00:00+07:00"))}</time>
+          </p>}
+        </div>
+        <div className="profile-program-actions">
+          <span className="profile-status" data-state="complete"><ClipboardCheck size={15} aria-hidden="true" />
+            {program.checked_out_at ? "Đã check-out" : program.checked_in_at ? "Đã check-in" : "Đã đăng ký"}
+          </span>
+          {program.code && <ProgramRegistrationQr code={program.code} title={program.label} />}
+        </div>
+      </div>
+    </article>;
+  });
 }
 
 export default async function Profile({ searchParams }: { searchParams: Promise<AccessQuery> }) {
@@ -48,9 +71,10 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
   const eventRegistrations = new Map(programRegistrations.filter(program => program.kind === "event").map(program => [program.id, program]));
   const issuedPasses = participantPasses(participant.email);
   const issuedSiteIds = new Set(issuedPasses.map(pass => pass.site_id));
-  const registrationsWithoutPass = programRegistrations.filter(program => program.kind === "contest" || !issuedSiteIds.has(program.id));
+  const eventSignups = programRegistrations.filter(program => program.kind === "event" && !issuedSiteIds.has(program.id));
+  const contests = programRegistrations.filter(program => program.kind === "contest");
   const passes = await Promise.all(issuedPasses.map(async pass => ({
-    ...pass, qr: pass.code ? await QRCode.toDataURL(pass.code, { width: 176, margin: 4, errorCorrectionLevel: "M" }) : null,
+    ...pass, qr: pass.code ? await QRCode.toDataURL(pass.code, { width: 256, margin: 4, errorCorrectionLevel: "M" }) : null,
     registration: eventRegistrations.get(pass.site_id),
   })));
 
@@ -75,71 +99,58 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
 
       <div className="profile-grid">
         <div className="profile-column">
-          <section className="profile-card" id="suat-ngay-hoi" aria-labelledby="profile-passes-title">
+          <section className="profile-card" id="suat-ngay-hoi" aria-labelledby="profile-programs-title">
             <div className="profile-section-head">
-              <span className="profile-icon"><Ticket size={21} aria-hidden="true" /></span>
-              <h2 id="profile-passes-title">Suất ngày hội của tôi</h2>
+              <span className="profile-icon"><ClipboardList size={21} aria-hidden="true" /></span>
+              <h2 id="profile-programs-title">Chương trình đã đăng ký</h2>
             </div>
-            {passes.length === 0 && registrationsWithoutPass.length === 0 && <div className="profile-empty">
-              <span className="profile-icon"><QrCode size={26} aria-hidden="true" /></span>
-              <h3>Chưa có suất ngày hội</h3>
-              <p>Địa điểm, mã tham gia và mã QR sẽ hiện ở đây khi Ban tổ chức cấp suất cho bạn.</p>
-              <Link className="button secondary" href="/ngay-hoi">Xem thông tin ngày hội <ArrowRight size={16} aria-hidden="true" /></Link>
+            {passes.length === 0 && eventSignups.length === 0 && contests.length === 0 && <div className="profile-empty">
+              <span className="profile-icon"><Ticket size={24} aria-hidden="true" /></span>
+              <h3>Bạn chưa đăng ký chương trình nào</h3>
+              <div className="profile-empty-links">
+                <Link className="button secondary" href="/ngay-hoi">Xem ngày hội <ArrowRight size={16} aria-hidden="true" /></Link>
+                <Link className="button secondary" href="/cuoc-thi">Xem cuộc thi <ArrowRight size={16} aria-hidden="true" /></Link>
+              </div>
             </div>}
-            {passes.length > 0 && <div className="profile-pass-list">{passes.map(pass => <article className="profile-pass" key={pass.id}>
-              <div className="profile-pass-top">
-                <div>
-                  <h3><MapPin size={18} aria-hidden="true" />{pass.label}</h3>
-                  <p className="profile-pass-date"><CalendarDays size={16} aria-hidden="true" />
-                    <time dateTime={pass.day}>{festivalDate.format(new Date(pass.day + "T00:00:00+07:00"))}</time></p>
-                </div>
-                <span className="profile-status" data-state={pass.cancelled ? "idle" : pass.checked_at || pass.registration?.checked_in_at ? "complete" : "waiting"}>
-                  <ClipboardCheck size={15} aria-hidden="true" />
-                  {pass.cancelled ? "Đã hủy" : pass.registration?.checked_out_at ? "Đã check-out" : pass.checked_at || pass.registration?.checked_in_at ? "Đã check-in" : "Chưa check-in"}
-                </span>
-              </div>
-              {pass.qr && <div className="profile-qr">
-                <Image src={pass.qr} alt="Mã QR dùng để check-in tại ngày hội" width={176} height={176} unoptimized />
-                <div><span>Mã tham gia</span><strong>{pass.code}</strong><p>Đưa mã QR này cho Ban tổ chức khi check-in.</p></div>
-              </div>}
-              {pass.registration?.code && <ProgramRegistrationQr code={pass.registration.code} title={pass.label} />}
-              <div className="profile-assessments">
-                <h4>Tiến độ đánh giá</h4>
-                <dl>
-                  <div><dt><BookOpenCheck size={18} aria-hidden="true" /> Năng lực số</dt><dd><AssessmentStatus value={pass.digital} /></dd></div>
-                  <div><dt><BriefcaseBusiness size={18} aria-hidden="true" /> Năng lực nghề nghiệp</dt><dd><AssessmentStatus value={pass.career} /></dd></div>
-                </dl>
-              </div>
-              {pass.summary && <section className="profile-assessment-result">
-                <h4>Hồ sơ năng lực đã phát hành</h4>
-                {pass.score !== null && <p>Điểm bài số <strong>{pass.score}/100</strong></p>}
-                <p>{pass.summary}</p>
-              </section>}
-            </article>)}</div>}
-            {registrationsWithoutPass.length > 0 && <section className="profile-registration-group" aria-labelledby="profile-registrations-title">
-              <div className="profile-section-head">
-                <span className="profile-icon"><ClipboardList size={18} aria-hidden="true" /></span>
-                <h3 id="profile-registrations-title">Chương trình đã đăng ký</h3>
-              </div>
-              <div className="profile-registration-list">{registrationsWithoutPass.map(program => {
-                const event = program.kind === "event";
-                const Icon = event ? MapPin : Trophy;
-                const href = `${event ? "/ngay-hoi" : "/cuoc-thi"}/${encodeURIComponent(program.id)}`;
-                return <article className="profile-pass profile-registration" key={`${program.kind}:${program.id}`}>
+            {(passes.length > 0 || eventSignups.length > 0) && <section className="profile-program-group" aria-labelledby="profile-events-title">
+              <h3 id="profile-events-title"><Ticket size={17} aria-hidden="true" /> Ngày hội</h3>
+              <div className="profile-pass-list">
+                {passes.map(pass => <article className="profile-pass" key={pass.id}>
                   <div className="profile-pass-top">
-                    <div>
-                      <h3><Icon size={18} aria-hidden="true" /><Link href={href}>{program.label}</Link></h3>
-                      {program.day && <p className="profile-pass-date"><CalendarDays size={16} aria-hidden="true" />
-                        <time dateTime={program.day}>{festivalDate.format(new Date(program.day + "T00:00:00+07:00"))}</time>
-                      </p>}
+                    <div className="profile-program-info">
+                      <h4>{pass.cancelled ? pass.label : <Link href={`/ngay-hoi/${encodeURIComponent(pass.site_id)}`}>{pass.label}</Link>}</h4>
+                      <p className="profile-pass-date"><CalendarDays size={16} aria-hidden="true" />
+                        <time dateTime={pass.day}>{festivalDate.format(new Date(pass.day + "T00:00:00+07:00"))}</time></p>
                     </div>
-                    <span className="profile-status" data-state="complete"><ClipboardCheck size={15} aria-hidden="true" />
-                      {program.checked_out_at ? "Đã check-out" : program.checked_in_at ? "Đã check-in" : "Đã đăng ký"}
-                    </span>
+                    <div className="profile-program-actions">
+                      <span className="profile-status" data-state={pass.cancelled ? "idle" : pass.checked_at || pass.registration?.checked_in_at ? "complete" : "waiting"}>
+                        <ClipboardCheck size={15} aria-hidden="true" />
+                        {pass.cancelled ? "Đã hủy" : pass.registration?.checked_out_at ? "Đã check-out" : pass.checked_at || pass.registration?.checked_in_at ? "Đã check-in" : "Chưa check-in"}
+                      </span>
+                      {pass.registration?.code && <ProgramRegistrationQr code={pass.registration.code} title={pass.label} />}
+                      {pass.qr && <RegistrationQrDialog image={pass.qr} title={pass.label} code={pass.code ?? undefined}
+                        label={pass.registration?.code ? "QR suất đã cấp" : "Hiện QR"} checkInOnly />}
+                    </div>
                   </div>
-                  {program.code && <ProgramRegistrationQr code={program.code} title={program.label} />}
-                </article>;
-              })}</div>
+                  <div className="profile-assessments">
+                    <h5>Tiến độ đánh giá</h5>
+                    <dl>
+                      <div><dt><BookOpenCheck size={18} aria-hidden="true" /> Năng lực số</dt><dd><AssessmentStatus value={pass.digital} /></dd></div>
+                      <div><dt><BriefcaseBusiness size={18} aria-hidden="true" /> Năng lực nghề nghiệp</dt><dd><AssessmentStatus value={pass.career} /></dd></div>
+                    </dl>
+                  </div>
+                  {pass.summary && <section className="profile-assessment-result">
+                    <h5>Hồ sơ năng lực đã phát hành</h5>
+                    {pass.score !== null && <p>Điểm bài số <strong>{pass.score}/100</strong></p>}
+                    <p>{pass.summary}</p>
+                  </section>}
+                </article>)}
+                <ProgramRegistrationItems programs={eventSignups} />
+              </div>
+            </section>}
+            {contests.length > 0 && <section className="profile-program-group" aria-labelledby="profile-contests-title">
+              <h3 id="profile-contests-title"><Trophy size={17} aria-hidden="true" /> Cuộc thi</h3>
+              <div className="profile-pass-list"><ProgramRegistrationItems programs={contests} /></div>
             </section>}
           </section>
         </div>

@@ -18,29 +18,61 @@
 .registration-qr-content img { width: 176px; max-width: 100%; height: auto; border-radius: 8px; }
 .registration-qr-content > div { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
 .registration-qr-content p { margin: 5px 0 0; color: #564d64; }
-.registration-qr-toggle { margin-top: 10px; }
-.registration-qr-toggle summary {
+.registration-qr-trigger {
   display: inline-flex;
   align-items: center;
   min-height: 40px;
   gap: 6px;
-  padding: 5px 9px;
+  padding: 6px 10px;
   border: 1px solid #ded3ef;
   border-radius: 8px;
   background: #f8f5fc;
   color: var(--festival-purple);
+  font: inherit;
   font-size: .85rem;
   font-weight: 700;
   cursor: pointer;
-  list-style: none;
+  white-space: nowrap;
 }
-.registration-qr-toggle summary::-webkit-details-marker { display: none; }
-.registration-qr-toggle summary:hover { background: var(--festival-lavender); }
-.registration-qr-toggle .registration-qr-content { margin-top: 10px; }
-.registration-qr-toggle:not([open]) .registration-qr-hide,
-.registration-qr-toggle[open] .registration-qr-show { display: none; }
+.registration-qr-trigger:hover { background: var(--festival-lavender); }
+.registration-qr-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(420px, calc(100% - 28px));
+  max-height: calc(100dvh - 28px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid #e5dfee;
+  border-radius: 18px;
+  background: #fff;
+  color: var(--festival-type);
+  box-shadow: 0 22px 65px #1a112743;
+  overscroll-behavior: contain;
+}
+.registration-qr-dialog::backdrop { background: #151124a8; }
+.registration-qr-dialog-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 18px 20px; border-bottom: 1px solid #e9e3f1; }
+.registration-qr-dialog .registration-qr-dialog-heading h2 { margin: 0; font-size: 1.18rem; color: var(--festival-type); }
+.registration-qr-dialog-heading p { margin: 4px 0 0; font-size: .9rem; color: #564d64; overflow-wrap: anywhere; }
+.registration-qr-dialog-heading button {
+  display: grid;
+  place-items: center;
+  align-self: start;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #e5dfee;
+  border-radius: 9px;
+  background: #faf8fd;
+  color: var(--festival-type);
+  cursor: pointer;
+}
+.registration-qr-dialog-heading button:hover { background: var(--festival-lavender); }
+.registration-qr-dialog-body { display: grid; justify-items: center; gap: 10px; padding: 18px 20px; text-align: center; background: #faf8fd; }
+.registration-qr-dialog-body img { display: block; width: min(100%, 230px); height: auto; border: 1px solid #e5dfee; border-radius: 12px; }
+.registration-qr-dialog-body p { max-width: 32ch; margin: 0; color: #564d64; font-size: .9rem; }
+.registration-qr-dialog-panel > footer { display: flex; justify-content: end; padding: 12px 20px; border-top: 1px solid #e9e3f1; }
+.registration-qr-dialog-panel > footer .festival-button { min-height: 44px; }
 @media (pointer: coarse) {
-  .registration-qr-toggle summary { min-height: 44px; }
+  .registration-qr-trigger { min-height: 44px; }
 }
 @media (max-width: 460px) {
   .registration-qr-content { justify-content: center; text-align: center; }
