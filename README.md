@@ -199,7 +199,7 @@ Cấu hình này đọc `X-Real-IP` do public HTTP edge của Railway ghi đè. 
 | --- | --- | --- |
 | Kiểm tra TypeScript | `npm run typecheck` | Lệnh hoàn tất thành công. |
 | Kiểm tra mã nguồn | `npm run lint` | ESLint kiểm tra mã Next.js và TypeScript. |
-| Kiểm thử nghiệp vụ | `npm test` | Vitest kiểm tra xác thực dữ liệu tài khoản và đội thi. |
+| Kiểm thử nghiệp vụ | `npm test` | Vitest kiểm tra tài khoản, đăng ký chương trình, phân quyền và SQLite. CI chạy thêm kiểm thử nhập dữ liệu và migration trên PostgreSQL 17. |
 | Kiểm thử trên trình duyệt | `npx playwright install chromium` (một lần), sau đó `npm run test:e2e` | Playwright kiểm tra SSO với nhà cung cấp mô phỏng, các đường dẫn cũ và giới hạn đăng nhập quản trị trên Chromium. |
 | Build production | `npm run build` | Next.js hoàn tất build và liệt kê các route. |
 | Chạy production trên máy | `npm start` sau khi build | Website lắng nghe trên `0.0.0.0`, cổng mặc định `3000`. |
@@ -486,13 +486,15 @@ erDiagram
         text email FK
         text answers
         integer submitted_at
+        text registration_code UK
+        text form_version
     }
     registrations {
         text email PK
     }
 ```
 
-Mỗi dòng trong `ops_program_registrations` hoặc `ops_program_endings` thuộc đúng một ngày hội hoặc một hạng mục. Một email có tối đa một phản hồi cho mỗi chương trình. `ops_program_registrations.answers` chứa JSON câu trả lời và thông tin đội khi đăng ký theo đội. `ops_program_images` lưu ảnh trong SQLite, còn nội dung chương trình lưu tham chiếu ảnh.
+Mỗi dòng trong `ops_program_registrations` hoặc `ops_program_endings` thuộc đúng một ngày hội hoặc một hạng mục. Một email có tối đa một phản hồi cho mỗi chương trình. `ops_program_registrations.answers` chứa JSON câu trả lời và thông tin đội khi đăng ký theo đội. `form_version` ghi dấu vân tay của cấu hình biểu mẫu đã xác thực khi gửi. Phản hồi từ trước khi ghi phiên bản có giá trị NULL. `ops_program_images` lưu ảnh trong database, còn nội dung chương trình lưu tham chiếu ảnh.
 
 ### Trường, cấp suất, check-in và đánh giá
 
@@ -661,7 +663,7 @@ Schema được khởi tạo từ ứng dụng. `db()` tạo bảng tài khoản
 | `ops_program_images` | PK `id` | TEXT `mime`<br>BLOB `content` | Tệp ảnh bìa lưu dưới dạng BLOB cùng MIME. Nội dung của chương trình lưu tham chiếu tới ảnh. |
 | `ops_program_endings` | FK `track_id` → `ops_tracks(id)`<br>FK `site_id` → `ops_sites(id)`<br>UK `site_id`<br>UK `track_id` | INTEGER `ended_at` | Mỗi dòng đánh dấu ngày hội hoặc hạng mục đã kết thúc. Mỗi chương trình có tối đa một mốc kết thúc. |
 | `ops_removed_sites` | PK `site_id`<br>FK `site_id` → `ops_sites(id)` | — | Đánh dấu ngày hội đã bị gỡ. Danh sách ngày hội đã công bố loại các bản ghi được đánh dấu. |
-| `ops_program_registrations` | FK `email` → `registrations(email)`<br>FK `track_id` → `ops_tracks(id)`<br>FK `site_id` → `ops_sites(id)`<br>UK `site_id, email`<br>UK `track_id, email` | TEXT `participant_name, answers`<br>INTEGER `submitted_at` | Phản hồi biểu mẫu nội bộ, gắn với một ngày hội hoặc một hạng mục. JSON `answers` lưu cặp nhãn và giá trị, gồm thông tin đội nếu có. Khóa ngoại email có `ON DELETE CASCADE`. |
+| `ops_program_registrations` | FK `email` → `registrations(email)`<br>FK `track_id` → `ops_tracks(id)`<br>FK `site_id` → `ops_sites(id)`<br>UK `site_id, email`<br>UK `track_id, email`<br>UK `registration_code` | TEXT `participant_name, answers, registration_code, form_version`<br>INTEGER `submitted_at` | Phản hồi biểu mẫu nội bộ, gắn với một ngày hội hoặc một hạng mục. JSON `answers` lưu cặp nhãn và giá trị, gồm thông tin đội nếu có. Khóa ngoại email có `ON DELETE CASCADE`. |
 
 ### Đoàn trường, check-in và đánh giá
 

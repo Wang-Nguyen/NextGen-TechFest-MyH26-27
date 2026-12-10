@@ -171,7 +171,7 @@ function storage() {
     CREATE TABLE IF NOT EXISTS ops_program_registrations(
       site_id TEXT REFERENCES ops_sites(id), track_id TEXT REFERENCES ops_tracks(id),
       email TEXT NOT NULL REFERENCES registrations(email) ON DELETE CASCADE,
-      participant_name TEXT NOT NULL, answers TEXT NOT NULL, submitted_at INTEGER NOT NULL,
+      participant_name TEXT NOT NULL, answers TEXT NOT NULL, submitted_at INTEGER NOT NULL, form_version TEXT,
       CHECK((site_id IS NULL) <> (track_id IS NULL)),
       UNIQUE(site_id,email), UNIQUE(track_id,email)
     ) STRICT;
@@ -252,14 +252,23 @@ function storage() {
     ) STRICT;
     CREATE TABLE IF NOT EXISTS ops_totp (account TEXT PRIMARY KEY, tick INTEGER NOT NULL) STRICT;
   `);
-  if (!connection.prepare("PRAGMA table_info(ops_program_registrations)").all().some(column => column.name === "registration_code")) {
+  const registrationColumns = () => new Set(connection.prepare("PRAGMA table_info(ops_program_registrations)").all()
+    .map(column => column.name));
+  const columns = registrationColumns();
+  if (!columns.has("registration_code") || !columns.has("form_version") ||
+      !connection.prepare("SELECT 1 FROM sqlite_schema WHERE type='index' AND name='ops_program_registration_code'").get() ||
+      connection.prepare("SELECT 1 FROM ops_program_registrations WHERE registration_code IS NULL LIMIT 1").get()) {
     connection.exec("BEGIN IMMEDIATE");
     try {
-      if (!connection.prepare("PRAGMA table_info(ops_program_registrations)").all().some(column => column.name === "registration_code")) {
-        connection.exec(`ALTER TABLE ops_program_registrations ADD COLUMN registration_code TEXT;
-          UPDATE ops_program_registrations SET registration_code=LOWER(HEX(RANDOMBLOB(16)));
-          CREATE UNIQUE INDEX ops_program_registration_code ON ops_program_registrations(registration_code);`);
+      const current = registrationColumns();
+      if (!current.has("registration_code")) {
+        connection.exec("ALTER TABLE ops_program_registrations ADD COLUMN registration_code TEXT");
       }
+      if (!current.has("form_version")) {
+        connection.exec("ALTER TABLE ops_program_registrations ADD COLUMN form_version TEXT");
+      }
+      connection.exec(`CREATE UNIQUE INDEX IF NOT EXISTS ops_program_registration_code ON ops_program_registrations(registration_code);
+        UPDATE ops_program_registrations SET registration_code=LOWER(HEX(RANDOMBLOB(16))) WHERE registration_code IS NULL;`);
       connection.exec("COMMIT");
     } finally {
       if (connection.isTransaction) connection.exec("ROLLBACK");
@@ -1597,9 +1606,10 @@ export function submitProgramRegistration(kind: ProgramKind, id: string, schema:
       }
       answers.push({ label: question.label, answer });
     }
-    run(`INSERT INTO ops_program_registrations(${programColumn[kind]},email,participant_name,answers,submitted_at,registration_code)
-      VALUES(?,?,?,?,?,?)`, id, participant.email, participantName,
-      JSON.stringify(answers), Date.now(), randomBytes(16).toString("hex"));
+    const formVersion = hash(JSON.stringify([info.registrationQuestions, team?.format, team?.min, team?.max]));
+    run(`INSERT INTO ops_program_registrations(${programColumn[kind]},email,participant_name,answers,submitted_at,registration_code,form_version)
+      VALUES(?,?,?,?,?,?,?)`, id, participant.email, participantName,
+      JSON.stringify(answers), Date.now(), randomBytes(16).toString("hex"), formVersion);
     connection.exec("COMMIT");
     return { ok: true, message: "Đã gửi đăng ký thành công." };
   } finally {

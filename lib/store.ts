@@ -164,6 +164,8 @@ export function db() {
     }
     if (!columns.some(column => column.name === "consent_version")) {
       connection.exec("ALTER TABLE registrations ADD COLUMN consent_version TEXT");
+    }
+    if (!columns.some(column => column.name === "consented_at")) {
       connection.exec("ALTER TABLE registrations ADD COLUMN consented_at INTEGER");
     }
     if (!columns.some(column => column.name === "locked_at")) {

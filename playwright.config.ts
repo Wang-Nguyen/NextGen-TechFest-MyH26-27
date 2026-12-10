@@ -1,7 +1,7 @@
 import { defineConfig } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
-const port = 3417;
+const port = Number(process.env.PLAYWRIGHT_PORT ?? 3417);
 const baseURL = `http://127.0.0.1:${port}`;
 process.env.PLAYWRIGHT_DATABASE ??= `.data/playwright-${randomUUID()}.sqlite`;
 

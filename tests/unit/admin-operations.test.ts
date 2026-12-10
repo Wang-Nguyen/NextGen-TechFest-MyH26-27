@@ -69,6 +69,32 @@ function addEntry(id: string, result?: number) {
 }
 
 describe("festival operations", () => {
+  it("records the new form version after publication and preserves existing responses", () => {
+    addEvent();
+    const first = { email: "an@example.edu.vn", firstName: "An", lastName: "Lê" };
+    const second = { email: "binh@example.edu.vn", firstName: "Bình", lastName: "Lê" };
+    addParticipant(first.email, "SV001");
+    addParticipant(second.email, "SV002");
+    database.prepare("INSERT INTO ops_site_editorial(site_id,version,details) VALUES('site',1,?)")
+      .run(JSON.stringify({ registrationMode: "internal", registrationQuestions: "[]" }));
+    expect(submitProgramRegistration("events", "site", "[]", first, new FormData()).ok).toBe(true);
+    const original = rows("SELECT email,answers,form_version FROM ops_program_registrations")[0];
+
+    database.exec(`INSERT INTO ops_site_versions(site_id,version,label,venue,day,capacity,published_at)
+      VALUES('site',2,'Ngày hội','Hội trường','2099-06-03',3,2)`);
+    const questions = JSON.stringify([{ label: "Chọn ca", type: "text", required: true }]);
+    database.prepare("INSERT INTO ops_site_editorial(site_id,version,details) VALUES('site',2,?)")
+      .run(JSON.stringify({ registrationMode: "internal", registrationQuestions: questions }));
+    expect(submitProgramRegistration("events", "site", "[]", second, new FormData()).ok).toBe(false);
+    const response = new FormData();
+    response.set("answer-0", "Buổi sáng");
+    expect(submitProgramRegistration("events", "site", questions, second, response).ok).toBe(true);
+    const registrations = rows("SELECT email,answers,form_version FROM ops_program_registrations ORDER BY email");
+    expect(registrations[0]).toEqual(original);
+    expect(registrations[1]).toMatchObject({ email: second.email, form_version: expect.stringMatching(/^[a-f0-9]{64}$/) });
+    expect(registrations[1].form_version).not.toBe(original.form_version);
+  });
+
   it("records entry and exit once for a personal program QR and preserves the existing pass check-in", async () => {
     addEvent();
     database.prepare("INSERT INTO ops_site_editorial(site_id,version,details) VALUES('site',1,?)")
@@ -80,11 +106,14 @@ describe("festival operations", () => {
     for (const applicant of [first, second]) {
       expect(submitProgramRegistration("events", "site", "[]", applicant, new FormData()).ok).toBe(true);
     }
+    const versions = rows("SELECT DISTINCT form_version FROM ops_program_registrations");
+    expect(versions).toEqual([{ form_version: expect.stringMatching(/^[a-f0-9]{64}$/) }]);
     const code = programRegistrationCode("events", "site", first.email)!;
     expect(code).toMatch(/^[a-f0-9]{32}$/);
     expect(programRegistrationCode("events", "site", second.email)).not.toBe(code);
     expect(submitProgramRegistration("events", "site", "[]", first, new FormData()).ok).toBe(true);
     expect(programRegistrationCode("events", "site", first.email)).toBe(code);
+    expect(rows("SELECT DISTINCT form_version FROM ops_program_registrations")).toEqual(versions);
     const checkin: Viewer = { id: "staff", name: "Check-in", role: "checkin", scope: "site" };
     const payload = programAttendancePayload(code);
     expect(() => recordProgramAttendance({ ...checkin, scope: "another-site" }, "events", "site", payload, "in", "smtp")).toThrow("không có quyền");
