@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { errors as tokenErrors } from "jose";
 import { NextResponse, type NextRequest } from "next/server";
 import { accessContextFromFields, accessDestination } from "@/lib/access-context";
 import { isAdminNetworkAllowed } from "@/lib/admin-network";
@@ -40,14 +41,19 @@ export async function GET(request: NextRequest) {
   let identity;
   try {
     identity = await exchangeMicrosoftCode(config, flow, code);
-  } catch {
+  } catch (error) {
+    console.warn("Microsoft sign-in callback rejected", {
+      area,
+      code: error instanceof tokenErrors.JOSEError ? error.code : "verification_failed",
+      claim: error instanceof tokenErrors.JWTClaimValidationFailed ? error.claim : undefined,
+    });
     return fail("failed");
   }
 
   const returnUrl = new URL(flow.returnTo, origin);
   const maxAge = sessionDuration / 1000;
-  if (flow.area === "admin") {
-    if (identity.objectId !== microsoftAdminObjectId() || identity.email !== administratorEmail) return fail("denied");
+  if (identity.area === "admin") {
+    if (identity.objectId !== microsoftAdminObjectId()) return fail("denied");
     const token = startAdminSession("administrator");
     audit({ id: "administrator", name: administratorEmail, role: "administrator", scope: null }, "auth.login", "administrator");
     const preview = returnUrl.searchParams.get("chuyen-den") === "thu-thu" && isMailPreview();

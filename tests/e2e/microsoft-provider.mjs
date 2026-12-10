@@ -21,8 +21,9 @@ globalThis.fetch = async (input, init) => {
       form.get("grant_type") !== "authorization_code") return new Response(null, { status: 400 });
 
   const token = await new SignJWT({
-    oid: code.objectId, tid: process.env.MICROSOFT_TENANT_ID, acct: code.accountType ?? 0,
-    preferred_username: code.email, nonce: code.invalidNonce ? "invalid" : code.nonce,
+    oid: code.objectId, tid: process.env.MICROSOFT_TENANT_ID,
+    ...(!code.omitProfileClaims ? { acct: code.accountType ?? 0, preferred_username: code.email } : {}),
+    nonce: code.invalidNonce ? "invalid" : code.nonce,
   }).setProtectedHeader({ alg: "RS256", kid: "e2e" }).setIssuer(`${authority}/v2.0`)
     .setAudience(process.env.MICROSOFT_CLIENT_ID).setSubject(code.objectId).setIssuedAt()
     .setExpirationTime("5m").sign(keys.privateKey);

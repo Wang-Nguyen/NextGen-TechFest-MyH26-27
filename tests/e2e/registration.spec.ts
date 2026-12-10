@@ -8,7 +8,9 @@ const adminObjectId = "30000000-0000-0000-0000-000000000003";
 const microsoftButton = "Đăng nhập với Microsoft 365";
 const microsoftAuthorization = /^https:\/\/login\.microsoftonline\.com\/[^/]+\/oauth2\/v2\.0\/authorize\?/;
 
-async function mockMicrosoft(page: Page, identity: { email: string; objectId: string; invalidNonce?: boolean; accountType?: number }) {
+async function mockMicrosoft(page: Page, identity: {
+  email: string; objectId: string; invalidNonce?: boolean; accountType?: number; omitProfileClaims?: boolean;
+}) {
   await page.route("**/auth/microsoft", async route => {
     const start = await route.fetch({
       maxRedirects: 0,
@@ -58,6 +60,9 @@ test("uses Microsoft SSO from the sole login button and keeps existing participa
   await expect(header.getByRole("link", { name: "Đăng ký", exact: true })).toHaveCount(0);
   await header.getByRole("link", { name: "Đăng nhập", exact: true }).click();
   await expect(page).toHaveURL(/\/tai-khoan$/);
+  await mockMicrosoft(page, { email, objectId, omitProfileClaims: true });
+  await page.getByRole("button", { name: microsoftButton }).click();
+  await expect(page.locator(".microsoft-sign-in").getByRole("alert")).toHaveText("Phiên đăng nhập Microsoft 365 chưa hoàn tất. Vui lòng thử lại.");
   await mockMicrosoft(page, { email, objectId });
   await page.getByRole("button", { name: microsoftButton }).click();
   await expect(page.getByRole("heading", { name: "Tài khoản của bạn" })).toBeVisible();
@@ -129,7 +134,7 @@ test("grants admin only to the configured Microsoft object and rejects invalid t
     expect((await page.context().cookies()).some(cookie => cookie.name === "techfest_admin_v2")).toBe(false);
   }
 
-  await mockMicrosoft(page, { email: adminEmail, objectId: adminObjectId });
+  await mockMicrosoft(page, { email: adminEmail, objectId: adminObjectId, omitProfileClaims: true });
   await page.getByRole("button", { name: microsoftButton }).click();
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
   expect((await page.context().cookies()).some(cookie => cookie.name === "techfest_admin_v2")).toBe(true);

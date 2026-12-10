@@ -70,18 +70,24 @@ export function microsoftAuthorizeUrl(config: MicrosoftConfig, flow: MicrosoftFl
 export type MicrosoftIdentity = { tenant: string; objectId: string; email: string };
 
 export async function verifyMicrosoftIdentity(
-  token: string, config: MicrosoftConfig, nonce: string, keys: JWTVerifyGetKey,
-): Promise<MicrosoftIdentity> {
+  token: string, config: MicrosoftConfig, flow: MicrosoftFlow, keys: JWTVerifyGetKey,
+) {
   const { payload } = await jwtVerify(token, keys, {
     issuer: `${config.authority}/v2.0`, audience: config.clientId, algorithms: ["RS256"],
-    requiredClaims: ["exp", "iat", "sub", "nonce", "tid", "oid", "acct", "preferred_username"],
+    requiredClaims: ["exp", "iat", "sub", "nonce", "tid", "oid",
+      ...(flow.area === "participant" ? ["acct", "preferred_username"] : [])],
   });
-  const email = typeof payload.preferred_username === "string" ? payload.preferred_username.trim().toLowerCase() : "";
-  if (payload.tid !== config.tenant || payload.nonce !== nonce || (payload.acct !== 0 && payload.acct !== "0") ||
-    typeof payload.oid !== "string" || !guid.test(payload.oid) || registrationEmailError(email)) {
+  const isMember = payload.acct === 0 || payload.acct === "0";
+  if (payload.tid !== config.tenant || payload.nonce !== flow.nonce ||
+    (payload.acct !== undefined && !isMember) || typeof payload.oid !== "string" || !guid.test(payload.oid)) {
     throw new Error("Microsoft account is not eligible.");
   }
-  return { tenant: config.tenant, objectId: payload.oid.toLowerCase(), email };
+  const identity = { tenant: config.tenant, objectId: payload.oid.toLowerCase() };
+  if (flow.area === "admin") return { area: flow.area, ...identity };
+
+  const email = typeof payload.preferred_username === "string" ? payload.preferred_username.trim().toLowerCase() : "";
+  if (registrationEmailError(email)) throw new Error("Microsoft participant email is invalid.");
+  return { area: flow.area, ...identity, email };
 }
 
 let microsoftKeys: { tenant: string; resolve: JWTVerifyGetKey } | undefined;
@@ -94,13 +100,18 @@ export async function exchangeMicrosoftCode(config: MicrosoftConfig, flow: Micro
       grant_type: "authorization_code", code, code_verifier: flow.verifier,
     }),
   });
-  if (!response.ok) throw new Error("Microsoft sign-in failed.");
+  if (!response.ok) {
+    const failure = await response.json().catch(() => null);
+    const codes = Array.isArray(failure?.error_codes) ? failure.error_codes.filter(Number.isInteger) : [];
+    console.warn("Microsoft token exchange rejected", { status: response.status, codes });
+    throw new Error("Microsoft sign-in failed.");
+  }
   const { id_token: token } = await response.json();
   if (typeof token !== "string") throw new Error("Microsoft did not return an ID token.");
   if (microsoftKeys?.tenant !== config.tenant) {
     microsoftKeys = { tenant: config.tenant, resolve: createRemoteJWKSet(new URL(`${config.authority}/discovery/v2.0/keys`)) };
   }
-  return verifyMicrosoftIdentity(token, config, flow.nonce, microsoftKeys.resolve);
+  return verifyMicrosoftIdentity(token, config, flow, microsoftKeys.resolve);
 }
 
 export function microsoftSignInError(area: SignInArea, reason: "unavailable" | "denied" | "failed", returnTo?: string) {

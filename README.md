@@ -98,7 +98,7 @@ Tên biến được theo dõi trong [`.env.example`](.env.example). Thông tin 
 ### Đăng ký SSO trong Microsoft Entra
 
 1. Tạo App registration cho TechFest với loại tài khoản **Accounts in this organizational directory only**. Trong **Authentication**, thêm nền tảng **Web** và đăng ký redirect URI là `<APP_URL>/auth/microsoft/callback`. [Đăng ký ứng dụng](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app)
-2. Trong **Token configuration**, thêm optional claim `acct` cho **ID token**. TechFest chỉ nhận tài khoản thành viên của tenant. [Optional claims](https://learn.microsoft.com/en-us/entra/identity-platform/optional-claims-reference)
+2. Trong **Token configuration**, thêm optional claim `acct` cho **ID token** để TechFest kiểm tra tài khoản thành viên khi người tham gia đăng nhập. Cổng quản trị xác minh tài khoản QuangND bằng Tenant ID và Object ID. [Optional claims](https://learn.microsoft.com/en-us/entra/identity-platform/optional-claims-reference)
 3. Nếu cần bắt buộc xác nhận bằng Microsoft Authenticator, áp dụng chính sách Conditional Access cho ứng dụng TechFest và chọn authentication strength tương ứng. Microsoft xử lý yêu cầu xác thực theo chính sách của tenant. [Authentication strengths](https://learn.microsoft.com/en-us/entra/identity/authentication/concept-authentication-strengths)
 
 ## Tài khoản và quyền quản trị
