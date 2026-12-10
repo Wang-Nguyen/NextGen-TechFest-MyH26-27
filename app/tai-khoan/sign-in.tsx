@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import type { AccessContext } from "@/lib/access-context";
 import AccessContextFields from "../access-context-fields";
@@ -16,7 +17,8 @@ export default function MicrosoftSignIn({ context, admin, openMailPreview, error
     {message && <p className="form-error" role="alert">{message}</p>}
     <button className="button secondary microsoft-sign-in-button" type="submit">
       <span className="microsoft-mark" aria-hidden="true"><i /><i /><i /><i /></span>
-      Đăng nhập với Microsoft 365
+      <span>Đăng nhập với Microsoft 365</span>
+      {admin && <ArrowRight size={17} aria-hidden="true" />}
     </button>
     {!admin && <p className="microsoft-sign-in-terms">
       Khi đăng nhập, bạn đồng ý với <Link href="/chinh-sach-bao-mat">chính sách bảo mật</Link> và{" "}

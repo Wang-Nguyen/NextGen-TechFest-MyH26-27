@@ -3,11 +3,12 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, ClipboardCheck, Plus, ShieldCheck, Ticket, UsersRound } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, ClipboardCheck, Plus, Ticket, UsersRound } from "lucide-react";
 import { isMailPreview, verificationMode } from "@/lib/mail";
 import { adminViewer, can, globalOperator, hasAdminAccess, isAdministrator, reportFor, roles } from "@/lib/admin-operations";
 import { adminCookieName, countVerified } from "@/lib/store";
 import AdminWorkspace from "./admin-workspace";
+import SiteLogo from "../site-logo";
 import SignIn from "../tai-khoan/sign-in";
 import Panel, { adminModuleLinks, canViewAdminModule, moduleTitles } from "./panels";
 import { adminNavigation, programCreation, type AdminModule } from "./admin-navigation";
@@ -39,12 +40,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   if (!viewer) {
     return (
       <main className="admin-login">
-        <section className="surface auth-form">
-          <span className="icon-box"><ShieldCheck aria-hidden="true" /></span>
-          <h1>Đăng nhập quản trị</h1>
-          <p className="supporting">{openMailPreview ? "Đăng nhập để xem hộp thư thử." : "Cổng quản trị hiện chỉ mở cho tài khoản QuangND@hunghau.support."}</p>
-          <SignIn admin openMailPreview={openMailPreview} error={params["loi-dang-nhap"]} />
-          <p className="auth-footnote"><Link href="/"><ArrowLeft size={16} aria-hidden="true" /> Về trang chủ TechFest</Link></p>
+        <section className="admin-login-card" aria-labelledby="admin-login-title">
+          <div className="admin-login-brand">
+            <span role="img" aria-label="NEXTGEN TECHFEST"><SiteLogo onDark /></span>
+          </div>
+          <div className="admin-login-body">
+            <h1 id="admin-login-title">Đăng nhập quản trị</h1>
+            <p>{openMailPreview ? "Đăng nhập để xem hộp thư thử." : "Sử dụng tài khoản Microsoft 365 do đơn vị cấp."}</p>
+            <SignIn admin openMailPreview={openMailPreview} error={params["loi-dang-nhap"]} />
+            <Link className="admin-login-home" href="/"><ArrowLeft size={16} aria-hidden="true" /> Về trang chủ TechFest</Link>
+          </div>
         </section>
       </main>
     );
