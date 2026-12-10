@@ -813,7 +813,7 @@ function Content({ v, category, article }: { v: Viewer; category?: string; artic
             <td><Link className="article-title-link" href={href(filter,id)}>{row.title}</Link>
               <p className="supporting article-excerpt">{articleExcerpt(s(row.body),110)}</p></td>
             <td>{categories.filter(item => ids.includes(item.id)).map(item => item.name).join(", ") || "—"}</td>
-            <td><span className="admin-status">{status(row.status)}</span></td>
+            <td><span className="admin-status" data-active={row.status === "published"}>{status(row.status)}</span></td>
             <td className="article-actions-cell"><div className="article-list-actions">
               {mayEdit(row) && <Link className="festival-button outlined" href={href(filter,id)}><Pencil size={15} aria-hidden="true" /> Sửa</Link>}
               {!administrator && row.status === "draft" && row.author === v.id &&
