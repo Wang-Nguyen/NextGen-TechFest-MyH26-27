@@ -1,30 +1,64 @@
 "use client";
 
-import { useId, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import Image from "next/image";
 import { Bold, Heading2, ImagePlus, Italic, List, ListOrdered, Redo2, Underline, Undo2 } from "lucide-react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import TiptapImage from "@tiptap/extension-image";
-import { articleImageUrl, readArticleDocument } from "@/lib/article-document";
+import { adminPath } from "@/lib/admin-path";
+import { articleAttachmentId, articleAttachmentIds, articleAttachmentPath, articleImageMaxBytes, articleImageUrl,
+  maxArticleUploads, readArticleDocument } from "@/lib/article-document";
 import { OperationField, OperationFieldError } from "./operation-field-error";
 
+const EditorImage = TiptapImage.extend({
+  addAttributes() {
+    return { ...this.parent?.(), previewSrc: { default: null, rendered: false } };
+  },
+  renderHTML({ node, HTMLAttributes }) {
+    const src = HTMLAttributes.src;
+    return ["img", { ...HTMLAttributes, src: node.attrs.previewSrc || (articleAttachmentId(src) ? adminPath + src : src) }];
+  },
+});
+
 const extensions = [StarterKit.configure({ code: false, codeBlock: false, dropcursor: false,
-  horizontalRule: false, link: false, heading: { levels: [2, 3] } }), TiptapImage];
+  horizontalRule: false, link: false, heading: { levels: [2, 3] } }), EditorImage];
+const imageTypes = "image/jpeg,image/png,image/webp";
 
 export default function ArticleEditor({ body = "", cover = "", coverAlt = "" }: { body?: string; cover?: string; coverAlt?: string }) {
   const id = useId();
   const [content, setContent] = useState(() => JSON.stringify(readArticleDocument(body)));
   const [imageOpen, setImageOpen] = useState(false);
+  const [imageSource, setImageSource] = useState<"file" | "link">("file");
+  const [inlineFile, setInlineFile] = useState<File | undefined>();
   const [imageUrl, setImageUrl] = useState("");
   const [imageAlt, setImageAlt] = useState("");
   const [imageError, setImageError] = useState("");
   const [removeCover, setRemoveCover] = useState(false);
   const [hasFile, setHasFile] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const uploads = useRef(new Map<string, { file: File; previewSrc: string }>());
+  useEffect(() => {
+    const pending = uploads.current;
+    return () => {
+      for (const { previewSrc } of pending.values()) URL.revokeObjectURL(previewSrc);
+      pending.clear();
+    };
+  }, []);
   const editor = useEditor({
     extensions, content: readArticleDocument(body), immediatelyRender: false,
     editorProps: { attributes: { role: "textbox", "aria-labelledby": id, "aria-multiline": "true" } },
-    onUpdate: ({ editor: instance }) => setContent(JSON.stringify(instance.getJSON())),
+    onUpdate: ({ editor: instance }) => {
+      const doc = instance.getJSON();
+      setContent(JSON.stringify(doc));
+      if (!fileInput.current) return;
+      const transfer = new DataTransfer();
+      for (const id of new Set(articleAttachmentIds(doc))) {
+        const upload = uploads.current.get(id);
+        if (upload) transfer.items.add(upload.file);
+      }
+      fileInput.current.files = transfer.files;
+    },
   });
   const active = useEditorState({ editor, selector: ({ editor: instance }) => ({
     bold: instance?.isActive("bold"), italic: instance?.isActive("italic"), underline: instance?.isActive("underline"),
@@ -33,10 +67,31 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "" }: 
   }) });
 
   function addImage() {
-    const src = articleImageUrl(imageUrl.trim());
+    if (!editor) return;
     const alt = imageAlt.trim();
-    if (!src || !alt) { setImageError("Nhập liên kết HTTPS và mô tả ảnh."); return; }
-    editor?.chain().focus().setImage({ src, alt }).run();
+    if (!alt) { setImageError("Nhập mô tả ảnh."); return; }
+
+    let attrs: { src: string; alt: string; previewSrc?: string };
+    if (imageSource === "link") {
+      const src = articleImageUrl(imageUrl.trim());
+      if (!src) { setImageError("Nhập liên kết HTTPS hợp lệ."); return; }
+      attrs = { src, alt };
+    } else {
+      if (!inlineFile || !imageTypes.split(",").includes(inlineFile.type) || !inlineFile.size || inlineFile.size > articleImageMaxBytes) {
+        setImageError("Chọn tệp JPG, PNG hoặc WebP tối đa 750 KB.");
+        return;
+      }
+      if (new Set(articleAttachmentIds(editor.getJSON())).size >= maxArticleUploads) {
+        setImageError(`Mỗi bài viết tải tối đa ${maxArticleUploads} ảnh từ máy.`);
+        return;
+      }
+      const uploadId = crypto.randomUUID();
+      const previewSrc = URL.createObjectURL(inlineFile);
+      uploads.current.set(uploadId, { file: new File([inlineFile], uploadId, { type: inlineFile.type }), previewSrc });
+      attrs = { src: articleAttachmentPath + uploadId, alt, previewSrc };
+    }
+    editor.chain().focus().setImage(attrs).run();
+    setInlineFile(undefined);
     setImageUrl(""); setImageAlt(""); setImageError(""); setImageOpen(false);
   }
 
@@ -49,6 +104,7 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "" }: 
   return <>
     <input type="hidden" name="bodyFormat" value="rich" />
     <input type="hidden" name="body" value={content} />
+    <input ref={fileInput} type="file" name="bodyImages" hidden multiple />
     <div className="ops-field">
       <span id={id}>Nội dung bài viết</span>
       <div className="article-editor-shell">
@@ -59,14 +115,33 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "" }: 
           <button type="button" aria-label="Tiêu đề mục" title="Tiêu đề mục" aria-pressed={Boolean(active?.heading)} disabled={!editor} onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}><Heading2 size={17} /></button>
           <button type="button" aria-label="Danh sách dấu đầu dòng" title="Danh sách dấu đầu dòng" aria-pressed={Boolean(active?.bullets)} disabled={!editor} onClick={() => editor?.chain().focus().toggleBulletList().run()}><List size={17} /></button>
           <button type="button" aria-label="Danh sách đánh số" title="Danh sách đánh số" aria-pressed={Boolean(active?.numbers)} disabled={!editor} onClick={() => editor?.chain().focus().toggleOrderedList().run()}><ListOrdered size={17} /></button>
-          <button type="button" aria-label="Chèn ảnh bằng liên kết" title="Chèn ảnh bằng liên kết" aria-expanded={imageOpen} disabled={!editor} onClick={() => setImageOpen(value => !value)}><ImagePlus size={17} /></button>
+          <button type="button" aria-label="Chèn ảnh" title="Chèn ảnh" aria-expanded={imageOpen} aria-controls={id + "-image"}
+            disabled={!editor} onClick={() => setImageOpen(value => !value)}><ImagePlus size={17} /></button>
           <button type="button" aria-label="Hoàn tác" title="Hoàn tác" disabled={!active?.undo} onClick={() => editor?.chain().focus().undo().run()}><Undo2 size={17} /></button>
           <button type="button" aria-label="Làm lại" title="Làm lại" disabled={!active?.redo} onClick={() => editor?.chain().focus().redo().run()}><Redo2 size={17} /></button>
         </div>
-        {imageOpen && <div className="article-editor-image">
-          <label className="ops-field">Liên kết HTTPS của ảnh<input type="url" maxLength={1000} value={imageUrl} onKeyDown={insertImageOnEnter} onChange={event => setImageUrl(event.target.value)} /></label>
-          <label className="ops-field">Mô tả ảnh<input maxLength={160} value={imageAlt} onKeyDown={insertImageOnEnter} onChange={event => setImageAlt(event.target.value)} /></label>
-          <button className="festival-button outlined" type="button" onClick={addImage}>Chèn ảnh</button>
+        {imageOpen && <div className="article-editor-image" id={id + "-image"}>
+          <div className="article-image-sources" role="group" aria-label="Nguồn ảnh">
+            <button type="button" aria-pressed={imageSource === "file"} onClick={() => { setImageSource("file"); setImageError(""); }}>Từ máy</button>
+            <button type="button" aria-pressed={imageSource === "link"} onClick={() => { setImageSource("link"); setInlineFile(undefined); setImageError(""); }}>Liên kết HTTPS</button>
+          </div>
+          <div className="article-image-fields">
+            {imageSource === "file" ? <div className="ops-field">
+              <label htmlFor={id + "-image-file"}>Tệp ảnh</label>
+              <input id={id + "-image-file"} type="file" accept={imageTypes} aria-describedby={id + "-image-hint"}
+                onChange={event => {
+                  setInlineFile(event.target.files?.[0]);
+                  setImageError("");
+                }} />
+              <small id={id + "-image-hint"}>JPG, PNG hoặc WebP. Tối đa 750 KB mỗi ảnh, {maxArticleUploads} ảnh tải lên mỗi bài.</small>
+            </div> : <label className="ops-field">Liên kết HTTPS của ảnh
+              <input type="text" inputMode="url" maxLength={1000} value={imageUrl} onKeyDown={insertImageOnEnter}
+                onChange={event => { setImageUrl(event.target.value); setImageError(""); }} />
+            </label>}
+            <label className="ops-field">Mô tả ảnh<input maxLength={160} value={imageAlt} onKeyDown={insertImageOnEnter}
+              onChange={event => { setImageAlt(event.target.value); setImageError(""); }} /></label>
+          </div>
+          <button className="festival-button outlined article-insert-image" type="button" onClick={addImage}>Chèn vào bài</button>
           {imageError && <p role="alert" className="form-error">{imageError}</p>}
         </div>}
         <EditorContent className="article-body article-editor-content" editor={editor} />

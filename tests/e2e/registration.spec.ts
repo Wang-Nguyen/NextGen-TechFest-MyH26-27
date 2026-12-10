@@ -168,6 +168,52 @@ test("grants admin only to the configured Microsoft object and rejects invalid t
   expect((await download).suggestedFilename()).toBe("techfest-ho-tro.csv");
 });
 
+test("authors can upload inline images without exposing unpublished articles", async ({ page }) => {
+  const title = `Kiểm thử ảnh bài viết ${randomUUID()}`;
+  const path = "/quyen-quan-tri-admin";
+  const content = `${path}?m=content`;
+  await page.goto(path);
+  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
+  await page.getByRole("button", { name: microsoftButton }).click();
+  await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
+  await page.goto(`${content}&bai=tao`);
+  await page.getByLabel("Tiêu đề", { exact: true }).fill(title);
+  await page.getByRole("textbox", { name: "Nội dung bài viết" }).fill("Nội dung bài viết có ảnh.");
+  await page.getByRole("button", { name: "Chèn ảnh", exact: true }).click();
+  await page.getByLabel("Tệp ảnh", { exact: true }).setInputFiles("public/techfest/google-g.png");
+  await page.getByLabel("Mô tả ảnh", { exact: true }).fill("Ảnh kiểm thử");
+  await page.getByRole("button", { name: "Chèn vào bài" }).click();
+  const editorImage = page.locator(".article-editor-content").getByRole("img", { name: "Ảnh kiểm thử" });
+  await expect(editorImage).toHaveAttribute("src", /^blob:/);
+  await page.getByRole("button", { name: "Lưu bản nháp" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Đã lưu thay đổi." })).toBeVisible();
+  const row = page.getByRole("row").filter({ hasText: title });
+  await row.getByRole("link", { name: title, exact: true }).click();
+  const privateSrc = (await editorImage.getAttribute("src"))!;
+  expect(privateSrc).toMatch(/^\/quyen-quan-tri-admin\/media-bai-viet\/noi-dung\//);
+  const publicSrc = privateSrc.slice(path.length);
+  expect((await page.request.get(privateSrc)).headers()["content-type"]).toBe("image/webp");
+  expect((await page.request.get(publicSrc)).status()).toBe(404);
+  expect((await page.request.get(privateSrc, { headers: { "x-real-ip": "192.0.2.11" } })).status()).toBeGreaterThanOrEqual(400);
+
+  await row.getByRole("button", { name: "Xuất bản", exact: true }).click();
+  await expect(row.getByRole("button", { name: "Lưu trữ", exact: true })).toBeVisible();
+  const archive = await row.getByRole("button", { name: "Lưu trữ", exact: true }).boundingBox();
+  const remove = await row.getByRole("button", { name: "Xóa", exact: true }).boundingBox();
+  expect(archive?.width).toBe(remove?.width);
+  expect(archive?.height).toBe(remove?.height);
+  expect(archive?.y).toBe(remove?.y);
+  expect((await page.request.get(publicSrc)).headers()["content-type"]).toBe("image/webp");
+  const id = new URL(page.url()).searchParams.get("bai");
+  await page.goto(`/tin-tuc/${id}`);
+  await expect(page.getByRole("img", { name: "Ảnh kiểm thử" })).toHaveAttribute("src", publicSrc);
+
+  await page.goto(content);
+  await row.getByRole("button", { name: "Lưu trữ", exact: true }).click();
+  await expect(row.getByText("Đã lưu trữ", { exact: true })).toBeVisible();
+  expect((await page.request.get(publicSrc)).status()).toBe(404);
+});
+
 test("admin requires an allowed IP at both ends of Microsoft sign-in", async ({ request, baseURL }) => {
   const blocked = { origin: baseURL!, "x-real-ip": "192.0.2.11" };
   expect((await request.get("/quyen-quan-tri-admin", { headers: blocked })).status()).toBe(403);

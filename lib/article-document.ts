@@ -6,6 +6,10 @@ const childrenByType = new Map([
   ["paragraph", inline], ["heading", inline], ["bulletList", ["listItem"]], ["orderedList", ["listItem"]],
 ]);
 const marks = new Set(["bold", "italic", "underline", "strike"]);
+export const maxArticleUploads = 4;
+export const articleImageMaxBytes = 750_000;
+export const articleAttachmentPath = "/media-bai-viet/noi-dung/";
+const attachmentPattern = /^\/media-bai-viet\/noi-dung\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/;
 
 export type ArticleNode = {
   type: string;
@@ -19,6 +23,17 @@ export function articleImageUrl(value: unknown) {
   if (typeof value !== "string" || !value || value.length > 1000) return;
   const url = URL.parse(value);
   if (url?.protocol === "https:" && !url.username && !url.password) return url.href;
+}
+
+export function articleAttachmentId(src: unknown) {
+  return typeof src === "string" ? attachmentPattern.exec(src)?.[1] : undefined;
+}
+
+type ArticleImageTree = { type?: string; attrs?: { src?: unknown }; content?: ArticleImageTree[] };
+
+export function articleAttachmentIds(doc: ArticleImageTree): string[] {
+  const id = doc.type === "image" && articleAttachmentId(doc.attrs?.src);
+  return id ? [id] : (doc.content ?? []).flatMap(articleAttachmentIds);
 }
 
 function cleanNode(input: unknown, allowed: string[], depth = 0): ArticleNode {
@@ -42,7 +57,7 @@ function cleanNode(input: unknown, allowed: string[], depth = 0): ArticleNode {
     clean.attrs = { level };
   }
   if (node.type === "image") {
-    const src = articleImageUrl(node.attrs?.src);
+    const src = articleAttachmentId(node.attrs?.src) ? node.attrs?.src : articleImageUrl(node.attrs?.src);
     const alt = typeof node.attrs?.alt === "string" ? node.attrs.alt.trim() : "";
     if (!src || !alt || alt.length > 160) throw new Error("Invalid article image");
     clean.attrs = { src, alt };

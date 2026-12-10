@@ -1,10 +1,11 @@
 import Image from "next/image";
 import { Fragment, type ReactNode } from "react";
-import { readArticleDocument, type ArticleNode } from "@/lib/article-document";
+import { articleAttachmentId, readArticleDocument, type ArticleNode } from "@/lib/article-document";
+import { adminPath } from "@/lib/admin-path";
 import "./article.css";
 
-function articleNode(node: ArticleNode): ReactNode {
-  const children = node.content?.map((child, index) => <Fragment key={index}>{articleNode(child)}</Fragment>);
+function articleNode(node: ArticleNode, previewImages: boolean): ReactNode {
+  const children = node.content?.map((child, index) => <Fragment key={index}>{articleNode(child, previewImages)}</Fragment>);
   switch (node.type) {
     case "text": return node.marks?.reduce<ReactNode>((text, mark) => {
       if (mark.type === "bold") return <strong>{text}</strong>;
@@ -18,13 +19,13 @@ function articleNode(node: ArticleNode): ReactNode {
     case "orderedList": return <ol>{children}</ol>;
     case "listItem": return <li>{children}</li>;
     case "blockquote": return <blockquote>{children}</blockquote>;
-    case "image": return node.attrs?.src && <Image src={node.attrs.src} alt={node.attrs.alt ?? ""}
+    case "image": return node.attrs?.src && <Image src={previewImages && articleAttachmentId(node.attrs.src) ? adminPath + node.attrs.src : node.attrs.src} alt={node.attrs.alt ?? ""}
       width={960} height={540} unoptimized />;
     case "hardBreak": return <br />;
     default: return children;
   }
 }
 
-export default function ArticleBody({ body }: { body: string }) {
-  return <div className="article-body">{articleNode(readArticleDocument(body))}</div>;
+export default function ArticleBody({ body, previewImages = false }: { body: string; previewImages?: boolean }) {
+  return <div className="article-body">{articleNode(readArticleDocument(body), previewImages)}</div>;
 }

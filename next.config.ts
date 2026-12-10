@@ -6,6 +6,7 @@ const config: NextConfig = {
   devIndicators: false,
   deploymentId: process.env.RAILWAY_DEPLOYMENT_ID,
   turbopack: { root: process.cwd() },
+  experimental: { serverActions: { bodySizeLimit: "5mb" } },
   logging: { incomingRequests: false, serverFunctions: false },
   poweredByHeader: false,
   async redirects() {

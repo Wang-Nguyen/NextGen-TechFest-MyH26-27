@@ -2,7 +2,7 @@ import { adminPath } from "./admin-path";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { SQLInputValue } from "node:sqlite";
 import sharp from "sharp";
-import { encodeArticleDocument } from "./article-document";
+import { articleAttachmentId, articleAttachmentIds, articleAttachmentPath, articleImageMaxBytes, encodeArticleDocument, maxArticleUploads, readArticleDocument } from "./article-document";
 import { adminCredentials, administratorEmail, adminSessionKind, clearParticipantAccountAccess, db, hash, newToken, revokeAdminSessions, sessionDuration, type AdminSessionKind } from "./store";
 import { isValidEmail, normalizePhone, readRegistration } from "./registration";
 import { normalizeTotpSecret } from "./totp";
@@ -217,6 +217,12 @@ function storage() {
       article_id TEXT PRIMARY KEY REFERENCES ops_content(id) ON DELETE CASCADE,
       alt TEXT NOT NULL, content BLOB NOT NULL
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_article_images(
+      id TEXT PRIMARY KEY,
+      article_id TEXT NOT NULL REFERENCES ops_content(id) ON DELETE CASCADE,
+      content BLOB NOT NULL
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS ops_article_images_by_article ON ops_article_images(article_id);
     CREATE TABLE IF NOT EXISTS ops_staff (
       id TEXT PRIMARY KEY, username TEXT NOT NULL COLLATE NOCASE UNIQUE, label TEXT NOT NULL,
       password_hash TEXT NOT NULL, role TEXT NOT NULL, scope TEXT, active INTEGER NOT NULL DEFAULT 1
@@ -450,24 +456,25 @@ function normalizeSchedule(value: string, firstDay = "", lastDay = firstDay) {
   return items.length ? JSON.stringify(items) : "";
 }
 
-async function readProgramImage(value: FormDataEntryValue | null) {
+async function readProgramImage(value: FormDataEntryValue | null, field = "coverFile") {
   if (!(value instanceof File) || (!value.name && value.size === 0)) return null;
-  requireRule(value.size > 0, "Tệp ảnh bìa đang rỗng.", "coverFile");
-  requireRule(value.size <= 750_000,"Ảnh bìa tối đa 750 KB.", "coverFile");
+  const label = field === "body" ? "Ảnh trong bài" : "Ảnh bìa";
+  requireRule(value.size > 0, `${label} đang rỗng.`, field);
+  requireRule(value.size <= articleImageMaxBytes, `${label} tối đa 750 KB.`, field);
   const bytes = Buffer.from(await value.arrayBuffer());
   const mime = bytes.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")) ? "image/png" :
     bytes.subarray(0,3).equals(Buffer.from("ffd8ff","hex")) ? "image/jpeg" :
     bytes.toString("ascii",0,4)==="RIFF" && bytes.toString("ascii",8,12)==="WEBP" ? "image/webp" : "";
-  requireRule(mime && mime===value.type,"Ảnh bìa cần là JPG, PNG hoặc WebP hợp lệ.", "coverFile");
+  requireRule(mime && mime===value.type, `${label} cần là JPG, PNG hoặc WebP hợp lệ.`, field);
   let content: Buffer;
   try {
     content = await sharp(bytes, { failOn: "warning", limitInputPixels: 20_000_000 })
       .rotate().resize({ width: 1920, height: 1920, fit: "inside", withoutEnlargement: true })
       .webp({ quality: 82 }).toBuffer();
   } catch {
-    throw new RuleError("Không đọc được ảnh bìa hoặc ảnh vượt quá 20 triệu điểm ảnh.", "coverFile");
+    throw new RuleError(`Không đọc được ${label.toLowerCase()} hoặc ảnh vượt quá 20 triệu điểm ảnh.`, field);
   }
-  requireRule(content.length <= 750_000, "Ảnh sau khi xử lý vượt quá 750 KB. Hãy dùng ảnh nhỏ hơn.", "coverFile");
+  requireRule(content.length <= articleImageMaxBytes, "Ảnh sau khi xử lý vượt quá 750 KB. Hãy dùng ảnh nhỏ hơn.", field);
   return { bytes: content, mime: "image/webp" };
 }
 
@@ -552,7 +559,19 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
     try { return encodeArticleDocument(value); }
     catch { throw new RuleError("Nhập nội dung bài viết và kiểm tra định dạng hoặc mô tả ảnh đã chèn.", "body"); }
   }
-  function saveArticleExtras(articleId: string) {
+  function saveArticleExtras(articleId: string, body: string) {
+    const references = new Set(articleAttachmentIds(readArticleDocument(body)));
+    requireRule(references.size <= maxArticleUploads, `Mỗi bài viết tải tối đa ${maxArticleUploads} ảnh từ máy.`, "body");
+    const existingImages = new Set(rows("SELECT id FROM ops_article_images WHERE article_id=?", articleId).map(row => String(row.id)));
+    for (const id of references) {
+      if (existingImages.has(id)) continue;
+      const bytes = articleUploads.get(id);
+      requireRule(bytes, "Có ảnh trong bài không còn khả dụng. Hãy chèn lại ảnh.", "body");
+      run("INSERT INTO ops_article_images(id,article_id,content) VALUES(?,?,?)", id, articleId, bytes);
+    }
+    for (const id of existingImages) {
+      if (!references.has(id)) run("DELETE FROM ops_article_images WHERE article_id=? AND id=?", articleId, id);
+    }
     if (!richArticle) return;
     const categoryIds = [...new Set(form.getAll("category"))];
     requireRule(categoryIds.length <= 20 && categoryIds.every(category => typeof category === "string" &&
@@ -574,6 +593,18 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
   const id = randomUUID();
   requireRule(can(viewer, module));
   const articleSave = module === "content" && richArticle && ["draft", "edit"].includes(operation);
+  const articleUploads = new Map<string, Buffer>();
+  if (articleSave) {
+    const files = form.getAll("bodyImages").filter(file => !(file instanceof File && !file.name && file.size === 0));
+    requireRule(files.length <= maxArticleUploads, `Mỗi bài viết tải tối đa ${maxArticleUploads} ảnh từ máy.`, "body");
+    for (const file of files) {
+      const uploadId = file instanceof File && articleAttachmentId(articleAttachmentPath + file.name);
+      requireRule(uploadId && !articleUploads.has(uploadId), "Tệp ảnh trong bài không hợp lệ.", "body");
+      const upload = await readProgramImage(file, "body");
+      requireRule(upload, "Tệp ảnh trong bài không hợp lệ.", "body");
+      articleUploads.set(uploadId, upload.bytes);
+    }
+  }
   const image = articleSave || (module==="events" && operation==="save") ||
     (module==="contests" && ["track","track-edit"].includes(operation))
     ? await readProgramImage(form.get("coverFile")) : null;
@@ -1058,11 +1089,13 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         target = text("id",64);
         requireRule(run("DELETE FROM ops_article_categories WHERE id=?",target).changes,"Chuyên mục không còn tồn tại.");
         break;
-      case "content/draft":
+      case "content/draft": {
         requireRule(globalOperator(viewer) || viewer.role === "editor");
-        run("INSERT INTO ops_content(id,title,body,author) VALUES(?,?,?,?)",id,text("title"),articleBody(),viewer.id);
-        saveArticleExtras(id);
+        const body = articleBody();
+        run("INSERT INTO ops_content(id,title,body,author) VALUES(?,?,?,?)", id, text("title"), body, viewer.id);
+        saveArticleExtras(id, body);
         break;
+      }
       case "content/edit": {
         target = text("id",64);
         const current = one("SELECT status,author,published_at FROM ops_content WHERE id=?", target);
@@ -1071,8 +1104,9 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
           "Bạn không có quyền sửa bài viết này hoặc bài viết đã bị xóa.");
         requireRule(current.published_at === null && current.status !== "published" && current.status !== "archived",
           "Bài viết đã công khai không thể chỉnh sửa. Hãy xóa bài viết và tạo bài viết mới.");
-        run("UPDATE ops_content SET title=?,body=? WHERE id=?", text("title"), articleBody(), target);
-        saveArticleExtras(target);
+        const body = articleBody();
+        run("UPDATE ops_content SET title=?,body=? WHERE id=?", text("title"), body, target);
+        saveArticleExtras(target, body);
         break;
       }
       case "content/delete":
@@ -1536,13 +1570,24 @@ export function articleCategoryIds(ids: string[]) {
   return groups;
 }
 
+function canReadArticleMedia(article: Row | undefined, viewer?: Viewer) {
+  return article && (article.status === "published" || (viewer && can(viewer, "content") &&
+    (globalOperator(viewer) || (viewer.role === "editor" && article.author === viewer.id) ||
+      (viewer.role === "approver" && article.reviewer_id === viewer.id))));
+}
+
 export function articleCover(id: string, viewer?: Viewer) {
   const article = one(`SELECT a.status,a.author,r.reviewer_id FROM ops_content a
     LEFT JOIN ops_content_reviewers r ON r.content_id=a.id WHERE a.id=?`, id);
-  if (!article || (article.status !== "published" && !(viewer && can(viewer,"content") &&
-    (globalOperator(viewer) || (viewer.role === "editor" && article.author === viewer.id) ||
-      (viewer.role === "approver" && article.reviewer_id === viewer.id))))) return;
+  if (!canReadArticleMedia(article, viewer)) return;
   return storage().prepare("SELECT content FROM ops_article_covers WHERE article_id=?").get(id)?.content as Uint8Array | undefined;
+}
+
+export function articleInlineImage(id: string, viewer?: Viewer) {
+  const article = one(`SELECT a.status,a.author,r.reviewer_id,i.content FROM ops_article_images i
+    JOIN ops_content a ON a.id=i.article_id LEFT JOIN ops_content_reviewers r ON r.content_id=a.id
+    WHERE i.id=?`, id);
+  if (canReadArticleMedia(article, viewer)) return article?.content as unknown as Uint8Array | undefined;
 }
 export function publicResults() {
   return rows(`SELECT e.alias,t.title,e.result,e.finalist,RANK() OVER(PARTITION BY e.track_id ORDER BY e.result DESC) AS rank,

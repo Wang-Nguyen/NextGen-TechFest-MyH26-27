@@ -781,7 +781,7 @@ function Content({ v, category, article }: { v: Viewer; category?: string; artic
       </OperationForm> : <>
         {selected && wasPublic(selected) && <p className="supporting">Bài viết đã công khai; không thể chỉnh sửa. Nếu cần nội dung khác, hãy xóa bài viết và tạo bài viết mới.</p>}
         {selectedCover && <Image className="article-cover-preview" src={selectedCover} alt={s(selected?.cover_alt)} width={480} height={270} unoptimized />}
-        <ArticleBody body={s(selected?.body)} />
+        <ArticleBody body={s(selected?.body)} previewImages />
       </>}
     </Block>}
     <Block title="Chuyên mục" action={filter && <Link className="festival-button outlined" href={href()}>Tất cả bài viết</Link>}
@@ -814,7 +814,7 @@ function Content({ v, category, article }: { v: Viewer; category?: string; artic
               <p className="supporting article-excerpt">{articleExcerpt(s(row.body),110)}</p></td>
             <td>{categories.filter(item => ids.includes(item.id)).map(item => item.name).join(", ") || "—"}</td>
             <td><span className="admin-status">{status(row.status)}</span></td>
-            <td><div className="article-list-actions">
+            <td className="article-actions-cell"><div className="article-list-actions">
               {mayEdit(row) && <Link className="festival-button outlined" href={href(filter,id)}><Pencil size={15} aria-hidden="true" /> Sửa</Link>}
               {!administrator && row.status === "draft" && row.author === v.id &&
                 <OperationForm module="content" operation="review" record={id} label="Gửi duyệt">
