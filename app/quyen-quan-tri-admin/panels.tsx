@@ -387,6 +387,7 @@ function EventSlots({ site, capacity }: { site: string; capacity: number }) {
 
 function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
   const scope=siteScope(v); const school=schoolScope(v);
+  const canManageUnits = ops(v);
   const sites=v.role==="school" ? publishedSites().filter(row=>!row.ended_at) :
     rows(`SELECT s.id,s.label FROM ops_sites s LEFT JOIN ops_program_endings p ON p.site_id=s.id
       WHERE p.ended_at IS NULL AND ${scopeFilter("s.id")} ORDER BY s.day,s.label`,scope);
@@ -416,9 +417,20 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
       </OperationForm>
     </Block>}
     <Block title="Danh sách trường và đơn vị" action={<span className="admin-status">{schools.length} trường và đơn vị</span>}>
-      <Table heads={["Trường hoặc đơn vị","Số đoàn","Suất đã cấp"]} count={schools.length}>
+      <Table heads={["Trường hoặc đơn vị", "Số đoàn", "Suất đã cấp", ...(canManageUnits ? ["Thao tác"] : [])]} count={schools.length}>
         {schools.map(row => <tr key={row.id}><td>{row.label}</td>
-          <td>{schoolTotals.get(s(row.id))?.groups ?? 0}</td><td>{schoolTotals.get(s(row.id))?.issued ?? 0}</td></tr>)}
+          <td>{schoolTotals.get(s(row.id))?.groups ?? 0}</td><td>{schoolTotals.get(s(row.id))?.issued ?? 0}</td>
+          {canManageUnits && <td><div className="admin-row-actions">
+            <RowDisclosure label="Sửa" icon={Pencil}>
+              <OperationForm key={s(row.label)} module="schools" operation="school-edit" record={s(row.id)} label="Lưu tên">
+                <Input name="label" label="Tên trường hoặc đơn vị" value={s(row.label)} />
+              </OperationForm>
+            </RowDisclosure>
+            <OperationForm module="schools" operation="school-delete" record={s(row.id)} label="Xóa"
+              buttonTone="danger" buttonIcon={<Trash2 size={14} aria-hidden="true" />}
+              confirmation={{ message: `Xóa “${row.label}” khỏi danh sách trường và đơn vị?`, actionLabel: "Xác nhận xóa" }} />
+          </div></td>}
+        </tr>)}
       </Table>
     </Block>
     {sites.length>0 && schools.length>0 && <Block title="Đăng ký đoàn" id="dang-ky-doan">

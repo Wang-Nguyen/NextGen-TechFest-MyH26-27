@@ -251,7 +251,7 @@ test("authors can upload inline images without exposing unpublished articles", a
   expect((await page.request.get(publicSrc)).status()).toBe(404);
 });
 
-test("admin can confirm deletion of an unused school delegation", async ({ page }) => {
+test("admin can delete an unused delegation and rename and delete its school", async ({ page }) => {
   const path = "/quyen-quan-tri-admin";
   await page.goto(path);
   await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
@@ -278,6 +278,20 @@ test("admin can confirm deletion of an unused school delegation", async ({ page 
   await dialog.getByRole("button", { name: "Xác nhận xóa" }).click();
   await expect(delegation).toHaveCount(0);
   await expect(page.getByRole("cell", { name: school, exact: true })).toBeVisible();
+
+  const schoolRow = page.getByRole("row").filter({ has: page.getByRole("cell", { name: school, exact: true }) });
+  await schoolRow.getByText("Sửa", { exact: true }).click();
+  const nameInput = schoolRow.getByLabel("Tên trường hoặc đơn vị", { exact: true });
+  await expect(nameInput).toHaveValue(school);
+  const renamed = "Trường đã đổi tên";
+  await nameInput.fill(renamed);
+  await schoolRow.getByRole("button", { name: "Lưu tên" }).click();
+  const renamedRow = page.getByRole("row").filter({ has: page.getByRole("cell", { name: renamed, exact: true }) });
+  await renamedRow.getByRole("button", { name: "Xóa", exact: true }).click();
+  const deleteSchool = page.getByRole("dialog", { name: "Xóa", exact: true });
+  await expect(deleteSchool).toContainText(renamed);
+  await deleteSchool.getByRole("button", { name: "Xác nhận xóa" }).click();
+  await expect(renamedRow).toHaveCount(0);
 });
 
 test("admin requires an allowed IP at both ends of Microsoft sign-in", async ({ request, baseURL }) => {

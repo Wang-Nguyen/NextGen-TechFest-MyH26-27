@@ -146,6 +146,20 @@ describe("festival operations", () => {
     await expect(operate("schools", "delete", { id })).rejects.toThrow("Đoàn đã cấp suất tham gia");
     expect(participantPasses("an@example.edu.vn")).toHaveLength(1);
   });
+
+  it("renames a school without changing its delegation and deletes it after its delegation is removed", async () => {
+    addEvent();
+    const schoolViewer: Viewer = { id: "school-staff", name: "Trường A", role: "school", scope: "school" };
+    await expect(operate("schools", "school-edit", { id: "school", label: "Trường B" }, schoolViewer)).rejects.toThrow("không có quyền");
+    await expect(operate("schools", "school-delete", { id: "school" }, schoolViewer)).rejects.toThrow("không có quyền");
+    await operate("schools", "school-edit", { id: "school", label: "Trường B" });
+    expect(rows("SELECT school_id FROM ops_groups WHERE id='group'")).toEqual([{ school_id: "school" }]);
+    expect(rows("SELECT label FROM ops_schools WHERE id='school'")).toEqual([{ label: "Trường B" }]);
+    await expect(operate("schools", "school-delete", { id: "school" })).rejects.toThrow("còn đoàn đã đăng ký");
+    await operate("schools", "delete", { id: "group" });
+    await expect(operate("schools", "school-delete", { id: "school" })).resolves.toBe("Đã xóa trường hoặc đơn vị.");
+    expect(rows("SELECT id FROM ops_schools")).toHaveLength(0);
+  });
 });
 
 describe("contest scoring", () => {

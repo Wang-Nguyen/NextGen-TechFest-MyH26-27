@@ -728,6 +728,28 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         requireRule(globalOperator(viewer));
         run("INSERT INTO ops_schools VALUES(?,?)", id, text("label"));
         break;
+      case "schools/school-edit": {
+        requireRule(globalOperator(viewer));
+        target = text("id", 64);
+        const label = text("label");
+        requireRule(!one("SELECT 1 FROM ops_schools WHERE LOWER(label)=LOWER(?) AND id<>?", label, target),
+          "Tên trường hoặc đơn vị đã tồn tại.", "label");
+        requireRule(run("UPDATE ops_schools SET label=? WHERE id=?", label, target).changes,
+          "Không tìm thấy trường hoặc đơn vị.");
+        break;
+      }
+      case "schools/school-delete": {
+        requireRule(globalOperator(viewer));
+        target = text("id", 64);
+        requireRule(!one("SELECT 1 FROM ops_groups WHERE school_id=? LIMIT 1", target),
+          "Trường hoặc đơn vị còn đoàn đã đăng ký. Hãy xử lý các đoàn trước khi xóa.");
+        requireRule(!one(`SELECT 1 FROM ops_school_members WHERE school_id=?
+          UNION ALL SELECT 1 FROM ops_zone_schools WHERE school_id=?
+          UNION ALL SELECT 1 FROM ops_staff WHERE role='school' AND active=1 AND scope=? LIMIT 1`, target, target, target),
+          "Trường hoặc đơn vị đang liên kết với tài khoản hoặc phạm vi quản lý.");
+        requireRule(run("DELETE FROM ops_schools WHERE id=?", target).changes, "Không tìm thấy trường hoặc đơn vị.");
+        break;
+      }
       case "schools/group": {
         const site = text("site", 64); const school = text("school", 64);
         scopeAllowed(viewer, site, school);
@@ -1318,6 +1340,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
     connection.exec("COMMIT");
     if (module === "participants" && operation === "delete") return "Đã xóa tài khoản người tham gia.";
     if (module === "schools" && operation === "delete") return "Đã xóa đoàn.";
+    if (module === "schools" && operation === "school-delete") return "Đã xóa trường hoặc đơn vị.";
     if (operation === "end") return "Đã kết thúc chương trình.";
     if (operation === "track-submit") return "Đã gửi duyệt hạng mục.";
     if (module === "events" && operation === "submit") return "Đã gửi phiên bản ngày hội để duyệt.";
