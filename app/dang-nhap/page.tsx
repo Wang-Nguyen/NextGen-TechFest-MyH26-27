@@ -1,4 +1,5 @@
-import { UserRound } from "lucide-react";
+import { CircleAlert } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { accessContext, type AccessQuery } from "@/lib/access-context";
@@ -20,17 +21,20 @@ export default async function Login({ searchParams }: { searchParams: Promise<Ac
     : error === "denied" ? "Tài khoản này chưa được cấp quyền truy cập TechFest."
     : error === "failed" ? "Phiên đăng nhập Google chưa hoàn tất. Hãy thử lại bằng tài khoản Gmail của bạn." : undefined;
 
-  return <AccountAuthLayout description={context ? "Đăng nhập để tiếp tục đăng ký chương trình." : "Xem mã tham gia và kết quả đánh giá trong hồ sơ của bạn."}>
-    <section aria-labelledby="profile-login-title">
-      <span className="account-auth-icon"><UserRound size={22} aria-hidden="true" /></span>
-      <h1 id="profile-login-title">{participant ? "Tiếp tục đăng ký" : "Đăng nhập TechFest"}</h1>
+  return <AccountAuthLayout className="techfest-login" description="Hồ sơ tham gia TechFest">
+    <section className="techfest-login-content" aria-labelledby="profile-login-title">
+      <header className="techfest-login-heading">
+        <h1 id="profile-login-title">{participant ? "Tiếp tục đăng ký" : "Đăng nhập TechFest"}</h1>
+        <p>{context ? "Tiếp tục đăng ký chương trình bằng tài khoản của bạn." : "Xem mã tham gia và kết quả đánh giá của bạn."}</p>
+      </header>
       {participant && context ? <form action={continueRegistration}>
         <AccessContextFields context={context} />
         <button className="button primary" type="submit">Tiếp tục đăng ký</button>
       </form> : <form className="google-sign-in" action="/auth/google" method="post">
         <AccessContextFields context={context} />
-        {message && <p className="form-error" role="alert">{message}</p>}
-        <button className="button secondary" type="submit">
+        {message && <p className="form-error" role="alert"><CircleAlert size={18} aria-hidden="true" />{message}</p>}
+        <button className="google-sign-in-button" type="submit">
+          <Image src="/techfest/google-g.png" width={20} height={20} alt="" unoptimized />
           Đăng nhập với Google
         </button>
         <p className="google-sign-in-terms">Khi đăng nhập, bạn đồng ý với <Link href="/chinh-sach-bao-mat">chính sách bảo mật</Link> và{" "}

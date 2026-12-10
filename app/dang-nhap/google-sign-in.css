@@ -1,12 +1,133 @@
-.google-sign-in .button {
+.account-auth.techfest-login {
+  display: grid;
+  align-content: center;
+  min-height: 0;
+  padding-block: clamp(32px, 5vw, 72px);
+  border-bottom-color: var(--account-edge);
+  background: linear-gradient(155deg, #f2edf9, #faf8fc 58%, #f5f1fa);
+}
+
+.techfest-login .account-auth-layout {
+  grid-template-columns: minmax(0, 1.07fr) minmax(0, 1fr);
+  width: min(1040px, calc(100% - 48px));
+  min-height: 420px;
+  border-color: var(--account-edge);
+  border-radius: 24px;
+}
+
+.techfest-login .account-auth-art {
+  gap: 8px;
+  padding: clamp(24px, 4vw, 48px);
+  background:
+    linear-gradient(180deg, #1711260d 15%, #17112646 42%, #171126 100%),
+    url("/techfest/techfest-stage-workshop.webp") 50% 45% / cover,
+    var(--festival-night);
+}
+
+.techfest-login .account-auth-art p {
+  max-width: 16ch;
+  font-size: clamp(1.5rem, 3vw, 2.5rem);
+  line-height: 1.15;
+  letter-spacing: -.035em;
+}
+
+.techfest-login .account-auth-panel {
+  padding: clamp(28px, 4vw, 56px);
+}
+
+.techfest-login-content {
+  max-width: 380px;
+  margin-inline: auto;
+}
+
+.techfest-login-heading {
+  margin-bottom: 24px;
+}
+
+.techfest-login-heading h1 {
+  margin: 0 0 12px;
+  font-size: clamp(1.75rem, 3vw, 2.375rem);
+  text-wrap: balance;
+}
+
+.techfest-login-heading p {
+  margin: 0;
+  color: var(--account-muted);
+  line-height: 1.6;
+}
+
+.google-sign-in .form-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 16px;
+  font-size: .875rem;
+  line-height: 1.5;
+}
+
+.google-sign-in .form-error svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.google-sign-in-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
   width: 100%;
-  min-height: 54px;
+  min-height: 48px;
+  padding: 12px;
+  border: 1px solid #747775;
+  border-radius: 8px;
+  background: #fff;
+  color: #1f1f1f;
+  font: 600 .875rem / 1.4 "Google Sans", "Segoe UI", sans-serif;
+  cursor: pointer;
+}
+
+.google-sign-in-button img {
+  flex: none;
+}
+
+@media (hover: hover) {
+  .google-sign-in-button:hover { background: #f8faff; }
+}
+
+.google-sign-in-button:active { background: #eef3fd; }
+
+.google-sign-in-button:focus-visible,
+.google-sign-in-terms a:focus-visible {
+  outline: 2px solid var(--account-accent);
+  outline-offset: 3px;
 }
 
 .google-sign-in-terms {
-  margin: 14px 0 0;
+  margin: 20px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--account-edge);
   color: var(--account-muted);
   font-size: .8125rem;
   line-height: 1.6;
 }
+
 .google-sign-in-terms a { color: var(--account-accent); text-underline-offset: 3px; }
+
+@media (max-width: 760px) {
+  .techfest-login .account-auth-layout {
+    grid-template-columns: minmax(0, 1fr);
+    width: calc(100% - 32px);
+    min-height: 0;
+    border-radius: 20px;
+  }
+
+  .techfest-login .account-auth-art {
+    min-height: 176px;
+    padding: 20px;
+    background-position: 50% 42%;
+  }
+
+  .techfest-login .account-auth-art span { display: block; }
+  .techfest-login .account-auth-art p { display: none; }
+  .techfest-login .account-auth-panel { padding: 24px 20px; }
+}
