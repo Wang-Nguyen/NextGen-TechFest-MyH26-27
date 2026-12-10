@@ -4,7 +4,8 @@ import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import sharp from "sharp";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { articleCategories, articleCategoryIds, participantPasses, perform, programRegistrationCode, programRegistrationForVerification, publishedArticle, publishedCategoryArticles, publicResults, rows, submitProgramRegistration, type Module, type Viewer } from "../../lib/admin-operations";
+import { articleCategories, articleCategoryIds, participantPasses, perform, programRegistrationCode, publishedArticle, publishedCategoryArticles, publicResults, recordProgramAttendance, rows, submitProgramRegistration, type Module, type Viewer } from "../../lib/admin-operations";
+import { programAttendancePayload } from "../../lib/program-attendance-code";
 import { reportTable } from "../../lib/admin-reports";
 import { readArticleDocument } from "../../lib/article-document";
 import { db } from "../../lib/store";
@@ -68,7 +69,7 @@ function addEntry(id: string, result?: number) {
 }
 
 describe("festival operations", () => {
-  it("issues separate registration QR codes and verifies valid registrations within the event scope", () => {
+  it("records entry and exit once for a personal program QR and preserves the existing pass check-in", async () => {
     addEvent();
     database.prepare("INSERT INTO ops_site_editorial(site_id,version,details) VALUES('site',1,?)")
       .run(JSON.stringify({ registrationMode: "internal", registrationQuestions: "[]" }));
@@ -85,11 +86,23 @@ describe("festival operations", () => {
     expect(submitProgramRegistration("events", "site", "[]", first, new FormData()).ok).toBe(true);
     expect(programRegistrationCode("events", "site", first.email)).toBe(code);
     const checkin: Viewer = { id: "staff", name: "Check-in", role: "checkin", scope: "site" };
-    expect(programRegistrationForVerification(checkin, code, "smtp")).toMatchObject({ name: "Lê An", program: "Ngày hội" });
-    expect(programRegistrationForVerification({ ...checkin, scope: "another-site" }, code, "smtp")).toBeUndefined();
-    expect(programRegistrationForVerification(judge, code, "smtp")).toBeUndefined();
+    const payload = programAttendancePayload(code);
+    expect(() => recordProgramAttendance({ ...checkin, scope: "another-site" }, "events", "site", payload, "in", "smtp")).toThrow("không có quyền");
+    expect(() => recordProgramAttendance(judge, "events", "site", payload, "in", "smtp")).toThrow("không có quyền");
+    expect(() => recordProgramAttendance(checkin, "events", "site", payload, "out", "smtp")).toThrow("chưa check-in");
+    await operate("schools", "enrol", { group: "group", students: "SV001" });
+    const arrival = recordProgramAttendance(checkin, "events", "site", payload, "in", "smtp");
+    expect(arrival.message).toBe("Lê An đã check-in.");
+    expect(participantPasses(first.email)[0].checked_at).toBe(arrival.time);
+    const departure = recordProgramAttendance(checkin, "events", "site", payload, "out", "smtp");
+    expect(departure.message).toBe("Lê An đã check-out.");
+    expect(recordProgramAttendance(checkin, "events", "site", payload, "out", "smtp").time).toBe(departure.time);
+    expect(recordProgramAttendance(checkin, "events", "site", payload, "in", "smtp").time).toBe(arrival.time);
+    expect(rows("SELECT checked_in_at,checked_out_at FROM ops_program_attendance")).toEqual([
+      { checked_in_at: arrival.time, checked_out_at: departure.time },
+    ]);
     database.prepare("INSERT INTO ops_removed_sites VALUES('site')").run();
-    expect(programRegistrationForVerification(admin, code, "smtp")).toBeUndefined();
+    expect(() => recordProgramAttendance(admin, "events", "site", payload, "out", "smtp")).toThrow("không còn khả dụng");
   });
   it("cancels a removed event pass, hides its code and retains the pass history", async () => {
     addEvent();

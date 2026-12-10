@@ -7,6 +7,7 @@ import { adminCredentials, administratorEmail, adminSessionKind, clearParticipan
 import { isValidEmail, normalizePhone, readRegistration, type DeliveryMode } from "./registration";
 import { normalizeTotpSecret } from "./totp";
 import { allScope } from "./admin-scope";
+import { readProgramAttendanceCode } from "./program-attendance-code";
 import { contestTeamRegistration, readTeamRegistration, type TeamRegistration } from "./team-registration";
 import { contestFields, contestFormats, editorialData, eventFields, eventRegistrationDeadline, localProgramDateTime, maxProgramCapacity, missingProgramFields, programRegistrationStatus, programSchedule, programTimePattern, registrationAnswerLimits, registrationQuestions, teamSizeError, validProgramDay, type ProgramKind } from "./program-editorial";
 
@@ -264,6 +265,10 @@ function storage() {
       if (connection.isTransaction) connection.exec("ROLLBACK");
     }
   }
+  connection.exec(`CREATE TABLE IF NOT EXISTS ops_program_attendance(
+    registration_code TEXT PRIMARY KEY REFERENCES ops_program_registrations(registration_code) ON DELETE CASCADE,
+    checked_in_at INTEGER NOT NULL, checked_out_at INTEGER CHECK(checked_out_at IS NULL OR checked_out_at >= checked_in_at)
+  ) STRICT`);
   initialized = connection;
   return connection;
 }
@@ -1459,21 +1464,50 @@ export function programRegistrationCode(kind: ProgramKind, id: string, email: st
   return typeof result?.registration_code === "string" ? result.registration_code : null;
 }
 
-export function programRegistrationForVerification(viewer: Viewer, code: string, mode: DeliveryMode) {
-  if (!/^[a-f0-9]{32}$/.test(code)) return;
-  const registration = one(`SELECT r.site_id,r.track_id,r.participant_name
-    FROM ops_program_registrations r JOIN registrations a ON a.email=r.email
-    WHERE r.registration_code=? AND a.delivery_mode=? AND a.verified_at IS NOT NULL
-    AND a.deleted_at IS NULL AND a.locked_at IS NULL`, code, mode);
-  if (!registration) return;
-  if (typeof registration.site_id === "string") {
-    if (!globalOperator(viewer) && (!(viewer.role === "checkin" || viewer.role === "coordinator") ||
-      !matchesScope(siteScope(viewer), registration.site_id))) return;
-    const [site] = publishedSites(registration.site_id);
-    if (site) return { name: String(registration.participant_name), program: String(site.label) };
-  } else if (typeof registration.track_id === "string" && globalOperator(viewer)) {
-    const [track] = publishedTracks(registration.track_id);
-    if (track) return { name: String(registration.participant_name), program: String(track.title) };
+export function canManageProgramAttendance(viewer: Viewer, kind: ProgramKind, id: string) {
+  return globalOperator(viewer) || (kind === "events" && (viewer.role === "checkin" || viewer.role === "coordinator") &&
+    matchesScope(siteScope(viewer), id));
+}
+
+export function recordProgramAttendance(viewer: Viewer, kind: ProgramKind, id: string, payload: string,
+  direction: "in" | "out", mode: DeliveryMode) {
+  requireRule(canManageProgramAttendance(viewer, kind, id));
+  const code = readProgramAttendanceCode(payload);
+  requireRule(code, "Mã QR đăng ký không hợp lệ.");
+  const connection = storage();
+  connection.exec("BEGIN IMMEDIATE");
+  try {
+    const [program] = kind === "events" ? publishedSites(id) : publishedTracks(id);
+    requireRule(program, "Chương trình không còn khả dụng.");
+    const registration = one(`SELECT r.email,r.participant_name,p.checked_in_at,p.checked_out_at
+      FROM ops_program_registrations r JOIN registrations a ON a.email=r.email
+      LEFT JOIN ops_program_attendance p ON p.registration_code=r.registration_code
+      WHERE r.registration_code=? AND r.${programColumn[kind]}=? AND a.delivery_mode=?
+      AND a.verified_at IS NOT NULL AND a.deleted_at IS NULL AND a.locked_at IS NULL`, code, id, mode);
+    requireRule(registration, "Mã QR không thuộc đăng ký hợp lệ của chương trình này.");
+    const roster = kind === "events" ? one("SELECT checked_at FROM ops_roster WHERE site_id=? AND email=?", id, registration.email) : undefined;
+    const checkedInAt = registration.checked_in_at ?? roster?.checked_at;
+    const name = String(registration.participant_name);
+    if (direction === "out") requireRule(checkedInAt, `${name} chưa check-in.`);
+    const previous = direction === "out" ? registration.checked_out_at : registration.checked_in_at;
+    const action = direction === "out" ? "check-out" : "check-in";
+    if (direction === "in" && roster && checkedInAt && !roster.checked_at) {
+      run("UPDATE ops_roster SET checked_at=? WHERE site_id=? AND email=? AND checked_at IS NULL", checkedInAt, id, registration.email);
+    }
+    if (previous) {
+      connection.exec("COMMIT");
+      return { message: `${name} đã ${action} trước đó.`, time: Number(previous) };
+    }
+
+    const time = Math.max(Date.now(), Number(checkedInAt ?? 0));
+    run(`INSERT INTO ops_program_attendance(registration_code,checked_in_at,checked_out_at) VALUES(?,?,?)
+      ON CONFLICT(registration_code) DO UPDATE SET checked_out_at=excluded.checked_out_at`, code, checkedInAt ?? time, direction === "out" ? time : null);
+    if (direction === "in" && roster && !checkedInAt) run("UPDATE ops_roster SET checked_at=? WHERE site_id=? AND email=? AND checked_at IS NULL", time, id, registration.email);
+    audit(viewer, `attendance.program-${action}`, id);
+    connection.exec("COMMIT");
+    return { message: `${name} đã ${action}.`, time: direction === "in" ? Number(checkedInAt ?? time) : time };
+  } finally {
+    if (connection.isTransaction) connection.exec("ROLLBACK");
   }
 }
 
@@ -1485,20 +1519,23 @@ export function registeredProgramIds(kind: ProgramKind, email?: string) {
 }
 
 export function participantProgramRegistrations(email: string) {
-  return rows(`SELECT v.site_id AS id, 'event' AS kind, v.label, v.day, r.submitted_at, r.registration_code AS code
+  return rows(`SELECT v.site_id AS id, 'event' AS kind, v.label, v.day, r.submitted_at, r.registration_code AS code, a.checked_in_at, a.checked_out_at
     FROM ops_program_registrations r
+    LEFT JOIN ops_program_attendance a USING(registration_code)
     JOIN ops_site_versions v ON v.site_id=r.site_id AND v.version=(
       SELECT MAX(version) FROM ops_site_versions WHERE site_id=r.site_id AND published_at IS NOT NULL)
     WHERE r.email=? AND r.site_id NOT IN (SELECT site_id FROM ops_removed_sites)
     UNION ALL
-    SELECT t.id, 'contest', t.title, NULL, r.submitted_at, r.registration_code
+    SELECT t.id, 'contest', t.title, NULL, r.submitted_at, r.registration_code, a.checked_in_at, a.checked_out_at
     FROM ops_program_registrations r
+    LEFT JOIN ops_program_attendance a USING(registration_code)
     JOIN ops_tracks t ON t.id=r.track_id
     JOIN ops_track_approvals a ON a.track_id=t.id AND a.approved_at IS NOT NULL
     JOIN ops_track_editorial e ON e.track_id=t.id AND e.published_at IS NOT NULL
     WHERE r.email=? AND t.id NOT IN (SELECT track_id FROM ops_removed_tracks)
     ORDER BY submitted_at DESC, kind, id`, email, email) as {
       id: string; kind: "event" | "contest"; label: string; day: string | null; code: string | null;
+      checked_in_at: number | null; checked_out_at: number | null;
     }[];
 }
 

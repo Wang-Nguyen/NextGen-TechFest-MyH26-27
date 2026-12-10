@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { expect, test, type Page } from "@playwright/test";
+import decodeQr from "jsqr";
+import QRCode from "qrcode";
+import sharp from "sharp";
+import { programAttendancePayload } from "../../lib/program-attendance-code";
 import { latestSignupBirthDate, todayInVietnam } from "../../lib/registration";
 
 const adminEmail = "quangnd@hunghau.support";
@@ -108,8 +112,8 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
       expect(originalQr).toMatch(/^data:image\/png;base64,/);
       const issued = database.prepare("SELECT registration_code FROM ops_program_registrations WHERE site_id=? AND email=?").get(id, email);
       expect(issued?.registration_code).toMatch(/^[a-f0-9]{32}$/);
-      const verification = await page.request.get(`/quyen-quan-tri-admin/xac-minh-dang-ky/${issued!.registration_code}`);
-      expect(await verification.text()).not.toContain(label);
+      const { data, info } = await sharp(Buffer.from(originalQr!.split(",")[1], "base64")).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      expect(decodeQr(new Uint8ClampedArray(data), info.width, info.height)?.data).toBe(programAttendancePayload(String(issued!.registration_code)));
 
       const desktop = page.viewportSize()!;
       await page.setViewportSize({ width: 375, height: 800 });
@@ -364,4 +368,63 @@ test("admin requires an allowed IP at both ends of Microsoft sign-in", async ({ 
   const result = await request.get(callback.href, { headers: blocked, maxRedirects: 0 });
   expect(result.status()).toBe(307);
   expect(new URL(result.headers().location).searchParams.get("loi-dang-nhap")).toBe("denied");
+});
+
+test("organizer records entry and exit from the program QR scanner", async ({ page }) => {
+  const admin = "/quyen-quan-tri-admin";
+  await page.goto(admin);
+  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
+  await page.getByRole("button", { name: microsoftButton }).click();
+  await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
+
+  const id = randomUUID();
+  const code = randomUUID().replaceAll("-", "");
+  const email = `${id}@gmail.com`;
+  const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  database.exec("PRAGMA busy_timeout=5000");
+  try {
+    database.prepare("INSERT INTO ops_sites VALUES(?,'Ngày hội điểm danh','Hội trường','2099-06-03',3,'published')").run(id);
+    database.prepare(`INSERT INTO ops_site_versions(site_id,version,label,venue,day,capacity,published_at)
+      VALUES(?,1,'Ngày hội điểm danh','Hội trường','2099-06-03',3,1)`).run(id);
+    database.prepare(`INSERT INTO registrations(email,first_name,last_name,birth_date,phone,student_id,verified_at,delivery_mode)
+      VALUES(?,'An','Lê','2000-01-01','+84901234567','',1,'preview')`).run(email);
+    database.prepare(`INSERT INTO ops_program_registrations(site_id,email,participant_name,answers,submitted_at,registration_code)
+      VALUES(?,?,'Lê An','[]',1,?)`).run(id, email, code);
+    const cameraQr = await QRCode.toDataURL(programAttendancePayload(code), { width: 384, margin: 4 });
+    await page.addInitScript(({ src }) => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const context = canvas.getContext("2d")!;
+        const stream = canvas.captureStream(10);
+        const timer = window.setInterval(() => {
+          if (stream.getVideoTracks()[0].readyState === "ended") window.clearInterval(timer);
+          else context.drawImage(image, 0, 0);
+        }, 100);
+        return stream;
+      };
+    }, { src: cameraQr });
+    await page.goto(`${admin}/chuong-trinh/ngay-hoi/${id}`);
+    const panel = page.locator(".ops-program-scanner");
+    const field = panel.getByRole("textbox", { name: "Mã QR đăng ký" });
+    await panel.getByRole("button", { name: "Quét bằng camera" }).click();
+    await expect(panel.getByRole("status")).toContainText("Lê An đã check-in.");
+    await panel.getByLabel("Thao tác").selectOption("out");
+    await field.fill(programAttendancePayload(code));
+    await field.press("Enter");
+    await expect(panel.getByRole("status")).toContainText("Lê An đã check-out.");
+    expect(database.prepare("SELECT checked_in_at,checked_out_at FROM ops_program_attendance WHERE registration_code=?").get(code))
+      .toMatchObject({ checked_in_at: expect.any(Number), checked_out_at: expect.any(Number) });
+  } finally {
+    database.prepare("DELETE FROM ops_program_attendance WHERE registration_code=?").run(code);
+    database.prepare("DELETE FROM ops_program_registrations WHERE site_id=?").run(id);
+    database.prepare("DELETE FROM registrations WHERE email=?").run(email);
+    database.prepare("DELETE FROM ops_site_versions WHERE site_id=?").run(id);
+    database.prepare("DELETE FROM ops_sites WHERE id=?").run(id);
+    database.close();
+  }
 });

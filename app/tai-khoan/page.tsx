@@ -45,13 +45,13 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
   const birthday = new Date(profile.birthDate + "T00:00:00+07:00");
   const gender = profile.gender === "male" ? "Nam" : profile.gender === "female" ? "Nữ" : "Chưa cung cấp";
   const programRegistrations = participantProgramRegistrations(participant.email);
-  const eventCodes = new Map(programRegistrations.filter(program => program.kind === "event").map(program => [program.id, program.code]));
+  const eventRegistrations = new Map(programRegistrations.filter(program => program.kind === "event").map(program => [program.id, program]));
   const issuedPasses = participantPasses(participant.email);
   const issuedSiteIds = new Set(issuedPasses.map(pass => pass.site_id));
   const registrationsWithoutPass = programRegistrations.filter(program => program.kind === "contest" || !issuedSiteIds.has(program.id));
   const passes = await Promise.all(issuedPasses.map(async pass => ({
     ...pass, qr: pass.code ? await QRCode.toDataURL(pass.code, { width: 176, margin: 4, errorCorrectionLevel: "M" }) : null,
-    registrationCode: eventCodes.get(pass.site_id),
+    registration: eventRegistrations.get(pass.site_id),
   })));
 
   return <main className="profile-page profile-overview">
@@ -93,15 +93,16 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
                   <p className="profile-pass-date"><CalendarDays size={16} aria-hidden="true" />
                     <time dateTime={pass.day}>{festivalDate.format(new Date(pass.day + "T00:00:00+07:00"))}</time></p>
                 </div>
-                <span className="profile-status" data-state={pass.cancelled ? "idle" : pass.checked_at ? "complete" : "waiting"}>
-                  <ClipboardCheck size={15} aria-hidden="true" />{pass.cancelled ? "Đã hủy" : pass.checked_at ? "Đã check-in" : "Chưa check-in"}
+                <span className="profile-status" data-state={pass.cancelled ? "idle" : pass.checked_at || pass.registration?.checked_in_at ? "complete" : "waiting"}>
+                  <ClipboardCheck size={15} aria-hidden="true" />
+                  {pass.cancelled ? "Đã hủy" : pass.registration?.checked_out_at ? "Đã check-out" : pass.checked_at || pass.registration?.checked_in_at ? "Đã check-in" : "Chưa check-in"}
                 </span>
               </div>
               {pass.qr && <div className="profile-qr">
                 <Image src={pass.qr} alt="Mã QR dùng để check-in tại ngày hội" width={176} height={176} unoptimized />
                 <div><span>Mã tham gia</span><strong>{pass.code}</strong><p>Đưa mã QR này cho Ban tổ chức khi check-in.</p></div>
               </div>}
-              {pass.registrationCode && <ProgramRegistrationQr code={pass.registrationCode} title={pass.label} />}
+              {pass.registration?.code && <ProgramRegistrationQr code={pass.registration.code} title={pass.label} />}
               <div className="profile-assessments">
                 <h4>Tiến độ đánh giá</h4>
                 <dl>
@@ -132,7 +133,9 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
                         <time dateTime={program.day}>{festivalDate.format(new Date(program.day + "T00:00:00+07:00"))}</time>
                       </p>}
                     </div>
-                    <span className="profile-status" data-state="complete"><ClipboardCheck size={15} aria-hidden="true" />Đã đăng ký</span>
+                    <span className="profile-status" data-state="complete"><ClipboardCheck size={15} aria-hidden="true" />
+                      {program.checked_out_at ? "Đã check-out" : program.checked_in_at ? "Đã check-in" : "Đã đăng ký"}
+                    </span>
                   </div>
                   {program.code && <ProgramRegistrationQr code={program.code} title={program.label} />}
                 </article>;

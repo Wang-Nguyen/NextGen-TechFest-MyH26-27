@@ -1,15 +1,16 @@
 import { adminPath } from "@/lib/admin-path";
 import Image from "next/image";
 import Link from "next/link";
-import { Activity, Archive, ArrowLeft, ArrowRightLeft, ArrowUpRight, CalendarDays, Check, ChevronDown, ClipboardCheck, ClipboardList, Download, Eye, FileText, FolderOpen, History, ImageIcon, Inbox, LockKeyhole, Pencil, Save, Send, Square, Ticket, Trash2, Trophy, Upload, UserMinus, UsersRound, type LucideIcon } from "lucide-react";
+import { Activity, Archive, ArrowLeft, ArrowRightLeft, ArrowUpRight, CalendarDays, Check, ChevronDown, ClipboardCheck, ClipboardList, Download, Eye, FileText, FolderOpen, History, ImageIcon, Inbox, LockKeyhole, Pencil, QrCode, Save, Send, Square, Ticket, Trash2, Trophy, Upload, UserMinus, UsersRound, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { articleCategoryIds, availableScopeTargets, can, canExportSupport, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, profileMentors, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolsFor, schoolScope, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
+import { articleCategoryIds, availableScopeTargets, can, canExportSupport, canManageProgramAttendance, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, profileMentors, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolsFor, schoolScope, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
 import { reportTable, reportTitles, type ReportKind } from "@/lib/admin-reports";
 import { articleExcerpt } from "@/lib/article-document";
 import { allScope } from "@/lib/admin-scope";
 import { verificationMode } from "@/lib/mail";
 import { staffPasswordMax, staffPasswordMin } from "@/lib/password";
 import OperationForm from "./operation-form";
+import ProgramAttendanceScanner from "./program-attendance-scanner";
 import SchoolNameDialog from "./school-name-dialog";
 import StaffDirectory, { StaffScopeFields, SuperAdminTotpField, type StaffAccount } from "./staff-directory";
 import ParticipantDirectory from "./participant-directory";
@@ -487,10 +488,18 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
   </>;
 }
 
-function EventAttendance({v, site}:{v:Viewer;site:string}) {
+function ProgramScanPanel({ kind, id }: { kind: ProgramKind; id: string }) {
+  return <Block title="Điểm danh bằng QR đăng ký" icon={QrCode}>
+    <p className="supporting">Chọn check-in hoặc check-out, rồi quét mã trong hồ sơ của người tham gia. Nếu dùng đầu đọc rời, đặt con trỏ vào ô mã trước khi quét.</p>
+    <ProgramAttendanceScanner kind={kind} id={id} />
+  </Block>;
+}
+
+function EventAttendance({ v, site, published }: { v: Viewer; site: string; published: boolean }) {
   const canCheck=ops(v) || v.role === "coordinator" || v.role === "checkin";
   const data=v.role==="checkin"?[]:rosterFor(v,false,site);
   return <>
+    {published && canManageProgramAttendance(v, "events", site) && <ProgramScanPanel kind="events" id={site} />}
     {canCheck && <Block title="Ghi nhận có mặt" icon={ClipboardCheck}><p className="supporting">Nhập mã tham gia hoặc quét QR bằng đầu đọc ở chế độ bàn phím.</p>
       <OperationForm module="attendance" operation="check" label="Xác nhận check-in">
         <input type="hidden" name="site" value={site} /><Input name="code" label="Mã tham gia" maxLength={40} />
@@ -645,6 +654,7 @@ function ContestManagement({ v, r }: { v: Viewer; r: DataRow }) {
           }} />}
       </div>
     </section>
+    {published && canManageProgramAttendance(v, "contests", id) && <ProgramScanPanel kind="contests" id={id} />}
     <ProgramResponses viewer={v} kind="contests" id={id} internal={info.registrationMode==="internal"} />
   </>;
 }
@@ -656,7 +666,7 @@ export function managedProgram(v: Viewer, kind: ProgramKind, id: string) {
     if (event) return { title: s(event.label), content: <>
       {can(v,"events") && <EventManagement v={v} r={event} />}
       {can(v,"sites") && <EventSlots site={id} capacity={Number(event.capacity)} />}
-      {can(v,"attendance") && <EventAttendance v={v} site={id} />}
+      {can(v,"attendance") && <EventAttendance v={v} site={id} published={Number(event.has_live) === 1} />}
     </> };
   } else {
     const [track] = trackRows(v, id);

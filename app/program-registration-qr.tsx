@@ -2,8 +2,7 @@ import { ArrowRight, BadgeCheck, QrCode } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import QRCode from "qrcode";
-import { adminPath } from "@/lib/admin-path";
-import { appUrl } from "@/lib/mail";
+import { programAttendancePayload } from "@/lib/program-attendance-code";
 import "./program-registration-qr.css";
 
 export default async function ProgramRegistrationQr({ code, title, confirmation = false }: {
@@ -11,13 +10,12 @@ export default async function ProgramRegistrationQr({ code, title, confirmation 
   title: string;
   confirmation?: boolean;
 }) {
-  const url = new URL(`${adminPath}/xac-minh-dang-ky/${code}`, appUrl());
-  const image = await QRCode.toDataURL(url.href, { width: 208, margin: 4, errorCorrectionLevel: "M" });
+  const image = await QRCode.toDataURL(programAttendancePayload(code), { width: 208, margin: 4, errorCorrectionLevel: "M" });
   const qr = <div className="registration-qr-content">
     <Image src={image} alt={`Mã QR đăng ký ${title}`} width={208} height={208} unoptimized />
     <div>
       <strong>{title}</strong>
-      <p>Xuất trình mã này để Ban tổ chức xác minh đăng ký của bạn.</p>
+      <p>Xuất trình mã này cho Ban tổ chức khi check-in và check-out.</p>
     </div>
   </div>;
 
