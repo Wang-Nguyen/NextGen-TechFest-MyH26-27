@@ -74,6 +74,7 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
   await mockSignIn(page, { email, objectId });
   await page.getByRole("button", { name: googleButton }).click();
   await expect(page.getByRole("heading", { name: "Tài khoản của bạn" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Chưa có suất ngày hội" })).toBeVisible();
   await page.getByRole("link", { name: "Chỉnh sửa", exact: true }).click();
   await page.getByLabel("Họ", { exact: true }).fill("Lê");
   await page.getByLabel("Tên", { exact: true }).fill("An");
@@ -93,12 +94,24 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
         VALUES(?,1,?,'Hội trường','2099-06-03',10,1)`).run(id, label);
       database.prepare("INSERT INTO ops_schools VALUES(?,?)").run(id, `Trường ${id}`);
       database.prepare("INSERT INTO ops_groups VALUES(?,?,?,1,'approved')").run(id, id, id);
+      database.prepare("INSERT INTO ops_program_registrations VALUES(?,NULL,?,'Lê An','[]',1)").run(id, email);
+
+      const desktop = page.viewportSize()!;
+      await page.setViewportSize({ width: 375, height: 800 });
+      await page.reload();
+      const registrations = page.getByRole("region", { name: "Chương trình đã đăng ký" });
+      await expect(registrations.getByRole("link", { name: label })).toBeVisible();
+      const profile = page.locator(".profile-wrap");
+      expect(await profile.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+
       database.prepare("INSERT INTO ops_roster VALUES(?,?,?,?,?,NULL)").run(id, id, id, email, code);
 
       await page.reload();
       const pass = page.getByRole("article").filter({ has: page.getByRole("heading", { name: label }) });
       await expect(pass.getByText(code, { exact: true })).toBeVisible();
       await expect(pass.getByRole("img", { name: /Mã QR/ })).toBeVisible();
+      await expect(registrations).toHaveCount(0);
+      await page.setViewportSize(desktop);
 
       database.prepare("INSERT INTO ops_removed_sites VALUES(?)").run(id);
       await page.reload();
@@ -107,6 +120,7 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
       await expect(pass.getByRole("img", { name: /Mã QR/ })).toHaveCount(0);
     } finally {
       database.prepare("DELETE FROM ops_removed_sites WHERE site_id=?").run(id);
+      database.prepare("DELETE FROM ops_program_registrations WHERE site_id=?").run(id);
       database.prepare("DELETE FROM ops_roster WHERE id=?").run(id);
       database.prepare("DELETE FROM ops_groups WHERE id=?").run(id);
       database.prepare("DELETE FROM ops_schools WHERE id=?").run(id);

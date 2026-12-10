@@ -5,10 +5,9 @@ import { usePathname } from "next/navigation";
 import { adminPath } from "@/lib/admin-path";
 
 const revealSelector = [
-  "main section:not(.home-stage, .interior-hero, section section, [data-page-intro], [data-page-intro] section)",
+  "main section:not(.home-stage, .interior-hero, section section, [data-page-intro], [data-page-intro] section, .profile-overview section)",
   "main .home-facts",
   "main .closing-wrap",
-  "main .profile-shortcuts",
   ".festival-footer .footer-grid",
 ].join(", ");
 const revealInset = 32;
