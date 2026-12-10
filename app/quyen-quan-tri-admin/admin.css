@@ -376,7 +376,46 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .admin-staff-dialog::backdrop { background: #101a4077; }
 .admin-dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .admin-dialog-heading h2 { margin: 0; font-size: 1.2rem; }
+.school-name-dialog { width: min(460px, calc(100% - 32px)); }
+.school-name-dialog .ops-editor-form { margin-top: 16px; }
 .admin-staff-dialog .ops-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 216px), 1fr)); }
+
+.school-directory-count { font-size: .85rem; }
+.admin-content .school-directory-table :is(th, td) { padding: 11px 14px; vertical-align: middle; }
+.school-directory-table :is(th, td):nth-child(2),
+.school-directory-table :is(th, td):nth-child(3) { width: 7rem; text-align: center; font-variant-numeric: tabular-nums; }
+.school-directory-table :is(th, td):nth-child(4) { width: 14rem; }
+.school-directory-table td.school-directory-name { white-space: normal; overflow-wrap: anywhere; }
+.school-directory-actions .admin-row-actions > :is(.festival-button, .ops-form > .ops-submit > .festival-button) {
+  min-inline-size: 4.5rem;
+  white-space: nowrap;
+}
+.school-directory-delete-note {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  margin: 6px 0 0;
+  font-size: .76rem;
+  color: var(--admin-muted);
+  white-space: normal;
+}
+.school-directory-delete-note svg { flex: none; align-self: center; }
+.school-directory-mobile-label { display: none; }
+
+@media (max-width: 640px) {
+  .school-directory-table, .school-directory-table tbody { display: block; }
+  .school-directory-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .school-directory-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 14px;
+    padding: 12px 14px;
+  }
+  .school-directory-table tbody tr + tr { border-top: 1px solid var(--admin-line); }
+  .admin-content .school-directory-table tbody td { width: auto; padding: 0; border: 0; text-align: start; }
+  .school-directory-name, .school-directory-actions { grid-column: 1 / -1; }
+  .school-directory-mobile-label { display: block; color: var(--admin-muted); font-size: .75rem; }
+}
 .staff-account-fields { align-items: start; }
 .zone-targets { min-width: 0; margin: 0; padding: 12px; border: 1px solid light-dark(#dce5f2, #c8d6fa2e); border-radius: 12px; background: light-dark(#fbfcff, #222b3e); }
 .zone-targets legend { padding-inline: 6px; color: var(--admin-ink); font-size: .88rem; font-weight: 700; }

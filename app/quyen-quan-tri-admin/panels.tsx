@@ -3,13 +3,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { Activity, Archive, ArrowLeft, ArrowRightLeft, ArrowUpRight, CalendarDays, Check, ChevronDown, ClipboardCheck, ClipboardList, Download, Eye, FileText, FolderOpen, History, ImageIcon, Inbox, LockKeyhole, Pencil, Save, Send, Square, Ticket, Trash2, Trophy, Upload, UserMinus, UsersRound, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { articleCategoryIds, availableScopeTargets, can, canExportSupport, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, profileMentors, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolScope, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
+import { articleCategoryIds, availableScopeTargets, can, canExportSupport, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, profileMentors, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolsFor, schoolScope, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
 import { reportTable, reportTitles, type ReportKind } from "@/lib/admin-reports";
 import { articleExcerpt } from "@/lib/article-document";
 import { allScope } from "@/lib/admin-scope";
 import { verificationMode } from "@/lib/mail";
 import { staffPasswordMax, staffPasswordMin } from "@/lib/password";
 import OperationForm from "./operation-form";
+import SchoolNameDialog from "./school-name-dialog";
 import StaffDirectory, { StaffScopeFields, SuperAdminTotpField, type StaffAccount } from "./staff-directory";
 import ParticipantDirectory from "./participant-directory";
 import ContestDirectory from "./contest-directory";
@@ -68,8 +69,9 @@ function Block({ id, title, icon: Icon = ClipboardList, action, create, children
   if (create) return <CreateBlock id={id} heading={heading} action={action} label={create.label} form={create.form}>{children}</CreateBlock>;
   return <section className="ops-block" id={id}>{action ? <div className="ops-block-toolbar">{heading}{action}</div> : heading}{children}</section>;
 }
-function Table({ heads, children, count }: {heads:string[];children:ReactNode;count:number}) {
-  return count ? <PaginatedTable label={heads.join(", ")} headers={<tr>{heads.map(h=><th key={h} scope="col">{h}</th>)}</tr>}>
+function Table({ heads, children, count, tableClassName }: {heads:string[];children:ReactNode;count:number;tableClassName?:string}) {
+  return count ? <PaginatedTable label={heads.join(", ")} tableClassName={tableClassName} tableRole={tableClassName ? "table" : undefined}
+    headers={<tr>{heads.map(h=><th key={h} scope="col">{h}</th>)}</tr>}>
     {children}
   </PaginatedTable> : <div className="ops-empty"><Inbox size={22} aria-hidden="true" /><p>Chưa có dữ liệu trong phạm vi của bạn.</p></div>;
 }
@@ -391,7 +393,7 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
   const sites=v.role==="school" ? publishedSites().filter(row=>!row.ended_at) :
     rows(`SELECT s.id,s.label FROM ops_sites s LEFT JOIN ops_program_endings p ON p.site_id=s.id
       WHERE p.ended_at IS NULL AND ${scopeFilter("s.id")} ORDER BY s.day,s.label`,scope);
-  const schools=rows(`SELECT h.id,h.label FROM ops_schools h WHERE ${scopeFilter("h.id", "school")} ORDER BY h.rowid DESC`,school);
+  const schools = schoolsFor(v);
   const groups=rows(`SELECT g.id,g.school_id,g.status,h.label AS school,s.label AS site,d.contact_name,d.contact_email,d.contact_phone,d.closed_at,p.ended_at,
     COALESCE(r.issued, 0) AS issued
     FROM ops_groups g JOIN ops_sites s ON s.id=g.site_id JOIN ops_schools h ON h.id=g.school_id
@@ -416,20 +418,22 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
         <Input name="label" label="Tên trường hoặc đơn vị" />
       </OperationForm>
     </Block>}
-    <Block title="Danh sách trường và đơn vị" action={<span className="admin-status">{schools.length} trường và đơn vị</span>}>
-      <Table heads={["Trường hoặc đơn vị", "Số đoàn", "Suất đã cấp", ...(canManageUnits ? ["Thao tác"] : [])]} count={schools.length}>
-        {schools.map(row => <tr key={row.id}><td>{row.label}</td>
-          <td>{schoolTotals.get(s(row.id))?.groups ?? 0}</td><td>{schoolTotals.get(s(row.id))?.issued ?? 0}</td>
-          {canManageUnits && <td><div className="admin-row-actions">
-            <RowDisclosure label="Sửa" icon={Pencil}>
-              <OperationForm key={s(row.label)} module="schools" operation="school-edit" record={s(row.id)} label="Lưu tên">
-                <Input name="label" label="Tên trường hoặc đơn vị" value={s(row.label)} />
-              </OperationForm>
-            </RowDisclosure>
-            <OperationForm module="schools" operation="school-delete" record={s(row.id)} label="Xóa"
-              buttonTone="danger" buttonIcon={<Trash2 size={14} aria-hidden="true" />}
-              confirmation={{ message: `Xóa “${row.label}” khỏi danh sách trường và đơn vị?`, actionLabel: "Xác nhận xóa" }} />
-          </div></td>}
+    <Block title="Danh sách trường và đơn vị" action={<span className="supporting school-directory-count">{schools.length} mục</span>}>
+      <Table tableClassName="school-directory-table" heads={["Trường hoặc đơn vị", "Số đoàn", "Suất đã cấp", ...(canManageUnits ? ["Thao tác"] : [])]} count={schools.length}>
+        {schools.map(row => <tr key={row.id} role="row"><td role="cell" className="school-directory-name">{row.label}</td>
+          <td role="cell"><span className="school-directory-mobile-label">Số đoàn</span>{schoolTotals.get(s(row.id))?.groups ?? 0}</td>
+          <td role="cell"><span className="school-directory-mobile-label">Suất đã cấp</span>{schoolTotals.get(s(row.id))?.issued ?? 0}</td>
+          {canManageUnits && <td role="cell" className="school-directory-actions">
+            <div className="admin-row-actions">
+              <SchoolNameDialog schoolId={s(row.id)} label={s(row.label)} />
+              {!row.deletion_status && <OperationForm module="schools" operation="school-delete" record={s(row.id)} label="Xóa"
+                buttonTone="danger" buttonIcon={<Trash2 size={14} aria-hidden="true" />}
+                confirmation={{ message: `Xóa “${row.label}” khỏi danh sách trường và đơn vị?`, actionLabel: "Xác nhận xóa" }} />}
+            </div>
+            {row.deletion_status && <p className="school-directory-delete-note"><LockKeyhole size={13} aria-hidden="true" />
+              {row.deletion_status === "delegation" ? "Còn đoàn đã đăng ký" : "Đang gắn với tài khoản hoặc phạm vi quản lý"}
+            </p>}
+          </td>}
         </tr>)}
       </Table>
     </Block>

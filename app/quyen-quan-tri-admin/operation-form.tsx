@@ -20,9 +20,9 @@ const operationIcons: Partial<Record<string, LucideIcon>> = {
   school: School,
 };
 
-export default function OperationForm({ module, operation, label, children, record, version, editorial = false, confirmation, buttonTone, buttonIcon }: {
+export default function OperationForm({ module, operation, label, children, record, version, editorial = false, confirmation, buttonTone, buttonIcon, onSuccess }: {
   module: Module; operation: string; label: string; children?: ReactNode; record?: string; version?: number; editorial?: boolean;
-  confirmation?: { message: string; actionLabel: string }; buttonTone?: "success" | "danger"; buttonIcon?: ReactNode;
+  confirmation?: { message: string; actionLabel: string }; buttonTone?: "success" | "danger"; buttonIcon?: ReactNode; onSuccess?: () => void;
 }) {
   const manageValues = editorial || module === "sites" || (module === "contests" && Boolean(children));
   const dialog = useRef<HTMLDialogElement>(null);
@@ -33,7 +33,10 @@ export default function OperationForm({ module, operation, label, children, reco
   const icon = buttonIcon ?? <ActionIcon size={16} aria-hidden="true" />;
   const [state, action, pending] = useActionState(async (previous: Result, form: FormData): Promise<Result> => {
     const result = await operate(module, previous, form);
-    if (manageValues && result.ok) setRevision(value => value + 1);
+    if (result.ok) {
+      if (manageValues) setRevision(value => value + 1);
+      onSuccess?.();
+    }
     setShowFieldError(true);
     return result;
   }, { ok: false, message: "" });

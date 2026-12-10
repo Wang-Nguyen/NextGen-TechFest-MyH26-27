@@ -327,6 +327,18 @@ export function schoolScope(viewer: Viewer) {
 }
 export const globalOperator = (viewer: Viewer) => hasAdminAccess(viewer) || viewer.role === "operations";
 
+const schoolDeletionStatus = `CASE
+  WHEN EXISTS (SELECT 1 FROM ops_groups WHERE school_id=h.id) THEN 'delegation'
+  WHEN EXISTS (SELECT 1 FROM ops_school_members WHERE school_id=h.id)
+    OR EXISTS (SELECT 1 FROM ops_zone_schools WHERE school_id=h.id)
+    OR EXISTS (SELECT 1 FROM ops_staff WHERE role='school' AND active=1 AND scope=h.id) THEN 'linked'
+  END`;
+
+export function schoolsFor(viewer: Viewer) {
+  return rows(`SELECT h.id,h.label,${schoolDeletionStatus} AS deletion_status FROM ops_schools h
+    WHERE ${scopeFilter("h.id", "school")} ORDER BY h.rowid DESC`, schoolScope(viewer));
+}
+
 export type ZoneKind = "site" | "school";
 const zoneTargets = {
   site: { table: "ops_zone_sites", column: "site_id" },
@@ -741,13 +753,12 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       case "schools/school-delete": {
         requireRule(globalOperator(viewer));
         target = text("id", 64);
-        requireRule(!one("SELECT 1 FROM ops_groups WHERE school_id=? LIMIT 1", target),
+        const school = one(`SELECT ${schoolDeletionStatus} AS deletion_status FROM ops_schools h WHERE h.id=?`, target);
+        requireRule(school, "Không tìm thấy trường hoặc đơn vị.");
+        requireRule(school.deletion_status !== "delegation",
           "Trường hoặc đơn vị còn đoàn đã đăng ký. Hãy xử lý các đoàn trước khi xóa.");
-        requireRule(!one(`SELECT 1 FROM ops_school_members WHERE school_id=?
-          UNION ALL SELECT 1 FROM ops_zone_schools WHERE school_id=?
-          UNION ALL SELECT 1 FROM ops_staff WHERE role='school' AND active=1 AND scope=? LIMIT 1`, target, target, target),
-          "Trường hoặc đơn vị đang liên kết với tài khoản hoặc phạm vi quản lý.");
-        requireRule(run("DELETE FROM ops_schools WHERE id=?", target).changes, "Không tìm thấy trường hoặc đơn vị.");
+        requireRule(school.deletion_status !== "linked", "Trường hoặc đơn vị đang liên kết với tài khoản hoặc phạm vi quản lý.");
+        run("DELETE FROM ops_schools WHERE id=?", target);
         break;
       }
       case "schools/group": {

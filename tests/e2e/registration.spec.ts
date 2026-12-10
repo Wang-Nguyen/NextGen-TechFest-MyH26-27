@@ -268,6 +268,9 @@ test("admin can delete an unused delegation and rename and delete its school", a
   database.close();
 
   await page.goto(`${path}?m=schools`);
+  const schoolRow = page.getByRole("row").filter({ has: page.getByRole("cell", { name: school, exact: true }) });
+  await expect(schoolRow.getByText("Còn đoàn đã đăng ký")).toBeVisible();
+  await expect(schoolRow.getByRole("button", { name: "Xóa", exact: true })).toHaveCount(0);
   const delegation = page.getByRole("row").filter({ hasText: school }).filter({ hasText: "Ngày hội kiểm thử" });
   const dialog = page.getByRole("dialog", { name: "Xóa đoàn" });
   await delegation.getByRole("button", { name: "Xóa đoàn", exact: true }).click();
@@ -279,13 +282,19 @@ test("admin can delete an unused delegation and rename and delete its school", a
   await expect(delegation).toHaveCount(0);
   await expect(page.getByRole("cell", { name: school, exact: true })).toBeVisible();
 
-  const schoolRow = page.getByRole("row").filter({ has: page.getByRole("cell", { name: school, exact: true }) });
-  await schoolRow.getByText("Sửa", { exact: true }).click();
-  const nameInput = schoolRow.getByLabel("Tên trường hoặc đơn vị", { exact: true });
+  await page.setViewportSize({ width: 375, height: 800 });
+  const directory = page.locator(".school-directory-table");
+  expect(await directory.evaluate(table => table.scrollWidth <= table.parentElement!.clientWidth)).toBe(true);
+  const rowHeight = (await schoolRow.boundingBox())?.height;
+  await schoolRow.getByRole("button", { name: "Sửa", exact: true }).click();
+  const editSchool = page.getByRole("dialog", { name: "Sửa tên trường hoặc đơn vị" });
+  const nameInput = editSchool.getByLabel("Tên trường hoặc đơn vị", { exact: true });
   await expect(nameInput).toHaveValue(school);
+  expect((await schoolRow.boundingBox())?.height).toBe(rowHeight);
   const renamed = "Trường đã đổi tên";
   await nameInput.fill(renamed);
-  await schoolRow.getByRole("button", { name: "Lưu tên" }).click();
+  await editSchool.getByRole("button", { name: "Lưu tên" }).click();
+  await expect(editSchool).not.toBeVisible();
   const renamedRow = page.getByRole("row").filter({ has: page.getByRole("cell", { name: renamed, exact: true }) });
   await renamedRow.getByRole("button", { name: "Xóa", exact: true }).click();
   const deleteSchool = page.getByRole("dialog", { name: "Xóa", exact: true });
