@@ -1,0 +1,111 @@
+import { createHash, randomBytes } from "node:crypto";
+import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
+import { adminPath } from "./admin-path";
+import { appUrl } from "./mail";
+import { registrationEmailError } from "./registration";
+
+const microsoftOrigin = "https://login.microsoftonline.com";
+const guid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+export const microsoftCallbackPath = "/auth/microsoft/callback";
+export const microsoftFlowDuration = 600;
+type SignInArea = "admin" | "participant";
+
+export function microsoftConfig() {
+  const tenant = process.env.MICROSOFT_TENANT_ID?.trim().toLowerCase();
+  const clientId = process.env.MICROSOFT_CLIENT_ID?.trim().toLowerCase();
+  const clientSecret = process.env.MICROSOFT_CLIENT_SECRET?.trim();
+  if (!tenant || !guid.test(tenant) || !clientId || !guid.test(clientId) || !clientSecret) return;
+  return {
+    tenant, clientId, clientSecret,
+    authority: `${microsoftOrigin}/${tenant}`,
+    redirectUri: new URL(microsoftCallbackPath, appUrl()).href,
+  };
+}
+
+type MicrosoftConfig = NonNullable<ReturnType<typeof microsoftConfig>>;
+
+export function microsoftAdminObjectId() {
+  const id = process.env.MICROSOFT_ADMIN_OBJECT_ID?.trim().toLowerCase();
+  return id && guid.test(id) ? id : undefined;
+}
+
+export function microsoftParticipantDomains() {
+  return (process.env.MICROSOFT_PARTICIPANT_DOMAINS ?? "").toLowerCase().split(",").map(domain => domain.trim()).filter(Boolean);
+}
+
+export function newMicrosoftFlow(area: SignInArea, returnTo: string) {
+  return { area, returnTo, state: randomBytes(32).toString("hex"), nonce: randomBytes(32).toString("hex"), verifier: randomBytes(32).toString("hex") };
+}
+
+type MicrosoftFlow = ReturnType<typeof newMicrosoftFlow>;
+
+export function readMicrosoftFlow(cookie?: string): MicrosoftFlow | undefined {
+  if (!cookie) return;
+  try {
+    const flow = JSON.parse(cookie) as MicrosoftFlow;
+    if ((flow.area !== "admin" && flow.area !== "participant") || typeof flow.returnTo !== "string") return;
+    if (![flow.state, flow.nonce, flow.verifier].every(value => typeof value === "string" && /^[a-f0-9]{64}$/.test(value))) return;
+    return flow;
+  } catch {
+    return;
+  }
+}
+
+export function microsoftFlowCookie(area: SignInArea, secure: boolean) {
+  return `${secure ? "__Host-" : ""}techfest_microsoft_${area}`;
+}
+
+export function microsoftAuthorizeUrl(config: MicrosoftConfig, flow: MicrosoftFlow, loginHint?: string) {
+  const url = new URL(`${config.authority}/oauth2/v2.0/authorize`);
+  url.search = new URLSearchParams({
+    client_id: config.clientId, redirect_uri: config.redirectUri, response_type: "code", response_mode: "query",
+    scope: "openid profile", state: flow.state, nonce: flow.nonce,
+    code_challenge: createHash("sha256").update(flow.verifier).digest("base64url"),
+    code_challenge_method: "S256", prompt: "select_account",
+    ...(loginHint ? { login_hint: loginHint } : {}),
+  }).toString();
+  return url;
+}
+
+export type MicrosoftIdentity = { tenant: string; objectId: string; email: string };
+
+export async function verifyMicrosoftIdentity(
+  token: string, config: MicrosoftConfig, nonce: string, keys: JWTVerifyGetKey,
+): Promise<MicrosoftIdentity> {
+  const { payload } = await jwtVerify(token, keys, {
+    issuer: `${config.authority}/v2.0`, audience: config.clientId, algorithms: ["RS256"],
+    requiredClaims: ["exp", "iat", "sub", "nonce", "tid", "oid", "acct", "preferred_username"],
+  });
+  const email = typeof payload.preferred_username === "string" ? payload.preferred_username.trim().toLowerCase() : "";
+  if (payload.tid !== config.tenant || payload.nonce !== nonce || (payload.acct !== 0 && payload.acct !== "0") ||
+    typeof payload.oid !== "string" || !guid.test(payload.oid) || registrationEmailError(email)) {
+    throw new Error("Microsoft account is not eligible.");
+  }
+  return { tenant: config.tenant, objectId: payload.oid.toLowerCase(), email };
+}
+
+let microsoftKeys: { tenant: string; resolve: JWTVerifyGetKey } | undefined;
+
+export async function exchangeMicrosoftCode(config: MicrosoftConfig, flow: MicrosoftFlow, code: string) {
+  const response = await fetch(`${config.authority}/oauth2/v2.0/token`, {
+    method: "POST", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
+    body: new URLSearchParams({
+      client_id: config.clientId, client_secret: config.clientSecret, redirect_uri: config.redirectUri,
+      grant_type: "authorization_code", code, code_verifier: flow.verifier,
+    }),
+  });
+  if (!response.ok) throw new Error("Microsoft sign-in failed.");
+  const { id_token: token } = await response.json();
+  if (typeof token !== "string") throw new Error("Microsoft did not return an ID token.");
+  if (microsoftKeys?.tenant !== config.tenant) {
+    microsoftKeys = { tenant: config.tenant, resolve: createRemoteJWKSet(new URL(`${config.authority}/discovery/v2.0/keys`)) };
+  }
+  return verifyMicrosoftIdentity(token, config, flow.nonce, microsoftKeys.resolve);
+}
+
+export function microsoftSignInError(area: SignInArea, reason: "unavailable" | "denied" | "failed", returnTo?: string) {
+  const base = area === "admin" ? adminPath : "/tai-khoan";
+  const url = new URL(returnTo?.split("?")[0] === base ? returnTo : base, appUrl());
+  url.searchParams.set("loi-dang-nhap", reason);
+  return url;
+}

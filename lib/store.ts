@@ -3,12 +3,14 @@ import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { PostgresDatabase, type TechFestDatabase } from "./techfest-database";
+import type { MicrosoftIdentity } from "./microsoft-auth";
 import { passwordResetDuration, registrationPolicyVersion, verificationDuration, type DeliveryMode, type Registration } from "./registration";
 
 const globals = globalThis as typeof globalThis & { techfestDb?: TechFestDatabase };
 const minute = 60_000;
 export const sessionDuration = 8 * 60 * minute;
 export const adminCookieName = "techfest_admin_v2";
+export const administratorEmail = "quangnd@hunghau.support";
 export const participantCookieName = "techfest_participant_v2";
 export const legacyParticipantCookieName = "techfest_participant";
 export const verificationReceiptCookie = "techfest_verification";
@@ -126,8 +128,18 @@ export function db() {
       email TEXT PRIMARY KEY REFERENCES registrations(email) ON DELETE CASCADE ON UPDATE CASCADE,
       secret TEXT NOT NULL, last_tick INTEGER NOT NULL, recovery_codes TEXT NOT NULL
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS microsoft_participants (
+      tenant_id TEXT NOT NULL,
+      object_id TEXT NOT NULL,
+      email TEXT NOT NULL UNIQUE REFERENCES registrations(email) ON DELETE CASCADE ON UPDATE CASCADE,
+      PRIMARY KEY (tenant_id, object_id)
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS authenticator_challenges (
       token_hash TEXT PRIMARY KEY, payload TEXT NOT NULL, expires_at INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS admin_authenticators (
+      email TEXT PRIMARY KEY,
+      secret TEXT NOT NULL, last_tick INTEGER NOT NULL, recovery_codes TEXT NOT NULL
     ) STRICT;
     CREATE INDEX IF NOT EXISTS authenticator_challenge_expiry ON authenticator_challenges(expires_at);
   `);
@@ -244,18 +256,6 @@ export function allowRegistrationEmail(email: string, mode: DeliveryMode) {
 
 export function allowParticipantLogin(email: string) {
   return Boolean(recordLimitedAction(email, "participant-login", Date.now(), 5 * minute, 8, 40));
-}
-
-export function allowAuthenticatorAttempt(account: string) {
-  return Boolean(recordLimitedAction(account, "authenticator", Date.now(), 5 * minute, 10, 120));
-}
-
-export function allowAuthenticatorEmail(email: string) {
-  return Boolean(recordLimitedAction(email, "authenticator-email", Date.now(), 60 * minute, 5, 30));
-}
-
-export function allowParticipantEmailChange(email: string) {
-  return Boolean(recordLimitedAction(email, "participant-email-change", Date.now(), 60 * minute, 5, 30));
 }
 
 export function allowVerificationAttempt(token: string, mode: DeliveryMode) {
@@ -384,9 +384,11 @@ export function startAdminSession(kind: AdminSessionKind) {
 }
 
 function adminCredentialVersion(kind: AdminSessionKind) {
+  if (kind === "administrator") return hash(JSON.stringify([
+    "microsoft-admin-v1", process.env.MICROSOFT_TENANT_ID, process.env.MICROSOFT_CLIENT_ID, process.env.MICROSOFT_ADMIN_OBJECT_ID,
+  ]));
   const { username, passwordHash, password, totpSecret } = adminCredentials(kind);
   const credentials = [username, passwordHash || password, totpSecret, process.env.APP_URL];
-  if (kind === "administrator") credentials.unshift(kind);
   return hash(JSON.stringify(credentials));
 }
 
@@ -395,10 +397,7 @@ export function adminSessionKind(token: string): AdminSessionKind | undefined {
   const session = db().prepare("SELECT credential_version FROM admin_sessions WHERE token_hash = ? AND expires_at > ?")
     .get(hash(token), Date.now());
   if (!session) return;
-  for (const kind of ["administrator", "super"] as const) {
-    const { username, passwordHash, password } = adminCredentials(kind);
-    if (username && (passwordHash || password) && session.credential_version === adminCredentialVersion(kind)) return kind;
-  }
+  if (session.credential_version === adminCredentialVersion("administrator")) return "administrator";
 }
 
 export function revokeAdminSessions(kind: AdminSessionKind) {
@@ -480,34 +479,80 @@ export function completeParticipantPasswordReset(token: string, mode: DeliveryMo
   }
 }
 
-export function startParticipantSession(email: string, mode: DeliveryMode, proof: { passwordHash: string } | { sessionToken: string }) {
+export function participantSessionHash(token: string) {
+  return hash(JSON.stringify(["microsoft-participant-v1", process.env.MICROSOFT_TENANT_ID, process.env.MICROSOFT_CLIENT_ID, token]));
+}
+
+function provisionMicrosoftParticipant(email: string, mode: DeliveryMode) {
+  const connection = db();
+  const record = connection.prepare("SELECT delivery_mode, locked_at, deleted_at, verified_at, consent_version FROM registrations WHERE email=?").get(email);
+  if (record && (record.delivery_mode !== mode || record.locked_at !== null || record.deleted_at !== null)) return false;
+  if (record?.verified_at != null && record?.consent_version) return true;
+  const now = Date.now();
+  connection.prepare(`INSERT INTO registrations
+    (email, first_name, last_name, birth_date, phone, student_id, delivery_mode, verified_at, consent_version, consented_at)
+    VALUES (?, '', '', '', '', '', ?, ?, ?, ?)
+    ON CONFLICT(email) DO UPDATE SET verified_at=COALESCE(registrations.verified_at, excluded.verified_at),
+      consent_version=excluded.consent_version, consented_at=excluded.consented_at,
+      verification_hash=NULL, verification_expires_at=NULL, pending_password_hash=NULL`)
+    .run(email, mode, now, registrationPolicyVersion, now);
+  connection.prepare(`INSERT INTO registration_consents(email, delivery_mode, policy_version, consented_at, confirmed_at)
+    VALUES (?,?,?,?,?)`).run(email, mode, registrationPolicyVersion, now, now);
+  return true;
+}
+
+export function microsoftParticipantLogin(identity: MicrosoftIdentity, mode: DeliveryMode) {
+  const connection = db();
+  connection.exec("BEGIN IMMEDIATE");
+  try {
+    const existing = connection.prepare("SELECT email FROM microsoft_participants WHERE tenant_id=? AND object_id=?")
+      .get(identity.tenant, identity.objectId);
+    const email = typeof existing?.email === "string" ? existing.email : identity.email;
+    if (!existing && connection.prepare("SELECT 1 FROM microsoft_participants WHERE email=?").get(email)) return;
+    if (!provisionMicrosoftParticipant(email, mode)) return;
+    if (!existing) connection.prepare("INSERT INTO microsoft_participants (tenant_id,object_id,email) VALUES (?,?,?)")
+      .run(identity.tenant, identity.objectId, email);
+    const token = startParticipantSession(email, mode, { microsoftIdentity: identity });
+    if (!token) return;
+    connection.exec("COMMIT");
+    return token;
+  } finally {
+    if (connection.isTransaction) connection.exec("ROLLBACK");
+  }
+}
+
+export function startParticipantSession(email: string, mode: DeliveryMode, proof: { microsoftIdentity: MicrosoftIdentity } | { sessionToken: string }) {
   const token = newToken();
   const now = Date.now();
-  const passwordHash = "passwordHash" in proof ? proof.passwordHash : null;
-  const priorTokenHash = "sessionToken" in proof ? hash(proof.sessionToken) : null;
+  const objectId = "microsoftIdentity" in proof ? proof.microsoftIdentity.objectId : null;
+  const priorTokenHash = "sessionToken" in proof ? participantSessionHash(proof.sessionToken) : null;
+  const tenant = process.env.MICROSOFT_TENANT_ID?.trim().toLowerCase() ?? "";
   db().prepare("DELETE FROM participant_sessions WHERE expires_at <= ?").run(now);
   const result = db().prepare(`
     INSERT INTO participant_sessions
     SELECT ?, email, delivery_mode, ? FROM registrations
-    WHERE email = ? AND delivery_mode = ? AND verified_at IS NOT NULL AND password_hash IS NOT NULL AND locked_at IS NULL
-      AND (password_hash = ? OR EXISTS (
+    WHERE email = ? AND delivery_mode = ? AND verified_at IS NOT NULL AND locked_at IS NULL AND deleted_at IS NULL
+      AND EXISTS (SELECT 1 FROM microsoft_participants a WHERE a.email=registrations.email AND a.tenant_id=? AND (a.object_id=? OR ?=0))
+      AND (?=1 OR EXISTS (
         SELECT 1 FROM participant_sessions s WHERE s.token_hash = ? AND s.expires_at > ?
           AND s.email = registrations.email AND s.delivery_mode = registrations.delivery_mode
       ))
-  `).run(hash(token), now + sessionDuration, email, mode, passwordHash, priorTokenHash, now);
+  `).run(participantSessionHash(token), now + sessionDuration, email, mode, tenant, objectId ?? "", Number(Boolean(objectId)), Number(Boolean(objectId)), priorTokenHash, now);
   return result.changes ? token : undefined;
 }
 
 export function participantForSession(token: string | undefined, mode: DeliveryMode) {
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return undefined;
   return db().prepare(`
-    SELECT r.first_name AS "firstName", r.last_name AS "lastName", r.email, r.student_id AS "studentId"
+    SELECT r.first_name AS "firstName", r.last_name AS "lastName", r.email, r.student_id AS "studentId",
+      r.birth_date AS "birthDate", r.phone
     FROM participant_sessions s JOIN registrations r ON r.email = s.email AND r.delivery_mode = s.delivery_mode
     WHERE s.token_hash = ? AND s.delivery_mode = ? AND s.expires_at > ?
-      AND r.verified_at IS NOT NULL AND r.password_hash IS NOT NULL AND r.locked_at IS NULL
-  `).get(hash(token), mode, Date.now()) as Pick<Registration, "firstName" | "lastName" | "email" | "studentId"> | undefined;
+      AND r.verified_at IS NOT NULL AND r.locked_at IS NULL AND r.deleted_at IS NULL
+      AND EXISTS (SELECT 1 FROM microsoft_participants a WHERE a.email=r.email AND a.tenant_id=?)
+  `).get(participantSessionHash(token), mode, Date.now(), process.env.MICROSOFT_TENANT_ID?.trim().toLowerCase() ?? "") as Registration | undefined;
 }
 
 export function endParticipantSession(token?: string) {
-  if (token) db().prepare("DELETE FROM participant_sessions WHERE token_hash = ?").run(hash(token));
+  if (token) db().prepare("DELETE FROM participant_sessions WHERE token_hash = ?").run(participantSessionHash(token));
 }

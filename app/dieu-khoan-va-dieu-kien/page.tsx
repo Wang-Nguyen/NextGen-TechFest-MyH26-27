@@ -10,8 +10,8 @@ export const metadata = {
 export default function Terms() {
   return <PolicyDocument {...metadata} icon={FileText} topics={[
     { id: "tai-khoan", title: "Sử dụng tài khoản", icon: UserRound, content: <>
-      <p>Hãy cung cấp thông tin chính xác khi tạo tài khoản và cập nhật hồ sơ khi thông tin thay đổi. Bạn cần xác nhận email để đăng nhập và đăng ký chương trình trên TechFest.</p>
-      <p>Hãy giữ riêng mật khẩu, liên kết xác nhận và mã tham gia. Bạn có thể yêu cầu đặt lại mật khẩu khi cần khôi phục quyền truy cập.</p>
+      <p>Đăng nhập bằng tài khoản Microsoft 365 được cấp và cập nhật hồ sơ khi thông tin thay đổi.</p>
+      <p>Hãy giữ riêng mã tham gia và quản lý các phương thức xác thực trong tài khoản Microsoft 365 của bạn.</p>
     </> },
     { id: "tham-gia", title: "Đăng ký và tham gia", icon: CalendarDays, content: <>
       <p>Mỗi ngày hội hoặc cuộc thi có thời hạn, điều kiện và hướng dẫn tham gia riêng. Hãy đọc thông tin chương trình trước khi gửi đăng ký và theo dõi các thông báo của Ban tổ chức.</p>

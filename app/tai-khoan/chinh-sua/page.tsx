@@ -1,13 +1,14 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { accessContext, type AccessQuery } from "@/lib/access-context";
 import { participantProfile, profileSession } from "@/lib/participant-profile";
-import { PersonalDetailsForm, ProfileEmailForm } from "../profile-forms";
+import { PersonalDetailsForm } from "../profile-forms";
 import "../profile.css";
 
 export const metadata = { title: "Chỉnh sửa hồ sơ", robots: { index: false, follow: false } };
 
-export default async function EditProfilePage() {
+export default async function EditProfilePage({ searchParams }: { searchParams: Promise<AccessQuery> }) {
   const session = await profileSession();
   if (!session) redirect("/tai-khoan");
   const profile = participantProfile(session.email, session.mode);
@@ -22,11 +23,12 @@ export default async function EditProfilePage() {
       <div className="profile-edit-grid">
         <section className="profile-card" aria-labelledby="profile-edit-title">
           <h2 id="profile-edit-title">Thông tin cá nhân</h2>
-          <PersonalDetailsForm profile={profile} />
+          <PersonalDetailsForm profile={profile} context={accessContext(await searchParams)} />
         </section>
         <section className="profile-card" aria-labelledby="profile-email-title">
-          <h2 id="profile-email-title">Đổi email đăng nhập</h2>
-          <ProfileEmailForm email={session.email} />
+          <h2 id="profile-email-title">Tài khoản Microsoft 365</h2>
+          <p className="profile-email-note">Email trên hồ sơ <strong>{session.email}</strong></p>
+          <p className="profile-email-note">Email đăng nhập được quản lý trong Microsoft 365.</p>
         </section>
       </div>
     </div>

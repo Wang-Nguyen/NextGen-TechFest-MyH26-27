@@ -1,0 +1,33 @@
+.microsoft-sign-in .microsoft-sign-in-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 54px;
+  width: 100%;
+  padding: 10px 16px;
+}
+.admin-login .microsoft-sign-in .microsoft-sign-in-button {
+  color: var(--admin-ink);
+  background: var(--admin-surface);
+  border-color: var(--admin-line);
+}
+.admin-login .microsoft-sign-in .microsoft-sign-in-button:hover { background: var(--admin-bg); }
+.microsoft-sign-in .microsoft-mark {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  flex: 0 0 20px;
+  gap: 2px;
+  height: 20px;
+}
+.microsoft-mark i:nth-child(1) { background: #f25022; }
+.microsoft-mark i:nth-child(2) { background: #7fba00; }
+.microsoft-mark i:nth-child(3) { background: #00a4ef; }
+.microsoft-mark i:nth-child(4) { background: #ffb900; }
+.microsoft-sign-in .microsoft-sign-in-terms {
+  margin: 14px 0 0;
+  color: var(--account-muted);
+  font-size: .8125rem;
+  line-height: 1.6;
+}
+.microsoft-sign-in-terms a { color: var(--account-accent); text-underline-offset: 3px; }

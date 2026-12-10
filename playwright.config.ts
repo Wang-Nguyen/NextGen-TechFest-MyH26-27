@@ -1,10 +1,9 @@
 import { defineConfig } from "@playwright/test";
-import { randomBytes } from "node:crypto";
+import { randomUUID } from "node:crypto";
 
 const port = 3417;
 const baseURL = `http://127.0.0.1:${port}`;
-const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-process.env.PLAYWRIGHT_ADMIN_TOTP ??= Array.from(randomBytes(32), byte => alphabet[byte & 31]).join("");
+process.env.PLAYWRIGHT_DATABASE ??= `.data/playwright-${randomUUID()}.sqlite`;
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -12,19 +11,21 @@ export default defineConfig({
   use: { baseURL, browserName: "chromium", trace: "retain-on-failure" },
   webServer: {
     command: `npm run dev -- --port ${port}`,
-    url: `${baseURL}/dang-ky-ngay-hoi`,
+    url: `${baseURL}/tai-khoan`,
     timeout: 120_000,
     env: {
       APP_URL: baseURL,
-      DATABASE_PATH: ".data/playwright.sqlite",
+      DATABASE_PATH: process.env.PLAYWRIGHT_DATABASE,
       TECHFEST_DATABASE_URL: "",
       RAILWAY_DEPLOYMENT_ID: "",
       MAIL_MODE: "preview",
-      ADMIN_USERNAME: "playwright-admin",
-      ADMIN_PASSWORD: "Playwright-Local-Only",
-      ADMIN_PASSWORD_HASH: "",
-      ADMIN_TOTP_SECRET: process.env.PLAYWRIGHT_ADMIN_TOTP,
       ADMIN_ALLOWED_IPS: "",
+      NODE_OPTIONS: [process.env.NODE_OPTIONS, "--import=./tests/e2e/microsoft-provider.mjs"].filter(Boolean).join(" "),
+      MICROSOFT_TENANT_ID: "10000000-0000-0000-0000-000000000001",
+      MICROSOFT_CLIENT_ID: "20000000-0000-0000-0000-000000000002",
+      MICROSOFT_CLIENT_SECRET: "local-e2e-client-secret",
+      MICROSOFT_ADMIN_OBJECT_ID: "30000000-0000-0000-0000-000000000003",
+      MICROSOFT_PARTICIPANT_DOMAINS: "student.example.edu.vn",
     },
   },
 });

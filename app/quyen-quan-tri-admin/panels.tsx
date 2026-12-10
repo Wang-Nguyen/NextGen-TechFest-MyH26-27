@@ -3,11 +3,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { Activity, ArrowUpRight, CalendarDays, ChevronDown, ClipboardCheck, ClipboardList, Download, Eye, FileText, Inbox, Pencil, Ticket, Trophy, UsersRound, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { articleCategoryIds, availableScopeTargets, can, canExportSupport, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, profileMentors, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolScope, schoolSignInPath, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
+import { articleCategoryIds, availableScopeTargets, can, canExportSupport, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, profileMentors, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolScope, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
 import { reportTable, reportTitles, type ReportKind } from "@/lib/admin-reports";
 import { articleExcerpt } from "@/lib/article-document";
 import { allScope } from "@/lib/admin-scope";
-import { appUrl, verificationMode } from "@/lib/mail";
+import { verificationMode } from "@/lib/mail";
 import { staffPasswordMax, staffPasswordMin } from "@/lib/password";
 import OperationForm from "./operation-form";
 import StaffDirectory, { StaffScopeFields, SuperAdminTotpField, type StaffAccount } from "./staff-directory";
@@ -857,7 +857,6 @@ function Staff({ v }: { v: Viewer }) {
           <Input name="password" label="Mật khẩu mới (nếu muốn đổi)" type="password" minLength={staffPasswordMin} maxLength={staffPasswordMax} required={false} />
         </div>
       </OperationForm> : undefined,
-      signInLink: r.role === "school" && r.active ? new URL(schoolSignInPath(s(r.id)), appUrl()).href : undefined,
     };
   });
   for (const role of ["super", "administrator"] as const) {
@@ -874,7 +873,7 @@ function Staff({ v }: { v: Viewer }) {
   }
   return <StaffDirectory accounts={accounts} roleLabels={roleLabels}>
     <p className="supporting">Phạm vi chỉ áp dụng cho Điều phối, check-in, mentor và đại diện trường. Chọn một điểm/trường hoặc Zone cùng loại để giới hạn dữ liệu của tài khoản; các vai trò khác dùng quyền và phân công sẵn có.</p>
-    {mayManageSuper && <p className="supporting">Super Admin cần khóa TOTP và chỉ đăng nhập được sau khi được duyệt.</p>}
+    {mayManageSuper && <p className="supporting">Quyền đăng nhập cổng quản trị hiện chỉ áp dụng cho QuangND@hunghau.support.</p>}
     <OperationForm module="staff" operation="add" label="Tạo tài khoản"><div className="ops-grid staff-account-fields">
         <Input name="label" label="Tên hiển thị" /><Input name="username" label="Tên đăng nhập" maxLength={64} />
         <Input name="password" label={`Mật khẩu (ít nhất ${staffPasswordMin} ký tự)`} type="password"

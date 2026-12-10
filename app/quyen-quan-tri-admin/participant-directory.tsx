@@ -85,7 +85,7 @@ export default function ParticipantDirectory({ entries, today, canDelete, total,
         </button>
       </div>
       <p className="supporting">{editing ? "Email xác nhận dùng để đăng nhập." :
-        "Người nhận mở email kích hoạt và tự đặt mật khẩu cho tài khoản."}</p>
+        "Người nhận mở email mời rồi đăng nhập với tài khoản Microsoft 365 được cấp."}</p>
       <OperationForm key={editing?.email ?? "new"} module="participants" operation={editing ? "edit" : "add"}
         label={editing ? "Lưu thay đổi" : "Gửi email kích hoạt"} record={editing?.email} editorial={Boolean(editing)}>
         <div className="ops-grid">

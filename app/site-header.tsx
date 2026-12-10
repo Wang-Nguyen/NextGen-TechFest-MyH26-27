@@ -101,10 +101,7 @@ export default function SiteHeader({ signedIn, categories }: {
               {label} <ArrowUpRight size={15} aria-hidden="true" />
             </Link>)}
           </div>
-        </div> : <>
-          <Link href="/tai-khoan" className="festival-button outlined" aria-current={path === "/tai-khoan" ? "page" : undefined} onClick={close}>Đăng nhập</Link>
-          <Link href="/dang-ky-ngay-hoi" className="festival-button filled" aria-current={path === "/dang-ky-ngay-hoi" ? "page" : undefined} onClick={close}>Đăng ký</Link>
-        </>}
+        </div> : <Link href="/tai-khoan" className="festival-button filled" aria-current={path === "/tai-khoan" ? "page" : undefined} onClick={close}>Đăng nhập</Link>}
         <button ref={navButton} type="button" className="menu-toggle" aria-label={open ? "Đóng điều hướng" : "Mở điều hướng"} aria-expanded={open} aria-controls="festival-navigation" onClick={() => { setOpen(!open); setProfileOpen(false); }}>
           {open ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
         </button>

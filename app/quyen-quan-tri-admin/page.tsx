@@ -8,7 +8,7 @@ import { isMailPreview, verificationMode } from "@/lib/mail";
 import { adminViewer, can, globalOperator, hasAdminAccess, isAdministrator, reportFor, roles } from "@/lib/admin-operations";
 import { adminCookieName, countVerified } from "@/lib/store";
 import AdminWorkspace from "./admin-workspace";
-import SignIn from "./sign-in";
+import SignIn from "../tai-khoan/sign-in";
 import Panel, { adminModuleLinks, canViewAdminModule, moduleTitles } from "./panels";
 import { adminNavigation, programCreation, type AdminModule } from "./admin-navigation";
 
@@ -30,7 +30,7 @@ const moduleIntro: Partial<Record<AdminModule, { title?: string; text: string }>
   audit: { text:"Tra cứu các thay đổi và người thực hiện." },
 };
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ "chuyen-den"?: string; m?: string; trang?: string; muc?: string; bai?: string; loai?: string; them?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ "chuyen-den"?: string; "loi-dang-nhap"?: string; m?: string; trang?: string; muc?: string; bai?: string; loai?: string; them?: string }> }) {
   const session = (await cookies()).get(adminCookieName)?.value;
   const viewer = adminViewer(session);
   const params = await searchParams;
@@ -42,8 +42,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <section className="surface auth-form">
           <span className="icon-box"><ShieldCheck aria-hidden="true" /></span>
           <h1>Đăng nhập quản trị</h1>
-          <p className="supporting">{openMailPreview ? "Đăng nhập để xem hộp thư thử." : "Cổng điều phối và vận hành NEXTGEN TECHFEST."}</p>
-          <SignIn openMailPreview={openMailPreview} />
+          <p className="supporting">{openMailPreview ? "Đăng nhập để xem hộp thư thử." : "Cổng quản trị hiện chỉ mở cho tài khoản QuangND@hunghau.support."}</p>
+          <SignIn admin openMailPreview={openMailPreview} error={params["loi-dang-nhap"]} />
           <p className="auth-footnote"><Link href="/"><ArrowLeft size={16} aria-hidden="true" /> Về trang chủ TechFest</Link></p>
         </section>
       </main>

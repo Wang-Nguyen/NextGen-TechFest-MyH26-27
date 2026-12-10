@@ -2,10 +2,11 @@
 
 import Image from "next/image";
 import { useActionState, useState } from "react";
+import type { AccessContext } from "@/lib/access-context";
 import { earliestBirthYear, participantAvatarMaxBytes, registrationNamePattern, studentIdLabel, studentIdPattern, todayInVietnam, vietnamPhoneMaxLength } from "@/lib/registration";
 import type { ProfileDetails } from "@/lib/participant-profile";
-import PasswordField from "../password-field";
-import { confirmProfileEmailChange, requestProfileEmailChange, updateProfile } from "./profile-actions";
+import AccessContextFields from "../access-context-fields";
+import { updateProfile } from "./profile-actions";
 
 const fields = [
   { name: "lastName", label: "Họ", autoComplete: "family-name", maxLength: 60, pattern: registrationNamePattern, required: true, type: "text" },
@@ -15,12 +16,13 @@ const fields = [
   { name: "studentId", label: studentIdLabel, type: "text", pattern: studentIdPattern, maxLength: 25 },
 ] as const;
 
-export function PersonalDetailsForm({ profile }: { profile: ProfileDetails }) {
+export function PersonalDetailsForm({ profile, context }: { profile: ProfileDetails; context?: AccessContext }) {
   const [state, action, pending] = useActionState(updateProfile, {});
   const [details, setDetails] = useState({ ...profile, phone: profile.phone.replace(/^\+84/, "") });
   const [fileError, setFileError] = useState("");
   const avatarError = fileError || (state.field === "avatar" ? state.message : undefined);
   return <form action={action} aria-busy={pending}>
+    <AccessContextFields context={context} />
     <div className="field-grid">
       {fields.map(({ name, label, ...props }) => {
         const error = state.field === name && state.message;
@@ -62,34 +64,5 @@ export function PersonalDetailsForm({ profile }: { profile: ProfileDetails }) {
     </div>
     {state.message && (!state.field || state.field === "gender") && <p className="form-error" role="alert">{state.message}</p>}
     <button className="button primary" disabled={pending}>{pending ? "Đang lưu…" : "Lưu thông tin"}</button>
-  </form>;
-}
-
-export function ProfileEmailForm({ email }: { email: string }) {
-  const [state, action, pending] = useActionState(requestProfileEmailChange, {});
-  const [newEmail, setNewEmail] = useState("");
-  return <form action={action} aria-busy={pending}>
-    <p className="profile-email-note">Email hiện tại <strong>{email}</strong></p>
-    <div className="auth-fields">
-      <div className="field">
-        <label htmlFor="profile-new-email">Email mới</label>
-        <input id="profile-new-email" type="email" name="newEmail" autoComplete="email" maxLength={254} required
-          value={newEmail} onChange={event => setNewEmail(event.target.value)} aria-invalid={state.field === "newEmail" ? true : undefined}
-          aria-describedby={state.field === "newEmail" ? "profile-new-email-error" : undefined} />
-        {state.field === "newEmail" && <small className="field-error" id="profile-new-email-error" role="alert">{state.message}</small>}
-      </div>
-      <PasswordField id="profile-current-password" label="Mật khẩu hiện tại" error={state.field === "password" ? state.message : undefined} />
-    </div>
-    {state.message && !state.field && <p className={state.ok ? "profile-email-note" : "form-error"} role={state.ok ? "status" : "alert"}>{state.message}</p>}
-    <button className="button secondary" disabled={pending}>{pending ? "Đang gửi…" : "Gửi email xác nhận"}</button>
-  </form>;
-}
-
-export function ConfirmProfileEmailForm({ token }: { token: string }) {
-  const [state, action, pending] = useActionState(confirmProfileEmailChange, {});
-  return <form action={action} aria-busy={pending}>
-    <input type="hidden" name="token" value={token} />
-    {state.message && <p className="form-error" role="alert">{state.message}</p>}
-    <button className="button primary" disabled={pending}>{pending ? "Đang cập nhật…" : "Xác nhận email mới"}</button>
   </form>;
 }

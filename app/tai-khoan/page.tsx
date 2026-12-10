@@ -8,7 +8,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import QRCode from "qrcode";
 import { participantPasses, participantProgramRegistrations } from "@/lib/admin-operations";
-import { accessAuthPath, accessContext, accessDestination, type AccessQuery } from "@/lib/access-context";
+import { accessContext, accessDestination, type AccessQuery } from "@/lib/access-context";
 import { verificationMode } from "@/lib/mail";
 import { participantProfile } from "@/lib/participant-profile";
 import { studentIdLabel } from "@/lib/registration";
@@ -16,7 +16,7 @@ import { legacyParticipantCookieName, participantCookieName, participantForSessi
 import { continueRegistration, signOutParticipant } from "../actions";
 import AccountAuthLayout from "../account-auth-layout";
 import AccessContextFields from "../access-context-fields";
-import ParticipantSignIn from "./sign-in";
+import MicrosoftSignIn from "./sign-in";
 import "./profile.css";
 
 export const metadata = { title: "Hồ sơ cá nhân" };
@@ -30,30 +30,28 @@ function AssessmentStatus({ value }: { value: string | null }) {
   return <span className="profile-status" data-state={value === "done" ? "complete" : value === "paper" ? "waiting" : "idle"}>{label}</span>;
 }
 
-export default async function Profile({ searchParams }: { searchParams: Promise<AccessQuery> }) {
-  const context = accessContext(await searchParams);
+export default async function Profile({ searchParams }: { searchParams: Promise<AccessQuery & { "loi-dang-nhap"?: string }> }) {
+  const params = await searchParams;
+  const context = accessContext(params);
   const jar = await cookies();
   const session = jar.get(participantCookieName);
   const mode = verificationMode();
   const participant = participantForSession((session ?? jar.get(legacyParticipantCookieName))?.value, mode);
   if (participant && session && context) redirect(accessDestination(context));
-  if (!participant || context) return <AccountAuthLayout description={context ? "Dùng tài khoản đã xác nhận email để tiếp tục." : "Xem mã tham gia và kết quả đánh giá trong hồ sơ của bạn."}>
+  if (!participant || context) return <AccountAuthLayout description={context ? "Đăng nhập với Microsoft 365 để tiếp tục." : "Xem mã tham gia và kết quả đánh giá trong hồ sơ của bạn."}>
       <section aria-labelledby="profile-login-title">
         <span className="account-auth-icon"><UserRound size={22} aria-hidden="true" /></span>
         <h1 id="profile-login-title">{participant ? "Tiếp tục đăng ký" : "Đăng nhập TechFest"}</h1>
         {participant ? <form action={continueRegistration}>
           <AccessContextFields context={context} />
           <button className="button primary" type="submit">Tiếp tục đăng ký</button>
-        </form> : <>
-          <ParticipantSignIn context={context} />
-          <p className="account-auth-footer">Chưa có tài khoản? <Link href={accessAuthPath("/dang-ky-ngay-hoi", context)}>Đăng ký tài khoản</Link></p>
-        </>}
+        </form> : <MicrosoftSignIn context={context} error={params["loi-dang-nhap"]} />}
       </section>
   </AccountAuthLayout>;
 
   const profile = participantProfile(participant.email, mode);
   if (!profile) redirect("/tai-khoan");
-  const name = `${participant.lastName} ${participant.firstName}`;
+  const name = `${participant.lastName} ${participant.firstName}`.trim();
   const initials = [participant.lastName, participant.firstName].map(part => Array.from(part.trim())[0] ?? "").join("").toLocaleUpperCase("vi");
   const birthday = new Date(profile.birthDate + "T00:00:00+07:00");
   const gender = profile.gender === "male" ? "Nam" : profile.gender === "female" ? "Nữ" : "Chưa cung cấp";
@@ -70,10 +68,10 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
       <header className="profile-banner">
         <div className="profile-identity" data-parallax-copy>
           {profile.avatarAt ? <Image src={`/tai-khoan/anh-dai-dien?v=${profile.avatarAt}`} alt="" width={64} height={64}
-            className="profile-avatar" unoptimized /> : <span className="profile-avatar" aria-hidden="true">{initials}</span>}
+            className="profile-avatar" unoptimized /> : <span className="profile-avatar" aria-hidden="true">{initials || <UserRound size={24} />}</span>}
           <div>
             <p>Hồ sơ cá nhân</p>
-            <h1>Chào {participant.firstName}!</h1>
+            <h1>{participant.firstName ? `Chào ${participant.firstName}!` : "Tài khoản của bạn"}</h1>
           </div>
         </div>
         <form action={signOutParticipant}>
@@ -88,7 +86,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
             <Link href="/tai-khoan/chinh-sua" className="button secondary"><Pencil size={16} aria-hidden="true" /> Chỉnh sửa</Link>
           </div>
           <dl>
-            <div><dt><span className="profile-icon" aria-hidden="true"><UserRound size={17} /></span>Họ và tên</dt><dd>{name}</dd></div>
+            <div><dt><span className="profile-icon" aria-hidden="true"><UserRound size={17} /></span>Họ và tên</dt><dd>{name || "Chưa cung cấp"}</dd></div>
             <div><dt><span className="profile-icon" aria-hidden="true"><Mail size={17} /></span>Email đăng ký</dt><dd>{participant.email}
               <span className="profile-status" data-state="complete"><BadgeCheck size={15} aria-hidden="true" /> Đã xác nhận</span></dd></div>
             <div><dt><span className="profile-icon" aria-hidden="true"><CalendarDays size={17} /></span>Ngày sinh</dt><dd>{

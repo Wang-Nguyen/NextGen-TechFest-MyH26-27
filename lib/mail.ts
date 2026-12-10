@@ -75,19 +75,12 @@ export function verificationMode(): DeliveryMode {
 
 type AccountMailDelivery = NonNullable<ReturnType<typeof getVerificationDelivery>>;
 
-export function sendAuthenticatorCode(delivery: AccountMailDelivery, email: string, code: string) {
-  return deliverAccountMessage(delivery, {
-    from: delivery.from, to: email, subject: "Thiết lập Authenticator cho TechFest",
-    text: `Mã xác nhận: ${code}\n\nMã có hiệu lực trong 10 phút. Chỉ nhập mã trên website TechFest. Nếu bạn không yêu cầu liên kết Authenticator, hãy bỏ qua email này.`,
-  });
-}
-
 export function sendVerification(delivery: AccountMailDelivery, email: string, token: string, context?: AccessContext, managed = false) {
   const introduction = managed ? "Ban tổ chức đã tạo tài khoản NEXTGEN TECHFEST 2027 cho bạn." : "Bạn vừa đăng ký tham gia NEXTGEN TECHFEST 2027.";
-  const instruction = managed ? "Mở liên kết sau để tự đặt mật khẩu và đồng ý xử lý thông tin." : "Mở liên kết sau và nhập lại mật khẩu bạn đã chọn để xác nhận email.";
+  const instruction = "Mở liên kết sau và chọn Đăng nhập với Microsoft 365 bằng tài khoản được cấp cho địa chỉ email này.";
   return sendAccountEmail(delivery, email, token, context, {
     path: "/xac-nhan-email", subject: "Xác nhận đăng ký NEXTGEN TECHFEST 2027",
-    heading: "Xác nhận đăng ký TechFest", button: "Xác nhận tài khoản", introduction, instruction, minutes: verificationMinutes,
+    heading: "Tiếp tục đến TechFest", button: "Đăng nhập TechFest", introduction, instruction, minutes: verificationMinutes,
   });
 }
 
@@ -98,16 +91,6 @@ export function sendPasswordReset(delivery: AccountMailDelivery, email: string, 
     introduction: "TechFest đã nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn.",
     instruction: "Mở liên kết sau, nhập mật khẩu mới và xác nhận lại mật khẩu.",
     minutes: passwordResetMinutes,
-  });
-}
-
-export function sendParticipantEmailChange(delivery: AccountMailDelivery, email: string, token: string) {
-  return sendAccountEmail(delivery, email, token, undefined, {
-    path: "/tai-khoan/xac-nhan-email-moi", subject: "Xác nhận email mới của tài khoản TechFest",
-    heading: "Xác nhận email mới", button: "Mở trang xác nhận",
-    introduction: "Bạn vừa yêu cầu đổi địa chỉ email cho tài khoản TechFest.",
-    instruction: "Mở liên kết bằng trình duyệt bạn dùng để gửi yêu cầu, rồi xác nhận địa chỉ email mới.",
-    minutes: verificationMinutes,
   });
 }
 

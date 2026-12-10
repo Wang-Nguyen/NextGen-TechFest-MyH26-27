@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { hasProgramRegistration } from "@/lib/admin-operations";
-import { currentParticipant } from "@/lib/participant-access";
+import { accessContextParams, type AccessContext } from "@/lib/access-context";
+import { currentParticipant, participantProfileComplete } from "@/lib/participant-access";
 import { programRegistrationStatus, registrationQuestions, type ProgramKind } from "@/lib/program-editorial";
 import { contestTeamRegistration } from "@/lib/team-registration";
 import { InteriorHero } from "./festival-ui";
@@ -18,14 +19,17 @@ export default async function ProgramEntry({ kind, id, title, info, deadline, en
   const internal = info.registrationMode === "internal";
   const registered = Boolean(participant && hasProgramRegistration(kind, id, participant.email));
   const needsSignIn = open && !participant;
-  const showForm = internal && open && participant && !registered;
+  const needsProfile = internal && open && participant && !registered && !participantProfileComplete(participant);
+  const showForm = internal && open && participant && !registered && !needsProfile;
+  const context: AccessContext = contest ? { destination: "du-thi", track: id } : { destination: "ngay-hoi", site: id };
   const team = contest ? contestTeamRegistration(info) : undefined;
   const theme = contest ? "contest" : "event";
   const detailHref = contest ? `/cuoc-thi/${id}` : `/ngay-hoi/${id}`;
   return <main className="festival-page" data-theme={theme}>
     <InteriorHero category={contest ? "Đăng ký dự thi" : "Đăng ký ngày hội"} title={title}
       image={contest ? "robot" : "event"} description={needsSignIn ? registrationAccessMessage : info.summary || ""}>
-      {needsSignIn ? <RegistrationAccess context={contest ? { destination: "du-thi", track: id } : { destination: "ngay-hoi", site: id }} /> :
+      {needsSignIn ? <RegistrationAccess context={context} /> : needsProfile ?
+        <Link href={`/tai-khoan/chinh-sua?${accessContextParams(context)}`} className="festival-button filled">Hoàn thiện hồ sơ</Link> :
         <ProgramRegistration info={info} fallbackDeadline={deadline} entryHref={showForm ? "#bieu-mau" : undefined}
           ended={ended} registered={registered} />}
       <Link href={detailHref} className="festival-button outlined">{contest ? "Xem thể lệ hạng mục" : "Xem thông tin ngày hội"}</Link>

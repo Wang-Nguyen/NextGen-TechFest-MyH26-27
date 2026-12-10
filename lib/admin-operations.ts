@@ -3,8 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import type { SQLInputValue } from "node:sqlite";
 import sharp from "sharp";
 import { encodeArticleDocument } from "./article-document";
-import { adminCredentials, adminSessionKind, clearParticipantAccountAccess, db, hash, newToken, participantForSession, revokeAdminSessions, sessionDuration, type AdminSessionKind } from "./store";
-import { pendingParticipantEmail } from "./participant-profile";
+import { adminCredentials, administratorEmail, adminSessionKind, clearParticipantAccountAccess, db, hash, newToken, revokeAdminSessions, sessionDuration, type AdminSessionKind } from "./store";
 import { isValidEmail, normalizePhone, readRegistration } from "./registration";
 import { normalizeTotpSecret } from "./totp";
 import { allScope } from "./admin-scope";
@@ -256,13 +255,13 @@ const one = (sql: string, ...values: SQLInputValue[]) => storage().prepare(sql).
 const run = (sql: string, ...values: SQLInputValue[]) => storage().prepare(sql).run(...values);
 
 export function configuredAdmin(kind: AdminSessionKind) {
+  if (kind === "administrator") return { id: "administrator", username: administratorEmail, label: "QuangND", active: true };
   const { username, passwordHash, password } = adminCredentials(kind);
   if (!username || !(passwordHash || password)) return;
-  const override = kind === "super" ? one("SELECT label,deleted FROM ops_bootstrap_admin_overrides WHERE username=?", username) : undefined;
+  const override = one("SELECT label,deleted FROM ops_bootstrap_admin_overrides WHERE username=?", username);
   if (override?.deleted) return;
-  const active = kind === "administrator" ||
-    !one("SELECT 1 FROM ops_locked_bootstrap_admins WHERE username=?", username);
-  return { id: kind === "administrator" ? "administrator" : "bootstrap", username, label: String(override?.label ?? username), active };
+  const active = !one("SELECT 1 FROM ops_locked_bootstrap_admins WHERE username=?", username);
+  return { id: "bootstrap", username, label: String(override?.label ?? username), active };
 }
 
 export function adminViewer(token?: string): Viewer | undefined {
@@ -272,12 +271,6 @@ export function adminViewer(token?: string): Viewer | undefined {
     const account = configuredAdmin(kind);
     if (account?.active) return { id: account.id, name: account.label, role: kind, scope: null };
     return;
-  }
-  const staff = one(`SELECT a.id,a.label,a.role,a.scope FROM ops_staff_sessions s JOIN ops_staff a ON a.id=s.staff_id
-    LEFT JOIN ops_super_admins p ON p.staff_id=a.id
-    WHERE s.token_hash=? AND s.expires>? AND a.active=1 AND (a.role<>'super' OR p.approved_at IS NOT NULL)`, hash(token), Date.now());
-  if (staff && Object.hasOwn(roles,String(staff.role)) && staff.role !== "administrator") {
-    return { id: String(staff.id), name: String(staff.label), role: staff.role as Role, scope: staff.scope as string | null };
   }
 }
 
@@ -414,7 +407,7 @@ function requireContentReviewer(viewer: Viewer, contentId: string) {
 }
 
 function validateStaffUsername(username: string, staffId?: string) {
-  const reserved = [adminCredentials("administrator").username, adminCredentials("super").username];
+  const reserved = [administratorEmail, adminCredentials("administrator").username, adminCredentials("super").username];
   requireRule(/^[a-zA-Z0-9][a-zA-Z0-9._-]{2,63}$/.test(username) &&
     !reserved.some(name => name?.toLowerCase() === username.toLowerCase()) &&
     !one("SELECT id FROM ops_staff WHERE username=? AND id<>?", username, staffId ?? ""),
@@ -1577,35 +1570,4 @@ export function participantPasses(email: string) {
       id: string; code: string | null; site_id: string; label: string; day: string; checked_at: number | null; cancelled: 0 | 1;
       digital: string | null; career: string | null; summary: string | null; score: number | null;
     }[];
-}
-
-export function completeParticipantEmailChange(session: Parameters<typeof pendingParticipantEmail>[0], token: string) {
-  const connection = storage();
-  const { email, mode } = session;
-  connection.exec("BEGIN IMMEDIATE");
-  try {
-    if (participantForSession(session.token, mode)?.email !== email) return false;
-    const newEmail = pendingParticipantEmail(session, token);
-    if (!newEmail || connection.prepare("SELECT 1 FROM registrations WHERE email=?").get(newEmail)) return false;
-    const current = connection.prepare("SELECT student_id FROM registrations WHERE email=?").get(email);
-    if (typeof current?.student_id !== "string") return false;
-
-    // The new row keeps the student ID empty until the old row releases the unique ID.
-    connection.prepare(`INSERT INTO registrations(email,first_name,last_name,birth_date,phone,student_id,verified_at,
-      delivery_mode,password_hash,consent_version,consented_at)
-      SELECT ?,first_name,last_name,birth_date,phone,'',?,delivery_mode,password_hash,consent_version,consented_at
-      FROM registrations WHERE email=?`).run(newEmail, Date.now(), email);
-    for (const table of ["registration_consents", "participant_profiles", "ops_school_members", "ops_roster", "ops_program_registrations"] as const) {
-      connection.prepare(`UPDATE ${table} SET email=? WHERE email=?`).run(newEmail, email);
-    }
-    connection.prepare("UPDATE participant_sessions SET email=? WHERE token_hash=? AND email=?")
-      .run(newEmail, hash(session.token), email);
-    connection.prepare("DELETE FROM participant_sessions WHERE email=?").run(email);
-    connection.prepare("DELETE FROM registrations WHERE email=?").run(email);
-    connection.prepare("UPDATE registrations SET student_id=? WHERE email=?").run(current.student_id, newEmail);
-    connection.exec("COMMIT");
-    return true;
-  } finally {
-    if (connection.isTransaction) connection.exec("ROLLBACK");
-  }
 }
