@@ -18,7 +18,7 @@ Dự án dùng **Next.js 16 (App Router), React và TypeScript**. Mặc định 
 
 ## Các luồng chính
 
-- **Tài khoản người tham gia.** Mở `/tai-khoan` và chọn **Đăng nhập với Microsoft 365**. Bổ sung thông tin cá nhân trong hồ sơ trước khi đăng ký chương trình.
+- **Tài khoản người tham gia.** Mở `/tai-khoan` và chọn **Đăng nhập với Microsoft 365** bằng tài khoản sinh viên `@st.vhu.edu.vn`. Bổ sung thông tin cá nhân trong hồ sơ trước khi đăng ký chương trình.
 - **Ngày hội và cuộc thi.** `/ngay-hoi` và `/cuoc-thi` hiển thị các chương trình đã công bố, ưu tiên chương trình mới công bố. Ban tổ chức chọn biểu mẫu ngoài hoặc tạo biểu mẫu trên TechFest với câu trả lời dạng văn bản ngắn, đoạn văn và ô tích. Hạng mục có thể nhận đăng ký cá nhân, theo đội hoặc cả hai. Biểu mẫu theo đội thu thông tin liên hệ của đội, đội trưởng và các thành viên theo số lượng được cấu hình.
 - **Vận hành tại điểm.** Ban tổ chức cấu hình điểm, cụm và khung giờ, duyệt đoàn trường, cấp suất cho người đã xác nhận email, rồi check-in bằng mã tham gia hoặc đầu đọc QR hoạt động ở chế độ bàn phím.
 - **Hồ sơ và đối soát.** Cổng quản trị hỗ trợ ghi nhận đánh giá số và nghề, phát hành hồ sơ năng lực, phân công giám khảo, nhập điểm và công bố kết quả theo mã hồ sơ. Báo cáo CSV có bản tổng hợp và danh sách hỗ trợ theo quyền truy cập.
@@ -37,7 +37,7 @@ Dự án dùng **Next.js 16 (App Router), React và TypeScript**. Mặc định 
 | `/tai-khoan` | Người tham gia | Đăng nhập hoặc xem hồ sơ, suất được cấp, QR check-in và tiến độ đánh giá. Hồ sơ năng lực hiển thị sau khi được phát hành. |
 | `/danh-gia`, `/cong-truong` | Khách | Giới thiệu quy trình đánh giá năng lực và hướng dẫn cho đại diện trường. |
 | `/tin-tuc`, `/quyen-rieng-tu` | Khách | Tin đã xuất bản, tài liệu và thông tin về xử lý dữ liệu cá nhân. |
-| `/quyen-quan-tri-admin` | Quản trị viên | Đăng nhập Microsoft 365 với tài khoản `QuangND@hunghau.support`. Địa chỉ đăng nhập cũ của đại diện trường chuyển về cổng này. |
+| `/quyen-quan-tri-admin` | Quản trị viên | Đăng nhập Microsoft 365 trong tenant HungHau với tài khoản `QuangND@hunghau.support` từ IP được cấp quyền. Địa chỉ đăng nhập cũ của đại diện trường chuyển về cổng này. |
 | `/quyen-quan-tri-admin/bao-cao/csv?loai=…` | Nhân sự có quyền | Tải CSV riêng cho cấp suất, check-in, hai bài đánh giá, hồ sơ năng lực hoặc danh sách cần hỗ trợ. Danh sách hỗ trợ có kiểm tra quyền riêng. |
 | `/quyen-quan-tri-admin/xem-truoc/[kind]/[id]` | Nhân sự có quyền | Xem nội dung chương trình trước khi công bố. API ảnh xem trước kiểm tra quyền với chương trình tương ứng. |
 | `/quyen-quan-tri-admin/thu-thu` | Quản trị viên trên local | Hộp thư xác nhận khi bật `MAIL_MODE=preview` trên máy phát triển. |
@@ -81,10 +81,11 @@ Chế độ `preview` hoạt động khi chạy `npm run dev` với `APP_URL` l�
 | `APP_URL` | Local dùng `http://127.0.0.1:3000` | Origin của website để tạo liên kết email, liên kết đăng nhập trường và quyết định thuộc tính `Secure` của cookie. Điền origin HTTPS công khai trên production. |
 | `DATABASE_PATH` | `.data/techfest.sqlite` | Đường dẫn tệp SQLite. Railway dùng đường dẫn tuyệt đối trên volume có quyền ghi, ví dụ `/data/techfest.sqlite`. |
 | `TECHFEST_DATABASE_URL` | Để trống | Địa chỉ kết nối PostgreSQL. Trên Railway, dùng biến tham chiếu `${{Postgres.DATABASE_URL}}` để ứng dụng kết nối qua mạng riêng. |
-| `MICROSOFT_TENANT_ID`, `MICROSOFT_CLIENT_ID` | GUID | Directory (tenant) ID và Application (client) ID của ứng dụng TechFest trong Microsoft Entra. |
-| `MICROSOFT_CLIENT_SECRET` | Giá trị bí mật | Dùng cột **Value** của client secret và lưu trực tiếp trong cấu hình máy chủ. |
+| `MICROSOFT_TENANT_ID`, `MICROSOFT_CLIENT_ID` | GUID | Directory (tenant) ID và Application (client) ID của ứng dụng quản trị trong tenant HungHau. |
+| `MICROSOFT_CLIENT_SECRET` | Giá trị bí mật | Cột **Value** của client secret cho ứng dụng quản trị HungHau. |
 | `MICROSOFT_ADMIN_OBJECT_ID` | GUID | Object ID của người dùng `QuangND@hunghau.support` trong đúng tenant. |
-| `MICROSOFT_PARTICIPANT_DOMAINS` | Danh sách phân tách bằng dấu phẩy | Các miền UPN thuộc quyền quản lý của tenant được phép đăng nhập với tư cách người tham gia. |
+| `MICROSOFT_VHU_TENANT_ID` | `91c83404-4987-4d7d-a78b-5a659a2edcb8` | Tenant Microsoft Entra của sinh viên `@st.vhu.edu.vn`. |
+| `MICROSOFT_VHU_CLIENT_ID`, `MICROSOFT_VHU_CLIENT_SECRET` | GUID và giá trị bí mật | Application (client) ID và cột **Value** của client secret cho ứng dụng trong tenant sinh viên VHU. |
 | `MAIL_MODE` | Mẫu `.env.example` dùng `smtp` | Chọn `preview`, `smtp`, `brevo`, `resend` hoặc `mailjet`. Xem bảng [Gửi email](#gửi-email) để biết biến đi kèm. |
 | `SMTP_URL` | URL `smtp://` hoặc `smtps://` | Host, cổng và thông tin xác thực do nhà cung cấp SMTP cấp. Dùng cùng `MAIL_FROM`. |
 | `MAIL_FROM` | Ví dụ `no-reply@example.org` | Địa chỉ gửi thư thật. Resend dùng giá trị này khi `RESEND_MAIL_FROM` để trống. |
@@ -97,8 +98,8 @@ Tên biến được theo dõi trong [`.env.example`](.env.example). Thông tin 
 
 ### Đăng ký SSO trong Microsoft Entra
 
-1. Tạo App registration cho TechFest với loại tài khoản **Accounts in this organizational directory only**. Trong **Authentication**, thêm nền tảng **Web** và đăng ký redirect URI là `<APP_URL>/auth/microsoft/callback`. [Đăng ký ứng dụng](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app)
-2. Trong **Token configuration**, thêm optional claim `acct` cho **ID token** để TechFest kiểm tra tài khoản thành viên khi người tham gia đăng nhập. Cổng quản trị xác minh tài khoản QuangND bằng Tenant ID và Object ID. [Optional claims](https://learn.microsoft.com/en-us/entra/identity-platform/optional-claims-reference)
+1. Dùng hai App registrations loại **Accounts in this organizational directory only**. Đăng ký một ứng dụng trong tenant HungHau cho cổng quản trị và một ứng dụng trong tenant sinh viên VHU cho trang chính. Trong mỗi ứng dụng, thêm nền tảng **Web** và đăng ký `<APP_URL>/auth/microsoft/callback`. [Đăng ký ứng dụng](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app)
+2. Trong **Token configuration** của app VHU, thêm optional claim `acct` cho **ID token** để TechFest chỉ nhận tài khoản thành viên có tên đăng nhập đuôi `@st.vhu.edu.vn`. Cổng quản trị xác minh tài khoản QuangND bằng Tenant ID và Object ID. [Optional claims](https://learn.microsoft.com/en-us/entra/identity-platform/optional-claims-reference)
 3. Nếu cần bắt buộc xác nhận bằng Microsoft Authenticator, áp dụng chính sách Conditional Access cho ứng dụng TechFest và chọn authentication strength tương ứng. Microsoft xử lý yêu cầu xác thực theo chính sách của tenant. [Authentication strengths](https://learn.microsoft.com/en-us/entra/identity/authentication/concept-authentication-strengths)
 
 ## Tài khoản và quyền quản trị
@@ -185,7 +186,7 @@ SMTP, Brevo, Resend và Mailjet dùng chung chế độ dữ liệu gửi thật
 
 ### Giới hạn cổng quản trị theo IP
 
-Trong **Variables** của dịch vụ website trên Railway, đặt `ADMIN_ALLOWED_IPS` thành danh sách IP công cộng hoặc dải CIDR được phép, phân tách bằng dấu phẩy. Ví dụ `203.0.113.10,198.51.100.0/24,2001:db8:1234::/48`. Thay các địa chỉ ví dụ bằng IP Internet của văn phòng hoặc VPN. Để trống biến này nếu muốn tắt giới hạn IP.
+Trong **Variables** của dịch vụ website trên Railway, đặt `ADMIN_ALLOWED_IPS` thành danh sách IP công cộng hoặc dải CIDR được phép, phân tách bằng dấu phẩy. Ví dụ `203.0.113.10,198.51.100.0/24,2001:db8:1234::/48`. Thay các địa chỉ ví dụ bằng IP Internet của văn phòng hoặc VPN. Cổng quản trị production từ chối truy cập khi thiếu danh sách này. Xác thực bắt đầu và kết thúc đều kiểm tra IP.
 
 Khi bật, giới hạn áp dụng cho toàn bộ `/quyen-quan-tri-admin`, gồm đăng nhập của đại diện trường, các trang con, tải báo cáo và thao tác quản trị. Máy chủ trả `403` cho yêu cầu vào cổng từ IP ngoài danh sách, kể cả khi đã có phiên đăng nhập. Khi mở trang bằng trình duyệt, người dùng thấy thông báo IP bị từ chối và được chuyển đến trang đăng nhập chính `/tai-khoan` sau 5 giây. Người dùng từ IP được phép vẫn phải đăng nhập và có quyền tương ứng. Trang công khai và tài khoản người tham gia tiếp tục hoạt động như trước.
 

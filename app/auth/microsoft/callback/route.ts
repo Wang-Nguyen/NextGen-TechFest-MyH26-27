@@ -8,7 +8,7 @@ import { adminPath } from "@/lib/admin-path";
 import { appUrl, isMailPreview, verificationMode } from "@/lib/mail";
 import {
   exchangeMicrosoftCode, microsoftAdminObjectId, microsoftConfig, microsoftFlowCookie,
-  microsoftParticipantDomains, microsoftSignInError, readMicrosoftFlow,
+  microsoftSignInError, readMicrosoftFlow, vhuStudentDomain,
 } from "@/lib/microsoft-auth";
 import {
   adminCookieName, administratorEmail, endParticipantSession, legacyParticipantCookieName,
@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
   }
   const fail = (reason: "unavailable" | "denied" | "failed") => finish(microsoftSignInError(flow.area, reason, flow.returnTo));
   if (flow.area === "admin" && !isAdminNetworkAllowed(request.headers)) return fail("denied");
-  const config = microsoftConfig();
+  const config = microsoftConfig(area);
   if (!config) return fail("unavailable");
   const code = request.nextUrl.searchParams.get("code");
   if (!code || request.nextUrl.searchParams.has("error")) return fail("failed");
@@ -62,7 +62,7 @@ export async function GET(request: NextRequest) {
     return response;
   }
 
-  if (!microsoftParticipantDomains().includes(identity.email.split("@")[1])) return fail("denied");
+  if (!identity.email.endsWith(`@${vhuStudentDomain}`)) return fail("denied");
   const token = microsoftParticipantLogin(identity, verificationMode());
   if (!token) return fail("denied");
   endParticipantSession(request.cookies.get(participantCookieName)?.value);

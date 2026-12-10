@@ -42,6 +42,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
       <section aria-labelledby="profile-login-title">
         <span className="account-auth-icon"><UserRound size={22} aria-hidden="true" /></span>
         <h1 id="profile-login-title">{participant ? "Tiếp tục đăng ký" : "Đăng nhập TechFest"}</h1>
+        {!participant && <p className="auth-instructions">Dùng tài khoản Microsoft 365 của sinh viên VHU có đuôi @st.vhu.edu.vn.</p>}
         {participant ? <form action={continueRegistration}>
           <AccessContextFields context={context} />
           <button className="button primary" type="submit">Tiếp tục đăng ký</button>

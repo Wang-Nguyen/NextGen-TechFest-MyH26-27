@@ -5,7 +5,7 @@ import { adminPath } from "@/lib/admin-path";
 import { appUrl, isMailPreview } from "@/lib/mail";
 import {
   microsoftAdminObjectId, microsoftAuthorizeUrl, microsoftConfig, microsoftFlowCookie,
-  microsoftFlowDuration, microsoftParticipantDomains, microsoftSignInError, newMicrosoftFlow,
+  microsoftFlowDuration, microsoftSignInError, newMicrosoftFlow,
 } from "@/lib/microsoft-auth";
 import { administratorEmail } from "@/lib/store";
 
@@ -22,8 +22,8 @@ export async function POST(request: NextRequest) {
   const returnTo = area === "admin"
     ? adminPath + (query.get("chuyen-den") === "thu-thu" && isMailPreview() ? "?chuyen-den=thu-thu" : "")
     : accessAuthPath("/tai-khoan", accessContextFromFields(query));
-  const config = microsoftConfig();
-  if (!config || (area === "admin" ? !microsoftAdminObjectId() : !microsoftParticipantDomains().length)) {
+  const config = microsoftConfig(area);
+  if (!config || (area === "admin" && !microsoftAdminObjectId())) {
     return NextResponse.redirect(microsoftSignInError(area, "unavailable", returnTo), 303);
   }
 

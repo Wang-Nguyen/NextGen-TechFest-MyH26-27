@@ -6,7 +6,7 @@ function ipVersion(address: string) {
 
 export function isAdminNetworkAllowed(requestHeaders: Pick<Headers, "get">) {
   const configured = process.env.ADMIN_ALLOWED_IPS?.trim();
-  if (!configured) return true;
+  if (!configured) return process.env.NODE_ENV !== "production";
 
   // Railway's public HTTP edge replaces this header with the observed client IP.
   const clientIp = requestHeaders.get("x-real-ip")?.trim() ?? "";

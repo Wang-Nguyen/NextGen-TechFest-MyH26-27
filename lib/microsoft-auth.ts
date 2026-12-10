@@ -8,13 +8,17 @@ const microsoftOrigin = "https://login.microsoftonline.com";
 const guid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 export const microsoftCallbackPath = "/auth/microsoft/callback";
 export const microsoftFlowDuration = 600;
+export const vhuStudentDomain = "st.vhu.edu.vn";
 type SignInArea = "admin" | "participant";
 
-export function microsoftConfig() {
-  const tenant = process.env.MICROSOFT_TENANT_ID?.trim().toLowerCase();
-  const clientId = process.env.MICROSOFT_CLIENT_ID?.trim().toLowerCase();
-  const clientSecret = process.env.MICROSOFT_CLIENT_SECRET?.trim();
+export function microsoftConfig(area: SignInArea) {
+  const admin = area === "admin";
+  const adminTenant = process.env.MICROSOFT_TENANT_ID?.trim().toLowerCase();
+  const tenant = admin ? adminTenant : process.env.MICROSOFT_VHU_TENANT_ID?.trim().toLowerCase();
+  const clientId = (admin ? process.env.MICROSOFT_CLIENT_ID : process.env.MICROSOFT_VHU_CLIENT_ID)?.trim().toLowerCase();
+  const clientSecret = (admin ? process.env.MICROSOFT_CLIENT_SECRET : process.env.MICROSOFT_VHU_CLIENT_SECRET)?.trim();
   if (!tenant || !guid.test(tenant) || !clientId || !guid.test(clientId) || !clientSecret) return;
+  if (!admin && tenant === adminTenant) return;
   return {
     tenant, clientId, clientSecret,
     authority: `${microsoftOrigin}/${tenant}`,
@@ -27,10 +31,6 @@ type MicrosoftConfig = NonNullable<ReturnType<typeof microsoftConfig>>;
 export function microsoftAdminObjectId() {
   const id = process.env.MICROSOFT_ADMIN_OBJECT_ID?.trim().toLowerCase();
   return id && guid.test(id) ? id : undefined;
-}
-
-export function microsoftParticipantDomains() {
-  return (process.env.MICROSOFT_PARTICIPANT_DOMAINS ?? "").toLowerCase().split(",").map(domain => domain.trim()).filter(Boolean);
 }
 
 export function newMicrosoftFlow(area: SignInArea, returnTo: string) {
@@ -90,7 +90,7 @@ export async function verifyMicrosoftIdentity(
   return { area: flow.area, ...identity, email };
 }
 
-let microsoftKeys: { tenant: string; resolve: JWTVerifyGetKey } | undefined;
+const microsoftKeys = new Map<string, JWTVerifyGetKey>();
 
 export async function exchangeMicrosoftCode(config: MicrosoftConfig, flow: MicrosoftFlow, code: string) {
   const response = await fetch(`${config.authority}/oauth2/v2.0/token`, {
@@ -108,10 +108,12 @@ export async function exchangeMicrosoftCode(config: MicrosoftConfig, flow: Micro
   }
   const { id_token: token } = await response.json();
   if (typeof token !== "string") throw new Error("Microsoft did not return an ID token.");
-  if (microsoftKeys?.tenant !== config.tenant) {
-    microsoftKeys = { tenant: config.tenant, resolve: createRemoteJWKSet(new URL(`${config.authority}/discovery/v2.0/keys`)) };
+  let keys = microsoftKeys.get(config.tenant);
+  if (!keys) {
+    keys = createRemoteJWKSet(new URL(`${config.authority}/discovery/v2.0/keys`));
+    microsoftKeys.set(config.tenant, keys);
   }
-  return verifyMicrosoftIdentity(token, config, flow, microsoftKeys.resolve);
+  return verifyMicrosoftIdentity(token, config, flow, keys);
 }
 
 export function microsoftSignInError(area: SignInArea, reason: "unavailable" | "denied" | "failed", returnTo?: string) {

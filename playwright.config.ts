@@ -8,7 +8,7 @@ process.env.PLAYWRIGHT_DATABASE ??= `.data/playwright-${randomUUID()}.sqlite`;
 export default defineConfig({
   testDir: "./tests/e2e",
   timeout: 60_000,
-  use: { baseURL, browserName: "chromium", trace: "retain-on-failure" },
+  use: { baseURL, browserName: "chromium", trace: "retain-on-failure", extraHTTPHeaders: { "X-Real-IP": "192.0.2.10" } },
   webServer: {
     command: `npm run dev -- --port ${port}`,
     url: `${baseURL}/tai-khoan`,
@@ -19,13 +19,15 @@ export default defineConfig({
       TECHFEST_DATABASE_URL: "",
       RAILWAY_DEPLOYMENT_ID: "",
       MAIL_MODE: "preview",
-      ADMIN_ALLOWED_IPS: "",
+      ADMIN_ALLOWED_IPS: "192.0.2.10",
       NODE_OPTIONS: [process.env.NODE_OPTIONS, "--import=./tests/e2e/microsoft-provider.mjs"].filter(Boolean).join(" "),
       MICROSOFT_TENANT_ID: "10000000-0000-0000-0000-000000000001",
       MICROSOFT_CLIENT_ID: "20000000-0000-0000-0000-000000000002",
       MICROSOFT_CLIENT_SECRET: "local-e2e-client-secret",
       MICROSOFT_ADMIN_OBJECT_ID: "30000000-0000-0000-0000-000000000003",
-      MICROSOFT_PARTICIPANT_DOMAINS: "student.example.edu.vn",
+      MICROSOFT_VHU_TENANT_ID: "10000000-0000-0000-0000-000000000004",
+      MICROSOFT_VHU_CLIENT_ID: "20000000-0000-0000-0000-000000000005",
+      MICROSOFT_VHU_CLIENT_SECRET: "local-e2e-vhu-client-secret",
     },
   },
 });

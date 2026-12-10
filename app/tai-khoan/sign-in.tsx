@@ -7,8 +7,12 @@ import "./microsoft-sign-in.css";
 export default function MicrosoftSignIn({ context, admin, openMailPreview, error }: {
   context?: AccessContext; admin?: boolean; openMailPreview?: boolean; error?: unknown;
 }) {
-  const message = error === "unavailable" ? "Đăng nhập Microsoft 365 chưa được cấu hình. Vui lòng liên hệ Ban tổ chức."
-    : error === "denied" ? "Tài khoản Microsoft 365 này chưa được cấp quyền truy cập."
+  const message = error === "unavailable" ? (admin
+    ? "Đăng nhập Microsoft 365 chưa được cấu hình. Vui lòng liên hệ Ban tổ chức."
+    : "Đăng nhập Microsoft 365 VHU chưa sẵn sàng. Vui lòng liên hệ Ban tổ chức.")
+    : error === "denied" ? (admin
+      ? "Tài khoản Microsoft 365 này chưa được cấp quyền truy cập."
+      : "Tài khoản này chưa được phép đăng nhập TechFest. Hãy chọn tài khoản sinh viên VHU có đuôi @st.vhu.edu.vn.")
     : error === "failed" ? "Phiên đăng nhập Microsoft 365 chưa hoàn tất. Vui lòng thử lại." : undefined;
 
   return <form className="microsoft-sign-in" action="/auth/microsoft" method="post">

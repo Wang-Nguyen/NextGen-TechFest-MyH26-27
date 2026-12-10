@@ -5,11 +5,13 @@ import { latestSignupBirthDate, todayInVietnam } from "../../lib/registration";
 
 const adminEmail = "quangnd@hunghau.support";
 const adminObjectId = "30000000-0000-0000-0000-000000000003";
+const hungHauTenant = "10000000-0000-0000-0000-000000000001";
+const vhuTenant = "10000000-0000-0000-0000-000000000004";
 const microsoftButton = "Đăng nhập với Microsoft 365";
 const microsoftAuthorization = /^https:\/\/login\.microsoftonline\.com\/[^/]+\/oauth2\/v2\.0\/authorize\?/;
 
 async function mockMicrosoft(page: Page, identity: {
-  email: string; objectId: string; invalidNonce?: boolean; accountType?: number; omitProfileClaims?: boolean;
+  email: string; objectId: string; invalidNonce?: boolean; accountType?: number; omitProfileClaims?: boolean; tokenTenant?: string;
 }) {
   await page.route("**/auth/microsoft", async route => {
     const start = await route.fetch({
@@ -19,6 +21,7 @@ async function mockMicrosoft(page: Page, identity: {
     expect(start.status()).toBe(303);
     const request = new URL(start.headers().location);
     expect(request.href).toMatch(microsoftAuthorization);
+    expect(request.pathname.split("/")[1]).toBe(identity.email === adminEmail ? hungHauTenant : vhuTenant);
     const callback = new URL(request.searchParams.get("redirect_uri")!);
     expect(callback.pathname).toBe("/auth/microsoft/callback");
     expect(request.searchParams.get("code_challenge_method")).toBe("S256");
@@ -47,7 +50,7 @@ test("the browser can navigate to Microsoft from the home page login link", asyn
 });
 
 test("uses Microsoft SSO from the sole login button and keeps existing participant data", async ({ page }) => {
-  const email = `${randomUUID()}@student.example.edu.vn`;
+  const email = `${randomUUID()}@st.vhu.edu.vn`;
   const objectId = randomUUID();
   for (const path of ["/dang-ky-ngay-hoi", "/quen-mat-khau", "/dat-lai-mat-khau", "/xac-nhan-email"]) {
     await page.goto(`${path}?chuyen-den=du-thi&hang-muc=robot`);
@@ -63,6 +66,12 @@ test("uses Microsoft SSO from the sole login button and keeps existing participa
   await mockMicrosoft(page, { email, objectId, omitProfileClaims: true });
   await page.getByRole("button", { name: microsoftButton }).click();
   await expect(page.locator(".microsoft-sign-in").getByRole("alert")).toHaveText("Phiên đăng nhập Microsoft 365 chưa hoàn tất. Vui lòng thử lại.");
+  await mockMicrosoft(page, { email, objectId, tokenTenant: hungHauTenant });
+  await page.getByRole("button", { name: microsoftButton }).click();
+  await expect(page.locator(".microsoft-sign-in").getByRole("alert")).toHaveText("Phiên đăng nhập Microsoft 365 chưa hoàn tất. Vui lòng thử lại.");
+  await mockMicrosoft(page, { email: "staff@vhu.edu.vn", objectId });
+  await page.getByRole("button", { name: microsoftButton }).click();
+  await expect(page.locator(".microsoft-sign-in").getByRole("alert")).toContainText("@st.vhu.edu.vn");
   await mockMicrosoft(page, { email, objectId });
   await page.getByRole("button", { name: microsoftButton }).click();
   await expect(page.getByRole("heading", { name: "Tài khoản của bạn" })).toBeVisible();
@@ -110,7 +119,7 @@ test("uses Microsoft SSO from the sole login button and keeps existing participa
   await page.getByRole("button", { name: "Đăng xuất" }).click();
   await mockMicrosoft(page, { email, objectId: randomUUID() });
   await page.getByRole("button", { name: microsoftButton }).click();
-  await expect(page.locator(".microsoft-sign-in").getByRole("alert")).toHaveText("Tài khoản Microsoft 365 này chưa được cấp quyền truy cập.");
+  await expect(page.locator(".microsoft-sign-in").getByRole("alert")).toContainText("@st.vhu.edu.vn");
 
   await mockMicrosoft(page, { email: `renamed-${email}`, objectId });
   await page.getByRole("button", { name: microsoftButton }).click();
@@ -138,4 +147,29 @@ test("grants admin only to the configured Microsoft object and rejects invalid t
   await page.getByRole("button", { name: microsoftButton }).click();
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
   expect((await page.context().cookies()).some(cookie => cookie.name === "techfest_admin_v2")).toBe(true);
+});
+
+test("admin requires an allowed IP at both ends of Microsoft sign-in", async ({ request, baseURL }) => {
+  const blocked = { origin: baseURL!, "x-real-ip": "192.0.2.11" };
+  expect((await request.get("/quyen-quan-tri-admin", { headers: blocked })).status()).toBe(403);
+  expect((await request.post("/auth/microsoft", {
+    headers: blocked, form: { area: "admin" }, maxRedirects: 0,
+  })).status()).toBe(403);
+
+  const participantStart = await request.post("/auth/microsoft", {
+    headers: blocked, form: { area: "participant" }, maxRedirects: 0,
+  });
+  expect(participantStart.status()).toBe(303);
+  expect(new URL(participantStart.headers().location).pathname.split("/")[1]).toBe(vhuTenant);
+
+  const adminStart = await request.post("/auth/microsoft", {
+    headers: { origin: baseURL!, "x-real-ip": "192.0.2.10" }, form: { area: "admin" }, maxRedirects: 0,
+  });
+  expect(adminStart.status()).toBe(303);
+  const authorization = new URL(adminStart.headers().location);
+  const callback = new URL(authorization.searchParams.get("redirect_uri")!);
+  callback.searchParams.set("state", authorization.searchParams.get("state")!);
+  const result = await request.get(callback.href, { headers: blocked, maxRedirects: 0 });
+  expect(result.status()).toBe(307);
+  expect(new URL(result.headers().location).searchParams.get("loi-dang-nhap")).toBe("denied");
 });

@@ -480,7 +480,7 @@ export function completeParticipantPasswordReset(token: string, mode: DeliveryMo
 }
 
 export function participantSessionHash(token: string) {
-  return hash(JSON.stringify(["microsoft-participant-v1", process.env.MICROSOFT_TENANT_ID, process.env.MICROSOFT_CLIENT_ID, token]));
+  return hash(JSON.stringify(["microsoft-participant-v2", process.env.MICROSOFT_VHU_TENANT_ID, process.env.MICROSOFT_VHU_CLIENT_ID, token]));
 }
 
 function provisionMicrosoftParticipant(email: string, mode: DeliveryMode) {
@@ -522,11 +522,12 @@ export function microsoftParticipantLogin(identity: MicrosoftIdentity, mode: Del
 }
 
 export function startParticipantSession(email: string, mode: DeliveryMode, proof: { microsoftIdentity: MicrosoftIdentity } | { sessionToken: string }) {
+  const tenant = process.env.MICROSOFT_VHU_TENANT_ID?.trim().toLowerCase();
+  if (!tenant || ("microsoftIdentity" in proof && proof.microsoftIdentity.tenant !== tenant)) return;
   const token = newToken();
   const now = Date.now();
   const objectId = "microsoftIdentity" in proof ? proof.microsoftIdentity.objectId : null;
   const priorTokenHash = "sessionToken" in proof ? participantSessionHash(proof.sessionToken) : null;
-  const tenant = process.env.MICROSOFT_TENANT_ID?.trim().toLowerCase() ?? "";
   db().prepare("DELETE FROM participant_sessions WHERE expires_at <= ?").run(now);
   const result = db().prepare(`
     INSERT INTO participant_sessions
@@ -542,7 +543,8 @@ export function startParticipantSession(email: string, mode: DeliveryMode, proof
 }
 
 export function participantForSession(token: string | undefined, mode: DeliveryMode) {
-  if (!token || !/^[a-f0-9]{64}$/.test(token)) return undefined;
+  const tenant = process.env.MICROSOFT_VHU_TENANT_ID?.trim().toLowerCase();
+  if (!tenant || !token || !/^[a-f0-9]{64}$/.test(token)) return undefined;
   return db().prepare(`
     SELECT r.first_name AS "firstName", r.last_name AS "lastName", r.email, r.student_id AS "studentId",
       r.birth_date AS "birthDate", r.phone
@@ -550,7 +552,7 @@ export function participantForSession(token: string | undefined, mode: DeliveryM
     WHERE s.token_hash = ? AND s.delivery_mode = ? AND s.expires_at > ?
       AND r.verified_at IS NOT NULL AND r.locked_at IS NULL AND r.deleted_at IS NULL
       AND EXISTS (SELECT 1 FROM microsoft_participants a WHERE a.email=r.email AND a.tenant_id=?)
-  `).get(participantSessionHash(token), mode, Date.now(), process.env.MICROSOFT_TENANT_ID?.trim().toLowerCase() ?? "") as Registration | undefined;
+  `).get(participantSessionHash(token), mode, Date.now(), tenant) as Registration | undefined;
 }
 
 export function endParticipantSession(token?: string) {
