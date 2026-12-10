@@ -6,16 +6,17 @@ import { latestSignupBirthDate, todayInVietnam } from "../../lib/registration";
 const adminEmail = "quangnd@hunghau.support";
 const adminObjectId = "30000000-0000-0000-0000-000000000003";
 const microsoftButton = "Đăng nhập với Microsoft 365";
-type MockIdentity = { email: string; objectId: string; invalidNonce?: boolean; accountType?: number };
-const microsoftIdentities = new WeakMap<Page, MockIdentity>();
+const microsoftAuthorization = /^https:\/\/login\.microsoftonline\.com\/[^/]+\/oauth2\/v2\.0\/authorize\?/;
 
-async function mockMicrosoft(page: Page, identity: MockIdentity) {
-  const hasRoute = microsoftIdentities.has(page);
-  microsoftIdentities.set(page, identity);
-  if (hasRoute) return;
-  await page.route(/^https:\/\/login\.microsoftonline\.com\/[^/]+\/oauth2\/v2\.0\/authorize\?/, async route => {
-    const identity = microsoftIdentities.get(page)!;
-    const request = new URL(route.request().url());
+async function mockMicrosoft(page: Page, identity: { email: string; objectId: string; invalidNonce?: boolean; accountType?: number }) {
+  await page.route("**/auth/microsoft", async route => {
+    const start = await route.fetch({
+      maxRedirects: 0,
+      headers: { ...await route.request().allHeaders(), origin: new URL(route.request().url()).origin },
+    });
+    expect(start.status()).toBe(303);
+    const request = new URL(start.headers().location);
+    expect(request.href).toMatch(microsoftAuthorization);
     const callback = new URL(request.searchParams.get("redirect_uri")!);
     expect(callback.pathname).toBe("/auth/microsoft/callback");
     expect(request.searchParams.get("code_challenge_method")).toBe("S256");
@@ -29,9 +30,19 @@ async function mockMicrosoft(page: Page, identity: MockIdentity) {
     })).toString("base64url");
     callback.searchParams.set("state", request.searchParams.get("state")!);
     callback.searchParams.set("code", code);
-    await route.fulfill({ status: 302, headers: { location: callback.href } });
-  });
+    await route.fulfill({ response: start, headers: { ...start.headers(), location: callback.href } });
+  }, { times: 1 });
 }
+
+test("the browser can navigate to Microsoft from the home page login link", async ({ page }) => {
+  await page.route(microsoftAuthorization, route => route.fulfill({ contentType: "text/html", body: "<h1>Microsoft sign-in</h1>" }));
+  await page.goto("/");
+  await page.locator(".festival-header").getByRole("link", { name: "Đăng nhập", exact: true }).click();
+  await expect(page).toHaveURL(/\/tai-khoan$/);
+  await page.getByRole("button", { name: microsoftButton }).click();
+  await expect(page).toHaveURL(microsoftAuthorization);
+  await expect(page.getByRole("heading", { name: "Microsoft sign-in" })).toBeVisible();
+});
 
 test("uses Microsoft SSO from the sole login button and keeps existing participant data", async ({ page }) => {
   const email = `${randomUUID()}@student.example.edu.vn`;
