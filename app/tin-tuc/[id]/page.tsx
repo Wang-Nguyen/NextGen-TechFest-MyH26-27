@@ -2,19 +2,20 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
-import { articleCategories, articleCategoryIds, publishedArticle } from "@/lib/admin-operations";
+import { ArrowUpRight, CalendarDays } from "lucide-react";
+import { articleCategories, articleCategoryIds, publishedArticle, publishedCategoryArticles } from "@/lib/admin-operations";
 import { programId } from "@/lib/access-context";
+import { articleExcerpt } from "@/lib/article-document";
 import ArticleBody from "../../article-body";
+import { NewsBreadcrumb, NewsDate } from "../news-ui";
 import "../../article.css";
 
 type Props = { params: Promise<{ id: string }> };
-const dateFormat = new Intl.DateTimeFormat("vi-VN", { dateStyle: "long", timeZone: "Asia/Ho_Chi_Minh" });
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const id = programId((await params).id);
   const article = id && publishedArticle(id);
-  return { title: article ? String(article.title) : "Tin tức" };
+  return article ? { title: String(article.title), description: articleExcerpt(String(article.body), 160) || undefined }
+    : { title: "Tin tức" };
 }
 
 export default async function NewsArticle({ params }: Props) {
@@ -22,16 +23,31 @@ export default async function NewsArticle({ params }: Props) {
   const article = id && publishedArticle(id);
   if (!id || !article) notFound();
   const ids = articleCategoryIds([id]).get(id) ?? [];
-  const categories = articleCategories().filter(category => ids.includes(category.id));
-  const published = new Date(Number(article.published_at));
-  return <main className="festival-page" data-theme="news"><article className="section container news-article">
-    <Link href="/tin-tuc#thong-bao" className="festival-button outlined"><ArrowLeft size={17} aria-hidden="true" /> Về trang tin tức</Link>
-    <header>
-      {categories.length > 0 && <p>{categories.map(category => category.name).join(" · ")}</p>}
-      <h1>{article.title}</h1>
-      <time dateTime={published.toISOString()}>{dateFormat.format(published)}</time>
-    </header>
-    {article.cover_alt && <Image className="news-article-cover" src={`/media-bai-viet/${id}`} alt={String(article.cover_alt)} width={960} height={540} unoptimized priority />}
-    <ArticleBody body={String(article.body)} />
-  </article></main>;
+  const primary = ids.length ? articleCategories().find(category => ids.includes(category.id)) : undefined;
+  const related = primary ? publishedCategoryArticles(primary.id, 4).filter(item => item.id !== id).slice(0, 3) : [];
+  return <main className="festival-page" data-theme="news">
+    <article className="container news-article">
+      <NewsBreadcrumb>
+        {primary ? <Link href={`/tin-tuc/chuyen-muc/${primary.id}`}>{primary.name}</Link> : <span aria-current="page">Bài viết</span>}
+      </NewsBreadcrumb>
+      <header className="news-article-heading">
+        <h1>{article.title}</h1>
+        <p className="news-meta"><CalendarDays size={16} aria-hidden="true" /><NewsDate value={article.published_at} /></p>
+      </header>
+      {article.cover_alt && <figure className="news-cover-frame">
+        <Image className="news-article-cover" src={`/media-bai-viet/${id}`} alt={String(article.cover_alt)}
+          width={960} height={540} unoptimized priority />
+      </figure>}
+      <ArticleBody body={String(article.body)} />
+    </article>
+    {related.length > 0 && <section className="container news-article news-related" aria-labelledby="news-related-title">
+      <h2 id="news-related-title" className="news-section-title">Cùng chuyên mục</h2>
+      <ul>
+        {related.map(item => <li key={String(item.id)}>
+          <Link href={`/tin-tuc/${item.id}`}>{item.title}<ArrowUpRight size={16} aria-hidden="true" /></Link>
+          <NewsDate value={item.published_at} />
+        </li>)}
+      </ul>
+    </section>}
+  </main>;
 }

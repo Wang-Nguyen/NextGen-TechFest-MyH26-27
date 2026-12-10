@@ -1502,20 +1502,22 @@ export function publishedArticle(id: string) {
 }
 
 export function articleCategories() {
-  return rows("SELECT id,name FROM ops_article_categories ORDER BY name_key,id") as { id: string; name: string }[];
+  return rows("SELECT id,name FROM ops_article_categories ORDER BY name_key,id")
+    .map(({ id, name }) => ({ id: String(id), name: String(name) }));
 }
 
 export function articleCategory(id: string) {
   return one("SELECT id,name FROM ops_article_categories WHERE id=?", id) as { id: string; name: string } | undefined;
 }
 
-export function publishedCategoryArticles(categoryId: string) {
+export function publishedCategoryArticles(categoryId: string, limit?: number) {
   return rows(`SELECT a.id,a.title,a.body,a.published_at,c.alt AS cover_alt
     FROM ops_content a
     JOIN ops_article_category_links l ON l.article_id=a.id
     LEFT JOIN ops_article_covers c ON c.article_id=a.id
     WHERE a.status='published' AND l.category_id=?
-    ORDER BY a.published_at DESC,a.id`, categoryId);
+    ORDER BY a.published_at DESC,a.id${limit === undefined ? "" : " LIMIT ?"}`,
+  ...(limit === undefined ? [categoryId] : [categoryId, limit]));
 }
 
 export function articleCategoryIds(ids: string[]) {
