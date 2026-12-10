@@ -1,7 +1,7 @@
 import { adminPath } from "@/lib/admin-path";
 import Image from "next/image";
 import Link from "next/link";
-import { Activity, ArrowUpRight, CalendarDays, ChevronDown, ClipboardCheck, ClipboardList, Download, Eye, FileText, Inbox, Pencil, Ticket, Trophy, UsersRound, type LucideIcon } from "lucide-react";
+import { Activity, Archive, ArrowUpRight, CalendarDays, Check, ChevronDown, ClipboardCheck, ClipboardList, Download, Eye, FileText, Inbox, Pencil, Send, Ticket, Trash2, Trophy, Upload, UsersRound, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { articleCategoryIds, availableScopeTargets, can, canExportSupport, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, profileMentors, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolScope, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
 import { reportTable, reportTitles, type ReportKind } from "@/lib/admin-reports";
@@ -815,16 +815,19 @@ function Content({ v, category, article }: { v: Viewer; category?: string; artic
             <td>{categories.filter(item => ids.includes(item.id)).map(item => item.name).join(", ") || "—"}</td>
             <td><span className="admin-status" data-active={row.status === "published"}>{status(row.status)}</span></td>
             <td className="article-actions-cell"><div className="article-list-actions">
-              {mayEdit(row) && <Link className="festival-button outlined" href={href(filter,id)}><Pencil size={15} aria-hidden="true" /> Sửa</Link>}
+              {mayEdit(row) && <Link className="festival-button outlined" href={href(filter,id)}><Pencil size={14} aria-hidden="true" /> Sửa</Link>}
               {!administrator && row.status === "draft" && row.author === v.id &&
-                <OperationForm module="content" operation="review" record={id} label="Gửi duyệt">
+                <OperationForm module="content" operation="review" record={id} label="Gửi duyệt" buttonIcon={<Send size={14} aria-hidden="true" />}>
                   {reviewers.length > 0 && <Select name="reviewer" label="Người duyệt" items={reviewers} required={false} emptyLabel="Ban điều hành" />}
                 </OperationForm>}
-              {mayApprove && row.author !== v.id && row.status === "review" && <OperationForm module="content" operation="approve" record={id} label="Duyệt" />}
+              {mayApprove && row.author !== v.id && row.status === "review" &&
+                <OperationForm module="content" operation="approve" record={id} label="Duyệt" buttonIcon={<Check size={14} aria-hidden="true" />} />}
               {mayApprove && (row.status === "approved" || (administrator && ["draft","review"].includes(s(row.status)))) &&
-                <OperationForm module="content" operation="publish" record={id} label="Xuất bản" />}
-              {mayApprove && row.status === "published" && <OperationForm module="content" operation="archive" record={id} label="Lưu trữ" />}
+                <OperationForm module="content" operation="publish" record={id} label="Xuất bản" buttonIcon={<Upload size={14} aria-hidden="true" />} />}
+              {mayApprove && row.status === "published" &&
+                <OperationForm module="content" operation="archive" record={id} label="Lưu trữ" buttonIcon={<Archive size={14} aria-hidden="true" />} />}
               {administrator && <OperationForm module="content" operation="delete" record={id} label="Xóa" buttonTone="danger"
+                buttonIcon={<Trash2 size={14} aria-hidden="true" />}
                 confirmation={{ message: `Xóa vĩnh viễn bài viết “${s(row.title)}”?`, actionLabel: "Xóa bài viết" }} />}
             </div></td>
           </tr>;

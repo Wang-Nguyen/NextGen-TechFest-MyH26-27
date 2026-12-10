@@ -845,23 +845,36 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 }
 .article-title-link { color: var(--admin-ink); font-weight: 700; text-underline-offset: 3px; }
 .article-excerpt { margin: 4px 0 0; font-size: .87rem; }
-.article-actions-cell { min-width: 124px; }
+.article-actions-cell { min-width: 112px; }
 @media (min-width: 1000px) {
-  .article-actions-cell { min-width: 232px; }
+  .article-actions-cell { min-width: 208px; }
 }
-.article-list-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.article-list-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
 .ops-block td .article-list-actions > .ops-form { min-width: 0; max-width: 100%; margin: 0; gap: 6px; }
 .article-list-actions > .ops-form:has(select) { flex-basis: 100%; }
 .article-list-actions .ops-submit { gap: 6px; }
 .article-list-actions .ops-submit > :is(.form-error, .ops-success) { flex-basis: 100%; }
 .article-list-actions > a, .article-list-actions .ops-submit > .festival-button {
-  width: 100px;
-  min-height: 44px;
-  padding: 6px 8px;
-  border-radius: 8px;
-  font-size: .82rem;
+  width: 88px;
+  min-height: 34px;
+  gap: 5px;
+  padding: 4px 6px;
+  border-radius: 7px;
+  font-size: .78rem;
   line-height: 1.25;
   white-space: nowrap;
+}
+.article-list-actions :is(a, button) > svg { flex: none; }
+.admin-content .article-list-actions .ops-submit > .festival-button.filled { box-shadow: none; }
+.admin-content .article-list-actions .ops-submit > .festival-button.filled[data-tone="danger"] {
+  background: var(--admin-danger-bg);
+  color: var(--danger);
+}
+.admin-content .article-list-actions .ops-submit > .festival-button.filled[data-tone="danger"]:hover {
+  background: light-dark(#ffe1e7, #603543);
+}
+@media (pointer: coarse) {
+  .article-list-actions > a, .article-list-actions .ops-submit > .festival-button { min-height: 44px; }
 }
 .article-category-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 16px; margin: 0; padding: 8px 12px; min-inline-size: 0; border: 1px solid var(--admin-line); border-radius: 10px; }
 .article-category-picker > label { overflow-wrap: anywhere; min-width: 0; }
