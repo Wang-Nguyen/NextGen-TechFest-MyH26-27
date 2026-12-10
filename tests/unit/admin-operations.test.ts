@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import sharp from "sharp";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { articleCategories, articleCategoryIds, participantPasses, perform, programRegistrationCode, publishedArticle, publishedCategoryArticles, publicResults, recordProgramAttendance, rows, submitProgramRegistration, type Module, type Viewer } from "../../lib/admin-operations";
+import { articleCategories, articleCategoryIds, managedProgramQr, participantPasses, perform, programRegistrationCode, publishedArticle, publishedCategoryArticles, publishedSites, publishedTracks, publicResults, recordProgramAttendance, recordSharedProgramAttendance, rows, submitProgramRegistration, type Module, type Viewer } from "../../lib/admin-operations";
 import { programAttendancePayload } from "../../lib/program-attendance-code";
 import { reportTable } from "../../lib/admin-reports";
 import { readArticleDocument } from "../../lib/article-document";
@@ -69,6 +69,67 @@ function addEntry(id: string, result?: number) {
 }
 
 describe("festival operations", () => {
+  it("publishes scheduled festivals and contests at the Vietnam time and supports canceling or replacing the schedule", async () => {
+    const at = Date.parse("2099-06-03T08:30:00+07:00");
+    const clock = vi.spyOn(Date, "now").mockReturnValue(at - 1);
+    try {
+      addEvent();
+      addContest();
+      database.exec(`UPDATE ops_sites SET status='draft';
+        UPDATE ops_site_versions SET published_at=NULL;
+        DELETE FROM ops_program_endings;
+        UPDATE ops_track_approvals SET approved_at=NULL,deadline=${at + 3_600_000};
+        UPDATE ops_track_editorial SET published_at=NULL;`);
+      const common = { summary: "Tóm tắt", description: "Giới thiệu", organizer: "Ban tổ chức", audience: "Học sinh" };
+      database.prepare("INSERT INTO ops_site_editorial(site_id,version,details) VALUES('site',1,?)")
+        .run(JSON.stringify({ ...common, agenda: "Lịch", participation: "Tham gia" }));
+      database.prepare("UPDATE ops_track_editorial SET details=? WHERE track_id='track'")
+        .run(JSON.stringify({ ...common, format: "individual", submission: "Nộp bài", rubric: "Tiêu chí", milestones: "Vòng loại" }));
+      const schedule = "2099-06-03T08:30";
+      await operate("events", "schedule-publication", { id: "site", version: "1", publishAt: schedule });
+      await operate("contests", "schedule-publication", { id: "track", publishAt: schedule });
+      expect(publishedSites()).toEqual([]);
+      expect(publishedTracks()).toEqual([]);
+      await operate("contests", "cancel-publication", { id: "track" });
+      await expect(operate("contests", "schedule-publication", { id: "track", publishAt: "2099-06-03T10:00" })).rejects.toThrow("trước hạn nộp");
+      await operate("contests", "schedule-publication", { id: "track", publishAt: schedule });
+      clock.mockReturnValue(at);
+      expect(publishedSites().map(item => item.id)).toEqual(["site"]);
+      expect(publishedTracks().map(item => item.id)).toEqual(["track"]);
+      await expect(operate("events", "cancel-publication", { id: "site", version: "1" })).rejects.toThrow("không còn");
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("gates the shared QR by program visibility and merges walk-in and registered attendance", async () => {
+    addEvent();
+    const attendee = { email: "an@example.edu.vn", firstName: "An", lastName: "Lê" };
+    addParticipant(attendee.email, "SV001");
+    database.prepare("INSERT INTO ops_site_editorial(site_id,version,details) VALUES('site',1,?)")
+      .run(JSON.stringify({ registrationMode: "internal", registrationQuestions: "[]" }));
+    expect(managedProgramQr(judge, "events", "site")).toBeUndefined();
+    const qr = managedProgramQr(admin, "events", "site")!;
+    const checkIn = () => recordSharedProgramAttendance("check-in", qr.checkInToken, attendee.email, "smtp");
+    const checkOut = () => recordSharedProgramAttendance("check-out", qr.checkOutToken, attendee.email, "smtp");
+    expect(qr.checkInToken).not.toBe(qr.checkOutToken);
+    expect(checkIn).toThrow("chưa được");
+    await operate("events", "qr-enable", { id: "site" });
+    database.exec("UPDATE ops_site_versions SET published_at=4102444800000");
+    expect(checkIn).toThrow("chưa công bố");
+    database.exec("UPDATE ops_site_versions SET published_at=1");
+    expect(checkOut).toThrow("cần check-in");
+    expect(() => recordSharedProgramAttendance("check-out", qr.checkInToken, attendee.email, "smtp")).toThrow("không hợp lệ");
+    const arrival = checkIn();
+    expect(checkIn()).toMatchObject({ repeated: true, time: arrival.time });
+    expect(submitProgramRegistration("events", "site", "[]", attendee, new FormData()).ok).toBe(true);
+    expect(rows("SELECT email FROM ops_program_guest_attendance")).toEqual([]);
+    expect(checkOut()).toMatchObject({ repeated: false, title: "Ngày hội" });
+    expect(managedProgramQr(admin, "events", "site")).toMatchObject({ arrivals: 1, departures: 1 });
+    await operate("events", "qr-disable", { id: "site" });
+    expect(checkOut).toThrow("chưa được");
+  });
+
   it("records the new form version after publication and preserves existing responses", () => {
     addEvent();
     const first = { email: "an@example.edu.vn", firstName: "An", lastName: "Lê" };

@@ -1,8 +1,11 @@
+import { sharedAttendancePath, sharedAttendanceTarget } from "./program-attendance-code";
+
 export type AccessContext =
   | { destination: "du-thi"; track?: string }
-  | { destination: "ngay-hoi"; site: string };
+  | { destination: "ngay-hoi"; site: string }
+  | { destination: "diem-danh"; direction: "check-in" | "check-out"; token: string };
 
-export type AccessQuery = { "chuyen-den"?: unknown; "hang-muc"?: unknown; diem?: unknown };
+export type AccessQuery = { "chuyen-den"?: unknown; "hang-muc"?: unknown; diem?: unknown; "thao-tac"?: unknown; "ma-qr"?: unknown };
 
 export function programId(value: unknown) {
   return typeof value === "string" && /^[a-z0-9-]{1,80}$/i.test(value) ? value : undefined;
@@ -16,11 +19,16 @@ export function accessContext(query: AccessQuery): AccessContext | undefined {
       const site = programId(query.diem);
       return site ? { destination, site } : undefined;
     }
+    case "diem-danh": {
+      const target = sharedAttendanceTarget(query["thao-tac"], query["ma-qr"]);
+      return target ? { destination, ...target } : undefined;
+    }
   }
 }
 
 export function accessContextFromFields(fields: FormData | URLSearchParams) {
-  return accessContext({ "chuyen-den": fields.get("chuyen-den"), "hang-muc": fields.get("hang-muc"), diem: fields.get("diem") });
+  return accessContext({ "chuyen-den": fields.get("chuyen-den"), "hang-muc": fields.get("hang-muc"), diem: fields.get("diem"),
+    "thao-tac": fields.get("thao-tac"), "ma-qr": fields.get("ma-qr") });
 }
 
 export function accessContextParams(context: AccessContext | undefined) {
@@ -29,6 +37,10 @@ export function accessContextParams(context: AccessContext | undefined) {
   params.set("chuyen-den", context.destination);
   if (context.destination === "du-thi" && context.track) params.set("hang-muc", context.track);
   if (context.destination === "ngay-hoi") params.set("diem", context.site);
+  if (context.destination === "diem-danh") {
+    params.set("thao-tac", context.direction);
+    params.set("ma-qr", context.token);
+  }
   return params;
 }
 
@@ -48,5 +60,6 @@ export function accessDestination(context: AccessContext) {
   switch (context.destination) {
     case "du-thi": return contestEntryPath(context.track);
     case "ngay-hoi": return festivalEntryPath(context.site);
+    case "diem-danh": return sharedAttendancePath(context.direction, context.token);
   }
 }

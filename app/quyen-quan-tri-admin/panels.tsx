@@ -3,11 +3,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { Activity, Archive, ArrowLeft, ArrowRightLeft, ArrowUpRight, CalendarDays, Check, ChevronDown, ClipboardCheck, ClipboardList, Download, Eye, FileText, FolderOpen, History, ImageIcon, Inbox, LockKeyhole, Pencil, QrCode, Save, Send, Square, Ticket, Trash2, Trophy, Upload, UserMinus, UsersRound, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { articleCategoryIds, availableScopeTargets, can, canExportSupport, canManageProgramAttendance, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, profileMentors, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolsFor, schoolScope, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
+import { articleCategoryIds, availableScopeTargets, can, canExportSupport, canManageProgramAttendance, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, managedProgramQr, profileMentors, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolsFor, schoolScope, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
 import { reportTable, reportTitles, type ReportKind } from "@/lib/admin-reports";
 import { articleExcerpt } from "@/lib/article-document";
 import { allScope } from "@/lib/admin-scope";
-import { verificationMode } from "@/lib/mail";
+import { appUrl, verificationMode } from "@/lib/mail";
+import { sharedAttendancePath } from "@/lib/program-attendance-code";
+import QRCode from "qrcode";
 import { staffPasswordMax, staffPasswordMin } from "@/lib/password";
 import OperationForm from "./operation-form";
 import ProgramAttendanceScanner from "./program-attendance-scanner";
@@ -30,6 +32,7 @@ import { programResponseTable } from "@/lib/program-response-table";
 import { adminListPageSize } from "@/lib/admin-pagination";
 import type { AdminModule } from "./admin-navigation";
 import ArticleBody from "../article-body";
+import RegistrationQrDialog from "../registration-qr-dialog";
 import ArticleEditor from "./article-editor";
 import CreateBlock from "./create-block";
 import { PaginatedItems, PaginatedTable } from "./paginated-list";
@@ -218,6 +221,17 @@ function ProgramAction({ kind, id, title, action, version }: { kind: ProgramKind
     }} />;
 }
 
+function ProgramPublicationSchedule({ kind, id, version, scheduled }: { kind: ProgramKind; id: string; version?: number; scheduled: boolean }) {
+  if (scheduled) return <OperationForm module={kind} operation="cancel-publication" record={id}
+    version={version} label="Hủy lịch công bố" buttonIcon={<CalendarDays size={14} aria-hidden="true" />} />;
+  return <RowDisclosure label="Hẹn giờ công bố" icon={CalendarDays}>
+    <OperationForm module={kind} operation="schedule-publication" record={id} version={version}
+      label="Lưu lịch công bố" buttonIcon={<CalendarDays size={14} aria-hidden="true" />}>
+      <Input name="publishAt" type="datetime-local" label="Ngày giờ công bố (giờ Việt Nam)" />
+    </OperationForm>
+  </RowDisclosure>;
+}
+
 function Metrics({ items }: { items:{ label:string; value:number; icon:LucideIcon }[] }) {
   return <dl className="ops-metrics">{items.map(({ label, value, icon: Icon }) =>
     <div key={label}><Icon size={20} aria-hidden="true" /><div><dt>{label}</dt><dd>{value.toLocaleString("vi-VN")}</dd></div></div>)}</dl>;
@@ -235,7 +249,7 @@ function RowDisclosure({ label, icon: Icon, children }: { label: string; icon: L
 function eventRows(v: Viewer, id?: string) {
   const scope=siteScope(v);
   return rows(`SELECT s.*,e.details,p.ended_at,v.version,v.author,a.submitted_by,a.approved_at,
-      live.published_at IS NOT NULL AS has_live
+      live.published_at AS publication_at, COALESCE(live.published_at<=?,false) AS has_live
     FROM ops_sites s JOIN ops_site_versions v ON v.site_id=s.id AND
       v.version=(SELECT MAX(version) FROM ops_site_versions WHERE site_id=s.id)
     LEFT JOIN ops_site_versions live ON live.site_id=s.id AND live.version=(
@@ -248,16 +262,18 @@ function eventRows(v: Viewer, id?: string) {
     AND (?=0 OR EXISTS(SELECT 1 FROM ops_groups g WHERE g.site_id=s.id AND ${scopeFilter("g.school_id", "school")}))
     ORDER BY COALESCE(p.ended_at,CASE WHEN COALESCE(v.saved_at,0)>COALESCE(NULLIF(live.published_at,0),first.saved_at,0)
       THEN v.saved_at ELSE COALESCE(NULLIF(live.published_at,0),first.saved_at,0) END) DESC,s.rowid DESC`,
-    scope,id ?? null,id ?? null,Number(v.role==="school"),schoolScope(v));
+    Date.now(),scope,id ?? null,id ?? null,Number(v.role==="school"),schoolScope(v));
 }
 
 function eventStatus(r: DataRow) {
   const ended = Boolean(r.ended_at);
   const published = Number(r.has_live) === 1;
-  const draft = r.status === "draft" && !published;
+  const scheduled = Number(r.publication_at) > Date.now();
+  const draft = r.status === "draft" && !published && !scheduled;
   const reviewState = r.approved_at ? "approved" : r.submitted_by ? "review" : "draft";
-  return { ended, draft, reviewState, state: ended ? "ended" : published || !draft ? "active" : reviewState,
-    label: ended ? "Đã kết thúc" : published ? "Đã công bố" : draft ? status(reviewState) : status(r.status) };
+  return { ended, draft, scheduled, reviewState, state: ended ? "ended" : scheduled ? "review" : published || !draft ? "active" : reviewState,
+    label: ended ? "Đã kết thúc" : scheduled ? `Hẹn công bố ${dateTime.format(Number(r.publication_at))}`
+      : published ? "Đã công bố" : draft ? status(reviewState) : status(r.status) };
 }
 
 export function programManagementPath(kind: ProgramKind, id: string) {
@@ -273,35 +289,43 @@ function ProgramEditDisclosure({ label, children }: { label: string; children: R
   </details>;
 }
 
+function ProgramCapacity({ capacity }: { capacity: number }) {
+  return <p className="ops-program-meta" role="group" aria-label="Sức chứa">
+    <UsersRound size={16} aria-hidden="true" /> {capacity.toLocaleString("vi-VN")}
+  </p>;
+}
+
 function EventManagement({ v, r }: { v: Viewer; r: DataRow }) {
   const mayPublishDirectly = isAdministrator(v);
   const info = editorialData(r.details);
   const missing = missingProgramFields(info, false);
-  const { ended, draft, reviewState, state, label } = eventStatus(r);
+  const { ended, draft, scheduled, reviewState, state, label } = eventStatus(r);
   const version = Number(r.version);
   const id = s(r.id);
   return <>
     <section className="ops-program-card">
       <div className="ops-program-head">
-        <p><CalendarDays size={16} aria-hidden="true" /> {r.day} <span>·</span> {r.venue}</p>
+        <h2 className="ops-program-title">{info.summary || r.label}</h2>
         <span className="admin-status" data-program-state={state}>{label}</span>
       </div>
-      <p className="ops-program-meta"><UsersRound size={16} aria-hidden="true" /> Sức chứa {r.capacity} người · Phiên bản {version}</p>
-      {info.summary && <p className="ops-program-summary">{info.summary}</p>}
+      <p className="ops-program-meta"><CalendarDays size={16} aria-hidden="true" /> {r.day} <span>·</span> {r.venue}</p>
+      <ProgramCapacity capacity={Number(r.capacity)} />
       {!ended && draft && <ProgramReadiness missing={missing} />}
-      {!ended && Number(r.has_live) !== 1 && <ProgramEditDisclosure label="Chỉnh sửa nội dung">
+      {!ended && draft && <ProgramEditDisclosure label="Chỉnh sửa nội dung">
         <OperationForm editorial module="events" operation="save" record={id} label="Lưu bản nháp mới"><ProgramFields row={r} /></OperationForm>
       </ProgramEditDisclosure>}
       {Number(r.has_live) === 1 && <p className="supporting">Ngày hội đã công khai; không thể chỉnh sửa. Nếu cần nội dung khác, hãy xóa ngày hội và tạo ngày hội mới.</p>}
       <div className="admin-row-actions" key={version}>
-        {draft && <Link className="festival-button outlined" prefetch={false} href={`${adminPath}/xem-truoc/ngay-hoi/${id}`}><Eye size={16} aria-hidden="true" /> Xem trước bản nháp</Link>}
+        {(draft || scheduled) && <Link className="festival-button outlined" prefetch={false} href={`${adminPath}/xem-truoc/ngay-hoi/${id}`}><Eye size={16} aria-hidden="true" /> Xem trước bản nháp</Link>}
         {r.has_live===1 && <Link className="festival-button outlined" href={`/ngay-hoi/${id}`}><ArrowUpRight size={14} aria-hidden="true" /> Xem trang công khai</Link>}
         {!mayPublishDirectly && !ended && draft && reviewState==="draft" && !missing.length &&
           <OperationForm module="events" operation="submit" record={id} version={version} label="Gửi duyệt" buttonIcon={<Send size={14} aria-hidden="true" />} />}
         {ops(v) && !ended && draft && reviewState==="review" && r.author!==v.id && r.submitted_by!==v.id &&
           <OperationForm module="events" operation="approve" record={id} version={version} label="Duyệt phiên bản" buttonIcon={<Check size={14} aria-hidden="true" />} />}
         {ops(v) && !ended && draft && (mayPublishDirectly ? !missing.length : reviewState==="approved") &&
-          <ProgramAction kind="events" id={id} title={s(r.label)} action="publish" version={version} />}
+          <><ProgramAction kind="events" id={id} title={s(r.label)} action="publish" version={version} />
+            <ProgramPublicationSchedule kind="events" id={id} version={version} scheduled={false} /></>}
+        {ops(v) && !ended && scheduled && <ProgramPublicationSchedule kind="events" id={id} version={version} scheduled />}
         {ops(v) && !ended && r.has_live===1 && <ProgramAction kind="events" id={id} title={s(r.label)} action="end" />}
         {mayPublishDirectly && <OperationForm module="events" operation="delete" record={id}
           label="Xóa ngày hội" buttonTone="danger" buttonIcon={<Trash2 size={14} aria-hidden="true" />} confirmation={{
@@ -311,6 +335,7 @@ function EventManagement({ v, r }: { v: Viewer; r: DataRow }) {
       </div>
     </section>
     <ProgramResponses viewer={v} kind="events" id={id} internal={info.registrationMode==="internal"} />
+    {ops(v) && <SharedProgramQrPanel viewer={v} kind="events" id={id} title={s(r.label)} ended={ended} published={Number(r.has_live) === 1} />}
   </>;
 }
 
@@ -352,7 +377,7 @@ function Events({v}:{v:Viewer}) {
           <div><h3>{r.label}</h3><p><CalendarDays size={16} aria-hidden="true" /> {r.day} <span>·</span> {r.venue}</p></div>
           <span className="admin-status" data-program-state={state}>{label}</span>
         </div>
-        <p className="ops-program-meta"><UsersRound size={16} aria-hidden="true" /> Sức chứa {r.capacity} người · Phiên bản {r.version}</p>
+        <ProgramCapacity capacity={Number(r.capacity)} />
         <div className="admin-row-actions">
           <Link className="festival-button outlined" href={programManagementPath("events", s(r.id))} prefetch={false}
             aria-label={`Xem chi tiết ngày hội ${s(r.label)}`}>Xem chi tiết <ArrowUpRight size={14} aria-hidden="true" /></Link>
@@ -495,6 +520,27 @@ function ProgramScanPanel({ kind, id }: { kind: ProgramKind; id: string }) {
   </Block>;
 }
 
+async function SharedProgramQrPanel({ viewer, kind, id, title, ended, published }: {
+  viewer: Viewer; kind: ProgramKind; id: string; title: string; ended: boolean; published: boolean;
+}) {
+  const qr = managedProgramQr(viewer, kind, id);
+  if (!qr) return null;
+  const [checkIn, checkOut] = await Promise.all([
+    QRCode.toDataURL(new URL(sharedAttendancePath("check-in", qr.checkInToken), appUrl()).href, { width: 300, margin: 4 }),
+    QRCode.toDataURL(new URL(sharedAttendancePath("check-out", qr.checkOutToken), appUrl()).href, { width: 300, margin: 4 }),
+  ]);
+  const state = ended ? "Chương trình đã kết thúc." : !qr.enabled ? "Tự điểm danh đang tắt."
+    : published ? "Tự điểm danh đang bật." : "QR sẽ hoạt động khi chương trình được công bố.";
+  return <Block title="QR tự điểm danh của chương trình" icon={QrCode}>
+    <p className="supporting">{state} {qr.arrivals} check-in · {qr.departures} check-out</p>
+    <div className="admin-row-actions">
+      <RegistrationQrDialog image={checkIn} checkoutImage={checkOut} title={title} label="Hiện QR chương trình" />
+      {!ended && <OperationForm module={kind} record={id} operation={qr.enabled ? "qr-disable" : "qr-enable"}
+        label={qr.enabled ? "Tắt QR tự điểm danh" : "Bật QR tự điểm danh"} buttonIcon={<QrCode size={14} aria-hidden="true" />} />}
+    </div>
+  </Block>;
+}
+
 function EventAttendance({ v, site, published }: { v: Viewer; site: string; published: boolean }) {
   const canCheck=ops(v) || v.role === "coordinator" || v.role === "checkin";
   const data=v.role==="checkin"?[]:rosterFor(v,false,site);
@@ -605,18 +651,20 @@ function contestStatus(r: DataRow) {
   const info = editorialData(r.details);
   const draft = !r.approved_at && info.reviewState === "draft";
   const ended = Boolean(r.ended_at);
-  const published = r.published_at !== null && r.published_at !== undefined;
+  const scheduled = Number(r.published_at) > Date.now();
+  const published = r.published_at != null && !scheduled;
   return { info, draft, ended,
-    published,
-    state: ended ? "ended" : published ? "active" : r.approved_at ? "approved" : draft ? "draft" : "review",
-    label: ended ? "Đã kết thúc" : published ? "Đã công bố" : r.approved_at ? "Đã duyệt · Chờ công bố" : draft ? "Nháp" : r.author ? "Chờ duyệt" : "Chưa gửi duyệt",
+    published, scheduled,
+    state: ended ? "ended" : scheduled ? "review" : published ? "active" : r.approved_at ? "approved" : draft ? "draft" : "review",
+    label: ended ? "Đã kết thúc" : scheduled ? `Hẹn công bố ${dateTime.format(Number(r.published_at))}`
+      : published ? "Đã công bố" : r.approved_at ? "Đã duyệt · Chờ công bố" : draft ? "Nháp" : r.author ? "Chờ duyệt" : "Chưa gửi duyệt",
     deadline: r.deadline ? `Hạn nộp ${dateTime.format(Number(r.deadline))}` : "Chưa có hạn nộp",
   };
 }
 
 function ContestManagement({ v, r }: { v: Viewer; r: DataRow }) {
   const mayPublishDirectly = isAdministrator(v);
-  const { info, draft, ended, published, state, label, deadline } = contestStatus(r);
+  const { info, draft, ended, published, scheduled, state, label, deadline } = contestStatus(r);
   const id = s(r.id);
   const stillOpen = Number(r.deadline) > Date.now();
   const missing = missingProgramFields(info, true);
@@ -624,10 +672,10 @@ function ContestManagement({ v, r }: { v: Viewer; r: DataRow }) {
   return <>
     <section className="ops-program-card">
       <div className="ops-program-head">
-        <p><CalendarDays size={16} aria-hidden="true" /> {deadline} · {r.quota} suất chung kết</p>
+        <h2 className="ops-program-title">{info.summary || r.title}</h2>
         <span className="admin-status" data-program-state={state}>{label}</span>
       </div>
-      {info.summary && <p className="ops-program-summary">{info.summary}</p>}
+      <p className="ops-program-meta"><CalendarDays size={16} aria-hidden="true" /> {deadline} · {r.quota} suất chung kết</p>
       {!ended && !r.approved_at && missing.length > 0 && <ProgramReadiness missing={missing} />}
       {r.approved_at ? <details className="ops-edit">
         <summary className="festival-button outlined admin-button-refined"><ClipboardCheck size={16} aria-hidden="true" /> Xem thể lệ đã duyệt</summary>
@@ -643,8 +691,10 @@ function ContestManagement({ v, r }: { v: Viewer; r: DataRow }) {
           <OperationForm module="contests" operation="track-submit" record={id} label="Gửi duyệt" buttonIcon={<Send size={14} aria-hidden="true" />} />}
         {!ended && !draft && !missing.length && !r.approved_at && r.author && r.author!==v.id && stillOpen &&
           <OperationForm module="contests" operation="track-approve" record={id} label="Duyệt thể lệ" buttonIcon={<Check size={14} aria-hidden="true" />} />}
-        {!ended && !published && (r.approved_at || (mayPublishDirectly && !missing.length && stillOpen)) &&
-          <ProgramAction kind="contests" id={id} title={s(r.title)} action="publish" />}
+        {!ended && !published && !scheduled && (r.approved_at || (mayPublishDirectly && !missing.length && stillOpen)) &&
+          <><ProgramAction kind="contests" id={id} title={s(r.title)} action="publish" />
+            {stillOpen && <ProgramPublicationSchedule kind="contests" id={id} scheduled={false} />}</>}
+        {ops(v) && !ended && scheduled && <ProgramPublicationSchedule kind="contests" id={id} scheduled />}
         {published && <Link className="festival-button outlined" href={`/cuoc-thi/${id}`}><ArrowUpRight size={14} aria-hidden="true" /> Xem trang công khai</Link>}
         {!ended && published && <ProgramAction kind="contests" id={id} title={s(r.title)} action="end" />}
         {mayPublishDirectly && <OperationForm module="contests" operation="delete" record={id}
@@ -656,6 +706,7 @@ function ContestManagement({ v, r }: { v: Viewer; r: DataRow }) {
     </section>
     {published && canManageProgramAttendance(v, "contests", id) && <ProgramScanPanel kind="contests" id={id} />}
     <ProgramResponses viewer={v} kind="contests" id={id} internal={info.registrationMode==="internal"} />
+    {ops(v) && <SharedProgramQrPanel viewer={v} kind="contests" id={id} title={s(r.title)} ended={ended} published={published} />}
   </>;
 }
 
@@ -720,7 +771,7 @@ function Contests({v}:{v:Viewer}) {
     {all && <>
       <Metrics items={[
         {label:"Hạng mục đã tạo",value:tracks.length,icon:Trophy},
-        {label:"Đang hiển thị trên website",value:tracks.filter(row=>row.published_at).length,icon:Eye},
+        {label:"Đang hiển thị trên website",value:tracks.filter(row=>contestStatus(row).published).length,icon:Eye},
         {label:"Hồ sơ dự thi",value:entries.length,icon:FileText},
       ]} />
       <Block title="Hạng mục thi và thể lệ" icon={Trophy}>

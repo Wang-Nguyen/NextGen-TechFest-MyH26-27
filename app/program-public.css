@@ -55,7 +55,8 @@
 .program-list-card h3, .program-list-card p { margin:0; }
 .program-list-card h3 { font-size:clamp(1.1rem, 1.7vw, 1.35rem); line-height:1.3; letter-spacing:-.03em; }
 .program-list-card h3 a { display:flex; align-items:start; justify-content:space-between; gap:10px; color:var(--festival-type); text-decoration:none; }
-.program-list-card h3 a:hover { color:var(--page-accent); text-decoration:underline; text-underline-offset:3px; }
+.program-list-card h3 a:hover { color:var(--page-accent); }
+.festival-program-detail a { text-decoration: none; }
 .program-card-arrow {
   display:grid;
   flex:none;

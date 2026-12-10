@@ -2,7 +2,7 @@ import { CircleAlert } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { accessContext, type AccessQuery } from "@/lib/access-context";
+import { accessContext, accessDestination, type AccessQuery } from "@/lib/access-context";
 import { currentParticipant } from "@/lib/participant-access";
 import { continueRegistration } from "../actions";
 import AccountAuthLayout from "../account-auth-layout";
@@ -16,6 +16,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<Ac
   const context = accessContext(params);
   const participant = await currentParticipant();
   if (participant && !context) redirect("/tai-khoan");
+  if (participant && context?.destination === "diem-danh") redirect(accessDestination(context));
   const error = params["loi-dang-nhap"];
   const message = error === "unavailable" ? "Đăng nhập Google chưa sẵn sàng. Vui lòng liên hệ Ban tổ chức."
     : error === "denied" ? "Tài khoản này chưa được cấp quyền truy cập TechFest."
@@ -25,7 +26,8 @@ export default async function Login({ searchParams }: { searchParams: Promise<Ac
     <section className="techfest-login-content" aria-labelledby="profile-login-title">
       <header className="techfest-login-heading">
         <h1 id="profile-login-title">{participant ? "Tiếp tục đăng ký" : "Đăng nhập TechFest"}</h1>
-        <p>{context ? "Tiếp tục đăng ký chương trình bằng tài khoản của bạn." : "Hãy đăng nhập để xem nội dung của bạn"}</p>
+        <p>{context?.destination === "diem-danh" ? "Đăng nhập để tiếp tục điểm danh."
+          : context ? "Tiếp tục đăng ký chương trình bằng tài khoản của bạn." : "Hãy đăng nhập để xem nội dung của bạn"}</p>
       </header>
       {participant && context ? <form action={continueRegistration}>
         <AccessContextFields context={context} />

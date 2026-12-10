@@ -257,7 +257,7 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .ops-program-head h3 { margin:0 0 5px; color:var(--admin-ink); font-size:1.1rem; overflow-wrap:anywhere; }
 .ops-program-head p, .ops-program-meta { display:flex; align-items:center; flex-wrap:wrap; gap:7px; margin:0; color:var(--admin-muted); font-size:.875rem; }
 .ops-program-head svg, .ops-program-meta svg { flex:none; color:light-dark(#4d62b6, #b6c6ff); }
-.ops-program-summary { margin:0; overflow-wrap:anywhere; }
+.ops-program-card .ops-program-title { margin: 0; color: light-dark(#101423, var(--admin-ink)); font-size: 1.15rem; font-weight: 800; overflow-wrap: anywhere; }
 .ops-program-card .action-row { align-items:start; }
 .ops-program-card .action-row:empty { display:none; }
 .ops-edit > summary { font-weight:650; font-size:.88rem; }
@@ -500,7 +500,7 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
   text-decoration: none;
   text-underline-offset: 3px;
 }
-.admin-login-home:hover { color: var(--admin-blue); text-decoration: underline; }
+.admin-login-home:hover { color: var(--admin-blue); }
 .admin-theme :is(.admin-content, .admin-login) .form-error { background: var(--admin-danger-bg); color: var(--danger); }
 .admin-theme .admin-content .festival-button.outlined { background: var(--admin-surface); border-color: light-dark(#cfdaeb, #8496bf66); color: var(--navy); }
 .admin-theme .admin-content .festival-button.outlined:hover { background: light-dark(#f1f6ff, #29344b); border-color: var(--blue); }
@@ -592,7 +592,7 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .admin-metric-footer p { margin: 0; color: var(--admin-muted); font-size: .82rem; }
 .admin-metric-footer strong { color: var(--admin-ink); font-size: clamp(1.65rem, 2.5vw, 2.25rem); line-height: 1.15; font-variant-numeric: tabular-nums; }
 .admin-metric-footer a, .admin-panel-link { display: inline-flex; align-items: center; gap: 4px; color: var(--admin-blue); font-size: .82rem; font-weight: 700; text-decoration: none; }
-:is(.admin-metric-footer a, .admin-panel-link):hover { text-decoration: underline; }
+.admin-workspace a { text-decoration: none; }
 .admin-overview-panels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 @media (min-width: 1000px) {
   .admin-overview-panels:has(.admin-checkin-panel):has(.admin-shortcuts) { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
@@ -652,12 +652,24 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .ops-form-controls { display: grid; gap: 13px; margin: 0; border: 0; padding: 0; min-inline-size: 0; }
 .ops-quick-form .ops-form-controls { display: none; }
 .ops-submit { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-width: 0; }
-.ops-program-scanner { max-width: 42rem; }
-.ops-scan-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 10px; }
+.ops-form.ops-program-scanner {
+  max-width: 42rem;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 10px;
+}
+.ops-scan-fields,
+.ops-program-scanner > .ops-submit {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+.ops-scan-fields > .ops-field:first-child select { width: 100%; }
+.ops-program-scanner > .ops-submit > button:first-child { justify-self: stretch; }
+.ops-program-scanner > :is(.ops-scan-camera, .ops-success, .form-error) { grid-column: 1 / -1; }
 .ops-scan-camera { max-width: 28rem; }
 .ops-scan-camera video { display: block; width: 100%; max-height: 22rem; border: 1px solid var(--admin-line); border-radius: 12px; background: #171426; }
 @media (max-width: 500px) {
-  .ops-scan-fields { grid-template-columns: minmax(0, 1fr); }
+  .ops-scan-fields > .ops-field:last-child { grid-column: 1 / -1; }
 }
 .ops-submit > :is(.form-error, .ops-success) { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .ops-assessment-group { min-inline-size: 0; margin: 0; padding: 14px; border: 1px solid var(--admin-line); border-radius: 12px; background: var(--admin-surface); }
@@ -868,7 +880,7 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
   text-underline-offset: 3px;
   overflow-wrap: anywhere;
 }
-.admin-report-name:hover { text-decoration: underline; }
+.admin-report-name:hover { color: var(--admin-blue); }
 .admin-report-name[aria-current="page"] { color: var(--admin-blue); font-weight: 750; }
 .admin-report-icon {
   display: grid;

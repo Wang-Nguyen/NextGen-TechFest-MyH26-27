@@ -7,3 +7,15 @@ export function programAttendancePayload(code: string) {
 export function readProgramAttendanceCode(payload: string) {
   return /^TF-REG-([a-f0-9]{32})$/i.exec(payload.trim())?.[1].toLowerCase();
 }
+
+export type SharedAttendanceTarget = { direction: "check-in" | "check-out"; token: string };
+
+export function sharedAttendanceTarget(direction: unknown, token: unknown): SharedAttendanceTarget | undefined {
+  if ((direction === "check-in" || direction === "check-out") && typeof token === "string" && /^[a-f0-9]{48}$/.test(token)) {
+    return { direction, token };
+  }
+}
+
+export function sharedAttendancePath(direction: "check-in" | "check-out", token: string) {
+  return `/diem-danh-chuong-trinh/${direction}/${token}`;
+}

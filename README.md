@@ -2,6 +2,10 @@
 
 Website công khai và cổng vận hành dành cho Ban tổ chức NEXTGEN TECHFEST 2027. Người tham gia có thể xem lịch ngày hội, đọc thể lệ cuộc thi, đăng nhập, đăng ký chương trình và xem mã QR check-in khi được cấp suất. Ban tổ chức quản lý nội dung, đăng ký, điểm tổ chức, đoàn trường, đánh giá và báo cáo từ `/quyen-quan-tri-admin`.
 
+Trong trang quản lý Ngày hội hoặc Cuộc thi, chọn **Hẹn giờ công bố** và nhập ngày giờ Việt Nam. Chương trình xuất hiện trên website khi đến giờ đã đặt. Có thể hủy lịch trước thời điểm công bố để chỉnh sửa hoặc hẹn lại.
+
+Mỗi chương trình có hai mã dùng chung trong cùng hộp thoại **Hiện QR chương trình**. Bật **QR tự điểm danh** rồi chiếu mã **Check-in** hoặc **Check-out** tương ứng. Người tham gia có thể mở camera điện thoại hoặc chọn **Quét QR check-in/check-out** trên trang chi tiết công khai của chương trình. Mã hoạt động khi chương trình đã công bố và còn mở điểm danh. Người chưa đăng nhập được dẫn qua Google rồi quay lại để ghi nhận điểm danh. Tài khoản chưa đăng ký chương trình cũng có thể tự điểm danh và lần quét lặp giữ nguyên thời điểm đã ghi.
+
 Dự án dùng **Next.js 16 (App Router), React và TypeScript**. Mặc định ứng dụng dùng SQLite qua `node:sqlite` và có thể dùng PostgreSQL trên Railway. Yêu cầu **Node.js 24 trở lên**. Email xác nhận hỗ trợ SMTP qua Nodemailer và HTTPS API của Brevo, Resend, Mailjet.
 
 ## Mục lục

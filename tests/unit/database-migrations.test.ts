@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { participantProgramRegistrations, rows, submitProgramRegistration } from "../../lib/admin-operations";
+import { managedProgramQr, participantProgramRegistrations, perform, recordSharedProgramAttendance, rows, submitProgramRegistration, type Viewer } from "../../lib/admin-operations";
 import { db } from "../../lib/store";
 
 const globals = globalThis as typeof globalThis & { techfestDb?: ReturnType<typeof db> };
@@ -137,11 +137,13 @@ it.skipIf(!postgresTestUrl)("imports SQLite and restores missing PostgreSQL admi
         const before = await connection.query("SELECT id,rowid FROM ops_sites ORDER BY rowid");
         await connection.query(`ALTER TABLE ops_article_categories DROP COLUMN rowid;
           ALTER TABLE ops_program_registrations DROP COLUMN form_version;
+          DROP TABLE ops_program_guest_attendance;
+          DROP TABLE ops_program_qr;
           UPDATE techfest_schema SET version=14`);
         delete globals.techfestDb;
         expect(rows("SELECT id FROM ops_article_categories ORDER BY rowid DESC")).toEqual([]);
         delete globals.techfestDb;
-        expect(rows("SELECT version FROM techfest_schema")).toEqual([{ version: 15 }]);
+        expect(rows("SELECT version FROM techfest_schema")).toEqual([{ version: 16 }]);
         expect(rows("SELECT form_version FROM ops_program_registrations")).toEqual([{ form_version: null }, { form_version: null }]);
         expect((await connection.query("SELECT id,rowid FROM ops_sites ORDER BY rowid")).rows).toEqual(before.rows);
         const participant = { email: "an@example.com", firstName: "An", lastName: "Lê" };
@@ -149,6 +151,15 @@ it.skipIf(!postgresTestUrl)("imports SQLite and restores missing PostgreSQL admi
         expect(rows("SELECT form_version FROM ops_program_registrations WHERE site_id='second'")).toEqual([
           { form_version: expect.stringMatching(/^[a-f0-9]{64}$/) },
         ]);
+        const admin: Viewer = { id: "administrator", role: "administrator", name: "Admin", scope: null };
+        const qr = managedProgramQr(admin, "events", "second")!;
+        const enable = new FormData();
+        enable.set("operation", "qr-enable");
+        enable.set("id", "second");
+        await perform(admin, "events", enable, "smtp");
+        expect(recordSharedProgramAttendance("check-in", qr.checkInToken, participant.email, "smtp")).toMatchObject({ repeated: false });
+        expect(recordSharedProgramAttendance("check-out", qr.checkOutToken, participant.email, "smtp")).toMatchObject({ repeated: false });
+        expect(managedProgramQr(admin, "events", "second")).toMatchObject({ arrivals: 1, departures: 1 });
       } finally {
         await connection.end();
       }
