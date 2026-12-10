@@ -176,6 +176,27 @@ test("authors can upload inline images without exposing unpublished articles", a
   await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
   await page.getByRole("button", { name: microsoftButton }).click();
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
+  const categoryId = randomUUID();
+  const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  database.prepare("INSERT INTO ops_article_categories VALUES(?,?,?)").run(categoryId, "Chuyên mục kiểm thử", categoryId);
+  database.close();
+  await page.goto(content);
+  const category = page.locator(".article-category-card").filter({ hasText: "Chuyên mục kiểm thử" });
+  await category.getByText("Quản lý chuyên mục", { exact: true }).click();
+  const rename = category.getByRole("button", { name: "Đổi tên", exact: true });
+  const deleteCategory = category.getByRole("button", { name: "Xóa chuyên mục", exact: true });
+  const desktop = page.viewportSize()!;
+  for (const width of [desktop.width, 375]) {
+    await page.setViewportSize({ ...desktop, width });
+    const sizes = await rename.or(deleteCategory).evaluateAll(buttons => buttons.map(button => {
+      const { x, width, height } = button.getBoundingClientRect();
+      return { x, width, height };
+    }));
+    expect(sizes).toHaveLength(2);
+    expect(sizes[0]).toEqual(sizes[1]);
+    await expect(deleteCategory).toHaveCSS("white-space", "nowrap");
+  }
+  await page.setViewportSize(desktop);
   await page.goto(`${content}&bai=tao`);
   await page.getByLabel("Tiêu đề", { exact: true }).fill(title);
   await page.getByRole("textbox", { name: "Nội dung bài viết" }).fill("Nội dung bài viết có ảnh.");
@@ -198,7 +219,6 @@ test("authors can upload inline images without exposing unpublished articles", a
 
   const publish = row.getByRole("button", { name: "Xuất bản", exact: true });
   const draftActions = row.locator(".article-list-actions");
-  const desktop = page.viewportSize()!;
   for (const width of [desktop.width, 375]) {
     await page.setViewportSize({ ...desktop, width });
     const sizes = await draftActions.getByRole("link", { name: "Sửa", exact: true })
