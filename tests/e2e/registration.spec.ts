@@ -156,6 +156,16 @@ test("grants admin only to the configured Microsoft object and rejects invalid t
   await page.getByRole("button", { name: microsoftButton }).click();
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
   expect((await page.context().cookies()).some(cookie => cookie.name === "techfest_admin_v2")).toBe(true);
+
+  await page.goto("/quyen-quan-tri-admin?m=reports");
+  const reports = page.getByRole("list", { name: "Các báo cáo" });
+  await expect(reports.getByRole("listitem")).toHaveCount(7);
+  await reports.getByRole("link", { name: "Danh sách cần hỗ trợ", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Danh sách cần hỗ trợ" })).toBeVisible();
+  await expect(reports.getByRole("link", { name: "Danh sách cần hỗ trợ", exact: true })).toHaveAttribute("aria-current", "page");
+  const download = page.waitForEvent("download");
+  await reports.getByRole("link", { name: "Tải CSV Danh sách cần hỗ trợ" }).click();
+  expect((await download).suggestedFilename()).toBe("techfest-ho-tro.csv");
 });
 
 test("admin requires an allowed IP at both ends of Microsoft sign-in", async ({ request, baseURL }) => {

@@ -896,14 +896,19 @@ function Reports({ v, chosen }: { v: Viewer; chosen?: string }) {
       {label:"Đủ hai bài đánh giá",value:data.reduce((total,row)=>total+Number(row.complete),0),icon:Activity},
     ]} />
     <Block title="Các báo cáo" icon={Activity}>
-      <PaginatedItems className="admin-report-grid" label="các báo cáo" key={selected}
-        initialPage={Math.floor(types.indexOf(selected) / adminListPageSize) + 1}>
-        {types.map(kind => <div key={kind} className="article-category-card" data-active={kind === selected}>
-        <Link href={`${adminPath}?m=reports&loai=${kind}#chi-tiet-bao-cao`} aria-current={kind === selected ? "page" : undefined}>{reportTitles[kind]}</Link>
-        <a className="festival-button outlined" href={`${adminPath}/bao-cao/csv?loai=${kind}`} aria-label={`Tải CSV ${reportTitles[kind]}`}>
-          <Download size={16} aria-hidden="true" /> Tải CSV</a>
-      </div>)}
-      </PaginatedItems>
+      <ul className="admin-report-list" role="list" aria-label="Các báo cáo">
+        {types.map(kind => <li key={kind} className="admin-report-row" data-active={kind === selected}>
+          <Link className="admin-report-name" href={`${adminPath}?m=reports&loai=${kind}#chi-tiet-bao-cao`}
+            aria-current={kind === selected ? "page" : undefined}>
+            <span className="admin-report-icon"><FileText size={18} aria-hidden="true" /></span>
+            <span>{reportTitles[kind]}</span>
+          </Link>
+          <a className="festival-button outlined admin-report-download" href={`${adminPath}/bao-cao/csv?loai=${kind}`}
+            aria-label={`Tải CSV ${reportTitles[kind]}`}>
+            <Download size={16} aria-hidden="true" /> Tải CSV
+          </a>
+        </li>)}
+      </ul>
     </Block>
     <Block id="chi-tiet-bao-cao" title={reportTitles[selected]} icon={Activity}>
       <Table key={selected} heads={table.headings} count={table.records.length}>{table.records.map((record,index) => <tr key={index}>
