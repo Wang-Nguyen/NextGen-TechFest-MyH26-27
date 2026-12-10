@@ -10,9 +10,9 @@ export const metadata = { title: "Chỉnh sửa hồ sơ", robots: { index: fals
 
 export default async function EditProfilePage({ searchParams }: { searchParams: Promise<AccessQuery> }) {
   const session = await profileSession();
-  if (!session) redirect("/tai-khoan");
+  if (!session) redirect("/dang-nhap");
   const profile = participantProfile(session.email, session.mode);
-  if (!profile) redirect("/tai-khoan");
+  if (!profile) redirect("/dang-nhap");
 
   return <main className="profile-page">
     <div className="profile-wrap">
@@ -26,9 +26,9 @@ export default async function EditProfilePage({ searchParams }: { searchParams: 
           <PersonalDetailsForm profile={profile} context={accessContext(await searchParams)} />
         </section>
         <section className="profile-card" aria-labelledby="profile-email-title">
-          <h2 id="profile-email-title">Tài khoản Microsoft 365</h2>
+          <h2 id="profile-email-title">Tài khoản Google</h2>
           <p className="profile-email-note">Email trên hồ sơ <strong>{session.email}</strong></p>
-          <p className="profile-email-note">Email đăng nhập được quản lý trong Microsoft 365.</p>
+          <p className="profile-email-note">Email đăng nhập được quản lý trong Google.</p>
         </section>
       </div>
     </div>

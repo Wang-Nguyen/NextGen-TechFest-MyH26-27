@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isAdminNetworkAllowed } from "./lib/admin-network";
 
 const deniedMessage = "Địa chỉ IP của bạn không được cấp quyền truy cập trang quản trị.";
-const signInPath = "/tai-khoan";
+const signInPath = "/dang-nhap";
 const deniedPage = `<!doctype html>
 <html lang="vi">
   <head>

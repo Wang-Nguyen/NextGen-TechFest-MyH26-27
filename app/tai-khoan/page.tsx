@@ -8,15 +8,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import QRCode from "qrcode";
 import { participantPasses, participantProgramRegistrations } from "@/lib/admin-operations";
-import { accessContext, accessDestination, type AccessQuery } from "@/lib/access-context";
+import { accessAuthPath, accessContext, accessDestination, type AccessQuery } from "@/lib/access-context";
 import { verificationMode } from "@/lib/mail";
 import { participantProfile } from "@/lib/participant-profile";
 import { studentIdLabel } from "@/lib/registration";
 import { legacyParticipantCookieName, participantCookieName, participantForSession } from "@/lib/store";
-import { continueRegistration, signOutParticipant } from "../actions";
-import AccountAuthLayout from "../account-auth-layout";
-import AccessContextFields from "../access-context-fields";
-import MicrosoftSignIn from "./sign-in";
+import { signOutParticipant } from "../actions";
 import "./profile.css";
 
 export const metadata = { title: "Hồ sơ cá nhân" };
@@ -30,28 +27,18 @@ function AssessmentStatus({ value }: { value: string | null }) {
   return <span className="profile-status" data-state={value === "done" ? "complete" : value === "paper" ? "waiting" : "idle"}>{label}</span>;
 }
 
-export default async function Profile({ searchParams }: { searchParams: Promise<AccessQuery & { "loi-dang-nhap"?: string }> }) {
+export default async function Profile({ searchParams }: { searchParams: Promise<AccessQuery> }) {
   const params = await searchParams;
   const context = accessContext(params);
   const jar = await cookies();
   const session = jar.get(participantCookieName);
   const mode = verificationMode();
   const participant = participantForSession((session ?? jar.get(legacyParticipantCookieName))?.value, mode);
-  if (participant && session && context) redirect(accessDestination(context));
-  if (!participant || context) return <AccountAuthLayout description={context ? "Đăng nhập với Microsoft 365 để tiếp tục." : "Xem mã tham gia và kết quả đánh giá trong hồ sơ của bạn."}>
-      <section aria-labelledby="profile-login-title">
-        <span className="account-auth-icon"><UserRound size={22} aria-hidden="true" /></span>
-        <h1 id="profile-login-title">{participant ? "Tiếp tục đăng ký" : "Đăng nhập TechFest"}</h1>
-        {!participant && <p className="auth-instructions">Dùng tài khoản Microsoft 365 của sinh viên VHU có đuôi @st.vhu.edu.vn.</p>}
-        {participant ? <form action={continueRegistration}>
-          <AccessContextFields context={context} />
-          <button className="button primary" type="submit">Tiếp tục đăng ký</button>
-        </form> : <MicrosoftSignIn context={context} error={params["loi-dang-nhap"]} />}
-      </section>
-  </AccountAuthLayout>;
+  if (!participant) redirect(accessAuthPath("/dang-nhap", context));
+  if (context) redirect(accessDestination(context));
 
   const profile = participantProfile(participant.email, mode);
-  if (!profile) redirect("/tai-khoan");
+  if (!profile) redirect("/dang-nhap");
   const name = `${participant.lastName} ${participant.firstName}`.trim();
   const initials = [participant.lastName, participant.firstName].map(part => Array.from(part.trim())[0] ?? "").join("").toLocaleUpperCase("vi");
   const birthday = new Date(profile.birthDate + "T00:00:00+07:00");

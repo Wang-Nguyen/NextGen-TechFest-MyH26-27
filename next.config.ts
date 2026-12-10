@@ -12,7 +12,7 @@ const config: NextConfig = {
     return [
       { source: "/admin/:path*", destination: `${adminPath}/:path*`, permanent: true },
       { source: "/quan-tri/:path*", destination: `${adminPath}/:path*`, permanent: false },
-      { source: "/dang-nhap", destination: "/tai-khoan", permanent: false },
+      { source: "/login", destination: "/dang-nhap", permanent: false },
       { source: "/danh-gia-nang-luc", destination: "/danh-gia", permanent: false },
       { source: "/test-so", destination: "/danh-gia#bai-danh-gia", permanent: false },
       { source: "/test-nghe", destination: "/danh-gia#bai-danh-gia", permanent: false },
@@ -31,13 +31,13 @@ const config: NextConfig = {
       source: "/:path*",
       headers: [
         // Next.js client navigation keeps the original document's policy on the sign-in page.
-        { key: "Content-Security-Policy", value: "base-uri 'self'; form-action 'self' https://login.microsoftonline.com; frame-ancestors 'none'; object-src 'none'" },
+        { key: "Content-Security-Policy", value: "base-uri 'self'; form-action 'self' https://login.microsoftonline.com https://accounts.google.com; frame-ancestors 'none'; object-src 'none'" },
         { key: "Referrer-Policy", value: "no-referrer" },
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "X-Frame-Options", value: "DENY" },
         ...(https ? [{ key: "Strict-Transport-Security", value: "max-age=31536000" }] : []),
       ],
-    }, ...[`${adminPath}/:path*`, "/tai-khoan/:path*", "/xac-nhan-email", "/quen-mat-khau", "/dat-lai-mat-khau"].map(source => ({
+    }, ...[`${adminPath}/:path*`, "/tai-khoan/:path*", "/dang-nhap", "/auth/:path*", "/xac-nhan-email", "/quen-mat-khau", "/dat-lai-mat-khau"].map(source => ({
       source, headers: [{ key: "Cache-Control", value: "private, no-store" }],
     }))];
   },

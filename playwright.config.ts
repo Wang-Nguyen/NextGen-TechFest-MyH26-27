@@ -11,7 +11,7 @@ export default defineConfig({
   use: { baseURL, browserName: "chromium", trace: "retain-on-failure", extraHTTPHeaders: { "X-Real-IP": "192.0.2.10" } },
   webServer: {
     command: `npm run dev -- --port ${port}`,
-    url: `${baseURL}/tai-khoan`,
+    url: `${baseURL}/dang-nhap`,
     timeout: 120_000,
     env: {
       APP_URL: baseURL,
@@ -25,9 +25,8 @@ export default defineConfig({
       MICROSOFT_CLIENT_ID: "20000000-0000-0000-0000-000000000002",
       MICROSOFT_CLIENT_SECRET: "local-e2e-client-secret",
       MICROSOFT_ADMIN_OBJECT_ID: "30000000-0000-0000-0000-000000000003",
-      MICROSOFT_VHU_TENANT_ID: "10000000-0000-0000-0000-000000000004",
-      MICROSOFT_VHU_CLIENT_ID: "20000000-0000-0000-0000-000000000005",
-      MICROSOFT_VHU_CLIENT_SECRET: "local-e2e-vhu-client-secret",
+      GOOGLE_CLIENT_ID: "local-e2e.apps.googleusercontent.com",
+      GOOGLE_CLIENT_SECRET: "local-e2e-google-secret",
     },
   },
 });

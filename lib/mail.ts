@@ -77,7 +77,7 @@ type AccountMailDelivery = NonNullable<ReturnType<typeof getVerificationDelivery
 
 export function sendVerification(delivery: AccountMailDelivery, email: string, token: string, context?: AccessContext, managed = false) {
   const introduction = managed ? "Ban tổ chức đã tạo tài khoản NEXTGEN TECHFEST 2027 cho bạn." : "Bạn vừa đăng ký tham gia NEXTGEN TECHFEST 2027.";
-  const instruction = "Mở liên kết sau và chọn Đăng nhập với Microsoft 365 bằng tài khoản được cấp cho địa chỉ email này.";
+  const instruction = "Mở liên kết sau và chọn Đăng nhập với Google bằng địa chỉ Gmail nhận thư mời.";
   return sendAccountEmail(delivery, email, token, context, {
     path: "/xac-nhan-email", subject: "Xác nhận đăng ký NEXTGEN TECHFEST 2027",
     heading: "Tiếp tục đến TechFest", button: "Đăng nhập TechFest", introduction, instruction, minutes: verificationMinutes,

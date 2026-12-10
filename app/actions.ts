@@ -38,8 +38,8 @@ export async function continueRegistration(form: FormData) {
   const jar = await cookies();
   const sessionToken = (jar.get(participantCookieName) ?? jar.get(legacyParticipantCookieName))?.value;
   const participant = participantForSession(sessionToken, mode);
-  if (!context || !participant || !sessionToken) redirect("/tai-khoan");
-  if (!await setParticipantSession(participant.email, mode, { sessionToken })) redirect("/tai-khoan");
+  if (!context || !participant || !sessionToken) redirect("/dang-nhap");
+  if (!await setParticipantSession(participant.email, mode, { sessionToken })) redirect("/dang-nhap");
   redirect(accessDestination(context));
 }
 
@@ -49,5 +49,5 @@ export async function signOutParticipant() {
   endParticipantSession(jar.get(legacyParticipantCookieName)?.value);
   jar.set(legacyParticipantCookieName, "", { path: "/tai-khoan", maxAge: 0 });
   jar.set(participantCookieName, "", { path: "/", maxAge: 0 });
-  redirect("/tai-khoan");
+  redirect("/dang-nhap");
 }

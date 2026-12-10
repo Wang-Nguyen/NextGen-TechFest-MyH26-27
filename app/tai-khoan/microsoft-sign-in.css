@@ -18,10 +18,3 @@
 .microsoft-mark i:nth-child(2) { background: #7fba00; }
 .microsoft-mark i:nth-child(3) { background: #00a4ef; }
 .microsoft-mark i:nth-child(4) { background: #ffb900; }
-.microsoft-sign-in .microsoft-sign-in-terms {
-  margin: 14px 0 0;
-  color: var(--account-muted);
-  font-size: .8125rem;
-  line-height: 1.6;
-}
-.microsoft-sign-in-terms a { color: var(--account-accent); text-underline-offset: 3px; }

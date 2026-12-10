@@ -1,0 +1,12 @@
+.google-sign-in .button {
+  width: 100%;
+  min-height: 54px;
+}
+
+.google-sign-in-terms {
+  margin: 14px 0 0;
+  color: var(--account-muted);
+  font-size: .8125rem;
+  line-height: 1.6;
+}
+.google-sign-in-terms a { color: var(--account-accent); text-underline-offset: 3px; }

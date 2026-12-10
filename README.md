@@ -18,7 +18,7 @@ Dự án dùng **Next.js 16 (App Router), React và TypeScript**. Mặc định 
 
 ## Các luồng chính
 
-- **Tài khoản người tham gia.** Mở `/tai-khoan` và chọn **Đăng nhập với Microsoft 365** bằng tài khoản sinh viên `@st.vhu.edu.vn`. Bổ sung thông tin cá nhân trong hồ sơ trước khi đăng ký chương trình.
+- **Tài khoản người tham gia.** Mở `/dang-nhap` và chọn **Đăng nhập với Google** bằng tài khoản Gmail. Bổ sung thông tin cá nhân trong hồ sơ trước khi đăng ký chương trình.
 - **Ngày hội và cuộc thi.** `/ngay-hoi` và `/cuoc-thi` hiển thị các chương trình đã công bố, ưu tiên chương trình mới công bố. Ban tổ chức chọn biểu mẫu ngoài hoặc tạo biểu mẫu trên TechFest với câu trả lời dạng văn bản ngắn, đoạn văn và ô tích. Hạng mục có thể nhận đăng ký cá nhân, theo đội hoặc cả hai. Biểu mẫu theo đội thu thông tin liên hệ của đội, đội trưởng và các thành viên theo số lượng được cấu hình.
 - **Vận hành tại điểm.** Ban tổ chức cấu hình điểm, cụm và khung giờ, duyệt đoàn trường, cấp suất cho người đã xác nhận email, rồi check-in bằng mã tham gia hoặc đầu đọc QR hoạt động ở chế độ bàn phím.
 - **Hồ sơ và đối soát.** Cổng quản trị hỗ trợ ghi nhận đánh giá số và nghề, phát hành hồ sơ năng lực, phân công giám khảo, nhập điểm và công bố kết quả theo mã hồ sơ. Báo cáo CSV có bản tổng hợp và danh sách hỗ trợ theo quyền truy cập.
@@ -33,8 +33,8 @@ Dự án dùng **Next.js 16 (App Router), React và TypeScript**. Mặc định 
 | `/cuoc-thi`, `/cuoc-thi/[slug]` | Khách | Danh sách hạng mục, thể lệ, các vòng thi, điều kiện đăng ký và mốc nộp bài. |
 | `/dang-ky-du-thi`, `/dang-ky-du-thi?hang-muc=<id>` | Khách và người tham gia | Khách xem các hạng mục đang mở. Người đã đăng nhập mở biểu mẫu của hạng mục đã chọn. Hình thức theo đội hiển thị thông tin đội và thành viên. |
 | `/cuoc-thi/ket-qua` | Khách | Kết quả đã công bố theo mã dự thi, hạng mục, thứ hạng, điểm và kết quả vào chung kết. |
-| `/dang-ky-ngay-hoi`, `/xac-nhan-email` | Người tham gia | Địa chỉ cũ chuyển đến trang đăng nhập `/tai-khoan`. |
-| `/tai-khoan` | Người tham gia | Đăng nhập hoặc xem hồ sơ, suất được cấp, QR check-in và tiến độ đánh giá. Hồ sơ năng lực hiển thị sau khi được phát hành. |
+| `/dang-nhap`, `/login` | Người tham gia | Đăng nhập với Google tại `/dang-nhap`. `/login` và các link đăng ký tài khoản cũ chuyển về đây. |
+| `/tai-khoan` | Người tham gia | Xem hồ sơ, suất được cấp, QR check-in và tiến độ đánh giá. Người chưa đăng nhập được chuyển đến `/dang-nhap`. |
 | `/danh-gia`, `/cong-truong` | Khách | Giới thiệu quy trình đánh giá năng lực và hướng dẫn cho đại diện trường. |
 | `/tin-tuc`, `/quyen-rieng-tu` | Khách | Tin đã xuất bản, tài liệu và thông tin về xử lý dữ liệu cá nhân. |
 | `/quyen-quan-tri-admin` | Quản trị viên | Đăng nhập Microsoft 365 trong tenant HungHau với tài khoản `QuangND@hunghau.support` từ IP được cấp quyền. Địa chỉ đăng nhập cũ của đại diện trường chuyển về cổng này. |
@@ -46,8 +46,8 @@ Dự án dùng **Next.js 16 (App Router), React và TypeScript**. Mặc định 
 
 | Thành phần | Dữ liệu và quy tắc | Nơi xử lý |
 | --- | --- | --- |
-| Đăng nhập lần đầu | Microsoft xác thực tài khoản. TechFest gắn hồ sơ với Tenant ID và Object ID. Hồ sơ cũ trùng tên đăng nhập thuộc miền được cấp quyền sẽ được liên kết ở lần đầu. | [`app/auth/microsoft/callback/route.ts`](app/auth/microsoft/callback/route.ts), [`lib/store.ts`](lib/store.ts) |
-| Tài khoản được mời | Quản trị viên có thể nhập thông tin và gửi email mời. Người nhận mở trang đăng nhập rồi dùng tài khoản Microsoft 365 được cấp. | [`app/quyen-quan-tri-admin/operations-actions.ts`](app/quyen-quan-tri-admin/operations-actions.ts) |
+| Đăng nhập lần đầu | Google xác minh địa chỉ Gmail. TechFest gắn hồ sơ với định danh Google. Hồ sơ đã liên kết với Microsoft cần được đối chiếu riêng trước khi chuyển sang tài khoản Google. | [`app/auth/google/callback/route.ts`](app/auth/google/callback/route.ts), [`lib/store.ts`](lib/store.ts) |
+| Tài khoản được mời | Quản trị viên có thể nhập thông tin và gửi email mời. Người nhận mở trang đăng nhập rồi dùng địa chỉ Gmail nhận thư mời. | [`app/quyen-quan-tri-admin/operations-actions.ts`](app/quyen-quan-tri-admin/operations-actions.ts) |
 | Biểu mẫu TechFest | Gắn phản hồi với email tài khoản đã đăng nhập. Có tối đa 15 câu, nhãn mỗi câu tối đa 160 ký tự. Văn bản ngắn tối đa 250 ký tự, đoạn văn tối đa 2.000 ký tự. Ô tích bắt buộc phải được chọn. | [`lib/program-editorial.ts`](lib/program-editorial.ts), [`app/program-registration-action.ts`](app/program-registration-action.ts) |
 | Biểu mẫu ngoài | Quản trị cấu hình URL HTTPS. Khi chương trình đang mở, người tham gia đăng nhập để truy cập biểu mẫu do Ban tổ chức cung cấp. Phản hồi được xử lý tại dịch vụ biểu mẫu đó. | [`app/program-entry.tsx`](app/program-entry.tsx) |
 | Hình thức dự thi | Có thể cấu hình cá nhân, theo đội hoặc cho chọn một trong hai. Số thành viên trong cấu hình bao gồm đội trưởng. | [`lib/program-editorial.ts`](lib/program-editorial.ts), [`lib/team-registration.ts`](lib/team-registration.ts) |
@@ -70,7 +70,7 @@ Trong `.env.local`, đặt `APP_URL=http://127.0.0.1:3000` và `MAIL_MODE=previe
 npm run dev
 ```
 
-Để thử với tenant thật, đặt `APP_URL=http://localhost:3000` và cấu hình các biến Microsoft bên dưới. Mở [trang đăng nhập](http://localhost:3000/tai-khoan) từ cùng origin. `npm run test:e2e` dùng nhà cung cấp mô phỏng để kiểm tra luồng SSO cục bộ.
+Để thử với nhà cung cấp thật, đặt `APP_URL=http://localhost:3000` và cấu hình các biến OAuth bên dưới. Mở [trang đăng nhập](http://localhost:3000/dang-nhap) từ cùng origin. `npm run test:e2e` dùng nhà cung cấp mô phỏng để kiểm tra luồng SSO cục bộ.
 
 Chế độ `preview` hoạt động khi chạy `npm run dev` với `APP_URL` là loopback. `npm start` chạy bản đã build và lắng nghe trên `0.0.0.0` tại cổng `PORT` hoặc `3000` nếu chưa đặt biến này.
 
@@ -84,8 +84,7 @@ Chế độ `preview` hoạt động khi chạy `npm run dev` với `APP_URL` l�
 | `MICROSOFT_TENANT_ID`, `MICROSOFT_CLIENT_ID` | GUID | Directory (tenant) ID và Application (client) ID của ứng dụng quản trị trong tenant HungHau. |
 | `MICROSOFT_CLIENT_SECRET` | Giá trị bí mật | Cột **Value** của client secret cho ứng dụng quản trị HungHau. |
 | `MICROSOFT_ADMIN_OBJECT_ID` | GUID | Object ID của người dùng `QuangND@hunghau.support` trong đúng tenant. |
-| `MICROSOFT_VHU_TENANT_ID` | `91c83404-4987-4d7d-a78b-5a659a2edcb8` | Tenant Microsoft Entra của sinh viên `@st.vhu.edu.vn`. |
-| `MICROSOFT_VHU_CLIENT_ID`, `MICROSOFT_VHU_CLIENT_SECRET` | GUID và giá trị bí mật | Application (client) ID và cột **Value** của client secret cho ứng dụng trong tenant sinh viên VHU. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Client ID và giá trị bí mật | Thông tin OAuth Client loại **Web application** cho luồng đăng nhập người tham gia. |
 | `MAIL_MODE` | Mẫu `.env.example` dùng `smtp` | Chọn `preview`, `smtp`, `brevo`, `resend` hoặc `mailjet`. Xem bảng [Gửi email](#gửi-email) để biết biến đi kèm. |
 | `SMTP_URL` | URL `smtp://` hoặc `smtps://` | Host, cổng và thông tin xác thực do nhà cung cấp SMTP cấp. Dùng cùng `MAIL_FROM`. |
 | `MAIL_FROM` | Ví dụ `no-reply@example.org` | Địa chỉ gửi thư thật. Resend dùng giá trị này khi `RESEND_MAIL_FROM` để trống. |
@@ -98,9 +97,11 @@ Tên biến được theo dõi trong [`.env.example`](.env.example). Thông tin 
 
 ### Đăng ký SSO trong Microsoft Entra
 
-1. Dùng hai App registrations loại **Accounts in this organizational directory only**. Đăng ký một ứng dụng trong tenant HungHau cho cổng quản trị và một ứng dụng trong tenant sinh viên VHU cho trang chính. Trong mỗi ứng dụng, thêm nền tảng **Web** và đăng ký `<APP_URL>/auth/microsoft/callback`. [Đăng ký ứng dụng](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app)
-2. Trong **Token configuration** của app VHU, thêm optional claim `acct` cho **ID token** để TechFest chỉ nhận tài khoản thành viên có tên đăng nhập đuôi `@st.vhu.edu.vn`. Cổng quản trị xác minh tài khoản QuangND bằng Tenant ID và Object ID. [Optional claims](https://learn.microsoft.com/en-us/entra/identity-platform/optional-claims-reference)
-3. Nếu cần bắt buộc xác nhận bằng Microsoft Authenticator, áp dụng chính sách Conditional Access cho ứng dụng TechFest và chọn authentication strength tương ứng. Microsoft xử lý yêu cầu xác thực theo chính sách của tenant. [Authentication strengths](https://learn.microsoft.com/en-us/entra/identity/authentication/concept-authentication-strengths)
+Đăng ký ứng dụng quản trị dạng **Single tenant** trong HungHau, thêm nền tảng **Web** với callback `<APP_URL>/auth/microsoft/callback`. Cổng quản trị xác minh tài khoản QuangND bằng Tenant ID và Object ID. Nếu cần bắt buộc Microsoft Authenticator, cấu hình Conditional Access cho app quản trị. [Đăng ký ứng dụng](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app)
+
+### Đăng ký OAuth trong Google Cloud
+
+Trong **Google Auth Platform**, thiết lập **Audience → External** và tạo **Clients → Web application** với **Authorized redirect URI** là `<APP_URL>/auth/google/callback`. Lưu Client ID và Client Secret vào biến máy chủ. Ứng dụng ở chế độ thử nghiệm dùng danh sách test users. Công bố ứng dụng OAuth để mở đăng nhập cho người tham gia. TechFest yêu cầu `openid email` và liên kết địa chỉ Gmail đã xác minh với định danh Google ổn định. [Tạo OAuth Client](https://developers.google.com/workspace/guides/create-credentials)
 
 ## Tài khoản và quyền quản trị
 
@@ -169,7 +170,7 @@ SMTP, Brevo, Resend và Mailjet dùng chung chế độ dữ liệu gửi thật
 
 | Kiểm soát | Hành vi hiện tại |
 | --- | --- |
-| Đăng nhập Microsoft 365 | OpenID Connect Authorization Code với PKCE. TechFest kiểm tra chữ ký và các claim của ID token trước khi tạo phiên. |
+| Đăng nhập Google và Microsoft 365 | OpenID Connect Authorization Code với PKCE. TechFest kiểm tra chữ ký và các claim của ID token trước khi tạo phiên. |
 | Phiên | Cookie phiên là `HttpOnly`, `SameSite=Lax` và có `Secure` khi origin dùng HTTPS. Phiên đăng nhập có thời hạn 8 giờ. SQLite lưu bản băm token. |
 | Bảo vệ trang riêng | Đường dẫn quản trị, tài khoản và xác nhận email dùng `Cache-Control: private, no-store`. Cấu hình HTTPS bật thêm HSTS. |
 | Truy cập dữ liệu | Server Actions và đường dẫn xuất báo cáo kiểm tra phiên, vai trò và phạm vi. Cổng công khai đọc chương trình và kết quả đã công bố. Nhật ký ghi các thao tác vận hành. |
@@ -182,13 +183,13 @@ SMTP, Brevo, Resend và Mailjet dùng chung chế độ dữ liệu gửi thật
 3. Gắn volume có quyền ghi tại `/data` và đặt `DATABASE_PATH=/data/techfest.sqlite`. Ứng dụng tự tạo cấu trúc SQLite khi chạy. Nếu đã có dữ liệu, sao lưu trước khi thay đổi đường dẫn hoặc chuyển volume. [Volume trên Railway](https://docs.railway.com/volumes)
 
 Để xem dữ liệu trực tiếp trong tab **Data**, thêm dịch vụ **Postgres** vào cùng môi trường và đặt `TECHFEST_DATABASE_URL` trên dịch vụ website. Khi kết nối lần đầu, ứng dụng sao lưu SQLite trên volume, nhập toàn bộ các bảng và kiểm tra số lượng bản ghi trong một giao dịch PostgreSQL. Đích phải là database PostgreSQL trống cho lần nhập đầu. Những lần sau ứng dụng đọc và ghi trực tiếp trên PostgreSQL. [PostgreSQL trên Railway](https://docs.railway.com/databases/postgresql) · [Tab Data](https://docs.railway.com/databases/database-view)
-4. Đặt các biến `MICROSOFT_*` và cấu hình gửi thư mời trong **Variables**. Đăng ký redirect URI với origin của website công khai. Sau khi triển khai, thử đăng nhập từ trang chủ và kiểm tra cổng quản trị với `QuangND@hunghau.support`.
+4. Đặt các biến `GOOGLE_*`, `MICROSOFT_*` và cấu hình gửi thư mời trong **Variables**. Đăng ký redirect URI với origin của website công khai. Sau khi triển khai, thử đăng nhập Gmail từ trang chủ và kiểm tra cổng quản trị với `QuangND@hunghau.support`.
 
 ### Giới hạn cổng quản trị theo IP
 
 Trong **Variables** của dịch vụ website trên Railway, đặt `ADMIN_ALLOWED_IPS` thành danh sách IP công cộng hoặc dải CIDR được phép, phân tách bằng dấu phẩy. Ví dụ `203.0.113.10,198.51.100.0/24,2001:db8:1234::/48`. Thay các địa chỉ ví dụ bằng IP Internet của văn phòng hoặc VPN. Cổng quản trị production từ chối truy cập khi thiếu danh sách này. Xác thực bắt đầu và kết thúc đều kiểm tra IP.
 
-Khi bật, giới hạn áp dụng cho toàn bộ `/quyen-quan-tri-admin`, gồm đăng nhập của đại diện trường, các trang con, tải báo cáo và thao tác quản trị. Máy chủ trả `403` cho yêu cầu vào cổng từ IP ngoài danh sách, kể cả khi đã có phiên đăng nhập. Khi mở trang bằng trình duyệt, người dùng thấy thông báo IP bị từ chối và được chuyển đến trang đăng nhập chính `/tai-khoan` sau 5 giây. Người dùng từ IP được phép vẫn phải đăng nhập và có quyền tương ứng. Trang công khai và tài khoản người tham gia tiếp tục hoạt động như trước.
+Giới hạn áp dụng cho toàn bộ `/quyen-quan-tri-admin`, gồm các trang con, tải báo cáo và thao tác quản trị. Máy chủ trả `403` cho yêu cầu vào cổng từ IP ngoài danh sách, kể cả khi đã có phiên đăng nhập. Khi mở trang bằng trình duyệt, người dùng thấy thông báo IP bị từ chối và được chuyển đến `/dang-nhap` sau 5 giây. Người dùng từ IP được phép vẫn phải đăng nhập và có quyền tương ứng.
 
 Cấu hình này đọc `X-Real-IP` do public HTTP edge của Railway ghi đè. Khi bật giới hạn, đưa toàn bộ lưu lượng công khai đến ứng dụng qua HTTP edge và giới hạn kết nối nội bộ đến ứng dụng cho các dịch vụ tin cậy. Sau khi triển khai, mở cổng từ cả một mạng được phép và một mạng ngoài danh sách để kiểm tra. [Thông tin về IP tại Railway Edge](https://docs.railway.com/networking/public-networking/specs-and-limits) · [Cách Railway xử lý header IP](https://station.railway.com/questions/express-trust-proxy-1-can-railway-in-66578809)
 
@@ -204,7 +205,7 @@ Cấu hình này đọc `X-Real-IP` do public HTTP edge của Railway ghi đè. 
 | Chạy production trên máy | `npm start` sau khi build | Website lắng nghe trên `0.0.0.0`, cổng mặc định `3000`. |
 | Website trên Railway | Kiểm tra URL HTTPS và mục Deployments | Trang chủ trả về đúng nội dung ứng với bản triển khai. |
 | Phiên quản trị | Đăng nhập `/quyen-quan-tri-admin` với `QuangND@hunghau.support` | Sau đăng nhập, các mục quản trị hiển thị đúng quyền. |
-| Gửi thư thật | Gửi email mời cho một tài khoản thử thuộc miền được cấp quyền | Sau khi đăng nhập với Microsoft 365, tài khoản xuất hiện trong mục người tham gia. |
+| Gửi thư thật | Gửi email mời cho một tài khoản Gmail thử | Sau khi đăng nhập với Google, tài khoản xuất hiện trong mục người tham gia. |
 | SQLite và sao lưu | Kiểm tra `DATABASE_PATH`, volume và cơ chế sao lưu | Tệp dữ liệu nằm trên volume bền vững. Khi chuyển dữ liệu, sử dụng bản sao SQLite nhất quán hoặc sao lưu volume. |
 
 ## Cây thư mục

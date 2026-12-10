@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { PostgresDatabase, type TechFestDatabase } from "./techfest-database";
-import type { MicrosoftIdentity } from "./microsoft-auth";
+import type { GoogleIdentity } from "./google-auth";
 import { passwordResetDuration, registrationPolicyVersion, verificationDuration, type DeliveryMode, type Registration } from "./registration";
 
 const globals = globalThis as typeof globalThis & { techfestDb?: TechFestDatabase };
@@ -133,6 +133,10 @@ export function db() {
       object_id TEXT NOT NULL,
       email TEXT NOT NULL UNIQUE REFERENCES registrations(email) ON DELETE CASCADE ON UPDATE CASCADE,
       PRIMARY KEY (tenant_id, object_id)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS google_participants (
+      subject TEXT PRIMARY KEY NOT NULL,
+      email TEXT NOT NULL UNIQUE REFERENCES registrations(email) ON DELETE CASCADE ON UPDATE CASCADE
     ) STRICT;
     CREATE TABLE IF NOT EXISTS authenticator_challenges (
       token_hash TEXT PRIMARY KEY, payload TEXT NOT NULL, expires_at INTEGER NOT NULL
@@ -480,10 +484,10 @@ export function completeParticipantPasswordReset(token: string, mode: DeliveryMo
 }
 
 export function participantSessionHash(token: string) {
-  return hash(JSON.stringify(["microsoft-participant-v2", process.env.MICROSOFT_VHU_TENANT_ID, process.env.MICROSOFT_VHU_CLIENT_ID, token]));
+  return hash(JSON.stringify(["google-participant-v1", process.env.GOOGLE_CLIENT_ID?.trim(), token]));
 }
 
-function provisionMicrosoftParticipant(email: string, mode: DeliveryMode) {
+function provisionParticipant(email: string, mode: DeliveryMode) {
   const connection = db();
   const record = connection.prepare("SELECT delivery_mode, locked_at, deleted_at, verified_at, consent_version FROM registrations WHERE email=?").get(email);
   if (record && (record.delivery_mode !== mode || record.locked_at !== null || record.deleted_at !== null)) return false;
@@ -501,18 +505,17 @@ function provisionMicrosoftParticipant(email: string, mode: DeliveryMode) {
   return true;
 }
 
-export function microsoftParticipantLogin(identity: MicrosoftIdentity, mode: DeliveryMode) {
+export function googleParticipantLogin(identity: GoogleIdentity, mode: DeliveryMode) {
   const connection = db();
   connection.exec("BEGIN IMMEDIATE");
   try {
-    const existing = connection.prepare("SELECT email FROM microsoft_participants WHERE tenant_id=? AND object_id=?")
-      .get(identity.tenant, identity.objectId);
+    const existing = connection.prepare("SELECT email FROM google_participants WHERE subject=?").get(identity.subject);
     const email = typeof existing?.email === "string" ? existing.email : identity.email;
-    if (!existing && connection.prepare("SELECT 1 FROM microsoft_participants WHERE email=?").get(email)) return;
-    if (!provisionMicrosoftParticipant(email, mode)) return;
-    if (!existing) connection.prepare("INSERT INTO microsoft_participants (tenant_id,object_id,email) VALUES (?,?,?)")
-      .run(identity.tenant, identity.objectId, email);
-    const token = startParticipantSession(email, mode, { microsoftIdentity: identity });
+    if (!existing && (connection.prepare("SELECT 1 FROM google_participants WHERE email=?").get(email) ||
+      connection.prepare("SELECT 1 FROM microsoft_participants WHERE email=?").get(email))) return;
+    if (!provisionParticipant(email, mode)) return;
+    if (!existing) connection.prepare("INSERT INTO google_participants (subject,email) VALUES (?,?)").run(identity.subject, email);
+    const token = startParticipantSession(email, mode, { googleSubject: identity.subject });
     if (!token) return;
     connection.exec("COMMIT");
     return token;
@@ -521,38 +524,36 @@ export function microsoftParticipantLogin(identity: MicrosoftIdentity, mode: Del
   }
 }
 
-export function startParticipantSession(email: string, mode: DeliveryMode, proof: { microsoftIdentity: MicrosoftIdentity } | { sessionToken: string }) {
-  const tenant = process.env.MICROSOFT_VHU_TENANT_ID?.trim().toLowerCase();
-  if (!tenant || ("microsoftIdentity" in proof && proof.microsoftIdentity.tenant !== tenant)) return;
+export function startParticipantSession(email: string, mode: DeliveryMode, proof: { googleSubject: string } | { sessionToken: string }) {
+  if (!process.env.GOOGLE_CLIENT_ID?.trim()) return;
   const token = newToken();
   const now = Date.now();
-  const objectId = "microsoftIdentity" in proof ? proof.microsoftIdentity.objectId : null;
+  const subject = "googleSubject" in proof ? proof.googleSubject : null;
   const priorTokenHash = "sessionToken" in proof ? participantSessionHash(proof.sessionToken) : null;
   db().prepare("DELETE FROM participant_sessions WHERE expires_at <= ?").run(now);
   const result = db().prepare(`
     INSERT INTO participant_sessions
     SELECT ?, email, delivery_mode, ? FROM registrations
     WHERE email = ? AND delivery_mode = ? AND verified_at IS NOT NULL AND locked_at IS NULL AND deleted_at IS NULL
-      AND EXISTS (SELECT 1 FROM microsoft_participants a WHERE a.email=registrations.email AND a.tenant_id=? AND (a.object_id=? OR ?=0))
+      AND EXISTS (SELECT 1 FROM google_participants a WHERE a.email=registrations.email AND (a.subject=? OR ?=0))
       AND (?=1 OR EXISTS (
         SELECT 1 FROM participant_sessions s WHERE s.token_hash = ? AND s.expires_at > ?
           AND s.email = registrations.email AND s.delivery_mode = registrations.delivery_mode
       ))
-  `).run(participantSessionHash(token), now + sessionDuration, email, mode, tenant, objectId ?? "", Number(Boolean(objectId)), Number(Boolean(objectId)), priorTokenHash, now);
+  `).run(participantSessionHash(token), now + sessionDuration, email, mode, subject ?? "", Number(Boolean(subject)), Number(Boolean(subject)), priorTokenHash, now);
   return result.changes ? token : undefined;
 }
 
 export function participantForSession(token: string | undefined, mode: DeliveryMode) {
-  const tenant = process.env.MICROSOFT_VHU_TENANT_ID?.trim().toLowerCase();
-  if (!tenant || !token || !/^[a-f0-9]{64}$/.test(token)) return undefined;
+  if (!process.env.GOOGLE_CLIENT_ID?.trim() || !token || !/^[a-f0-9]{64}$/.test(token)) return undefined;
   return db().prepare(`
     SELECT r.first_name AS "firstName", r.last_name AS "lastName", r.email, r.student_id AS "studentId",
       r.birth_date AS "birthDate", r.phone
     FROM participant_sessions s JOIN registrations r ON r.email = s.email AND r.delivery_mode = s.delivery_mode
     WHERE s.token_hash = ? AND s.delivery_mode = ? AND s.expires_at > ?
       AND r.verified_at IS NOT NULL AND r.locked_at IS NULL AND r.deleted_at IS NULL
-      AND EXISTS (SELECT 1 FROM microsoft_participants a WHERE a.email=r.email AND a.tenant_id=?)
-  `).get(participantSessionHash(token), mode, Date.now(), tenant) as Registration | undefined;
+      AND EXISTS (SELECT 1 FROM google_participants a WHERE a.email=r.email)
+  `).get(participantSessionHash(token), mode, Date.now()) as Registration | undefined;
 }
 
 export function endParticipantSession(token?: string) {

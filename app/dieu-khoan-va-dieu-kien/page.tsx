@@ -10,8 +10,8 @@ export const metadata = {
 export default function Terms() {
   return <PolicyDocument {...metadata} icon={FileText} topics={[
     { id: "tai-khoan", title: "Sử dụng tài khoản", icon: UserRound, content: <>
-      <p>Đăng nhập bằng tài khoản Microsoft 365 được cấp và cập nhật hồ sơ khi thông tin thay đổi.</p>
-      <p>Hãy giữ riêng mã tham gia và quản lý các phương thức xác thực trong tài khoản Microsoft 365 của bạn.</p>
+      <p>Đăng nhập bằng tài khoản Google và cập nhật hồ sơ khi thông tin thay đổi.</p>
+      <p>Hãy giữ riêng mã tham gia và quản lý các phương thức xác thực trong tài khoản Google của bạn.</p>
     </> },
     { id: "tham-gia", title: "Đăng ký và tham gia", icon: CalendarDays, content: <>
       <p>Mỗi ngày hội hoặc cuộc thi có thời hạn, điều kiện và hướng dẫn tham gia riêng. Hãy đọc thông tin chương trình trước khi gửi đăng ký và theo dõi các thông báo của Ban tổ chức.</p>
