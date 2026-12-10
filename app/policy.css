@@ -30,10 +30,10 @@
   aspect-ratio: 1;
   margin-inline-end: clamp(0px, 3vw, 40px);
   place-items: center;
-  border: 1px solid #dac1ff52;
-  border-radius: 28%;
-  background: linear-gradient(155deg, #e8d4ff24, #e8d4ff08);
-  color: var(--festival-lime);
+  border: 1px solid var(--page-edge);
+  border-radius: 20px;
+  background: #fff;
+  color: var(--page-accent);
 }
 
 .privacy-hero-icon svg {
@@ -95,12 +95,18 @@
 
 .privacy-topics {
   display: grid;
-  gap: 14px;
+  gap: 0;
 }
 
 .privacy-topic {
-  padding: clamp(17px, 2.8vw, 28px);
+  padding: clamp(14px, 2vw, 22px) 0;
 }
+.privacy-page .privacy-topic.tile {
+  border: 0;
+  border-bottom: 1px solid var(--page-edge);
+  border-radius: 0;
+}
+.privacy-topic:first-child { padding-top: 0; }
 
 .privacy-topic-heading {
   display: flex;

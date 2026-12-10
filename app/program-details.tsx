@@ -57,9 +57,18 @@ export function ProgramRegistration({ info, fallbackDeadline, entryHref, ended, 
   return <a className="festival-button program-registration-action" href={info.registrationUrl} rel="noopener noreferrer">{label}</a>;
 }
 
-type DetailProps = { record: Program; coverSrc?: string; registered?: boolean };
+type DetailProps = { record: Program; coverSrc?: string; registered?: boolean; publicLayout?: boolean };
 
-export function EventProgram({ record: site, coverSrc, entryHref, registered }: DetailProps & { entryHref?: string }) {
+function ProgramDetailLayout({ sections, summary, publicLayout }: {
+  sections: ReactNode; summary: ReactNode; publicLayout?: boolean;
+}) {
+  return <div className={`section container program-detail${publicLayout ? " program-detail-public" : ""}`}>
+    <div>{publicLayout ? summary : sections}</div>
+    <div>{publicLayout ? sections : summary}</div>
+  </div>;
+}
+
+export function EventProgram({ record: site, coverSrc, entryHref, registered, publicLayout }: DetailProps & { entryHref?: string }) {
   const info = editorialData(site.details);
   const day = String(site.day);
   return <>
@@ -68,8 +77,7 @@ export function EventProgram({ record: site, coverSrc, entryHref, registered }: 
       <ProgramRegistration info={info} fallbackDeadline={eventRegistrationDeadline(day, info.endDay)} entryHref={entryHref}
         ended={Boolean(site.ended_at)} registered={registered} />
     </ProgramHero>
-    <div className="section container program-detail">
-      <div>
+    <ProgramDetailLayout publicLayout={publicLayout} sections={<>
         <ProgramSection title="Giới thiệu chương trình" text={info.description} icon={BookOpen} />
         <ProgramSection title="Điểm nổi bật" text={info.highlights} icon={Sparkles} tone="purple" />
         {info.agenda && <ProgramSection title="Lịch hoạt động" icon={CalendarDays} tone="amber"><Schedule value={info.agenda} firstDay={day} /></ProgramSection>}
@@ -79,8 +87,7 @@ export function EventProgram({ record: site, coverSrc, entryHref, registered }: 
         <ProgramSection title="Chuẩn bị trước khi đến" text={info.preparation} icon={ListChecks} tone="teal" />
         <ProgramSection title="Hỗ trợ tiếp cận và lưu ý an toàn" text={info.accessibility} icon={ShieldCheck} tone="rose" />
         <ProgramSection title="Câu hỏi thường gặp" text={info.faq} icon={CircleHelp} tone="purple" />
-      </div>
-      <div>
+    </>} summary={<>
         <ProgramSection title="Thông tin ngày hội" icon={Info} tone="blue">
           <dl className="rule-details">
             <div><dt>Ngày tổ chức</dt><dd><time dateTime={day}>{programDate(day)}</time>
@@ -96,12 +103,11 @@ export function EventProgram({ record: site, coverSrc, entryHref, registered }: 
           <ProgramLink href={info.mapUrl} label="Mở bản đồ" />
         </ProgramSection>
         <ProgramSection title="Liên hệ" text={info.contact} icon={Headset} tone="teal" />
-      </div>
-    </div>
+    </>} />
   </>;
 }
 
-export function ContestProgram({ record: contest, coverSrc, preview = false, registered }: DetailProps & { preview?: boolean }) {
+export function ContestProgram({ record: contest, coverSrc, preview = false, registered, publicLayout }: DetailProps & { preview?: boolean }) {
   const info = editorialData(contest.details);
   const deadline = contest.deadline ? Number(contest.deadline) : undefined;
   const format = contestFormats.find(item => item.value === info.format)?.label;
@@ -111,8 +117,7 @@ export function ContestProgram({ record: contest, coverSrc, preview = false, reg
         ended={Boolean(contest.ended_at)} registered={registered} />
       <Link className="festival-button outlined" href="/cuoc-thi">Tất cả hạng mục</Link>
     </ProgramHero>
-    <div className="section container program-detail">
-      <div>
+    <ProgramDetailLayout publicLayout={publicLayout} sections={<>
         <ProgramSection title="Giới thiệu hạng mục" text={info.description} icon={BookOpen} />
         <ProgramSection title="Chủ đề và đề bài" text={info.theme} icon={Lightbulb} tone="amber" />
         <ProgramSection title="Các vòng thi và mốc thời gian" text={info.milestones} icon={CalendarDays} tone="purple">
@@ -127,8 +132,7 @@ export function ContestProgram({ record: contest, coverSrc, preview = false, reg
         <ProgramSection title="Tiêu chí chấm" text={info.rubric} icon={ClipboardCheck} tone="teal" />
         <ProgramSection title="Phúc khảo" text={info.appeals} icon={MessageCircle} tone="rose" />
         <ProgramSection title="Câu hỏi thường gặp" text={info.faq} icon={CircleHelp} tone="purple" />
-      </div>
-      <div>
+    </>} summary={<>
         <ProgramSection title="Thông tin dự thi" icon={Info} tone="blue">
           {(info.organizer || info.coorganizers || info.venue) && <ContestFacts title="Đơn vị và địa điểm" tone="organizers" icon={MapPin}>
             {info.organizer && <div><dt>Đơn vị tổ chức</dt><dd>{info.organizer}</dd></div>}
@@ -150,7 +154,6 @@ export function ContestProgram({ record: contest, coverSrc, preview = false, reg
         </ProgramSection>
         <ProgramSection title="Giải thưởng và quyền lợi" text={info.prizes} icon={Trophy} tone="amber" />
         <ProgramSection title="Liên hệ" text={info.contact} icon={Headset} tone="teal" />
-      </div>
-    </div>
+    </>} />
   </>;
 }

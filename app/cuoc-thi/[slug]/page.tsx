@@ -12,6 +12,6 @@ export default async function TrackPage({ params }: { params: Promise<{ slug: st
   const participant = await currentParticipant();
   const registered = Boolean(participant && hasProgramRegistration("contests", slug, participant.email));
   return <main className="festival-page festival-program-detail" data-theme="contest">
-    <ContestProgram record={published} registered={registered} />
+    <ContestProgram record={published} registered={registered} publicLayout />
   </main>;
 }

@@ -68,28 +68,10 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
       </header>
 
       <div className="profile-grid">
-        <section className="profile-card profile-details" aria-labelledby="profile-details-title">
-          <div className="profile-details-heading">
-            <h2 id="profile-details-title">Thông tin tài khoản</h2>
-            <Link href="/tai-khoan/chinh-sua" className="button secondary"><Pencil size={16} aria-hidden="true" /> Chỉnh sửa</Link>
-          </div>
-          <dl>
-            <div><dt><span className="profile-icon" aria-hidden="true"><UserRound size={17} /></span>Họ và tên</dt><dd>{name || "Chưa cung cấp"}</dd></div>
-            <div><dt><span className="profile-icon" aria-hidden="true"><Mail size={17} /></span>Email đăng ký</dt><dd>{participant.email}
-              <span className="profile-status" data-state="complete"><BadgeCheck size={15} aria-hidden="true" /> Đã xác nhận</span></dd></div>
-            <div><dt><span className="profile-icon" aria-hidden="true"><CalendarDays size={17} /></span>Ngày sinh</dt><dd>{
-              Number.isFinite(birthday.getTime()) ? <time dateTime={profile.birthDate}>{festivalDate.format(birthday)}</time> : "Chưa cung cấp"
-            }</dd></div>
-            <div><dt><span className="profile-icon" aria-hidden="true"><Phone size={17} /></span>Số điện thoại</dt><dd>{profile.phone || "Chưa cung cấp"}</dd></div>
-            <div><dt><span className="profile-icon" aria-hidden="true"><UserRound size={17} /></span>Giới tính</dt><dd>{gender}</dd></div>
-            <div><dt><span className="profile-icon" aria-hidden="true"><GraduationCap size={18} /></span>{studentIdLabel}</dt><dd>{participant.studentId || "Chưa cung cấp"}</dd></div>
-          </dl>
-        </section>
-
         <section className="profile-card profile-passes" aria-labelledby="profile-passes-title">
           <div className="profile-section-head">
             <span className="profile-icon"><Ticket size={21} aria-hidden="true" /></span>
-            <h2 id="profile-passes-title">Suất ngày hội của tôi</h2>
+            <h2 id="profile-passes-title">Đăng ký và suất tham gia</h2>
           </div>
           {passes.length === 0 && registrationsWithoutPass.length === 0 ? <div className="profile-empty">
             <span className="profile-icon"><QrCode size={26} aria-hidden="true" /></span>
@@ -141,6 +123,24 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
               </article>;
             })}
           </div>}
+        </section>
+
+        <section className="profile-card profile-details" aria-labelledby="profile-details-title">
+          <div className="profile-details-heading">
+            <h2 id="profile-details-title">Thông tin tài khoản</h2>
+            <Link href="/tai-khoan/chinh-sua" className="button secondary"><Pencil size={16} aria-hidden="true" /> Chỉnh sửa</Link>
+          </div>
+          <dl>
+            <div><dt><span className="profile-icon" aria-hidden="true"><UserRound size={17} /></span>Họ và tên</dt><dd>{name || "Chưa cung cấp"}</dd></div>
+            <div><dt><span className="profile-icon" aria-hidden="true"><Mail size={17} /></span>Email đăng ký</dt><dd>{participant.email}
+              <span className="profile-status" data-state="complete"><BadgeCheck size={15} aria-hidden="true" /> Đã xác nhận</span></dd></div>
+            <div><dt><span className="profile-icon" aria-hidden="true"><CalendarDays size={17} /></span>Ngày sinh</dt><dd>{
+              Number.isFinite(birthday.getTime()) ? <time dateTime={profile.birthDate}>{festivalDate.format(birthday)}</time> : "Chưa cung cấp"
+            }</dd></div>
+            <div><dt><span className="profile-icon" aria-hidden="true"><Phone size={17} /></span>Số điện thoại</dt><dd>{profile.phone || "Chưa cung cấp"}</dd></div>
+            <div><dt><span className="profile-icon" aria-hidden="true"><UserRound size={17} /></span>Giới tính</dt><dd>{gender}</dd></div>
+            <div><dt><span className="profile-icon" aria-hidden="true"><GraduationCap size={18} /></span>{studentIdLabel}</dt><dd>{participant.studentId || "Chưa cung cấp"}</dd></div>
+          </dl>
         </section>
 
         <nav className="profile-card profile-shortcuts" aria-label="Các trang liên quan">

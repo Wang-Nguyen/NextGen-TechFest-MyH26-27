@@ -1,9 +1,9 @@
-.site-content {
-  --arrival-duration: 780ms;
+.site-content:has(> :is(.festival-home, .festival-page, .account-auth, .profile-page)) {
+  --arrival-duration: 320ms;
 }
 
 .site-content :is([data-parallax-copy], [data-page-intro]) {
-  animation: page-arrival var(--arrival-duration) cubic-bezier(.2, .65, .28, 1) backwards;
+  animation: page-arrival var(--arrival-duration, 780ms) cubic-bezier(.2, .65, .28, 1) backwards;
 }
 
 /* The banner's parallax uses translate, independently of this entrance. */
@@ -18,7 +18,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .site-content :is([data-parallax-copy], [data-page-intro]) {
-    animation-duration: var(--arrival-duration) !important;
-  }
+  .site-content:has(> :is(.festival-home, .festival-page, .account-auth, .profile-page))
+    :is([data-parallax-copy], [data-page-intro]) { animation: none; }
 }

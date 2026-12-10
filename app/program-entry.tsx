@@ -27,7 +27,7 @@ export default async function ProgramEntry({ kind, id, title, info, deadline, en
   const detailHref = contest ? `/cuoc-thi/${id}` : `/ngay-hoi/${id}`;
   return <main className="festival-page" data-theme={theme}>
     <InteriorHero category={contest ? "Đăng ký dự thi" : "Đăng ký ngày hội"} title={title}
-      image={contest ? "robot" : "event"} description={needsSignIn ? registrationAccessMessage : info.summary || ""}>
+      description={needsSignIn ? registrationAccessMessage : info.summary || ""}>
       {needsSignIn ? <RegistrationAccess context={context} /> : needsProfile ?
         <Link href={`/tai-khoan/chinh-sua?${accessContextParams(context)}`} className="festival-button filled">Hoàn thiện hồ sơ</Link> :
         <ProgramRegistration info={info} fallbackDeadline={deadline} entryHref={showForm ? "#bieu-mau" : undefined}
