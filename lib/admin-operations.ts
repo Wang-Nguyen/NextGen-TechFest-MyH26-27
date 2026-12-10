@@ -4,7 +4,7 @@ import type { SQLInputValue } from "node:sqlite";
 import sharp from "sharp";
 import { articleAttachmentId, articleAttachmentIds, articleAttachmentPath, articleImageMaxBytes, encodeArticleDocument, maxArticleUploads, readArticleDocument } from "./article-document";
 import { adminCredentials, administratorEmail, adminSessionKind, clearParticipantAccountAccess, db, hash, newToken, revokeAdminSessions, sessionDuration, type AdminSessionKind } from "./store";
-import { isValidEmail, normalizePhone, readRegistration } from "./registration";
+import { isValidEmail, normalizePhone, readRegistration, type DeliveryMode } from "./registration";
 import { normalizeTotpSecret } from "./totp";
 import { allScope } from "./admin-scope";
 import { contestTeamRegistration, readTeamRegistration, type TeamRegistration } from "./team-registration";
@@ -251,6 +251,19 @@ function storage() {
     ) STRICT;
     CREATE TABLE IF NOT EXISTS ops_totp (account TEXT PRIMARY KEY, tick INTEGER NOT NULL) STRICT;
   `);
+  if (!connection.prepare("PRAGMA table_info(ops_program_registrations)").all().some(column => column.name === "registration_code")) {
+    connection.exec("BEGIN IMMEDIATE");
+    try {
+      if (!connection.prepare("PRAGMA table_info(ops_program_registrations)").all().some(column => column.name === "registration_code")) {
+        connection.exec(`ALTER TABLE ops_program_registrations ADD COLUMN registration_code TEXT;
+          UPDATE ops_program_registrations SET registration_code=LOWER(HEX(RANDOMBLOB(16)));
+          CREATE UNIQUE INDEX ops_program_registration_code ON ops_program_registrations(registration_code);`);
+      }
+      connection.exec("COMMIT");
+    } finally {
+      if (connection.isTransaction) connection.exec("ROLLBACK");
+    }
+  }
   initialized = connection;
   return connection;
 }
@@ -1441,6 +1454,29 @@ export function hasProgramRegistration(kind: ProgramKind, id: string, email: str
   return Boolean(one(`SELECT 1 FROM ops_program_registrations WHERE ${programColumn[kind]}=? AND email=?`, id, email));
 }
 
+export function programRegistrationCode(kind: ProgramKind, id: string, email: string) {
+  const result = one(`SELECT registration_code FROM ops_program_registrations WHERE ${programColumn[kind]}=? AND email=?`, id, email);
+  return typeof result?.registration_code === "string" ? result.registration_code : null;
+}
+
+export function programRegistrationForVerification(viewer: Viewer, code: string, mode: DeliveryMode) {
+  if (!/^[a-f0-9]{32}$/.test(code)) return;
+  const registration = one(`SELECT r.site_id,r.track_id,r.participant_name
+    FROM ops_program_registrations r JOIN registrations a ON a.email=r.email
+    WHERE r.registration_code=? AND a.delivery_mode=? AND a.verified_at IS NOT NULL
+    AND a.deleted_at IS NULL AND a.locked_at IS NULL`, code, mode);
+  if (!registration) return;
+  if (typeof registration.site_id === "string") {
+    if (!globalOperator(viewer) && (!(viewer.role === "checkin" || viewer.role === "coordinator") ||
+      !matchesScope(siteScope(viewer), registration.site_id))) return;
+    const [site] = publishedSites(registration.site_id);
+    if (site) return { name: String(registration.participant_name), program: String(site.label) };
+  } else if (typeof registration.track_id === "string" && globalOperator(viewer)) {
+    const [track] = publishedTracks(registration.track_id);
+    if (track) return { name: String(registration.participant_name), program: String(track.title) };
+  }
+}
+
 export function registeredProgramIds(kind: ProgramKind, email?: string) {
   if (!email) return new Set<string>();
   const column = programColumn[kind];
@@ -1449,20 +1485,20 @@ export function registeredProgramIds(kind: ProgramKind, email?: string) {
 }
 
 export function participantProgramRegistrations(email: string) {
-  return rows(`SELECT v.site_id AS id, 'event' AS kind, v.label, v.day, r.submitted_at
+  return rows(`SELECT v.site_id AS id, 'event' AS kind, v.label, v.day, r.submitted_at, r.registration_code AS code
     FROM ops_program_registrations r
     JOIN ops_site_versions v ON v.site_id=r.site_id AND v.version=(
       SELECT MAX(version) FROM ops_site_versions WHERE site_id=r.site_id AND published_at IS NOT NULL)
     WHERE r.email=? AND r.site_id NOT IN (SELECT site_id FROM ops_removed_sites)
     UNION ALL
-    SELECT t.id, 'contest', t.title, NULL, r.submitted_at
+    SELECT t.id, 'contest', t.title, NULL, r.submitted_at, r.registration_code
     FROM ops_program_registrations r
     JOIN ops_tracks t ON t.id=r.track_id
     JOIN ops_track_approvals a ON a.track_id=t.id AND a.approved_at IS NOT NULL
     JOIN ops_track_editorial e ON e.track_id=t.id AND e.published_at IS NOT NULL
     WHERE r.email=? AND t.id NOT IN (SELECT track_id FROM ops_removed_tracks)
     ORDER BY submitted_at DESC, kind, id`, email, email) as {
-      id: string; kind: "event" | "contest"; label: string; day: string | null;
+      id: string; kind: "event" | "contest"; label: string; day: string | null; code: string | null;
     }[];
 }
 
@@ -1523,9 +1559,9 @@ export function submitProgramRegistration(kind: ProgramKind, id: string, schema:
       }
       answers.push({ label: question.label, answer });
     }
-    run(`INSERT INTO ops_program_registrations(${programColumn[kind]},email,participant_name,answers,submitted_at)
-      VALUES(?,?,?,?,?)`, id, participant.email, participantName,
-      JSON.stringify(answers), Date.now());
+    run(`INSERT INTO ops_program_registrations(${programColumn[kind]},email,participant_name,answers,submitted_at,registration_code)
+      VALUES(?,?,?,?,?,?)`, id, participant.email, participantName,
+      JSON.stringify(answers), Date.now(), randomBytes(16).toString("hex"));
     connection.exec("COMMIT");
     return { ok: true, message: "Đã gửi đăng ký thành công." };
   } finally {

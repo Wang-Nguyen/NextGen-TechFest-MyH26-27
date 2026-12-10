@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import sharp from "sharp";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { articleCategories, articleCategoryIds, participantPasses, perform, publishedArticle, publishedCategoryArticles, publicResults, rows, type Module, type Viewer } from "../../lib/admin-operations";
+import { articleCategories, articleCategoryIds, participantPasses, perform, programRegistrationCode, programRegistrationForVerification, publishedArticle, publishedCategoryArticles, publicResults, rows, submitProgramRegistration, type Module, type Viewer } from "../../lib/admin-operations";
 import { reportTable } from "../../lib/admin-reports";
 import { readArticleDocument } from "../../lib/article-document";
 import { db } from "../../lib/store";
@@ -68,6 +68,29 @@ function addEntry(id: string, result?: number) {
 }
 
 describe("festival operations", () => {
+  it("issues separate registration QR codes and verifies valid registrations within the event scope", () => {
+    addEvent();
+    database.prepare("INSERT INTO ops_site_editorial(site_id,version,details) VALUES('site',1,?)")
+      .run(JSON.stringify({ registrationMode: "internal", registrationQuestions: "[]" }));
+    const first = { email: "an@example.edu.vn", firstName: "An", lastName: "Lê" };
+    const second = { email: "binh@example.edu.vn", firstName: "Bình", lastName: "Lê" };
+    addParticipant(first.email, "SV001");
+    addParticipant(second.email, "SV002");
+    for (const applicant of [first, second]) {
+      expect(submitProgramRegistration("events", "site", "[]", applicant, new FormData()).ok).toBe(true);
+    }
+    const code = programRegistrationCode("events", "site", first.email)!;
+    expect(code).toMatch(/^[a-f0-9]{32}$/);
+    expect(programRegistrationCode("events", "site", second.email)).not.toBe(code);
+    expect(submitProgramRegistration("events", "site", "[]", first, new FormData()).ok).toBe(true);
+    expect(programRegistrationCode("events", "site", first.email)).toBe(code);
+    const checkin: Viewer = { id: "staff", name: "Check-in", role: "checkin", scope: "site" };
+    expect(programRegistrationForVerification(checkin, code, "smtp")).toMatchObject({ name: "Lê An", program: "Ngày hội" });
+    expect(programRegistrationForVerification({ ...checkin, scope: "another-site" }, code, "smtp")).toBeUndefined();
+    expect(programRegistrationForVerification(judge, code, "smtp")).toBeUndefined();
+    database.prepare("INSERT INTO ops_removed_sites VALUES('site')").run();
+    expect(programRegistrationForVerification(admin, code, "smtp")).toBeUndefined();
+  });
   it("cancels a removed event pass, hides its code and retains the pass history", async () => {
     addEvent();
     addParticipant("an@example.edu.vn", "SV001");

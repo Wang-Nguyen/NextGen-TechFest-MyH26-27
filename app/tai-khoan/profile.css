@@ -127,6 +127,10 @@ img.profile-avatar { object-fit: cover; }
 .profile-assessment-result { padding: 15px; border-radius: 10px; background: #f1ecff; }
 .profile-assessment-result p { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .profile-registration { padding: 12px 0; border: 0; border-radius: 0; }
+.profile-pass-list + .profile-registration-group { border-top: 1px solid var(--profile-edge); margin-top: 18px; padding-top: 16px; }
+.profile-registration-group > .profile-section-head { gap: 8px; margin-bottom: 12px; }
+.profile-registration-group > .profile-section-head .profile-icon { width: 32px; height: 32px; border-radius: 8px; }
+.profile-registration-group > .profile-section-head h3 { margin: 0; color: var(--festival-type); font-size: 1rem; }
 .profile-registration:first-child { padding-top: 0; }
 .profile-registration:last-child { padding-bottom: 0; }
 .profile-registration + .profile-registration { border-top: 1px solid var(--profile-edge); }

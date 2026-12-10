@@ -82,7 +82,7 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
   await page.getByLabel("Số điện thoại", { exact: true }).fill("0901234567");
   await page.getByRole("button", { name: "Lưu thông tin" }).click();
   await expect(page.getByText("+84901234567", { exact: true })).toBeVisible();
-  await test.step("shows the cancelled pass without its old code or QR", async () => {
+  await test.step("issues a registration QR, shows it in the profile and hides it when the event is removed", async () => {
     const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
     database.exec("PRAGMA busy_timeout=5000");
     const id = randomUUID();
@@ -92,15 +92,37 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
       database.prepare("INSERT INTO ops_sites VALUES(?,?,'Hội trường','2099-06-03',10,'published')").run(id, label);
       database.prepare(`INSERT INTO ops_site_versions(site_id,version,label,venue,day,capacity,published_at)
         VALUES(?,1,?,'Hội trường','2099-06-03',10,1)`).run(id, label);
+      const questions = JSON.stringify([{ label: "Trường của bạn", type: "text", required: true }]);
+      database.prepare("INSERT INTO ops_site_editorial(site_id,version,details) VALUES(?,1,?)")
+        .run(id, JSON.stringify({ registrationMode: "internal", registrationQuestions: questions }));
       database.prepare("INSERT INTO ops_schools VALUES(?,?)").run(id, `Trường ${id}`);
       database.prepare("INSERT INTO ops_groups VALUES(?,?,?,1,'approved')").run(id, id, id);
-      database.prepare("INSERT INTO ops_program_registrations VALUES(?,NULL,?,'Lê An','[]',1)").run(id, email);
+
+      await page.goto(`/ngay-hoi/${id}/dang-ky`);
+      await page.getByRole("textbox", { name: /Trường của bạn/ }).fill("Trường kiểm thử");
+      await page.getByRole("button", { name: "Gửi đăng ký", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "Bạn đã đăng ký thành công" })).toBeVisible();
+      const confirmationQr = page.getByRole("img", { name: `Mã QR đăng ký ${label}` });
+      await expect(confirmationQr).toBeVisible();
+      const originalQr = await confirmationQr.getAttribute("src");
+      expect(originalQr).toMatch(/^data:image\/png;base64,/);
+      const issued = database.prepare("SELECT registration_code FROM ops_program_registrations WHERE site_id=? AND email=?").get(id, email);
+      expect(issued?.registration_code).toMatch(/^[a-f0-9]{32}$/);
+      const verification = await page.request.get(`/quyen-quan-tri-admin/xac-minh-dang-ky/${issued!.registration_code}`);
+      expect(await verification.text()).not.toContain(label);
 
       const desktop = page.viewportSize()!;
       await page.setViewportSize({ width: 375, height: 800 });
-      await page.reload();
+      await page.getByRole("link", { name: "Xem suất trong hồ sơ" }).click();
       const registrations = page.getByRole("region", { name: "Chương trình đã đăng ký" });
       await expect(registrations.getByRole("link", { name: label })).toBeVisible();
+      const savedQr = registrations.getByRole("img", { name: `Mã QR đăng ký ${label}` });
+      await expect(savedQr).not.toBeVisible();
+      await registrations.getByText("Hiện QR", { exact: true }).click();
+      await expect(savedQr).toBeVisible();
+      await expect(savedQr).toHaveAttribute("src", originalQr!);
+      await registrations.getByText("Ẩn QR", { exact: true }).click();
+      await expect(savedQr).not.toBeVisible();
       const profile = page.locator(".profile-wrap");
       expect(await profile.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
 
@@ -109,7 +131,8 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
       await page.reload();
       const pass = page.getByRole("article").filter({ has: page.getByRole("heading", { name: label }) });
       await expect(pass.getByText(code, { exact: true })).toBeVisible();
-      await expect(pass.getByRole("img", { name: /Mã QR/ })).toBeVisible();
+      const checkInQr = pass.getByRole("img", { name: "Mã QR dùng để check-in tại ngày hội" });
+      await expect(checkInQr).toBeVisible();
       await expect(registrations).toHaveCount(0);
       await page.setViewportSize(desktop);
 
@@ -124,6 +147,7 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
       database.prepare("DELETE FROM ops_roster WHERE id=?").run(id);
       database.prepare("DELETE FROM ops_groups WHERE id=?").run(id);
       database.prepare("DELETE FROM ops_schools WHERE id=?").run(id);
+      database.prepare("DELETE FROM ops_site_editorial WHERE site_id=?").run(id);
       database.prepare("DELETE FROM ops_site_versions WHERE site_id=?").run(id);
       database.prepare("DELETE FROM ops_sites WHERE id=?").run(id);
       database.close();

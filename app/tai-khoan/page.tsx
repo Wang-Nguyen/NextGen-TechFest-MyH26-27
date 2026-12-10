@@ -14,6 +14,7 @@ import { participantProfile } from "@/lib/participant-profile";
 import { studentIdLabel } from "@/lib/registration";
 import { legacyParticipantCookieName, participantCookieName, participantForSession } from "@/lib/store";
 import { signOutParticipant } from "../actions";
+import ProgramRegistrationQr from "../program-registration-qr";
 import "./profile.css";
 
 export const metadata = { title: "Hồ sơ cá nhân" };
@@ -44,11 +45,13 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
   const birthday = new Date(profile.birthDate + "T00:00:00+07:00");
   const gender = profile.gender === "male" ? "Nam" : profile.gender === "female" ? "Nữ" : "Chưa cung cấp";
   const programRegistrations = participantProgramRegistrations(participant.email);
+  const eventCodes = new Map(programRegistrations.filter(program => program.kind === "event").map(program => [program.id, program.code]));
   const issuedPasses = participantPasses(participant.email);
   const issuedSiteIds = new Set(issuedPasses.map(pass => pass.site_id));
   const registrationsWithoutPass = programRegistrations.filter(program => program.kind === "contest" || !issuedSiteIds.has(program.id));
   const passes = await Promise.all(issuedPasses.map(async pass => ({
     ...pass, qr: pass.code ? await QRCode.toDataURL(pass.code, { width: 176, margin: 4, errorCorrectionLevel: "M" }) : null,
+    registrationCode: eventCodes.get(pass.site_id),
   })));
 
   return <main className="profile-page profile-overview">
@@ -72,17 +75,18 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
 
       <div className="profile-grid">
         <div className="profile-column">
-          <section className="profile-card" aria-labelledby="profile-passes-title">
+          <section className="profile-card" id="suat-ngay-hoi" aria-labelledby="profile-passes-title">
             <div className="profile-section-head">
               <span className="profile-icon"><Ticket size={21} aria-hidden="true" /></span>
               <h2 id="profile-passes-title">Suất ngày hội của tôi</h2>
             </div>
-            {passes.length === 0 ? <div className="profile-empty">
+            {passes.length === 0 && registrationsWithoutPass.length === 0 && <div className="profile-empty">
               <span className="profile-icon"><QrCode size={26} aria-hidden="true" /></span>
               <h3>Chưa có suất ngày hội</h3>
               <p>Địa điểm, mã tham gia và mã QR sẽ hiện ở đây khi Ban tổ chức cấp suất cho bạn.</p>
               <Link className="button secondary" href="/ngay-hoi">Xem thông tin ngày hội <ArrowRight size={16} aria-hidden="true" /></Link>
-            </div> : <div className="profile-pass-list">{passes.map(pass => <article className="profile-pass" key={pass.id}>
+            </div>}
+            {passes.length > 0 && <div className="profile-pass-list">{passes.map(pass => <article className="profile-pass" key={pass.id}>
               <div className="profile-pass-top">
                 <div>
                   <h3><MapPin size={18} aria-hidden="true" />{pass.label}</h3>
@@ -97,6 +101,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
                 <Image src={pass.qr} alt="Mã QR dùng để check-in tại ngày hội" width={176} height={176} unoptimized />
                 <div><span>Mã tham gia</span><strong>{pass.code}</strong><p>Đưa mã QR này cho Ban tổ chức khi check-in.</p></div>
               </div>}
+              {pass.registrationCode && <ProgramRegistrationQr code={pass.registrationCode} title={pass.label} />}
               <div className="profile-assessments">
                 <h4>Tiến độ đánh giá</h4>
                 <dl>
@@ -110,14 +115,12 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
                 <p>{pass.summary}</p>
               </section>}
             </article>)}</div>}
-          </section>
-
-          {registrationsWithoutPass.length > 0 && <section className="profile-card" aria-labelledby="profile-registrations-title">
-            <div className="profile-section-head">
-              <span className="profile-icon"><ClipboardList size={21} aria-hidden="true" /></span>
-              <h2 id="profile-registrations-title">Chương trình đã đăng ký</h2>
-            </div>
-            <div className="profile-registration-list">{registrationsWithoutPass.map(program => {
+            {registrationsWithoutPass.length > 0 && <section className="profile-registration-group" aria-labelledby="profile-registrations-title">
+              <div className="profile-section-head">
+                <span className="profile-icon"><ClipboardList size={18} aria-hidden="true" /></span>
+                <h3 id="profile-registrations-title">Chương trình đã đăng ký</h3>
+              </div>
+              <div className="profile-registration-list">{registrationsWithoutPass.map(program => {
                 const event = program.kind === "event";
                 const Icon = event ? MapPin : Trophy;
                 const href = `${event ? "/ngay-hoi" : "/cuoc-thi"}/${encodeURIComponent(program.id)}`;
@@ -131,9 +134,11 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
                     </div>
                     <span className="profile-status" data-state="complete"><ClipboardCheck size={15} aria-hidden="true" />Đã đăng ký</span>
                   </div>
+                  {program.code && <ProgramRegistrationQr code={program.code} title={program.label} />}
                 </article>;
               })}</div>
-          </section>}
+            </section>}
+          </section>
         </div>
 
         <div className="profile-column">

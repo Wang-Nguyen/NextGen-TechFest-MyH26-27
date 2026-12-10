@@ -2,7 +2,8 @@
 
 import { adminPath } from "@/lib/admin-path";
 import { revalidatePath } from "next/cache";
-import { programId } from "@/lib/access-context";
+import { redirect } from "next/navigation";
+import { contestEntryPath, festivalEntryPath, programId } from "@/lib/access-context";
 import { submitProgramRegistration } from "@/lib/admin-operations";
 import { currentParticipant, participantProfileComplete } from "@/lib/participant-access";
 import type { ProgramKind } from "@/lib/program-editorial";
@@ -29,6 +30,8 @@ export async function registerForProgram(kind: ProgramKind, id: string, schema: 
       revalidatePath(`/cuoc-thi/${id}`);
       revalidatePath("/dang-ky-du-thi");
     }
+    const path = kind === "events" ? festivalEntryPath(id) : contestEntryPath(id);
+    redirect(`${path}#ma-qr-dang-ky`);
   }
   return result;
 }
