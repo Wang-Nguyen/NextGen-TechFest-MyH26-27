@@ -25,7 +25,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<Ac
     <section className="techfest-login-content" aria-labelledby="profile-login-title">
       <header className="techfest-login-heading">
         <h1 id="profile-login-title">{participant ? "Tiếp tục đăng ký" : "Đăng nhập TechFest"}</h1>
-        <p>{context ? "Tiếp tục đăng ký chương trình bằng tài khoản của bạn." : "Xem mã tham gia và kết quả đánh giá của bạn."}</p>
+        <p>{context ? "Tiếp tục đăng ký chương trình bằng tài khoản của bạn." : "Hãy đăng nhập để xem nội dung của bạn"}</p>
       </header>
       {participant && context ? <form action={continueRegistration}>
         <AccessContextFields context={context} />
