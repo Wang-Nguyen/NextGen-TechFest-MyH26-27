@@ -196,7 +196,24 @@ test("authors can upload inline images without exposing unpublished articles", a
   expect((await page.request.get(publicSrc)).status()).toBe(404);
   expect((await page.request.get(privateSrc, { headers: { "x-real-ip": "192.0.2.11" } })).status()).toBeGreaterThanOrEqual(400);
 
-  await row.getByRole("button", { name: "Xuất bản", exact: true }).click();
+  const publish = row.getByRole("button", { name: "Xuất bản", exact: true });
+  const draftActions = row.locator(".article-list-actions");
+  const desktop = page.viewportSize()!;
+  for (const width of [desktop.width, 375]) {
+    await page.setViewportSize({ ...desktop, width });
+    const sizes = await draftActions.getByRole("link", { name: "Sửa", exact: true })
+      .or(publish).or(row.getByRole("button", { name: "Xóa", exact: true }))
+      .evaluateAll(actions => actions.map(action => {
+        const { width, height, top } = action.getBoundingClientRect();
+        return { width, height, top };
+      }));
+    expect(sizes).toHaveLength(3);
+    expect(sizes.every(size => size.width === sizes[0].width && size.height === sizes[0].height)).toBe(true);
+    if (width === desktop.width) expect(sizes.map(size => size.top)).toEqual(Array(3).fill(sizes[0].top));
+    await expect(publish).toHaveCSS("white-space", "nowrap");
+  }
+  await page.setViewportSize(desktop);
+  await publish.click();
   await expect(row.getByRole("button", { name: "Lưu trữ", exact: true })).toBeVisible();
   const archive = await row.getByRole("button", { name: "Lưu trữ", exact: true }).boundingBox();
   const remove = await row.getByRole("button", { name: "Xóa", exact: true }).boundingBox();

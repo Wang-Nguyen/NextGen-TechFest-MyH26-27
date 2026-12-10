@@ -839,9 +839,9 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 }
 .article-title-link { color: var(--admin-ink); font-weight: 700; text-underline-offset: 3px; }
 .article-excerpt { margin: 4px 0 0; font-size: .87rem; }
-.article-actions-cell { min-width: 112px; }
+.article-actions-cell { min-width: 9rem; }
 @media (min-width: 1000px) {
-  .article-actions-cell { min-width: 208px; }
+  .article-actions-cell { min-width: calc(3 * 6.5rem + 36px); }
 }
 .admin-row-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; }
 .ops-block td:has(> .admin-row-actions > details) { min-inline-size: 156px; }
@@ -864,8 +864,11 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
   white-space: normal;
   box-shadow: none;
 }
-.admin-content .article-list-actions > .festival-button,
-.admin-content .article-list-actions > .ops-form > .ops-submit > .festival-button { width: 88px; padding-inline: 6px; }
+.admin-content :is(.article-list-actions > .festival-button,
+  .article-list-actions > .ops-form > .ops-submit > .festival-button) {
+  width: 6.5rem;
+  white-space: nowrap;
+}
 .admin-row-actions .festival-button > svg, .admin-button-compact > svg { flex: none; }
 .admin-content .admin-row-actions > .ops-form > .ops-submit > .festival-button.filled[data-tone="danger"] {
   background: var(--admin-danger-bg);
