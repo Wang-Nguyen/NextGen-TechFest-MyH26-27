@@ -128,6 +128,24 @@ describe("festival operations", () => {
     await operate("attendance", "check", { site: "site", code: code! });
     expect(participantPasses("an@example.edu.vn")[0].checked_at).toBeGreaterThan(0);
   });
+
+  it("deletes an unused delegation so its school can register again and preserves issued passes", async () => {
+    addEvent();
+    database.exec("INSERT INTO ops_group_details(group_id,contact_name) VALUES('group','Lê An')");
+    const schoolViewer: Viewer = { id: "school-staff", name: "Trường A", role: "school", scope: "school" };
+    await expect(operate("schools", "delete", { id: "group" }, schoolViewer)).rejects.toThrow();
+    await expect(operate("schools", "delete", { id: "group" })).resolves.toBe("Đã xóa đoàn.");
+    expect(rows("SELECT group_id FROM ops_group_details")).toHaveLength(0);
+    expect(rows("SELECT id FROM ops_groups")).toHaveLength(0);
+    await operate("schools", "group", { site: "site", school: "school", contact: "Lê An", email: "an@example.edu.vn" });
+    const id = String(rows("SELECT id FROM ops_groups")[0].id);
+    expect(id).not.toBe("group");
+    await operate("schools", "approve", { id });
+    addParticipant("an@example.edu.vn", "SV001");
+    await operate("schools", "enrol", { group: id, students: "SV001" });
+    await expect(operate("schools", "delete", { id })).rejects.toThrow("Đoàn đã cấp suất tham gia");
+    expect(participantPasses("an@example.edu.vn")).toHaveLength(1);
+  });
 });
 
 describe("contest scoring", () => {

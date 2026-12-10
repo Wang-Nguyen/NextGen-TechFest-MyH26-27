@@ -458,7 +458,11 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
           {ops(v) && r.status==="approved" && !r.closed_at && <RowDisclosure label="Đóng cấp suất" icon={LockKeyhole}>
             <p className="supporting ops-wrap">Đoàn sẽ dừng nhận thêm học sinh. Suất đã cấp vẫn dùng được.</p>
             <OperationForm module="schools" operation="close" record={s(r.id)} label="Xác nhận đóng đoàn" buttonIcon={<LockKeyhole size={14} aria-hidden="true" />} />
-          </RowDisclosure>}</div></td></tr>)}
+          </RowDisclosure>}
+          {ops(v) && Number(r.issued) === 0 && <OperationForm module="schools" operation="delete" record={s(r.id)}
+            label="Xóa đoàn" buttonTone="danger" buttonIcon={<Trash2 size={14} aria-hidden="true" />}
+            confirmation={{ message: `Xóa đăng ký đoàn “${r.school}” tại “${r.site}”? Trường vẫn có thể đăng ký lại.`, actionLabel: "Xác nhận xóa" }} />}
+        </div></td></tr>)}
     </Table></Block>
     {approved.length>0 && <Block title="Cấp suất từ tài khoản đã xác nhận">
       <p className="supporting">Nhập tối đa 100 mục, mỗi dòng một mã số học sinh. Nếu học sinh chưa cung cấp mã, dùng email đã xác nhận. Ban điều hành hoặc Super Admin đối chiếu và gắn tài khoản với trường ở lần cấp suất đầu.</p>

@@ -764,6 +764,17 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
           "Đoàn đã đóng.");
         break;
       }
+      case "schools/delete": {
+        requireRule(globalOperator(viewer));
+        target = text("id", 64);
+        requireRule(one(`SELECT id FROM ops_groups WHERE id=?
+          AND site_id NOT IN (SELECT site_id FROM ops_removed_sites)`, target), "Không tìm thấy đoàn.");
+        requireRule(!one("SELECT 1 FROM ops_roster WHERE group_id=? LIMIT 1", target),
+          "Đoàn đã cấp suất tham gia. Bạn có thể đóng cấp suất để giữ các suất đã cấp.");
+        run("DELETE FROM ops_group_details WHERE group_id=?", target);
+        run("DELETE FROM ops_groups WHERE id=?", target);
+        break;
+      }
       case "schools/enrol": {
         target = text("group", 64);
         const group = one(`SELECT g.*,s.capacity,h.closed_at FROM ops_groups g JOIN ops_sites s ON s.id=g.site_id
@@ -1306,6 +1317,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
     audit(viewer, `${module}.${operation}`, auditTarget ?? target);
     connection.exec("COMMIT");
     if (module === "participants" && operation === "delete") return "Đã xóa tài khoản người tham gia.";
+    if (module === "schools" && operation === "delete") return "Đã xóa đoàn.";
     if (operation === "end") return "Đã kết thúc chương trình.";
     if (operation === "track-submit") return "Đã gửi duyệt hạng mục.";
     if (module === "events" && operation === "submit") return "Đã gửi phiên bản ngày hội để duyệt.";

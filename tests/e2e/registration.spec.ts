@@ -251,6 +251,35 @@ test("authors can upload inline images without exposing unpublished articles", a
   expect((await page.request.get(publicSrc)).status()).toBe(404);
 });
 
+test("admin can confirm deletion of an unused school delegation", async ({ page }) => {
+  const path = "/quyen-quan-tri-admin";
+  await page.goto(path);
+  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
+  await page.getByRole("button", { name: microsoftButton }).click();
+  await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
+
+  const id = randomUUID();
+  const school = `Trường kiểm thử ${id}`;
+  const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  database.exec("PRAGMA busy_timeout=5000");
+  database.prepare("INSERT INTO ops_schools VALUES(?,?)").run(id, school);
+  database.prepare("INSERT INTO ops_sites VALUES(?,?,'Hội trường','2099-06-03',3,'draft')").run(id, "Ngày hội kiểm thử");
+  database.prepare("INSERT INTO ops_groups VALUES(?,?,?,1,'pending')").run(id, id, id);
+  database.close();
+
+  await page.goto(`${path}?m=schools`);
+  const delegation = page.getByRole("row").filter({ hasText: school }).filter({ hasText: "Ngày hội kiểm thử" });
+  const dialog = page.getByRole("dialog", { name: "Xóa đoàn" });
+  await delegation.getByRole("button", { name: "Xóa đoàn", exact: true }).click();
+  await expect(dialog).toContainText(school);
+  await dialog.getByRole("button", { name: "Hủy" }).click();
+  await expect(delegation).toBeVisible();
+  await delegation.getByRole("button", { name: "Xóa đoàn", exact: true }).click();
+  await dialog.getByRole("button", { name: "Xác nhận xóa" }).click();
+  await expect(delegation).toHaveCount(0);
+  await expect(page.getByRole("cell", { name: school, exact: true })).toBeVisible();
+});
+
 test("admin requires an allowed IP at both ends of Microsoft sign-in", async ({ request, baseURL }) => {
   const blocked = { origin: baseURL!, "x-real-ip": "192.0.2.11" };
   expect((await request.get("/quyen-quan-tri-admin", { headers: blocked })).status()).toBe(403);
