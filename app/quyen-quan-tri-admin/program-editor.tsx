@@ -7,7 +7,7 @@ import ProgramPicker from "./program-picker";
 import ProgramTimeInput from "./program-time-input";
 import { OperationErrorContext, OperationField, OperationFieldError } from "./operation-field-error";
 
-export function ProgramEditor({ sections }: { sections: { title: string; content: ReactNode; ownHeading?: boolean }[] }) {
+export function ProgramEditor({ sections }: { sections: { title: string; icon: ReactNode; content: ReactNode; ownHeading?: boolean }[] }) {
   const [active, setActive] = useState(0);
   const id = useId();
   const editor = useRef<HTMLDivElement>(null);
@@ -30,8 +30,8 @@ export function ProgramEditor({ sections }: { sections: { title: string; content
 
   return <div className="ops-editor" ref={editor}>
     <nav className="ops-editor-nav" aria-label="Các phần của chương trình">
-      {sections.map(({ title }, index) => <button key={title} type="button" aria-controls={`${id}-${index}`}
-        aria-current={active === index ? "step" : undefined} onClick={() => setActive(index)}>{title}</button>)}
+      {sections.map(({ title, icon }, index) => <button key={title} type="button" aria-controls={`${id}-${index}`}
+        aria-current={active === index ? "step" : undefined} onClick={() => setActive(index)}>{icon}{title}</button>)}
     </nav>
     {sections.map(({ title, content, ownHeading }, index) => <section key={title} id={`${id}-${index}`} hidden={active !== index}
       aria-labelledby={ownHeading ? undefined : `${id}-title-${index}`} aria-label={ownHeading ? title : undefined}

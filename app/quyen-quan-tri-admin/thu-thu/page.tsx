@@ -2,7 +2,7 @@ import { adminPath } from "@/lib/admin-path";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { Inbox, RefreshCw } from "lucide-react";
+import { ArrowUpRight, Inbox, RefreshCw } from "lucide-react";
 import { adminViewer, isAdministrator, roles } from "@/lib/admin-operations";
 import { isMailPreview } from "@/lib/mail";
 import { listMailPreviews } from "@/lib/mail-preview";
@@ -50,7 +50,9 @@ export default async function MailPreviewPage() {
                     <td>{message.subject}</td>
                     <td>{dateTime.format(message.sentAt)}</td>
                     <td>{message.expiresAt <= now ? "Đã hết hạn" : (
-                      <a className="button secondary" href={message.href}>Mở liên kết xác nhận</a>
+                      <a className="festival-button outlined admin-button-refined" href={message.href}>
+                        <ArrowUpRight size={16} aria-hidden="true" /> Mở liên kết xác nhận
+                      </a>
                     )}</td>
                   </tr>
                 ))}

@@ -1,7 +1,7 @@
 import { adminPath } from "@/lib/admin-path";
 import Image from "next/image";
 import Link from "next/link";
-import { Activity, Archive, ArrowRightLeft, ArrowUpRight, CalendarDays, Check, ChevronDown, ClipboardCheck, ClipboardList, Download, Eye, FileText, History, Inbox, LockKeyhole, Pencil, Save, Send, Square, Ticket, Trash2, Trophy, Upload, UserMinus, UsersRound, type LucideIcon } from "lucide-react";
+import { Activity, Archive, ArrowLeft, ArrowRightLeft, ArrowUpRight, CalendarDays, Check, ChevronDown, ClipboardCheck, ClipboardList, Download, Eye, FileText, FolderOpen, History, ImageIcon, Inbox, LockKeyhole, Pencil, Save, Send, Square, Ticket, Trash2, Trophy, Upload, UserMinus, UsersRound, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { articleCategoryIds, availableScopeTargets, can, canExportSupport, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, profileMentors, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolScope, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
 import { reportTable, reportTitles, type ReportKind } from "@/lib/admin-reports";
@@ -110,7 +110,7 @@ function ProgramFields({ row, contest=false }: { row?:DataRow; contest?:boolean 
     required={false} maxLength={limits.get(name)} placeholder={placeholder} />;
   const localDeadline=row?.deadline ? new Date(Number(row.deadline)+7*3_600_000).toISOString().slice(0,16) : "";
   return <ProgramEditor sections={[
-    { title:"Thông tin chung", content:<>
+    { title:"Thông tin chung", icon:<FileText size={15} aria-hidden="true" />, content:<>
       <div className="ops-grid">
         {contest ? <>
           <Input name="title" label="Tên hạng mục" value={s(row?.title)} />
@@ -131,11 +131,11 @@ function ProgramFields({ row, contest=false }: { row?:DataRow; contest?:boolean 
       {paragraph("description","Nội dung giới thiệu đầy đủ")}
       {contest ? paragraph("theme","Chủ đề, mục tiêu và đề bài") : paragraph("highlights","Điểm nổi bật, khách mời và hoạt động trải nghiệm")}
     </> },
-    { title:contest ? "Các vòng thi" : "Lịch hoạt động", ownHeading:true, content:<>
+    { title:contest ? "Các vòng thi" : "Lịch hoạt động", icon:<CalendarDays size={15} aria-hidden="true" />, ownHeading:true, content:<>
       <ScheduleEditor value={contest ? info.rounds : info.agenda} contest={contest} />
       {contest && paragraph("milestones","Ghi chú các mốc thời gian", "Ví dụ: thời gian thông báo kết quả, lịch tập huấn hoặc lịch dự kiến.")}
     </> },
-    { title:contest ? "Thể lệ và bài nộp" : "Tham gia và di chuyển", content:contest ? <>
+    { title:contest ? "Thể lệ và bài nộp" : "Tham gia và di chuyển", icon:<ClipboardList size={15} aria-hidden="true" />, content:contest ? <>
         <div className="ops-grid">
           <Select name="format" label="Hình thức dự thi" items={contestFormats} value={info.format} required={false} emptyLabel="Chọn hình thức" />
           {field("teamMin","Số thành viên tối thiểu nếu thi đội","number")}
@@ -152,7 +152,7 @@ function ProgramFields({ row, contest=false }: { row?:DataRow; contest?:boolean 
       {paragraph("accessibility","Hỗ trợ tiếp cận và lưu ý an toàn", "Ví dụ: lối đi xe lăn, hỗ trợ y tế, phương án khi thời tiết xấu.")}
       {field("mapUrl","Liên kết bản đồ","url")}
     </> },
-    { title:contest ? "Đăng ký và giải thưởng" : "Đăng ký và tài liệu", content:<>
+    { title:contest ? "Đăng ký và giải thưởng" : "Đăng ký và tài liệu", icon:<Ticket size={15} aria-hidden="true" />, content:<>
       <div className="ops-grid ops-grid-two">
         {contest && field("registrationOpen","Mở đăng ký (giờ Việt Nam)","datetime-local")}
         {field("registrationClose","Đóng đăng ký (giờ Việt Nam)","datetime-local")}
@@ -165,7 +165,7 @@ function ProgramFields({ row, contest=false }: { row?:DataRow; contest?:boolean 
       {field("documentUrl","Liên kết tài liệu hoặc biểu mẫu","url")}
       {paragraph("faq","Câu hỏi thường gặp", "Ghi từng câu hỏi và câu trả lời, cách nhau bằng một dòng trống.")}
     </> },
-    { title:"Ảnh bìa và liên hệ", content:<>
+    { title:"Ảnh bìa và liên hệ", icon:<ImageIcon size={15} aria-hidden="true" />, content:<>
       <ProgramCoverInput current={info.coverUrl} alt={info.coverAlt} />
       {paragraph("contact","Đại diện hoặc kênh hỗ trợ công khai", "Ví dụ: tên bộ phận, email, số điện thoại và giờ hỗ trợ.")}
     </> },
@@ -410,7 +410,7 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
   }
   return <>
     {addingUnit && ops(v) && <Block title="Thêm trường hoặc đơn vị" id="them-don-vi"
-      action={<Link className="festival-button outlined" href={`${adminPath}?m=schools`}>Về danh sách</Link>}>
+      action={<Link className="festival-button outlined admin-button-refined" href={`${adminPath}?m=schools`}><ArrowLeft size={16} aria-hidden="true" /> Về danh sách</Link>}>
       <OperationForm module="schools" operation="school" label="Lưu trường hoặc đơn vị">
         <Input name="label" label="Tên trường hoặc đơn vị" />
       </OperationForm>
@@ -600,7 +600,10 @@ function ContestManagement({ v, r }: { v: Viewer; r: DataRow }) {
       </div>
       {info.summary && <p className="ops-program-summary">{info.summary}</p>}
       {!ended && !r.approved_at && missing.length > 0 && <ProgramReadiness missing={missing} />}
-      {r.approved_at ? <details className="ops-edit"><summary>Xem thể lệ đã duyệt</summary><p className="ops-wrap">{r.rules}</p></details> :
+      {r.approved_at ? <details className="ops-edit">
+        <summary className="festival-button outlined admin-button-refined"><ClipboardCheck size={16} aria-hidden="true" /> Xem thể lệ đã duyệt</summary>
+        <p className="ops-wrap">{r.rules}</p>
+      </details> :
         !ended && !published && <ProgramEditDisclosure label="Chỉnh sửa nội dung và thể lệ">
           <OperationForm editorial module="contests" operation="track-edit" record={id} label="Lưu bản nháp"><ProgramFields contest row={r} /></OperationForm>
         </ProgramEditDisclosure>}
@@ -789,7 +792,7 @@ function Content({ v, category, article }: { v: Viewer; category?: string; artic
   }
   return <>
     {(edit || selected) && <Block title={newPost ? "Soạn bài viết" : edit ? "Chỉnh sửa bài viết" : s(selected?.title)} icon={FileText}
-      action={<Link className="festival-button outlined" href={href(filter)}>Về danh sách</Link>}>
+      action={<Link className="festival-button outlined admin-button-refined" href={href(filter)}><ArrowLeft size={16} aria-hidden="true" /> Về danh sách</Link>}>
       {edit ? <OperationForm key={article} module="content" operation={newPost ? "draft" : "edit"} record={newPost ? undefined : s(selected?.id)}
         label={newPost ? "Lưu bản nháp" : "Lưu bài viết"} editorial>
         <Input name="title" label="Tiêu đề" value={s(selected?.title)} />
@@ -806,14 +809,16 @@ function Content({ v, category, article }: { v: Viewer; category?: string; artic
         <ArticleBody body={s(selected?.body)} previewImages />
       </>}
     </Block>}
-    <Block title="Chuyên mục" action={filter && <Link className="festival-button outlined" href={href()}>Tất cả bài viết</Link>}
+    <Block title="Chuyên mục" action={filter && <Link className="festival-button outlined admin-button-refined" href={href()}>
+      <FileText size={16} aria-hidden="true" /> Tất cả bài viết
+    </Link>}
       create={ops(v) ? { label: "Thêm chuyên mục", form: <OperationForm module="content" operation="category-add" label="Lưu chuyên mục">
           <Input name="categoryName" label="Tên chuyên mục" maxLength={80} />
         </OperationForm> } : undefined}>
       {categories.length || uncategorized ? <PaginatedItems className="article-category-grid" label="chuyên mục">
         {categories.map(item => <div className="article-category-card" key={item.id} data-active={filter === item.id}>
           <Link href={href(item.id)} aria-current={filter === item.id ? "page" : undefined}>{item.name} <span>{counts.get(item.id) ?? 0} bài</span></Link>
-          {ops(v) && <details><summary>Quản lý chuyên mục</summary>
+          {ops(v) && <details><summary className="festival-button outlined admin-button-refined"><FolderOpen size={16} aria-hidden="true" /> Quản lý chuyên mục</summary>
             <OperationForm module="content" operation="category-edit" record={item.id} label="Đổi tên" buttonIcon={<Pencil size={14} aria-hidden="true" />}>
               <Input name="categoryName" label="Tên chuyên mục" maxLength={80} value={item.name} />
             </OperationForm>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, Copy, LockKeyhole, LockKeyholeOpen, Pencil, Plus, Search, ShieldCheck, Trash2, UsersRound, X } from "lucide-react";
+import { Check, ChevronDown, Copy, KeyRound, Link2, LockKeyhole, LockKeyholeOpen, Pencil, Plus, Search, ShieldCheck, Trash2, UsersRound, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { allScope } from "@/lib/admin-scope";
 import { paginate } from "@/lib/admin-pagination";
@@ -68,7 +68,9 @@ export function SuperAdminTotpField() {
   return <div className="ops-field">
     <label htmlFor="staff-totp-secret">Khóa TOTP cho Super Admin</label>
     <input ref={input} id="staff-totp-secret" name="totpSecret" maxLength={128} autoComplete="off" spellCheck={false} />
-    <button className="festival-button outlined" type="button" onClick={generate}>Tạo khóa TOTP</button>
+    <button className="festival-button outlined admin-button-refined" type="button" onClick={generate}>
+      <KeyRound size={16} aria-hidden="true" /> Tạo khóa TOTP
+    </button>
     <small>Lưu khóa trước khi gửi. Người nhận nhập khóa vào ứng dụng xác thực để lấy mã 6 số.</small>
     <OperationFieldError name="totpSecret" />
   </div>;
@@ -88,7 +90,7 @@ function SchoolLink({ url }: { url: string }) {
     }
   }
   return <details className="admin-school-link">
-    <summary>Link đăng nhập riêng</summary>
+    <summary className="festival-button outlined admin-button-refined"><Link2 size={16} aria-hidden="true" /> Link đăng nhập riêng</summary>
     <input type="url" aria-label="Link đăng nhập đại diện trường" ref={address} value={url} readOnly onFocus={event => event.currentTarget.select()} />
     <button type="button" className="festival-button outlined admin-button-compact" onClick={copy}>
       {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}

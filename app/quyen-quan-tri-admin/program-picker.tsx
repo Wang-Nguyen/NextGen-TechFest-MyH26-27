@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, X } from "lucide-react";
+import { CalendarDays, Check, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { firstProgramYear, lastProgramYear, programTimePattern, validProgramDay } from "@/lib/program-editorial";
 import ProgramTimeInput from "./program-time-input";
@@ -106,8 +106,12 @@ export default function ProgramPicker({ label, name, feedbackName = name, type, 
         </div>
         {hasTime && <ProgramTimeInput label="Giờ (24 tiếng)" value={time} onChange={setTime} onEnter={confirmDateTime} required />}
         <div className="ops-picker-actions">
-          {!required && chosen && <button type="button" className="festival-button outlined" onClick={() => commit("")}>Xóa lựa chọn</button>}
-          {hasTime && <button type="button" className="festival-button filled" disabled={!canConfirm} onClick={confirmDateTime}>Xác nhận</button>}
+          {!required && chosen && <button type="button" className="festival-button outlined admin-button-refined" onClick={() => commit("")}>
+            <X size={16} aria-hidden="true" /> Xóa lựa chọn
+          </button>}
+          {hasTime && <button type="button" className="festival-button filled admin-button-refined" disabled={!canConfirm} onClick={confirmDateTime}>
+            <Check size={16} aria-hidden="true" /> Xác nhận
+          </button>}
         </div>
       </>}
     </dialog>

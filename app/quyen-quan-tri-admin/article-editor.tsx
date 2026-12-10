@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import Image from "next/image";
-import { Bold, Heading2, ImagePlus, Italic, List, ListOrdered, Redo2, Underline, Undo2 } from "lucide-react";
+import { Bold, Heading2, ImagePlus, Italic, Link2, List, ListOrdered, Redo2, Underline, Undo2, Upload } from "lucide-react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import TiptapImage from "@tiptap/extension-image";
@@ -122,8 +122,12 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "" }: 
         </div>
         {imageOpen && <div className="article-editor-image" id={id + "-image"}>
           <div className="article-image-sources" role="group" aria-label="Nguồn ảnh">
-            <button type="button" aria-pressed={imageSource === "file"} onClick={() => { setImageSource("file"); setImageError(""); }}>Từ máy</button>
-            <button type="button" aria-pressed={imageSource === "link"} onClick={() => { setImageSource("link"); setInlineFile(undefined); setImageError(""); }}>Liên kết HTTPS</button>
+            <button type="button" aria-pressed={imageSource === "file"} onClick={() => { setImageSource("file"); setImageError(""); }}>
+              <Upload size={15} aria-hidden="true" /> Từ máy
+            </button>
+            <button type="button" aria-pressed={imageSource === "link"} onClick={() => { setImageSource("link"); setInlineFile(undefined); setImageError(""); }}>
+              <Link2 size={15} aria-hidden="true" /> Liên kết HTTPS
+            </button>
           </div>
           <div className="article-image-fields">
             {imageSource === "file" ? <div className="ops-field">
@@ -141,7 +145,9 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "" }: 
             <label className="ops-field">Mô tả ảnh<input maxLength={160} value={imageAlt} onKeyDown={insertImageOnEnter}
               onChange={event => { setImageAlt(event.target.value); setImageError(""); }} /></label>
           </div>
-          <button className="festival-button outlined article-insert-image" type="button" onClick={addImage}>Chèn vào bài</button>
+          <button className="festival-button outlined admin-button-refined article-insert-image" type="button" onClick={addImage}>
+            <ImagePlus size={16} aria-hidden="true" /> Chèn vào bài
+          </button>
           {imageError && <p role="alert" className="form-error">{imageError}</p>}
         </div>}
         <EditorContent className="article-body article-editor-content" editor={editor} />

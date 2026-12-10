@@ -640,6 +640,21 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .admin-content .ops-submit .festival-button.filled[data-tone="success"]:hover { background: #166534; }
 .admin-content .ops-submit .festival-button.filled[data-tone="danger"] { background: #b91c1c; box-shadow: none; }
 .admin-content .ops-submit .festival-button.filled[data-tone="danger"]:hover { background: #991b1b; }
+.festival-button.admin-button-refined,
+.admin-content .ops-submit .festival-button.admin-button-refined {
+  min-height: 40px;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: .84rem;
+  box-shadow: none;
+}
+.admin-button-refined > svg { flex: none; }
+.admin-school-link > summary::-webkit-details-marker { display: none; }
+@media (pointer: coarse) {
+  .festival-button.admin-button-refined,
+  .admin-content .ops-submit .festival-button.admin-button-refined { min-height: 44px; }
+}
 .ops-confirm-dialog {
   position: fixed;
   inset: 0;
@@ -876,6 +891,9 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .article-editor-image { display: grid; gap: 12px; padding: 12px; border-bottom: 1px solid var(--admin-line); }
 .article-image-sources { display: inline-flex; flex-wrap: wrap; justify-self: start; gap: 4px; padding: 4px; border-radius: 10px; background: var(--admin-field-bg); }
 .article-image-sources > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-height: 40px;
   padding: 6px 12px;
   border: 1px solid transparent;
@@ -917,6 +935,7 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 }
 .ops-editor-nav button:hover, .ops-editor-navigation button:hover, .ops-add-row:hover { background: light-dark(#e6edff, #2e3b56); }
 .ops-editor-nav button[aria-current] { color: light-dark(#253f91, #c5d0ff); background: var(--admin-surface); border-color: light-dark(#dce4f5, #c8d6fa2e); box-shadow: 0 1px 4px #19397511; }
+.ops-editor-nav button > svg { flex: none; }
 .ops-editor-step { display: grid; gap: 14px; min-width: 0; padding: clamp(12px, 2vw, 21px); background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 12px; }
 .ops-editor-step[hidden] { display: none; }
 .ops-editor-step > h3 { font-size: 1rem; margin: 0 0 2px; color: var(--admin-ink); }

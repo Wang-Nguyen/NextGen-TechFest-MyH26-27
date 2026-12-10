@@ -1,11 +1,24 @@
 "use client";
 
 import { startTransition, useActionState, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ArrowRightLeft, ClipboardCheck, FolderPlus, MailPlus, Save, School, Send, Ticket, UserCheck, UserPlus, X, type LucideIcon } from "lucide-react";
 import { operate } from "./operations-actions";
 import type { Module } from "@/lib/admin-operations";
 import { OperationErrorContext } from "./operation-field-error";
 
 type Result = { ok: boolean; message: string; field?: string };
+
+const operationIcons: Partial<Record<string, LucideIcon>> = {
+  add: UserPlus,
+  assign: UserCheck,
+  bank: Send,
+  "category-add": FolderPlus,
+  check: ClipboardCheck,
+  enrol: Ticket,
+  group: Send,
+  "profile-transfer": ArrowRightLeft,
+  school: School,
+};
 
 export default function OperationForm({ module, operation, label, children, record, version, editorial = false, confirmation, buttonTone, buttonIcon }: {
   module: Module; operation: string; label: string; children?: ReactNode; record?: string; version?: number; editorial?: boolean;
@@ -16,6 +29,8 @@ export default function OperationForm({ module, operation, label, children, reco
   const dialogId = useId();
   const [revision, setRevision] = useState(0);
   const [showFieldError, setShowFieldError] = useState(false);
+  const ActionIcon = module === "participants" && operation === "add" ? MailPlus : operationIcons[operation] ?? Save;
+  const icon = buttonIcon ?? <ActionIcon size={16} aria-hidden="true" />;
   const [state, action, pending] = useActionState(async (previous: Result, form: FormData): Promise<Result> => {
     const result = await operate(module, previous, form);
     if (manageValues && result.ok) setRevision(value => value + 1);
@@ -54,8 +69,8 @@ export default function OperationForm({ module, operation, label, children, reco
       </OperationErrorContext.Provider>
     </fieldset>
     <div className="ops-submit">
-      <button className="festival-button filled" data-tone={buttonTone} type="submit" disabled={pending}>
-        {buttonIcon}
+      <button className={`festival-button filled${buttonIcon ? "" : " admin-button-refined"}`} data-tone={buttonTone} type="submit" disabled={pending}>
+        {icon}
         {pending ? "Đang lưu…" : label}
       </button>
       {state.message && (!editorial || !state.field) && <p className={state.ok ? "ops-success" : "form-error"}
@@ -65,13 +80,15 @@ export default function OperationForm({ module, operation, label, children, reco
         <h2 id={dialogId + "-title"}>{label}</h2>
         <p id={dialogId + "-message"}>{confirmation.message}</p>
         <div className="ops-confirm-actions">
-          <button className="festival-button outlined" type="button" onClick={() => dialog.current?.close()}>Hủy</button>
-          <button className="festival-button filled" data-tone={buttonTone} type="button"
+          <button className="festival-button outlined admin-button-refined" type="button" onClick={() => dialog.current?.close()}>
+            <X size={16} aria-hidden="true" /> Hủy
+          </button>
+          <button className="festival-button filled admin-button-refined" data-tone={buttonTone} type="button"
             onClick={event => {
               const form = event.currentTarget.form;
               dialog.current?.close();
               if (form) submitForm(form);
-            }}>{confirmation.actionLabel}</button>
+            }}>{icon}{confirmation.actionLabel}</button>
         </div>
       </dialog>}
     </div>
