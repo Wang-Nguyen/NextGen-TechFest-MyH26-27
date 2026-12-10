@@ -123,6 +123,16 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
   await mockSignIn(page, { email: `renamed-${email}`, objectId });
   await page.getByRole("button", { name: googleButton }).click();
   await expect(page.getByText("+84901234567", { exact: true })).toBeVisible();
+
+  await page.goto("/quyen-quan-tri-admin");
+  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
+  await page.getByRole("button", { name: microsoftButton }).click();
+  await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
+  await page.goto("/quyen-quan-tri-admin?m=participants");
+  const account = page.getByRole("rowheader").filter({ hasText: email });
+  const googleMark = account.getByRole("img", { name: "Đã liên kết Google" });
+  await expect(googleMark).toBeVisible();
+  await expect(googleMark).toHaveJSProperty("naturalWidth", 80);
 });
 
 test("grants admin only to the configured Microsoft object and rejects invalid tokens", async ({ page }) => {

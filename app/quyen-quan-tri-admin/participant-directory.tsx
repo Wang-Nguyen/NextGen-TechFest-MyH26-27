@@ -1,13 +1,14 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, Plus, UsersRound, X } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { adminPath } from "@/lib/admin-path";
 import { fields, type Registration } from "@/lib/registration";
 import OperationForm from "./operation-form";
 
-type Participant = Registration & { verifiedAt: number; lockedAt: number | null };
+type Participant = Registration & { verifiedAt: number; lockedAt: number | null; googleLinked: 0 | 1 };
 const dateTime = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short",
 });
@@ -45,7 +46,11 @@ export default function ParticipantDirectory({ entries, today, canDelete, total,
           return <tr key={entry.email} role="row">
             <th scope="row" role="rowheader" className="participant-account">
               <strong>{entry.lastName} {entry.firstName}</strong>
-              <span>{entry.email}</span>
+              <span className="participant-account-email">
+                {entry.googleLinked === 1 && <Image src="/techfest/google-g.png" width={16} height={16} unoptimized
+                  alt="Đã liên kết Google" title="Đã liên kết Google" />}
+                {entry.email}
+              </span>
             </th>
             <td role="cell"><dl className="participant-meta">
               <div><dt>Điện thoại</dt><dd>{entry.phone}</dd></div>

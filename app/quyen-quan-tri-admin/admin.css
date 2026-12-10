@@ -309,8 +309,17 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
   letter-spacing: normal;
   font-size: .86rem;
 }
-.participant-account strong, .participant-account span { display: block; }
-.participant-account span { margin-top: 5px; color: var(--admin-muted); font-size: .79rem; font-weight: 500; }
+.participant-account strong { display: block; }
+.participant-account-email {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 5px;
+  color: var(--admin-muted);
+  font-size: .79rem;
+  font-weight: 500;
+}
+.participant-account-email img { flex: none; border-radius: 3px; background: #fff; }
 .participant-meta { display: grid; gap: 8px; margin: 0; }
 .participant-meta dt { color: var(--admin-muted); font-size: .72rem; line-height: 1.35; }
 .participant-meta dd { margin: 2px 0 0; font-size: .79rem; }

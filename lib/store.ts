@@ -360,11 +360,13 @@ export function countVerified(mode: DeliveryMode) {
 export function listVerified(mode: DeliveryMode, limit: number, offset: number) {
   return db().prepare(`
     SELECT email, first_name AS "firstName", last_name AS "lastName", birth_date AS "birthDate",
-      phone, student_id AS "studentId", verified_at AS "verifiedAt", locked_at AS "lockedAt"
+      phone, student_id AS "studentId", verified_at AS "verifiedAt", locked_at AS "lockedAt",
+      CASE WHEN EXISTS (SELECT 1 FROM google_participants g WHERE g.email = registrations.email)
+        THEN 1 ELSE 0 END AS "googleLinked"
     FROM registrations WHERE ${verifiedRegistrationFilter}
     ORDER BY verified_at DESC, email
     LIMIT ? OFFSET ?
-  `).all(mode, limit, offset) as unknown as (Registration & { verifiedAt: number; lockedAt: number | null })[];
+  `).all(mode, limit, offset) as unknown as (Registration & { verifiedAt: number; lockedAt: number | null; googleLinked: 0 | 1 })[];
 }
 
 export function recordAdminLoginAttempt(username: string) {
