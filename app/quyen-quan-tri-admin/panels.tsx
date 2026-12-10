@@ -1,7 +1,7 @@
 import { adminPath } from "@/lib/admin-path";
 import Image from "next/image";
 import Link from "next/link";
-import { Activity, Archive, ArrowUpRight, CalendarDays, Check, ChevronDown, ClipboardCheck, ClipboardList, Download, Eye, FileText, Inbox, Pencil, Send, Ticket, Trash2, Trophy, Upload, UsersRound, type LucideIcon } from "lucide-react";
+import { Activity, Archive, ArrowRightLeft, ArrowUpRight, CalendarDays, Check, ChevronDown, ClipboardCheck, ClipboardList, Download, Eye, FileText, History, Inbox, LockKeyhole, Pencil, Save, Send, Square, Ticket, Trash2, Trophy, Upload, UserMinus, UsersRound, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { articleCategoryIds, availableScopeTargets, can, canExportSupport, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, profileMentors, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolScope, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
 import { reportTable, reportTitles, type ReportKind } from "@/lib/admin-reports";
@@ -185,7 +185,7 @@ function ProgramResponses({ viewer, kind, id, internal }: {
   if (!internal && !responses.length) return null;
   const { columns, rows: data } = programResponseTable(responses);
   return <Block title={`Phản hồi đăng ký (${responses.length})`} action={responses.length > 0 &&
-    <a className="festival-button outlined" href={programManagementPath(kind, id) + "/phan-hoi/xlsx"}>
+    <a className="festival-button outlined admin-button-compact" href={programManagementPath(kind, id) + "/phan-hoi/xlsx"}>
       <Download size={16} aria-hidden="true" /> Xuất Excel
     </a>}>
     {data.length ? <PaginatedTable label="Bảng phản hồi đăng ký" tableClassName="ops-response-table" tableRole="table"
@@ -205,6 +205,7 @@ function ProgramAction({ kind, id, title, action, version }: { kind: ProgramKind
   return <OperationForm module={kind} record={id} version={version}
     operation={ending ? "end" : kind === "events" ? "publish" : "track-publish"}
     label={ending ? "Kết thúc chương trình" : "Công khai chương trình"}
+    buttonIcon={ending ? <Square size={14} aria-hidden="true" /> : <Upload size={14} aria-hidden="true" />}
     buttonTone={ending ? "danger" : "success"}
     confirmation={{
       actionLabel: ending ? "Kết thúc" : "Công khai",
@@ -217,6 +218,15 @@ function ProgramAction({ kind, id, title, action, version }: { kind: ProgramKind
 function Metrics({ items }: { items:{ label:string; value:number; icon:LucideIcon }[] }) {
   return <dl className="ops-metrics">{items.map(({ label, value, icon: Icon }) =>
     <div key={label}><Icon size={20} aria-hidden="true" /><div><dt>{label}</dt><dd>{value.toLocaleString("vi-VN")}</dd></div></div>)}</dl>;
+}
+
+function RowDisclosure({ label, icon: Icon, children }: { label: string; icon: LucideIcon; children: ReactNode }) {
+  return <details>
+    <summary className="festival-button outlined">
+      <Icon size={14} aria-hidden="true" /> {label} <ChevronDown size={13} className="row-action-chevron" aria-hidden="true" />
+    </summary>
+    {children}
+  </details>;
 }
 
 function eventRows(v: Viewer, id?: string) {
@@ -280,18 +290,18 @@ function EventManagement({ v, r }: { v: Viewer; r: DataRow }) {
         <OperationForm editorial module="events" operation="save" record={id} label="Lưu bản nháp mới"><ProgramFields row={r} /></OperationForm>
       </ProgramEditDisclosure>}
       {Number(r.has_live) === 1 && <p className="supporting">Ngày hội đã công khai; không thể chỉnh sửa. Nếu cần nội dung khác, hãy xóa ngày hội và tạo ngày hội mới.</p>}
-      <div className="action-row" key={version}>
+      <div className="admin-row-actions" key={version}>
         {draft && <Link className="festival-button outlined" prefetch={false} href={`${adminPath}/xem-truoc/ngay-hoi/${id}`}><Eye size={16} aria-hidden="true" /> Xem trước bản nháp</Link>}
-        {r.has_live===1 && <Link className="festival-button outlined" href={`/ngay-hoi/${id}`}>Xem trang công khai</Link>}
+        {r.has_live===1 && <Link className="festival-button outlined" href={`/ngay-hoi/${id}`}><ArrowUpRight size={14} aria-hidden="true" /> Xem trang công khai</Link>}
         {!mayPublishDirectly && !ended && draft && reviewState==="draft" && !missing.length &&
-          <OperationForm module="events" operation="submit" record={id} version={version} label="Gửi duyệt" />}
+          <OperationForm module="events" operation="submit" record={id} version={version} label="Gửi duyệt" buttonIcon={<Send size={14} aria-hidden="true" />} />}
         {ops(v) && !ended && draft && reviewState==="review" && r.author!==v.id && r.submitted_by!==v.id &&
-          <OperationForm module="events" operation="approve" record={id} version={version} label="Duyệt phiên bản" />}
+          <OperationForm module="events" operation="approve" record={id} version={version} label="Duyệt phiên bản" buttonIcon={<Check size={14} aria-hidden="true" />} />}
         {ops(v) && !ended && draft && (mayPublishDirectly ? !missing.length : reviewState==="approved") &&
           <ProgramAction kind="events" id={id} title={s(r.label)} action="publish" version={version} />}
         {ops(v) && !ended && r.has_live===1 && <ProgramAction kind="events" id={id} title={s(r.label)} action="end" />}
         {mayPublishDirectly && <OperationForm module="events" operation="delete" record={id}
-          label="Xóa ngày hội" buttonTone="danger" confirmation={{
+          label="Xóa ngày hội" buttonTone="danger" buttonIcon={<Trash2 size={14} aria-hidden="true" />} confirmation={{
             actionLabel: "Xóa ngày hội",
             message: `Xóa “${s(r.label)}” khỏi danh sách và website? TechFest sẽ đóng đăng ký, đồng thời giữ dữ liệu đã ghi nhận để đối soát.`,
           }} />}
@@ -340,8 +350,8 @@ function Events({v}:{v:Viewer}) {
           <span className="admin-status" data-program-state={state}>{label}</span>
         </div>
         <p className="ops-program-meta"><UsersRound size={16} aria-hidden="true" /> Sức chứa {r.capacity} người · Phiên bản {r.version}</p>
-        <div className="action-row">
-          <Link className="festival-button outlined ops-program-detail-link" href={programManagementPath("events", s(r.id))} prefetch={false}
+        <div className="admin-row-actions">
+          <Link className="festival-button outlined" href={programManagementPath("events", s(r.id))} prefetch={false}
             aria-label={`Xem chi tiết ngày hội ${s(r.label)}`}>Xem chi tiết <ArrowUpRight size={14} aria-hidden="true" /></Link>
         </div>
       </article>})}</PaginatedItems>}
@@ -443,11 +453,12 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
         {r.contact_email && <><br />{r.contact_email}</>}{r.contact_phone && <><br />{r.contact_phone}</>}</td>
         <td>{r.issued}</td>
         <td>{r.closed_at ? "Đã đóng" : r.status==="approved" ? "Đã xác nhận" : "Chờ duyệt"}</td>
-        <td>{ops(v) && r.status==="pending" && <OperationForm module="schools" operation="approve" record={s(r.id)} label="Duyệt đoàn" />}
-          {ops(v) && r.status==="approved" && !r.closed_at && <details><summary>Đóng cấp suất</summary>
+        <td><div className="admin-row-actions">{ops(v) && r.status==="pending" &&
+          <OperationForm module="schools" operation="approve" record={s(r.id)} label="Duyệt đoàn" buttonIcon={<Check size={14} aria-hidden="true" />} />}
+          {ops(v) && r.status==="approved" && !r.closed_at && <RowDisclosure label="Đóng cấp suất" icon={LockKeyhole}>
             <p className="supporting ops-wrap">Đoàn sẽ dừng nhận thêm học sinh. Suất đã cấp vẫn dùng được.</p>
-            <OperationForm module="schools" operation="close" record={s(r.id)} label="Xác nhận đóng đoàn" />
-          </details>}</td></tr>)}
+            <OperationForm module="schools" operation="close" record={s(r.id)} label="Xác nhận đóng đoàn" buttonIcon={<LockKeyhole size={14} aria-hidden="true" />} />
+          </RowDisclosure>}</div></td></tr>)}
     </Table></Block>
     {approved.length>0 && <Block title="Cấp suất từ tài khoản đã xác nhận">
       <p className="supporting">Nhập tối đa 100 mục, mỗi dòng một mã số học sinh. Nếu học sinh chưa cung cấp mã, dùng email đã xác nhận. Ban điều hành hoặc Super Admin đối chiếu và gắn tài khoản với trường ở lần cấp suất đầu.</p>
@@ -521,20 +532,20 @@ function Tests({v}:{v:Viewer}) {
       {profiles.map(r=>{
         const mentors=(mentorsBySite.get(s(r.site_id)) ?? []).filter(mentor=>mentor.id!==r.editor);
         return <tr key={r.member_id}><td>{r.code}</td><td className="ops-wrap">{r.summary}</td><td>{r.editor_name ?? r.editor}</td>
-          <td>{r.released?"Đã phát hành":"Chờ duyệt"}</td><td>
-            {!r.released && r.editor===v.id && <details><summary>Sửa bản nháp</summary>
+          <td>{r.released?"Đã phát hành":"Chờ duyệt"}</td><td><div className="admin-row-actions">
+            {!r.released && r.editor===v.id && <RowDisclosure label="Sửa bản nháp" icon={Pencil}>
               <OperationForm key={s(r.summary)} module="tests" operation="profile" label="Lưu bản nháp">
                 <input type="hidden" name="member" value={s(r.member_id)} />
                 <TextArea name="summary" label="Nhận xét và gợi ý hướng khám phá" value={s(r.summary)} maxLength={4000} />
-              </OperationForm></details>}
-            {manage && !r.released && mentors.length>0 && <details><summary>Chuyển giao hồ sơ</summary>
+              </OperationForm></RowDisclosure>}
+            {manage && !r.released && mentors.length>0 && <RowDisclosure label="Chuyển giao hồ sơ" icon={ArrowRightLeft}>
               <OperationForm key={s(r.editor)} module="tests" operation="profile-transfer" record={s(r.member_id)} label="Chuyển giao">
                 <input type="hidden" name="editor" value={s(r.editor)} />
                 <Select name="mentor" label="Mentor nhận hồ sơ" items={options(mentors)} />
-              </OperationForm></details>}
+              </OperationForm></RowDisclosure>}
             {manage && !r.released && r.author!==v.id && r.editor!==v.id &&
-              <OperationForm module="tests" operation="release" record={s(r.member_id)} label="Duyệt và phát hành" />}
-          </td></tr>;
+              <OperationForm module="tests" operation="release" record={s(r.member_id)} label="Duyệt và phát hành" buttonIcon={<Upload size={14} aria-hidden="true" />} />}
+          </div></td></tr>;
       })}
     </Table></Block>}
     {ops(v) && <Block title="Phiên bản bộ đề" create={{ label: "Tạo bộ đề", form: <OperationForm module="tests" operation="bank" label="Lưu và gửi duyệt">
@@ -542,8 +553,10 @@ function Tests({v}:{v:Viewer}) {
       <TextArea name="questions" label="Mỗi câu một dòng (20 câu bài số, 12 câu bài nghề)" maxLength={18000} />
     </OperationForm> }}>
     <Table heads={["Bộ đề","Bài","Phiên bản","Trạng thái","Thao tác"]} count={banks.length}>{banks.map(r=><tr key={r.id}><td>{r.title}</td><td>{trackLabel(r.track)}</td><td>{r.version}</td><td>{status(r.status)}</td>
-      <td><details><summary>Đọc nội dung bộ đề</summary><p className="ops-wrap">{r.questions}</p></details>
-        {r.status==="review" && r.author!==v.id && <OperationForm module="tests" operation="approve" record={s(r.id)} label="Duyệt và khóa" />}</td></tr>)}</Table>
+      <td><div className="admin-row-actions"><RowDisclosure label="Đọc nội dung bộ đề" icon={FileText}><p className="ops-wrap">{r.questions}</p></RowDisclosure>
+        {r.status==="review" && r.author!==v.id &&
+          <OperationForm module="tests" operation="approve" record={s(r.id)} label="Duyệt và khóa" buttonIcon={<LockKeyhole size={14} aria-hidden="true" />} />}
+      </div></td></tr>)}</Table>
     </Block>}
   </>;
 }
@@ -592,16 +605,18 @@ function ContestManagement({ v, r }: { v: Viewer; r: DataRow }) {
           <OperationForm editorial module="contests" operation="track-edit" record={id} label="Lưu bản nháp"><ProgramFields contest row={r} /></OperationForm>
         </ProgramEditDisclosure>}
       {published && <p className="supporting">Hạng mục đã công khai; không thể chỉnh sửa. Nếu cần nội dung khác, hãy xóa hạng mục và tạo hạng mục mới.</p>}
-      <div className="action-row">
+      <div className="admin-row-actions">
         {!published && <Link className="festival-button outlined" prefetch={false} href={`${adminPath}/xem-truoc/cuoc-thi/${id}`}><Eye size={16} aria-hidden="true" /> Xem trước hạng mục</Link>}
-        {!mayPublishDirectly && !ended && draft && !missing.length && stillOpen && <OperationForm module="contests" operation="track-submit" record={id} label="Gửi duyệt" />}
-        {!ended && !draft && !missing.length && !r.approved_at && r.author && r.author!==v.id && stillOpen && <OperationForm module="contests" operation="track-approve" record={id} label="Duyệt thể lệ" />}
+        {!mayPublishDirectly && !ended && draft && !missing.length && stillOpen &&
+          <OperationForm module="contests" operation="track-submit" record={id} label="Gửi duyệt" buttonIcon={<Send size={14} aria-hidden="true" />} />}
+        {!ended && !draft && !missing.length && !r.approved_at && r.author && r.author!==v.id && stillOpen &&
+          <OperationForm module="contests" operation="track-approve" record={id} label="Duyệt thể lệ" buttonIcon={<Check size={14} aria-hidden="true" />} />}
         {!ended && !published && (r.approved_at || (mayPublishDirectly && !missing.length && stillOpen)) &&
           <ProgramAction kind="contests" id={id} title={s(r.title)} action="publish" />}
-        {published && <Link className="festival-button outlined" href={`/cuoc-thi/${id}`}>Xem trang công khai</Link>}
+        {published && <Link className="festival-button outlined" href={`/cuoc-thi/${id}`}><ArrowUpRight size={14} aria-hidden="true" /> Xem trang công khai</Link>}
         {!ended && published && <ProgramAction kind="contests" id={id} title={s(r.title)} action="end" />}
         {mayPublishDirectly && <OperationForm module="contests" operation="delete" record={id}
-          label="Xóa hạng mục" buttonTone="danger" confirmation={{
+          label="Xóa hạng mục" buttonTone="danger" buttonIcon={<Trash2 size={14} aria-hidden="true" />} confirmation={{
             actionLabel: "Xóa hạng mục",
             message: `Xóa “${s(r.title)}” khỏi danh sách và website? TechFest sẽ đóng đăng ký, đồng thời giữ đăng ký, bài thi và kết quả để đối soát.`,
           }} />}
@@ -697,33 +712,40 @@ function Contests({v}:{v:Viewer}) {
     <Block title={all?"Hồ sơ và kết quả":"Bài được giao"}>
       <Table heads={["Mã hồ sơ","Hạng mục","Trạng thái","Điểm","Thao tác"]} count={entries.length}>{entries.map(r=><tr key={r.id}>
         <td>{r.alias}{all && <><br />{r.label}</>}</td><td>{r.title}</td><td>{status(r.status)}{all && r.status==="review" && <><br />{r.scored}/{r.assigned} đã chấm</>}</td><td>{all?r.result:r.score}</td>
-        <td><details><summary>Xem bài</summary><p className="ops-wrap">{r.submission}</p>{!all && <p className="ops-wrap">{r.rules}</p>}</details>
-          {all && (revisions.get(s(r.id))?.length ?? 0)>1 && <details><summary>Lịch sử phiên bản</summary>
+        <td><div className="admin-row-actions"><RowDisclosure label="Xem bài" icon={Eye}>
+          <p className="ops-wrap">{r.submission}</p>{!all && <p className="ops-wrap">{r.rules}</p>}
+        </RowDisclosure>
+          {all && (revisions.get(s(r.id))?.length ?? 0)>1 && <RowDisclosure label="Lịch sử phiên bản" icon={History}>
             <PaginatedItems className="ops-contest-revision-list" label="phiên bản bài nộp">
               {(revisions.get(s(r.id)) || []).map(item=><div key={item.version}><strong>Phiên bản {item.version}</strong>
                 <p className="ops-wrap">{item.content}</p></div>)}
             </PaginatedItems>
-          </details>}
+          </RowDisclosure>}
           {all && !r.ended_at && r.status==="review" && r.approved_at!==null && Number(r.deadline)>now && r.assigned===0 &&
-            <details><summary>Bổ sung bài nộp</summary><OperationForm module="contests" operation="revise" record={s(r.id)} label="Lưu phiên bản mới">
+            <RowDisclosure label="Bổ sung bài nộp" icon={Pencil}><OperationForm module="contests" operation="revise" record={s(r.id)} label="Lưu phiên bản mới">
               <TextArea name="submission" label="Nội dung bài nộp" value={s(r.submission)} maxLength={4000} />
-            </OperationForm></details>}
-          {!all && r.status==="review" && <OperationForm module="contests" operation="mark" label="Lưu điểm"><input type="hidden" name="entry" value={s(r.id)} /><Input name="score" label="Điểm / 100" type="number" min={0} max={100} value={s(r.score)} /></OperationForm>}
-          {all && pendingAssignments.has(s(r.id)) && <details><summary>Giám khảo chưa chấm</summary>
+            </OperationForm></RowDisclosure>}
+          {!all && r.status==="review" && <OperationForm module="contests" operation="mark" label="Lưu điểm" buttonIcon={<Save size={14} aria-hidden="true" />}>
+            <input type="hidden" name="entry" value={s(r.id)} /><Input name="score" label="Điểm / 100" type="number" min={0} max={100} value={s(r.score)} />
+          </OperationForm>}
+          {all && pendingAssignments.has(s(r.id)) && <RowDisclosure label="Giám khảo chưa chấm" icon={UsersRound}>
             <PaginatedItems className="ops-pending-assignment-list" label="giám khảo chưa chấm">
-              {pendingAssignments.get(s(r.id))?.map(assignment=><OperationForm key={assignment.judge_id} module="contests" operation="unassign" label="Hủy phân công">
+              {pendingAssignments.get(s(r.id))?.map(assignment=><OperationForm key={assignment.judge_id} module="contests" operation="unassign" label="Hủy phân công"
+                buttonIcon={<UserMinus size={14} aria-hidden="true" />}>
                 <input type="hidden" name="entry" value={s(r.id)} /><input type="hidden" name="judge" value={s(assignment.judge_id)} />
                 <p>{assignment.label ?? assignment.judge_id}{assignment.active===0 ? " · Đã khóa" : ""}</p>
               </OperationForm>)}
             </PaginatedItems>
-          </details>}
-          {all && r.status==="review" && <OperationForm module="contests" operation="approve" label="Duyệt điểm"><input type="hidden" name="entry" value={s(r.id)} /></OperationForm>}
-          {all && r.status==="approved" && <OperationForm module="contests" operation="publish" label="Công bố theo mã">
+          </RowDisclosure>}
+          {all && r.status==="review" && <OperationForm module="contests" operation="approve" label="Duyệt điểm" buttonIcon={<Check size={14} aria-hidden="true" />}>
+            <input type="hidden" name="entry" value={s(r.id)} />
+          </OperationForm>}
+          {all && r.status==="approved" && <OperationForm module="contests" operation="publish" label="Công bố theo mã" buttonIcon={<Upload size={14} aria-hidden="true" />}>
             <input type="hidden" name="entry" value={s(r.id)} />
             <p className="supporting">Hạng {r.score_rank} theo điểm đã duyệt · Còn {Math.max(0, Number(r.quota)-Number(r.finalist_count))} suất chung kết</p>
             {Number(r.quota)>Number(r.finalist_count) && <label className="check-option"><input type="checkbox" name="finalist" /> Chọn vào chung kết theo thể lệ</label>}
           </OperationForm>}
-        </td></tr>)}</Table>
+        </div></td></tr>)}</Table>
     </Block>
   </>;
 }
@@ -792,10 +814,11 @@ function Content({ v, category, article }: { v: Viewer; category?: string; artic
         {categories.map(item => <div className="article-category-card" key={item.id} data-active={filter === item.id}>
           <Link href={href(item.id)} aria-current={filter === item.id ? "page" : undefined}>{item.name} <span>{counts.get(item.id) ?? 0} bài</span></Link>
           {ops(v) && <details><summary>Quản lý chuyên mục</summary>
-            <OperationForm module="content" operation="category-edit" record={item.id} label="Đổi tên">
+            <OperationForm module="content" operation="category-edit" record={item.id} label="Đổi tên" buttonIcon={<Pencil size={14} aria-hidden="true" />}>
               <Input name="categoryName" label="Tên chuyên mục" maxLength={80} value={item.name} />
             </OperationForm>
             <OperationForm module="content" operation="category-delete" record={item.id} label="Xóa chuyên mục" buttonTone="danger"
+              buttonIcon={<Trash2 size={14} aria-hidden="true" />}
               confirmation={{ message: `Xóa chuyên mục “${item.name}”? Bạn vẫn có thể tìm các bài viết đã gắn mục này trong danh sách.`, actionLabel: "Xóa chuyên mục" }} />
           </details>}
         </div>)}
@@ -814,7 +837,7 @@ function Content({ v, category, article }: { v: Viewer; category?: string; artic
               <p className="supporting article-excerpt">{articleExcerpt(s(row.body),110)}</p></td>
             <td>{categories.filter(item => ids.includes(item.id)).map(item => item.name).join(", ") || "—"}</td>
             <td><span className="admin-status" data-active={row.status === "published"}>{status(row.status)}</span></td>
-            <td className="article-actions-cell"><div className="article-list-actions">
+            <td className="article-actions-cell"><div className="admin-row-actions article-list-actions">
               {mayEdit(row) && <Link className="festival-button outlined" href={href(filter,id)}><Pencil size={14} aria-hidden="true" /> Sửa</Link>}
               {!administrator && row.status === "draft" && row.author === v.id &&
                 <OperationForm module="content" operation="review" record={id} label="Gửi duyệt" buttonIcon={<Send size={14} aria-hidden="true" />}>
@@ -925,7 +948,7 @@ function Reports({ v, chosen }: { v: Viewer; chosen?: string }) {
             <span className="admin-report-icon"><FileText size={18} aria-hidden="true" /></span>
             <span>{reportTitles[kind]}</span>
           </Link>
-          <a className="festival-button outlined admin-report-download" href={`${adminPath}/bao-cao/csv?loai=${kind}`}
+          <a className="festival-button outlined admin-button-compact" href={`${adminPath}/bao-cao/csv?loai=${kind}`}
             aria-label={`Tải CSV ${reportTitles[kind]}`}>
             <Download size={16} aria-hidden="true" /> Tải CSV
           </a>

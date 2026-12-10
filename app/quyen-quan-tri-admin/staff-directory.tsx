@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, LockKeyhole, LockKeyholeOpen, Pencil, Plus, Search, ShieldCheck, Trash2, UsersRound, X } from "lucide-react";
+import { Check, ChevronDown, Copy, LockKeyhole, LockKeyholeOpen, Pencil, Plus, Search, ShieldCheck, Trash2, UsersRound, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { allScope } from "@/lib/admin-scope";
 import { paginate } from "@/lib/admin-pagination";
@@ -90,7 +90,10 @@ function SchoolLink({ url }: { url: string }) {
   return <details className="admin-school-link">
     <summary>Link đăng nhập riêng</summary>
     <input type="url" aria-label="Link đăng nhập đại diện trường" ref={address} value={url} readOnly onFocus={event => event.currentTarget.select()} />
-    <button type="button" className="festival-button outlined" onClick={copy}>{copied ? "Đã sao chép" : "Sao chép link"}</button>
+    <button type="button" className="festival-button outlined admin-button-compact" onClick={copy}>
+      {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+      {copied ? "Đã sao chép" : "Sao chép link"}
+    </button>
   </details>;
 }
 
@@ -162,17 +165,16 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
             <td><span className="admin-status" data-active={account.status === "active"} data-program-state={account.status === "pending" ? "review" : undefined}>{statusLabels[account.status]}</span></td>
             <td>
               {account.signInLink && <SchoolLink url={account.signInLink} />}
-              <div className="staff-row-actions">
+              <div className="admin-row-actions">
                 {account.edit && <button className="festival-button outlined" type="button" onClick={() => {
                   setEditingId(account.id);
                   editDialog.current?.showModal();
                 }}><Pencil size={15} aria-hidden="true" /> Sửa</button>}
-                {account.operation && <div className={account.operation === "disable" ? "admin-lock-action" : undefined}>
+                {account.operation &&
                   <OperationForm key={account.operation} module="staff" operation={account.operation} record={account.id}
-                    label={operationLabels[account.operation]} buttonTone={account.operation === "disable" ? undefined : "success"}
+                    label={operationLabels[account.operation]} buttonTone={account.operation === "disable" ? "danger" : "success"}
                     buttonIcon={account.operation === "disable" ? <LockKeyhole size={15} aria-hidden="true" /> :
-                      account.operation === "enable" ? <LockKeyholeOpen size={15} aria-hidden="true" /> : <ShieldCheck size={15} aria-hidden="true" />} />
-                </div>}
+                      account.operation === "enable" ? <LockKeyholeOpen size={15} aria-hidden="true" /> : <ShieldCheck size={15} aria-hidden="true" />} />}
                 {account.edit && <OperationForm module="staff" operation="delete" record={account.id} label="Xóa" buttonTone="danger" buttonIcon={<Trash2 size={15} aria-hidden="true" />}
                   confirmation={{ message: `Xóa tài khoản “${account.username}” và kết thúc các phiên đăng nhập của tài khoản này?`, actionLabel: "Xóa tài khoản" }} />}
                 {!account.signInLink && !account.operation && !account.edit && "—"}

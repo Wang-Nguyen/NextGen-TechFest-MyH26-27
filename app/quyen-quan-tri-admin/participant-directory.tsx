@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Plus, UsersRound, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, LockKeyhole, LockKeyholeOpen, Pencil, Plus, Trash2, UsersRound, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -61,11 +61,14 @@ export default function ParticipantDirectory({ entries, today, canDelete, total,
               <div><dt>Xác nhận</dt><dd><time dateTime={verifiedAt.toISOString()}>{dateTime.format(verifiedAt)}</time></dd></div>
             </dl></td>
             <td role="cell"><span className="admin-status" data-active={!entry.lockedAt}>{entry.lockedAt ? "Đã khóa" : "Đang hoạt động"}</span></td>
-            <td role="cell"><div className="participant-row-actions">
-              <button className="festival-button outlined" type="button" onClick={() => open(entry)}>Sửa</button>
+            <td role="cell"><div className="admin-row-actions">
+              <button className="festival-button outlined" type="button" onClick={() => open(entry)}><Pencil size={14} aria-hidden="true" /> Sửa</button>
               <OperationForm key={entry.lockedAt ? "unlock" : "lock"} module="participants"
-                operation={entry.lockedAt ? "unlock" : "lock"} record={entry.email} label={entry.lockedAt ? "Mở khóa" : "Khóa"} />
+                operation={entry.lockedAt ? "unlock" : "lock"} record={entry.email} label={entry.lockedAt ? "Mở khóa" : "Khóa"}
+                buttonTone={entry.lockedAt ? "success" : "danger"}
+                buttonIcon={entry.lockedAt ? <LockKeyholeOpen size={14} aria-hidden="true" /> : <LockKeyhole size={14} aria-hidden="true" />} />
               {canDelete && <OperationForm module="participants" operation="delete" record={entry.email} label="Xóa" buttonTone="danger"
+                buttonIcon={<Trash2 size={14} aria-hidden="true" />}
                 confirmation={{ message: `Xóa vĩnh viễn tài khoản ${entry.email} cùng các đơn đăng ký, lượt check-in và kết quả đánh giá gắn với tài khoản? Email và mã học sinh có thể dùng để đăng ký lại.`,
                   actionLabel: "Xóa vĩnh viễn" }} />}
             </div></td>
