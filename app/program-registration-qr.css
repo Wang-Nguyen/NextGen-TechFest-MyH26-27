@@ -35,6 +35,7 @@
   white-space: nowrap;
 }
 .registration-qr-trigger:hover { background: var(--festival-lavender); }
+.registration-qr-trigger-icon { width: 40px; padding: 0; justify-content: center; }
 .registration-qr-dialog {
   position: fixed;
   inset: 0;

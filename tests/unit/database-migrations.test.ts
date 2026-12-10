@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { managedProgramQr, participantProgramRegistrations, perform, recordSharedProgramAttendance, rows, submitProgramRegistration, type Viewer } from "../../lib/admin-operations";
+import { participantProgramRegistrations, programRegistrationResponseCount, programRegistrationResponses, recordSharedProgramAttendance, revealProgramQr, rows, submitProgramRegistration, type Viewer } from "../../lib/admin-operations";
 import { db } from "../../lib/store";
 
 const globals = globalThis as typeof globalThis & { techfestDb?: ReturnType<typeof db> };
@@ -152,14 +152,13 @@ it.skipIf(!postgresTestUrl)("imports SQLite and restores missing PostgreSQL admi
           { form_version: expect.stringMatching(/^[a-f0-9]{64}$/) },
         ]);
         const admin: Viewer = { id: "administrator", role: "administrator", name: "Admin", scope: null };
-        const qr = managedProgramQr(admin, "events", "second")!;
-        const enable = new FormData();
-        enable.set("operation", "qr-enable");
-        enable.set("id", "second");
-        await perform(admin, "events", enable, "smtp");
+        expect(programRegistrationResponseCount(admin, "events", "second")).toBe(1);
+        expect(programRegistrationResponses(admin, "events", "second", { limit: 10, offset: 0 })).toHaveLength(1);
+        expect(programRegistrationResponses(admin, "events", "second", { limit: 10, offset: 10 })).toEqual([]);
+        const qr = revealProgramQr(admin, "events", "second");
         expect(recordSharedProgramAttendance("check-in", qr.checkInToken, participant.email, "smtp")).toMatchObject({ repeated: false });
         expect(recordSharedProgramAttendance("check-out", qr.checkOutToken, participant.email, "smtp")).toMatchObject({ repeated: false });
-        expect(managedProgramQr(admin, "events", "second")).toMatchObject({ arrivals: 1, departures: 1 });
+        expect(revealProgramQr(admin, "events", "second")).toEqual(qr);
       } finally {
         await connection.end();
       }

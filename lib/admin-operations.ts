@@ -430,10 +430,9 @@ function scopeAllowed(viewer: Viewer, site: string, school?: string) {
 
 const programColumn = { events: "site_id", contests: "track_id" } as const;
 
-export function isProgramQrEnabled(kind: ProgramKind, id: string, target?: SharedAttendanceTarget) {
-  const tokenColumn = target?.direction === "check-in" ? "check_in_token" : "check_out_token";
-  return Boolean(one(`SELECT 1 FROM ops_program_qr WHERE ${programColumn[kind]}=? AND enabled=1
-    ${target ? `AND ${tokenColumn}=?` : ""}`, id, ...(target ? [target.token] : [])));
+export function isProgramQrEnabled(kind: ProgramKind, id: string, target: SharedAttendanceTarget) {
+  const tokenColumn = target.direction === "check-in" ? "check_in_token" : "check_out_token";
+  return Boolean(one(`SELECT 1 FROM ops_program_qr WHERE ${programColumn[kind]}=? AND enabled=1 AND ${tokenColumn}=?`, id, target.token));
 }
 
 function ensureProgramQr(kind: ProgramKind, id: string) {
@@ -442,23 +441,28 @@ function ensureProgramQr(kind: ProgramKind, id: string) {
     randomUUID(), id, randomBytes(24).toString("hex"), randomBytes(24).toString("hex"));
 }
 
-export function managedProgramQr(viewer: Viewer, kind: ProgramKind, id: string) {
-  if (!globalOperator(viewer)) return;
+export function revealProgramQr(viewer: Viewer, kind: ProgramKind, id: string) {
+  requireRule(globalOperator(viewer));
   const column = programColumn[kind];
-  let qr = one(`SELECT id,check_in_token,check_out_token,enabled FROM ops_program_qr WHERE ${column}=?`, id);
-  if (!qr) {
-    if (!one(kind === "events" ? "SELECT 1 FROM ops_sites WHERE id=?" : "SELECT 1 FROM ops_tracks WHERE id=?", id)) return;
-    ensureProgramQr(kind, id);
-    qr = one(`SELECT id,check_in_token,check_out_token,enabled FROM ops_program_qr WHERE ${column}=?`, id);
+  const connection = storage();
+  connection.exec("BEGIN IMMEDIATE");
+  try {
+    const [program] = kind === "events" ? publishedSites(id) : publishedTracks(id);
+    requireRule(program && !program.ended_at, "Chỉ có thể hiện QR của chương trình đã công bố và chưa kết thúc.");
+    let qr = one(`SELECT check_in_token,check_out_token FROM ops_program_qr WHERE ${column}=?`, id);
+    if (!qr) {
+      ensureProgramQr(kind, id);
+      qr = one(`SELECT check_in_token,check_out_token FROM ops_program_qr WHERE ${column}=?`, id);
+    }
+    requireRule(qr, "Không tìm thấy mã QR chương trình.");
+    if (run(`UPDATE ops_program_qr SET enabled=1 WHERE ${column}=? AND enabled=0`, id).changes) {
+      audit(viewer, "attendance.program-qr-reveal", id);
+    }
+    connection.exec("COMMIT");
+    return { checkInToken: String(qr.check_in_token), checkOutToken: String(qr.check_out_token) };
+  } finally {
+    if (connection.isTransaction) connection.exec("ROLLBACK");
   }
-  if (!qr) return;
-  const personal = one(`SELECT COUNT(*) AS arrivals,COUNT(a.checked_out_at) AS departures
-    FROM ops_program_attendance a JOIN ops_program_registrations r USING(registration_code) WHERE r.${column}=?`, id);
-  const guests = one(`SELECT COUNT(*) AS arrivals,COUNT(checked_out_at) AS departures
-    FROM ops_program_guest_attendance WHERE qr_id=?`, qr.id);
-  return { checkInToken: String(qr.check_in_token), checkOutToken: String(qr.check_out_token), enabled: qr.enabled === 1,
-    arrivals: Number(personal?.arrivals ?? 0) + Number(guests?.arrivals ?? 0),
-    departures: Number(personal?.departures ?? 0) + Number(guests?.departures ?? 0) };
 }
 const removedProgramTable = { events: "ops_removed_sites", contests: "ops_removed_tracks" } as const;
 
@@ -699,18 +703,6 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
     let auditTarget: string | undefined;
     let replacedContestCover = false;
     switch (`${module}/${operation}`) {
-      case "events/qr-enable":
-      case "contests/qr-enable":
-      case "events/qr-disable":
-      case "contests/qr-disable": {
-        requireRule(globalOperator(viewer));
-        target = text("id", 64);
-        requireProgramActive(module as ProgramKind, target);
-        ensureProgramQr(module as ProgramKind, target);
-        run(`UPDATE ops_program_qr SET enabled=? WHERE ${programColumn[module as ProgramKind]}=?`,
-          Number(operation === "qr-enable"), target);
-        break;
-      }
       case "events/cancel-publication":
       case "contests/cancel-publication": {
         requireRule(globalOperator(viewer));
@@ -1480,7 +1472,6 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
     if (operation === "track-publish" || (module === "events" && operation === "publish")) return "Đã công bố chương trình.";
     if (operation === "schedule-publication") return "Đã hẹn giờ công bố chương trình.";
     if (operation === "cancel-publication") return "Đã hủy lịch công bố.";
-    if (operation === "qr-enable" || operation === "qr-disable") return operation === "qr-enable" ? "Đã bật QR tự điểm danh." : "Đã tắt QR tự điểm danh.";
     if (operation === "track" || operation === "track-edit" || (module === "events" && operation === "save")) return "Đã lưu bản nháp.";
     return "Đã lưu thay đổi.";
   } catch (error) {
@@ -1632,7 +1623,7 @@ export function recordSharedProgramAttendance(direction: string, token: string, 
     const arrival = target.direction === "check-in";
     const tokenColumn = arrival ? "check_in_token" : "check_out_token";
     const qr = one(`SELECT id,site_id,track_id FROM ops_program_qr WHERE ${tokenColumn}=? AND enabled=1`, target.token);
-    requireRule(qr, "Mã QR không hợp lệ hoặc chưa được Ban tổ chức bật.");
+    requireRule(qr, "Mã QR không hợp lệ hoặc chưa được Ban tổ chức công khai.");
     const kind = qr.site_id === null ? "contests" : "events";
     const id = String(qr[programColumn[kind]]);
     const [program] = kind === "events" ? publishedSites(id) : publishedTracks(id);
@@ -1688,10 +1679,20 @@ export function participantProgramRegistrations(email: string) {
 
 type ProgramAnswer = { label: string; answer: string };
 
-export function programRegistrationResponses(viewer: Viewer, kind: ProgramKind, id: string) {
-  if (!can(viewer, kind) || (!globalOperator(viewer) && (kind !== "events" || !matchesScope(siteScope(viewer), id)))) return [];
+function canReadProgramResponses(viewer: Viewer, kind: ProgramKind, id: string) {
+  return can(viewer, kind) && (globalOperator(viewer) || (kind === "events" && matchesScope(siteScope(viewer), id)));
+}
+
+export function programRegistrationResponseCount(viewer: Viewer, kind: ProgramKind, id: string) {
+  if (!canReadProgramResponses(viewer, kind, id)) return undefined;
+  return Number(one(`SELECT COUNT(*) AS total FROM ops_program_registrations WHERE ${programColumn[kind]}=?`, id)?.total ?? 0);
+}
+
+export function programRegistrationResponses(viewer: Viewer, kind: ProgramKind, id: string, page?: { limit: number; offset: number }) {
+  if (!canReadProgramResponses(viewer, kind, id)) return [];
   return rows(`SELECT email,participant_name,answers,submitted_at FROM ops_program_registrations
-    WHERE ${programColumn[kind]}=? ORDER BY submitted_at DESC,email`, id).map(row => ({
+    WHERE ${programColumn[kind]}=? ORDER BY submitted_at DESC,email${page ? " LIMIT ? OFFSET ?" : ""}`,
+    id, ...(page ? [page.limit, page.offset] : [])).map(row => ({
     email: String(row.email),
     name: String(row.participant_name),
     submittedAt: Number(row.submitted_at),

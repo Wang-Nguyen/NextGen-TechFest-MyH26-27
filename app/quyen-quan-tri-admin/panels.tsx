@@ -1,18 +1,17 @@
 import { adminPath } from "@/lib/admin-path";
 import Image from "next/image";
 import Link from "next/link";
-import { Activity, Archive, ArrowLeft, ArrowRightLeft, ArrowUpRight, CalendarDays, Check, ChevronDown, ClipboardCheck, ClipboardList, Download, Eye, FileText, FolderOpen, History, ImageIcon, Inbox, LockKeyhole, Pencil, QrCode, Save, Send, Square, Ticket, Trash2, Trophy, Upload, UserMinus, UsersRound, type LucideIcon } from "lucide-react";
+import { Activity, Archive, ArrowLeft, ArrowRightLeft, ArrowUpRight, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, ClipboardList, Download, Eye, FileText, FolderOpen, History, ImageIcon, Inbox, LockKeyhole, Pencil, QrCode, Save, Send, Square, Ticket, Trash2, Trophy, Upload, UserMinus, UsersRound, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { articleCategoryIds, availableScopeTargets, can, canExportSupport, canManageProgramAttendance, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, managedProgramQr, profileMentors, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolsFor, schoolScope, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
+import { articleCategoryIds, availableScopeTargets, can, canExportSupport, canManageProgramAttendance, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, profileMentors, programRegistrationResponseCount, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolsFor, schoolScope, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
 import { reportTable, reportTitles, type ReportKind } from "@/lib/admin-reports";
 import { articleExcerpt } from "@/lib/article-document";
 import { allScope } from "@/lib/admin-scope";
-import { appUrl, verificationMode } from "@/lib/mail";
-import { sharedAttendancePath } from "@/lib/program-attendance-code";
-import QRCode from "qrcode";
+import { verificationMode } from "@/lib/mail";
 import { staffPasswordMax, staffPasswordMin } from "@/lib/password";
 import OperationForm from "./operation-form";
 import ProgramAttendanceScanner from "./program-attendance-scanner";
+import { showProgramQr } from "./program-attendance-action";
 import SchoolNameDialog from "./school-name-dialog";
 import StaffDirectory, { StaffScopeFields, SuperAdminTotpField, type StaffAccount } from "./staff-directory";
 import ParticipantDirectory from "./participant-directory";
@@ -29,7 +28,7 @@ import { OperationField, OperationFieldError } from "./operation-field-error";
 import IntegerInput from "./integer-input";
 import { registrationNamePattern } from "@/lib/registration";
 import { programResponseTable } from "@/lib/program-response-table";
-import { adminListPageSize } from "@/lib/admin-pagination";
+import { adminListPageSize, pageWindow } from "@/lib/admin-pagination";
 import type { AdminModule } from "./admin-navigation";
 import ArticleBody from "../article-body";
 import RegistrationQrDialog from "../registration-qr-dialog";
@@ -184,25 +183,46 @@ function ProgramReadiness({ missing }: { missing:string[] }) {
   </p>;
 }
 
-function ProgramResponses({ viewer, kind, id, internal }: {
-  viewer: Viewer; kind: ProgramKind; id: string; internal: boolean;
+export function ProgramResponses({ viewer, kind, id, internal, requestedPage }: {
+  viewer: Viewer; kind: ProgramKind; id: string; internal: boolean; requestedPage?: number;
 }) {
-  const responses = programRegistrationResponses(viewer, kind, id);
-  if (!internal && !responses.length) return null;
+  const total = programRegistrationResponseCount(viewer, kind, id);
+  if (total === undefined || (!internal && !total && requestedPage === undefined)) return null;
+  const preview = requestedPage === undefined;
+  const size = preview ? adminListPageSize : 10;
+  const { page, pages, start } = pageWindow(total, requestedPage ?? 1, size);
+  const responses = total ? programRegistrationResponses(viewer, kind, id, { limit: size, offset: start }) : [];
   const { columns, rows: data } = programResponseTable(responses);
-  return <Block title={`Phản hồi đăng ký (${responses.length})`} action={responses.length > 0 &&
-    <a className="festival-button outlined admin-button-compact" href={programManagementPath(kind, id) + "/phan-hoi/xlsx"}>
-      <Download size={16} aria-hidden="true" /> Xuất Excel
-    </a>}>
-    {data.length ? <PaginatedTable label="Bảng phản hồi đăng ký" tableClassName="ops-response-table" tableRole="table"
-      tableLabel="Phản hồi đăng ký" headers={<tr role="row">{columns.map(title => <th key={title} scope="col" role="columnheader">{title}</th>)}</tr>}>
-        {data.map((values, index) => <tr key={index} role="row">
+  const path = programManagementPath(kind, id) + "/phan-hoi";
+  return <Block title={`Phản hồi đăng ký (${total.toLocaleString("vi-VN")})`} action={total > 0 &&
+    <div className="admin-row-actions">
+      {preview && total > size && <Link prefetch={false} className="festival-button outlined admin-button-compact" href={path}>
+        <ArrowUpRight size={16} aria-hidden="true" /> Xem chi tiết
+      </Link>}
+      <a className="festival-button outlined admin-button-compact" href={path + "/xlsx"}>
+        <Download size={16} aria-hidden="true" /> Xuất Excel
+      </a>
+    </div>}>
+    {data.length ? <div className="table-scroll" role="region" aria-label="Bảng phản hồi đăng ký" tabIndex={0}>
+      <table className={`ops-response-table${preview ? " ops-response-table-compact" : ""}`} role="table" aria-label="Phản hồi đăng ký">
+        <thead><tr role="row">{columns.map(title => <th key={title} scope="col" role="columnheader">{title}</th>)}</tr></thead>
+        <tbody>{data.map((values, index) => <tr key={responses[index].email} role="row">
           {values.map((value, column) => <td key={columns[column]} role="cell">
             <span className="ops-response-cell-label" aria-hidden="true">{columns[column]}</span>
             <span>{typeof value === "number" ? <time dateTime={new Date(value).toISOString()}>{dateTime.format(value)}</time> : value || "—"}</span>
           </td>)}
-        </tr>)}
-      </PaginatedTable> : <p className="ops-empty">Chưa có phản hồi đăng ký.</p>}
+        </tr>)}</tbody>
+      </table>
+    </div> : <p className="ops-empty">Chưa có phản hồi đăng ký.</p>}
+    {!preview && pages > 1 && <nav className="admin-pagination" aria-label="Phân trang phản hồi đăng ký">
+      {page > 1 && <Link prefetch={false} className="festival-button outlined" href={`${path}?trang=${page - 1}`}>
+        <ChevronLeft size={16} aria-hidden="true" /> Trang trước
+      </Link>}
+      <span>Trang {page} / {pages} · {total.toLocaleString("vi-VN")} người</span>
+      {page < pages && <Link prefetch={false} className="festival-button outlined" href={`${path}?trang=${page + 1}`}>
+        Trang sau <ChevronRight size={16} aria-hidden="true" />
+      </Link>}
+    </nav>}
   </Block>;
 }
 
@@ -249,6 +269,7 @@ function RowDisclosure({ label, icon: Icon, children }: { label: string; icon: L
 function eventRows(v: Viewer, id?: string) {
   const scope=siteScope(v);
   return rows(`SELECT s.*,e.details,p.ended_at,v.version,v.author,a.submitted_by,a.approved_at,
+      (SELECT COUNT(*) FROM ops_program_registrations WHERE site_id=s.id) AS registration_count,
       live.published_at AS publication_at, COALESCE(live.published_at<=?,false) AS has_live
     FROM ops_sites s JOIN ops_site_versions v ON v.site_id=s.id AND
       v.version=(SELECT MAX(version) FROM ops_site_versions WHERE site_id=s.id)
@@ -289,9 +310,12 @@ function ProgramEditDisclosure({ label, children }: { label: string; children: R
   </details>;
 }
 
-function ProgramCapacity({ capacity }: { capacity: number }) {
-  return <p className="ops-program-meta" role="group" aria-label="Sức chứa">
-    <UsersRound size={16} aria-hidden="true" /> {capacity.toLocaleString("vi-VN")}
+function ProgramCapacity({ registered, capacity }: { registered: number; capacity?: number }) {
+  const count = registered.toLocaleString("vi-VN");
+  const limit = capacity?.toLocaleString("vi-VN");
+  const label = limit === undefined ? `${count} người đã đăng ký` : `${count} người đã đăng ký trên sức chứa ${limit}`;
+  return <p className="ops-program-meta" role="group" aria-label={label} title={label}>
+    <UsersRound size={16} aria-hidden="true" /> {limit === undefined ? count : `${count} / ${limit}`}
   </p>;
 }
 
@@ -306,10 +330,14 @@ function EventManagement({ v, r }: { v: Viewer; r: DataRow }) {
     <section className="ops-program-card">
       <div className="ops-program-head">
         <h2 className="ops-program-title">{info.summary || r.label}</h2>
-        <span className="admin-status" data-program-state={state}>{label}</span>
+        <div className="ops-program-head-actions">
+          <span className="admin-status" data-program-state={state}>{label}</span>
+          {ops(v) && !ended && Number(r.has_live) === 1 &&
+            <RegistrationQrDialog title={s(r.label)} label="Hiện QR chương trình" loadProgramImages={showProgramQr.bind(null, "events", id)} />}
+        </div>
       </div>
       <p className="ops-program-meta"><CalendarDays size={16} aria-hidden="true" /> {r.day} <span>·</span> {r.venue}</p>
-      <ProgramCapacity capacity={Number(r.capacity)} />
+      <ProgramCapacity registered={Number(r.registration_count)} capacity={Number(r.capacity)} />
       {!ended && draft && <ProgramReadiness missing={missing} />}
       {!ended && draft && <ProgramEditDisclosure label="Chỉnh sửa nội dung">
         <OperationForm editorial module="events" operation="save" record={id} label="Lưu bản nháp mới"><ProgramFields row={r} /></OperationForm>
@@ -335,7 +363,6 @@ function EventManagement({ v, r }: { v: Viewer; r: DataRow }) {
       </div>
     </section>
     <ProgramResponses viewer={v} kind="events" id={id} internal={info.registrationMode==="internal"} />
-    {ops(v) && <SharedProgramQrPanel viewer={v} kind="events" id={id} title={s(r.label)} ended={ended} published={Number(r.has_live) === 1} />}
   </>;
 }
 
@@ -377,7 +404,7 @@ function Events({v}:{v:Viewer}) {
           <div><h3>{r.label}</h3><p><CalendarDays size={16} aria-hidden="true" /> {r.day} <span>·</span> {r.venue}</p></div>
           <span className="admin-status" data-program-state={state}>{label}</span>
         </div>
-        <ProgramCapacity capacity={Number(r.capacity)} />
+        <ProgramCapacity registered={Number(r.registration_count)} capacity={Number(r.capacity)} />
         <div className="admin-row-actions">
           <Link className="festival-button outlined" href={programManagementPath("events", s(r.id))} prefetch={false}
             aria-label={`Xem chi tiết ngày hội ${s(r.label)}`}>Xem chi tiết <ArrowUpRight size={14} aria-hidden="true" /></Link>
@@ -520,27 +547,6 @@ function ProgramScanPanel({ kind, id }: { kind: ProgramKind; id: string }) {
   </Block>;
 }
 
-async function SharedProgramQrPanel({ viewer, kind, id, title, ended, published }: {
-  viewer: Viewer; kind: ProgramKind; id: string; title: string; ended: boolean; published: boolean;
-}) {
-  const qr = managedProgramQr(viewer, kind, id);
-  if (!qr) return null;
-  const [checkIn, checkOut] = await Promise.all([
-    QRCode.toDataURL(new URL(sharedAttendancePath("check-in", qr.checkInToken), appUrl()).href, { width: 300, margin: 4 }),
-    QRCode.toDataURL(new URL(sharedAttendancePath("check-out", qr.checkOutToken), appUrl()).href, { width: 300, margin: 4 }),
-  ]);
-  const state = ended ? "Chương trình đã kết thúc." : !qr.enabled ? "Tự điểm danh đang tắt."
-    : published ? "Tự điểm danh đang bật." : "QR sẽ hoạt động khi chương trình được công bố.";
-  return <Block title="QR tự điểm danh của chương trình" icon={QrCode}>
-    <p className="supporting">{state} {qr.arrivals} check-in · {qr.departures} check-out</p>
-    <div className="admin-row-actions">
-      <RegistrationQrDialog image={checkIn} checkoutImage={checkOut} title={title} label="Hiện QR chương trình" />
-      {!ended && <OperationForm module={kind} record={id} operation={qr.enabled ? "qr-disable" : "qr-enable"}
-        label={qr.enabled ? "Tắt QR tự điểm danh" : "Bật QR tự điểm danh"} buttonIcon={<QrCode size={14} aria-hidden="true" />} />}
-    </div>
-  </Block>;
-}
-
 function EventAttendance({ v, site, published }: { v: Viewer; site: string; published: boolean }) {
   const canCheck=ops(v) || v.role === "coordinator" || v.role === "checkin";
   const data=v.role==="checkin"?[]:rosterFor(v,false,site);
@@ -638,7 +644,8 @@ function Tests({v}:{v:Viewer}) {
 
 function trackRows(v: Viewer, id?: string) {
   if (!ops(v)) return [];
-  return rows(`SELECT t.*,a.author,a.deadline,a.approved_at,e.details,e.published_at,p.ended_at
+  return rows(`SELECT t.*,a.author,a.deadline,a.approved_at,e.details,e.published_at,p.ended_at,
+      (SELECT COUNT(*) FROM ops_program_registrations WHERE track_id=t.id) AS registration_count
     FROM ops_tracks t LEFT JOIN ops_track_approvals a ON a.track_id=t.id
     LEFT JOIN ops_track_editorial e ON e.track_id=t.id
     LEFT JOIN ops_program_endings p ON p.track_id=t.id
@@ -673,9 +680,14 @@ function ContestManagement({ v, r }: { v: Viewer; r: DataRow }) {
     <section className="ops-program-card">
       <div className="ops-program-head">
         <h2 className="ops-program-title">{info.summary || r.title}</h2>
-        <span className="admin-status" data-program-state={state}>{label}</span>
+        <div className="ops-program-head-actions">
+          <span className="admin-status" data-program-state={state}>{label}</span>
+          {ops(v) && published && !ended &&
+            <RegistrationQrDialog title={s(r.title)} label="Hiện QR chương trình" loadProgramImages={showProgramQr.bind(null, "contests", id)} />}
+        </div>
       </div>
       <p className="ops-program-meta"><CalendarDays size={16} aria-hidden="true" /> {deadline} · {r.quota} suất chung kết</p>
+      <ProgramCapacity registered={Number(r.registration_count)} />
       {!ended && !r.approved_at && missing.length > 0 && <ProgramReadiness missing={missing} />}
       {r.approved_at ? <details className="ops-edit">
         <summary className="festival-button outlined admin-button-refined"><ClipboardCheck size={16} aria-hidden="true" /> Xem thể lệ đã duyệt</summary>
@@ -706,7 +718,6 @@ function ContestManagement({ v, r }: { v: Viewer; r: DataRow }) {
     </section>
     {published && canManageProgramAttendance(v, "contests", id) && <ProgramScanPanel kind="contests" id={id} />}
     <ProgramResponses viewer={v} kind="contests" id={id} internal={info.registrationMode==="internal"} />
-    {ops(v) && <SharedProgramQrPanel viewer={v} kind="contests" id={id} title={s(r.title)} ended={ended} published={published} />}
   </>;
 }
 

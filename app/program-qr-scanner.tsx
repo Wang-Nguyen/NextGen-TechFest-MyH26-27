@@ -8,7 +8,7 @@ import AttendanceCamera from "./attendance-camera";
 import { resolveProgramAttendanceScan } from "./diem-danh-chuong-trinh/shared-attendance-action";
 import "./program-registration-qr.css";
 
-export default function ProgramQrScanner({ kind, id, enabled }: { kind: ProgramKind; id: string; enabled: boolean }) {
+export default function ProgramQrScanner({ kind, id }: { kind: ProgramKind; id: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const scanSession = useRef(0);
@@ -25,9 +25,8 @@ export default function ProgramQrScanner({ kind, id, enabled }: { kind: ProgramK
   }, [kind, id, router]);
 
   return <>
-    <button ref={trigger} className="festival-button outlined" type="button" disabled={!enabled}
+    <button ref={trigger} className="festival-button outlined" type="button"
       aria-haspopup="dialog" aria-controls={titleId + "-dialog"}
-      title={enabled ? undefined : "Ban tổ chức chưa bật QR tự điểm danh."}
       onClick={() => { scanSession.current += 1; dialog.current?.showModal(); setOpen(true); }}>
       <QrCode size={17} aria-hidden="true" /> Quét QR check-in/check-out
     </button>

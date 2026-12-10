@@ -469,6 +469,59 @@ test("organizer records entry and exit from the program QR scanner", async ({ pa
   }
 });
 
+test("previews five registration responses and opens the full list ten at a time", async ({ page }) => {
+  const admin = "/quyen-quan-tri-admin";
+  await page.goto(admin);
+  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
+  await page.getByRole("button", { name: microsoftButton }).click();
+  await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
+
+  const id = randomUUID();
+  const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  database.exec("PRAGMA busy_timeout=5000");
+  try {
+    database.prepare("INSERT INTO ops_sites(id,label,venue,day,capacity) VALUES(?,'Ngày hội phân trang','Hội trường','2099-06-03',100)").run(id);
+    database.prepare(`INSERT INTO ops_site_versions(site_id,version,label,venue,day,capacity)
+      VALUES(?,1,'Ngày hội phân trang','Hội trường','2099-06-03',100)`).run(id);
+    database.prepare("INSERT INTO ops_site_editorial VALUES(?,1,?)").run(id, JSON.stringify({ registrationMode: "internal" }));
+    const insertAccount = database.prepare(`INSERT INTO registrations(email,first_name,last_name,birth_date,phone,student_id,verified_at,delivery_mode)
+      VALUES(?,'An','Lê','2000-01-01','+84901234567','',1,'preview')`);
+    const insertResponse = database.prepare(`INSERT INTO ops_program_registrations(site_id,email,participant_name,answers,submitted_at,registration_code)
+      VALUES(?,?,?,?,?,?)`);
+    function register(index: number) {
+      const email = `${id}-${index}@gmail.com`;
+      insertAccount.run(email);
+      insertResponse.run(id, email, `Người tham gia ${index}`, JSON.stringify([{ label: "Ghi chú", answer: `Phản hồi ${index}` }]), index, randomUUID().replaceAll("-", ""));
+    }
+    for (let index = 1; index <= 5; index++) register(index);
+    const programPath = `${admin}/chuong-trinh/ngay-hoi/${id}`;
+    await page.goto(programPath);
+    const table = page.getByRole("table", { name: "Phản hồi đăng ký" });
+    const people = table.locator("tbody tr");
+    await expect(page.getByRole("group", { name: "5 người đã đăng ký trên sức chứa 100" })).toHaveText("5 / 100");
+    await expect(people).toHaveCount(5);
+    const viewAll = page.getByRole("link", { name: "Xem chi tiết", exact: true });
+    await expect(viewAll).toHaveCount(0);
+
+    for (let index = 6; index <= 11; index++) register(index);
+    await page.reload();
+    await expect(page.getByRole("group", { name: "11 người đã đăng ký trên sức chứa 100" })).toHaveText("11 / 100");
+    await expect(people).toHaveCount(5);
+    await expect(people.first()).toContainText("Người tham gia 11");
+    await viewAll.click();
+    await expect(page).toHaveURL(`${programPath}/phan-hoi`, { timeout: 15_000 });
+    await expect(people).toHaveCount(10);
+    await expect(table.getByRole("columnheader", { name: "Ghi chú" })).toBeVisible();
+    await page.getByRole("link", { name: "Trang sau" }).click();
+    await expect(page).toHaveURL(/\/phan-hoi\?trang=2$/, { timeout: 15_000 });
+    await expect(people).toHaveCount(1);
+    await expect(people.first()).toContainText("Phản hồi 1");
+    await expect(page.getByRole("link", { name: "Xuất Excel" })).toHaveAttribute("href", `${programPath}/phan-hoi/xlsx`);
+  } finally {
+    database.close();
+  }
+});
+
 test("schedules a festival and uses its two shared QR codes through participant sign-in", async ({ page, browser, baseURL }, testInfo) => {
   test.setTimeout(120_000);
   const admin = "/quyen-quan-tri-admin";
@@ -492,7 +545,7 @@ test("schedules a festival and uses its two shared QR codes through participant 
     await page.goto(`${admin}/chuong-trinh/ngay-hoi/${id}`);
     const programCard = page.locator(".ops-program-card").first();
     await expect(programCard.getByRole("heading", { name: "Mô tả" })).toHaveCSS("font-weight", "800");
-    await expect(programCard.getByRole("group", { name: "Sức chứa" })).toHaveText("3");
+    await expect(programCard.getByRole("group", { name: "0 người đã đăng ký trên sức chứa 3" })).toHaveText("0 / 3");
     await expect(page.getByRole("link", { name: "Danh sách ngày hội" })).toHaveCSS("text-decoration-line", "none");
     await page.getByText("Hẹn giờ công bố", { exact: true }).click();
     await page.getByRole("button", { name: /Ngày giờ công bố/ }).click();
@@ -507,10 +560,24 @@ test("schedules a festival and uses its two shared QR codes through participant 
     const attendeePage = await participant.newPage();
     await mockQrCamera(attendeePage);
     expect((await attendeePage.goto(`/ngay-hoi/${id}`))?.status()).toBe(404);
-    await page.getByRole("button", { name: "Bật QR tự điểm danh" }).click();
-    await expect(page.getByRole("button", { name: "Tắt QR tự điểm danh" })).toBeVisible();
+    const qrButton = programCard.getByRole("button", { name: /Hiện QR chương trình/ });
+    await expect(qrButton).toHaveCount(0);
 
-    await page.getByRole("button", { name: /Hiện QR chương trình/ }).click();
+    const token = id.replaceAll("-", "").padEnd(48, "a");
+    const unusedToken = id.replaceAll("-", "").padEnd(48, "b");
+    database.prepare(`INSERT INTO ops_program_qr(id,site_id,check_in_token,check_out_token)
+      VALUES(?,?,?,?)`).run(id, id, token, unusedToken);
+    database.prepare("UPDATE ops_site_versions SET published_at=? WHERE site_id=?").run(Date.now() - 1, id);
+    await attendeePage.goto(`/diem-danh-chuong-trinh/check-in/${token}`);
+    await expect(attendeePage).toHaveURL(/\/dang-nhap\?chuyen-den=diem-danh/);
+    await mockSignIn(attendeePage, { email, objectId: randomUUID() });
+    await attendeePage.getByRole("button", { name: googleButton }).click();
+    await expect(attendeePage.getByRole("heading", { name: "Check-in thất bại" })).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "QR tự điểm danh của chương trình" })).toHaveCount(0);
+    await expect(qrButton).toHaveText("");
+    await qrButton.click();
     const dialog = page.getByRole("dialog", { name: "Mã QR chương trình" });
     async function scan() {
       const image = await dialog.getByRole("img").getAttribute("src");
@@ -526,13 +593,6 @@ test("schedules a festival and uses its two shared QR codes through participant 
     await page.setViewportSize({ width: 375, height: 850 });
     await dialog.screenshot({ path: testInfo.outputPath("shared-program-qr.png") });
 
-    await attendeePage.goto(inUrl);
-    await expect(attendeePage).toHaveURL(/\/dang-nhap\?chuyen-den=diem-danh/);
-    await mockSignIn(attendeePage, { email, objectId: randomUUID() });
-    await attendeePage.getByRole("button", { name: googleButton }).click();
-    await expect(attendeePage.getByRole("heading", { name: "Check-in thất bại" })).toBeVisible();
-
-    database.prepare("UPDATE ops_site_versions SET published_at=? WHERE site_id=?").run(Date.now() - 1, id);
     const details = `/ngay-hoi/${id}`;
     const scanButton = attendeePage.getByRole("button", { name: "Quét QR check-in/check-out" });
     const scanFromDetails = async (url: string) => {

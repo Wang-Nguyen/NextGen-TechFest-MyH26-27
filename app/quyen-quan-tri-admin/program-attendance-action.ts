@@ -4,12 +4,32 @@ import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { programId } from "@/lib/access-context";
 import { isAdminNetworkAllowed } from "@/lib/admin-network";
-import { adminViewer, operationError, recordProgramAttendance } from "@/lib/admin-operations";
-import { verificationMode } from "@/lib/mail";
+import { adminViewer, operationError, recordProgramAttendance, revealProgramQr } from "@/lib/admin-operations";
+import { appUrl, verificationMode } from "@/lib/mail";
+import { sharedAttendancePath } from "@/lib/program-attendance-code";
 import type { ProgramKind } from "@/lib/program-editorial";
 import { adminCookieName } from "@/lib/store";
+import QRCode from "qrcode";
 
 type ScanState = { ok: boolean; message: string; time?: number };
+
+export async function showProgramQr(kind: ProgramKind, id: string) {
+  if (!isAdminNetworkAllowed(await headers())) return { message: "Mạng của bạn chưa được phép truy cập cổng quản trị." };
+  const viewer = adminViewer((await cookies()).get(adminCookieName)?.value);
+  if (!viewer) return { message: "Vui lòng đăng nhập lại để hiện mã QR." };
+  if ((kind !== "events" && kind !== "contests") || !programId(id)) return { message: "Chương trình không hợp lệ." };
+  try {
+    const qr = revealProgramQr(viewer, kind, id);
+    const origin = appUrl();
+    const [image, checkoutImage] = await Promise.all([
+      QRCode.toDataURL(new URL(sharedAttendancePath("check-in", qr.checkInToken), origin).href, { width: 300, margin: 4 }),
+      QRCode.toDataURL(new URL(sharedAttendancePath("check-out", qr.checkOutToken), origin).href, { width: 300, margin: 4 }),
+    ]);
+    return { image, checkoutImage };
+  } catch (error) {
+    return { message: operationError(error).message };
+  }
+}
 
 export async function scanProgramAttendance(kind: ProgramKind, id: string, _state: ScanState, form: FormData): Promise<ScanState> {
   if (!isAdminNetworkAllowed(await headers())) return { ok: false, message: "Mạng của bạn chưa được phép truy cập cổng quản trị." };

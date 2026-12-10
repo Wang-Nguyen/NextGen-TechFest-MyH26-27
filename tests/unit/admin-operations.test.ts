@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import sharp from "sharp";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { articleCategories, articleCategoryIds, managedProgramQr, participantPasses, perform, programRegistrationCode, publishedArticle, publishedCategoryArticles, publishedSites, publishedTracks, publicResults, recordProgramAttendance, recordSharedProgramAttendance, rows, submitProgramRegistration, type Module, type Viewer } from "../../lib/admin-operations";
+import { articleCategories, articleCategoryIds, participantPasses, perform, programRegistrationCode, publishedArticle, publishedCategoryArticles, publishedSites, publishedTracks, publicResults, recordProgramAttendance, recordSharedProgramAttendance, revealProgramQr, rows, submitProgramRegistration, type Module, type Viewer } from "../../lib/admin-operations";
 import { programAttendancePayload } from "../../lib/program-attendance-code";
 import { reportTable } from "../../lib/admin-reports";
 import { readArticleDocument } from "../../lib/article-document";
@@ -108,16 +108,17 @@ describe("festival operations", () => {
     addParticipant(attendee.email, "SV001");
     database.prepare("INSERT INTO ops_site_editorial(site_id,version,details) VALUES('site',1,?)")
       .run(JSON.stringify({ registrationMode: "internal", registrationQuestions: "[]" }));
-    expect(managedProgramQr(judge, "events", "site")).toBeUndefined();
-    const qr = managedProgramQr(admin, "events", "site")!;
+    const qr = { checkInToken: "a".repeat(48), checkOutToken: "b".repeat(48) };
+    database.prepare(`INSERT INTO ops_program_qr(id,site_id,check_in_token,check_out_token)
+      VALUES('qr','site',?,?)`).run(qr.checkInToken, qr.checkOutToken);
+    expect(() => revealProgramQr(judge, "events", "site")).toThrow();
     const checkIn = () => recordSharedProgramAttendance("check-in", qr.checkInToken, attendee.email, "smtp");
     const checkOut = () => recordSharedProgramAttendance("check-out", qr.checkOutToken, attendee.email, "smtp");
-    expect(qr.checkInToken).not.toBe(qr.checkOutToken);
-    expect(checkIn).toThrow("chưa được");
-    await operate("events", "qr-enable", { id: "site" });
+    expect(checkIn).toThrow("chưa được Ban tổ chức công khai");
     database.exec("UPDATE ops_site_versions SET published_at=4102444800000");
-    expect(checkIn).toThrow("chưa công bố");
+    expect(() => revealProgramQr(admin, "events", "site")).toThrow("chưa kết thúc");
     database.exec("UPDATE ops_site_versions SET published_at=1");
+    expect(revealProgramQr(admin, "events", "site")).toEqual(qr);
     expect(checkOut).toThrow("cần check-in");
     expect(() => recordSharedProgramAttendance("check-out", qr.checkInToken, attendee.email, "smtp")).toThrow("không hợp lệ");
     const arrival = checkIn();
@@ -125,9 +126,11 @@ describe("festival operations", () => {
     expect(submitProgramRegistration("events", "site", "[]", attendee, new FormData()).ok).toBe(true);
     expect(rows("SELECT email FROM ops_program_guest_attendance")).toEqual([]);
     expect(checkOut()).toMatchObject({ repeated: false, title: "Ngày hội" });
-    expect(managedProgramQr(admin, "events", "site")).toMatchObject({ arrivals: 1, departures: 1 });
-    await operate("events", "qr-disable", { id: "site" });
-    expect(checkOut).toThrow("chưa được");
+    expect(rows("SELECT checked_in_at,checked_out_at FROM ops_program_attendance")).toEqual([
+      { checked_in_at: arrival.time, checked_out_at: expect.any(Number) },
+    ]);
+    await operate("events", "end", { id: "site" });
+    expect(checkOut).toThrow("đã kết thúc");
   });
 
   it("records the new form version after publication and preserves existing responses", () => {
