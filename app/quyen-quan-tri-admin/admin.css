@@ -225,6 +225,32 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .admin-content .ops-success:not(:empty) { border-radius:8px; background: var(--admin-success-bg); color: var(--admin-success-ink); padding:8px 12px; }
 .admin-content .ops-grid > .ops-field { align-content: start; }
 .ops-grid.ops-grid-two { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.ops-delegation-form > .supporting { margin: 0 0 16px; }
+.ops-delegation-form > .ops-form { gap: 16px; }
+.ops-delegation-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.ops-delegation-group {
+  min-inline-size: 0;
+  margin: 0;
+  padding: clamp(12px, 2vw, 20px);
+  border: 1px solid var(--admin-line);
+  border-radius: 12px;
+  background: var(--admin-surface);
+}
+.ops-delegation-group legend {
+  float: inline-start;
+  inline-size: 100%;
+  margin-block-end: 12px;
+  padding: 0;
+  color: var(--admin-ink);
+  font-weight: 750;
+}
+.ops-delegation-fields { display: grid; clear: both; gap: 12px; }
+.ops-delegation-fields input, .ops-delegation-fields select { min-height: 44px; }
+.ops-delegation-hint { margin: 0; color: var(--admin-muted); font-size: .81rem; line-height: 1.5; }
+@media (min-width: 1060px) {
+  .ops-delegation-groups { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+}
+.ops-delegation-form .ops-submit .festival-button { min-height: 44px; }
 .ops-program-list { display:grid; gap:12px; }
 .ops-program-card { display:grid; gap:10px; border:1px solid light-dark(#e1e7f6, #c8d6fa2e); border-radius:12px; padding:clamp(14px,2vw,20px); background: var(--admin-surface); }
 .ops-program-head { display:flex; align-items:flex-start; justify-content:space-between; gap:8px 15px; flex-wrap:wrap; }

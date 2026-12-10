@@ -411,14 +411,33 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
           <td>{schoolTotals.get(s(row.id))?.groups ?? 0}</td><td>{schoolTotals.get(s(row.id))?.issued ?? 0}</td></tr>)}
       </Table>
     </Block>
-    {sites.length>0 && schools.length>0 && <Block title="Đăng ký đoàn">
-    <p className="supporting">Mỗi trường hoặc đơn vị đăng ký một đoàn tại mỗi điểm. Nhập ít nhất một kênh liên hệ của người đại diện.</p>
-    <OperationForm module="schools" operation="group" label="Gửi yêu cầu"><div className="ops-grid">
-      <Select name="school" label="Trường hoặc đơn vị" items={options(schools)} /><Select name="site" label="Điểm tổ chức" items={options(sites)} />
-      <Input name="contact" label="Họ tên người đại diện" maxLength={100} personalName />
-      <Input name="email" label="Email người đại diện" type="email" maxLength={254} required={false} />
-      <Input name="phone" label="Điện thoại người đại diện" type="tel" maxLength={24} required={false} />
-    </div></OperationForm></Block>}
+    {sites.length>0 && schools.length>0 && <Block title="Đăng ký đoàn" id="dang-ky-doan">
+      <div className="ops-delegation-form">
+        <p className="supporting">Mỗi trường hoặc đơn vị đăng ký một đoàn tại mỗi điểm tổ chức.</p>
+        <OperationForm module="schools" operation="group" label="Gửi yêu cầu" editorial>
+          <div className="ops-delegation-groups">
+            <fieldset className="ops-delegation-group">
+              <legend>Thông tin đoàn</legend>
+              <div className="ops-delegation-fields">
+                <Select name="school" label="Trường hoặc đơn vị" items={options(schools)} emptyLabel="Chọn trường hoặc đơn vị" />
+                <Select name="site" label="Điểm tổ chức" items={options(sites)} emptyLabel="Chọn điểm tổ chức" />
+              </div>
+            </fieldset>
+            <fieldset className="ops-delegation-group" aria-describedby="delegation-contact-hint">
+              <legend>Người đại diện</legend>
+              <div className="ops-delegation-fields">
+                <Input name="contact" label="Họ và tên" maxLength={100} personalName />
+                <div className="ops-grid ops-grid-two">
+                  <Input name="email" label="Email" type="email" maxLength={254} required={false} />
+                  <Input name="phone" label="Số điện thoại" type="tel" maxLength={24} required={false} />
+                </div>
+                <p className="ops-delegation-hint" id="delegation-contact-hint">Cần ít nhất một kênh liên hệ của người đại diện.</p>
+              </div>
+            </fieldset>
+          </div>
+        </OperationForm>
+      </div>
+    </Block>}
     <Block title="Đoàn theo điểm tổ chức"><Table heads={["Trường hoặc đơn vị","Điểm","Người đại diện","Đã cấp","Trạng thái","Thao tác"]} count={groups.length}>
       {groups.map(r=><tr key={r.id}><td>{r.school}</td><td>{r.site}</td><td>{r.contact_name || "—"}
         {r.contact_email && <><br />{r.contact_email}</>}{r.contact_phone && <><br />{r.contact_phone}</>}</td>
