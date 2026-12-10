@@ -1519,16 +1519,17 @@ export function registeredProgramIds(kind: ProgramKind, email?: string) {
 }
 
 export function participantProgramRegistrations(email: string) {
-  return rows(`SELECT v.site_id AS id, 'event' AS kind, v.label, v.day, r.submitted_at, r.registration_code AS code, a.checked_in_at, a.checked_out_at
+  return rows(`SELECT v.site_id AS id, 'event' AS kind, v.label, v.day, r.submitted_at, r.registration_code AS code,
+      attendance.checked_in_at, attendance.checked_out_at
     FROM ops_program_registrations r
-    LEFT JOIN ops_program_attendance a USING(registration_code)
+    LEFT JOIN ops_program_attendance attendance USING(registration_code)
     JOIN ops_site_versions v ON v.site_id=r.site_id AND v.version=(
       SELECT MAX(version) FROM ops_site_versions WHERE site_id=r.site_id AND published_at IS NOT NULL)
     WHERE r.email=? AND r.site_id NOT IN (SELECT site_id FROM ops_removed_sites)
     UNION ALL
-    SELECT t.id, 'contest', t.title, NULL, r.submitted_at, r.registration_code, a.checked_in_at, a.checked_out_at
+    SELECT t.id, 'contest', t.title, NULL, r.submitted_at, r.registration_code, attendance.checked_in_at, attendance.checked_out_at
     FROM ops_program_registrations r
-    LEFT JOIN ops_program_attendance a USING(registration_code)
+    LEFT JOIN ops_program_attendance attendance USING(registration_code)
     JOIN ops_tracks t ON t.id=r.track_id
     JOIN ops_track_approvals a ON a.track_id=t.id AND a.approved_at IS NOT NULL
     JOIN ops_track_editorial e ON e.track_id=t.id AND e.published_at IS NOT NULL
