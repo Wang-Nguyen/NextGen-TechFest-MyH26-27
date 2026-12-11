@@ -16,8 +16,7 @@ export default async function FestivalPage() {
     </InteriorHero>
     <PageSections sections={[["lich", "Lịch và địa điểm"], ["trai-nghiem", "Trải nghiệm"], ["hoi-dap", "Hỏi đáp"]]} />
     <section id="lich" className="section container" aria-label="Lịch ngày hội" tabIndex={-1}>
-      <SectionTitle title="Lịch ngày hội" />
-      <EventProgramList sites={published} registered={registered} />
+      <EventProgramList heading={<SectionTitle title="Lịch ngày hội" />} sites={published} registered={registered} />
     </section>
     <section className="section container" id="trai-nghiem"><SectionTitle title="Ba cụm trải nghiệm" /><ZoneCards /></section>
     <section className="section tint" id="hoi-dap"><div className="container faq-section"><SectionTitle title="Câu hỏi khi tham gia ngày hội" /><FaqList /></div></section>

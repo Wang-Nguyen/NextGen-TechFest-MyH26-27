@@ -572,7 +572,21 @@ function EventAttendance({ v, site, published }: { v: Viewer; site: string; publ
   </>;
 }
 
-function Tests({ v, addingAssessment }: { v: Viewer; addingAssessment?: boolean }) {
+export function AssessmentCreationForm() {
+  return <Block id="tao-bai-danh-gia" title="Thông tin bài đánh giá" icon={FileText}>
+    <OperationForm module="tests" operation="bank" label="Lưu và gửi duyệt" editorial>
+      <div className="ops-grid ops-grid-two">
+        <Input name="title" label="Tên bài đánh giá" />
+        <Select name="track" label="Loại bài đánh giá" items={tests} />
+      </div>
+      <AssessmentFileInput />
+      <TextArea name="questions" label="Nhập câu hỏi trực tiếp" required={false} maxLength={18000}
+        placeholder="Mỗi câu một dòng. Năng lực số cần 20 câu, nghề nghiệp cần 12 câu." />
+    </OperationForm>
+  </Block>;
+}
+
+function Tests({ v }: { v: Viewer }) {
   const manage = ops(v);
   const data=rosterFor(v).filter(r=>r.checked_at);
   const banks=manage?rows(`SELECT b.id,b.track,b.title,b.version,b.status,b.author,b.questions,b.published_at,
@@ -594,18 +608,6 @@ function Tests({ v, addingAssessment }: { v: Viewer; addingAssessment?: boolean 
     }
   }
   return <>
-    {manage && addingAssessment && <Block id="tao-bai-danh-gia" title="Tạo bài đánh giá" icon={FileText}
-      action={<Link className="festival-button outlined admin-button-compact" href={`${adminPath}?m=tests`}>Đóng biểu mẫu</Link>}>
-      <OperationForm module="tests" operation="bank" label="Lưu và gửi duyệt" editorial>
-        <div className="ops-grid ops-grid-two">
-          <Input name="title" label="Tên bài đánh giá" />
-          <Select name="track" label="Loại bài đánh giá" items={tests} />
-        </div>
-        <AssessmentFileInput />
-        <TextArea name="questions" label="Nhập câu hỏi trực tiếp" required={false} maxLength={18000}
-          placeholder="Mỗi câu một dòng. Năng lực số cần 20 câu, nghề nghiệp cần 12 câu." />
-      </OperationForm>
-    </Block>}
     {manage && <Block title="Bài đánh giá" icon={FileText}
       action={<Link className="festival-button outlined admin-button-compact" href="/danh-gia#bai-danh-gia">Xem trang công khai <ArrowUpRight size={16} aria-hidden="true" /></Link>}>
       <Table heads={["Tên bài", "Loại bài", "Phiên bản", "Trạng thái", "Thao tác"]} count={banks.length}>
@@ -1106,13 +1108,13 @@ function Audit({v}:{v:Viewer}) {
   </Table></Block>;
 }
 
-export default function Panel({ v, module, page, query, category, article, report, addingUnit, addingAssessment }: {
-  v: Viewer; module: AdminModule; page: number; query?: string; category?: string; article?: string; report?: string; addingUnit?: boolean; addingAssessment?: boolean;
+export default function Panel({ v, module, page, query, category, article, report, addingUnit }: {
+  v: Viewer; module: AdminModule; page: number; query?: string; category?: string; article?: string; report?: string; addingUnit?: boolean;
 }) {
   switch(module) {
     case "events": return <Events v={v}/>;
     case "schools": return <Schools v={v} addingUnit={addingUnit} />;
-    case "tests": return <Tests v={v} addingAssessment={addingAssessment} />;
+    case "tests": return <Tests v={v} />;
     case "contests": return <Contests v={v}/>;
     case "content": return <Content v={v} category={category} article={article} />;
     case "reports": return <Reports v={v} chosen={report} />;

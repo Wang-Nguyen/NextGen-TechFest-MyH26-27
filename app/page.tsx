@@ -122,30 +122,27 @@ export default async function Home() {
 
     <section id="lich-techfest" className="section home-calendar">
       <div className="container">
-        <div className="home-section-head">
+        <EventProgramList sites={events} registered={registeredProgramIds("events", participant?.email)} heading={<>
           <SectionTitle title="Lịch ngày hội" />
           <Link className="home-section-link" href="/ngay-hoi#lich">Xem toàn bộ lịch ngày hội <ArrowUpRight size={18} aria-hidden="true" /></Link>
-        </div>
-        <EventProgramList sites={events} registered={registeredProgramIds("events", participant?.email)} />
+        </>} />
       </div>
     </section>
 
     <section id="hang-muc-noi-bat" className="section home-contests">
       <div className="container">
-        <div className="home-section-head">
+        <ContestProgramList tracks={contests} registered={registeredProgramIds("contests", participant?.email)} heading={<>
           <SectionTitle title="Hạng mục dự thi" />
           <Link className="home-section-link" href="/cuoc-thi">Tất cả hạng mục <ArrowUpRight size={18} aria-hidden="true" /></Link>
-        </div>
-        <ContestProgramList tracks={contests} registered={registeredProgramIds("contests", participant?.email)} />
+        </>} />
       </div>
     </section>
 
     <section className="section home-assessment"><div className="container">
-      <div className="home-section-head">
+      <AssessmentCards published={assessments} heading={<>
         <SectionTitle title="Đánh giá năng lực" />
         <Link className="home-section-link" href="/danh-gia">Tìm hiểu đánh giá <ArrowUpRight size={18} aria-hidden="true" /></Link>
-      </div>
-      <AssessmentCards published={assessments} />
+      </>} />
     </div></section>
 
     <section className="section container home-resources">

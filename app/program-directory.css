@@ -1,7 +1,10 @@
-.program-directory { max-width: 64rem; scroll-margin-block-start: 96px; }
-.program-search { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.program-directory { scroll-margin-block-start: 96px; }
+.program-directory-header { display: flex; justify-content: space-between; align-items: center; gap: 12px 24px; margin-bottom: 16px; }
+.program-directory-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-width: 0; }
+.program-directory .program-directory-heading .section-title { margin: 0; }
+.program-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 0 1 27.5rem; min-width: min(20rem, 100%); margin-inline-start: auto; }
 .program-search input {
-  flex: 0 1 20rem;
+  flex: 1 1 9rem;
   min-width: 0;
   min-height: 44px;
   padding: 8px 12px;
@@ -16,10 +19,10 @@
   padding: 8px 12px;
   font-size: .86rem;
 }
-.program-directory-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.program-directory-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; max-width: 64rem; }
 .program-directory-item { min-width: 0; display: flex; }
 .program-directory-item > article { width: 100%; }
-.program-directory-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px 18px; flex-wrap: wrap; margin-top: 12px; }
+.program-directory-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px 18px; flex-wrap: wrap; margin-top: 12px; max-width: 64rem; }
 .program-directory-footer p { margin: 0; color: var(--page-muted, var(--muted)); font-size: .86rem; }
 .program-directory-footer nav { display: flex; align-items: center; gap: 8px; font-size: .86rem; font-weight: 650; }
 .program-directory-footer button { min-width: 44px; }
@@ -31,12 +34,15 @@
 .program-directory .assessment-card p, .assessment-category-grid .assessment-card p { margin-block: 6px 0; font-size: .875rem; }
 .program-directory .assessment-card h3 a { color: inherit; text-underline-offset: 3px; }
 .home-contests .program-directory-footer { color: #f9f5ff; }
-.home-contests .program-directory-footer p, .home-contests .home-section-head .home-section-link { color: #e9d9f6; }
+.home-contests .program-directory-footer p, .home-contests .program-directory-heading .home-section-link { color: #e9d9f6; }
 
 @media (max-width: 839px) {
   .program-directory-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@media (max-width: 767px) {
+  .program-directory-header { flex-direction: column; align-items: stretch; }
+  .program-search { flex: none; width: 100%; margin-inline-start: 0; }
+}
 @media (max-width: 559px) {
-  .program-search input { flex: 1 1 9rem; font-size: 1rem; }
   .program-directory-grid { grid-template-columns: minmax(0, 1fr); }
 }

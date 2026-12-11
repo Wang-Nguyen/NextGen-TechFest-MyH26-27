@@ -102,5 +102,6 @@ export async function operate(module: Module, _state: { ok: boolean; message: st
   if ((module === "events" || module === "contests") && form.get("operation") === "delete") {
     redirect(`${adminPath}?m=${module}`);
   }
+  if (module === "tests" && operation === "bank") redirect(`${adminPath}?m=tests`);
   return { ok: true, message };
 }

@@ -24,8 +24,8 @@ function foldSearch(value: string) {
   return value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d").replace(/\s+/g, " ").trim();
 }
 
-export default function ProgramDirectory({ items, label, placeholder, empty }: {
-  items: DirectoryItem[]; label: string; placeholder: string; empty: string;
+export default function ProgramDirectory({ heading, items, label, placeholder, empty }: {
+  heading: ReactNode; items: DirectoryItem[]; label: string; placeholder: string; empty: string;
 }) {
   const [query, setQuery] = useState("");
   const [requestedPage, setRequestedPage] = useState(1);
@@ -51,16 +51,19 @@ export default function ProgramDirectory({ items, label, placeholder, empty }: {
   }
 
   return <div ref={section} className="program-directory">
-    <form className="program-search" role="search" aria-label={`Tìm kiếm ${label}`} onSubmit={event => {
-      event.preventDefault();
-      applySearch();
-    }}>
-      <input ref={input} type="search" aria-label={`Tìm ${label}`} placeholder={placeholder} maxLength={160}
-        aria-controls={resultsId} onChange={event => {
-          if (event.currentTarget.value === "") applySearch();
-        }} />
-      <button className="festival-button outlined" type="submit"><Search size={17} aria-hidden="true" /> Tìm kiếm</button>
-    </form>
+    <div className="program-directory-header">
+      <div className="program-directory-heading">{heading}</div>
+      <form className="program-search" role="search" aria-label={`Tìm kiếm ${label}`} onSubmit={event => {
+        event.preventDefault();
+        applySearch();
+      }}>
+        <input ref={input} type="search" aria-label={`Tìm ${label}`} placeholder={placeholder} maxLength={160}
+          aria-controls={resultsId} onChange={event => {
+            if (event.currentTarget.value === "") applySearch();
+          }} />
+        <button className="festival-button outlined" type="submit"><Search size={17} aria-hidden="true" /> Tìm kiếm</button>
+      </form>
+    </div>
     <div id={resultsId} className="program-directory-grid">
       {matches.slice(start, start + pageSize).map(item => <div className="program-directory-item" key={item.id}>{item.content}</div>)}
     </div>

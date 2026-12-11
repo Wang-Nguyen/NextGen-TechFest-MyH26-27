@@ -16,11 +16,10 @@ export default async function Competitions() {
       <Link href="/dang-ky-du-thi" className="festival-button outlined">Đăng ký dự thi <ArrowUpRight size={17} aria-hidden="true" /></Link>
     </InteriorHero>
     <section className="section container" id="hang-muc">
-      <div className="festival-section-heading">
+      <ContestProgramList tracks={published} registered={registered} heading={<>
         <SectionTitle title="Hạng mục đã công bố" />
         <Link href="/cuoc-thi/ket-qua" className="text-link">Kết quả đã công bố <ArrowUpRight size={17} aria-hidden="true" /></Link>
-      </div>
-      <ContestProgramList tracks={published} registered={registered} />
+      </>} />
     </section>
   </main>;
 }

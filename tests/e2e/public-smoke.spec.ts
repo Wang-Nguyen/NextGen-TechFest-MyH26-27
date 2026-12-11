@@ -73,7 +73,7 @@ test("program lists search without accents and paginate by viewport width", asyn
       await page.setViewportSize({ width: 1280, height: 850 });
       await page.goto(route);
       const search = page.getByRole("search", { name: `Tìm kiếm ${name}`, exact: true });
-      const list = search.locator("..");
+      const list = page.locator(".program-directory").filter({ has: search });
       const cards = list.getByRole("article");
       const input = search.getByRole("searchbox");
       const next = list.getByRole("button", { name: "Trang sau" });
@@ -83,6 +83,14 @@ test("program lists search without accents and paginate by viewport width", asyn
       await search.getByRole("button", { name: "Tìm kiếm" }).click();
       await expect(cards).toHaveCount(6);
       await expect(cards.first()).toContainText(`Sáng tạo ${prefix} 7`);
+      if (route === "/ngay-hoi") {
+        const title = (await list.getByRole("heading", { name: "Lịch ngày hội" }).boundingBox())!;
+        const searchBox = (await search.boundingBox())!;
+        const directory = (await list.boundingBox())!;
+        expect(searchBox.x).toBeGreaterThan(title.x + title.width);
+        expect(searchBox.x + searchBox.width).toBeCloseTo(directory.x + directory.width, 0);
+        expect(Math.abs((title.y + title.height / 2) - (searchBox.y + searchBox.height / 2))).toBeLessThan(2);
+      }
       if (route !== "/") {
         await list.screenshot({ path: testInfo.outputPath(`program-list-${route.slice(1)}-desktop.png`), animations: "disabled" });
       }
@@ -94,6 +102,11 @@ test("program lists search without accents and paginate by viewport width", asyn
 
       await page.setViewportSize({ width: 375, height: 850 });
       await expect(cards).toHaveCount(5);
+      if (route === "/ngay-hoi") {
+        const title = (await list.getByRole("heading", { name: "Lịch ngày hội" }).boundingBox())!;
+        const searchBox = (await search.boundingBox())!;
+        expect(searchBox.y).toBeGreaterThanOrEqual(title.y + title.height);
+      }
       await next.click();
       await expect(cards).toHaveCount(2);
       await input.fill(`sang tao ${prefix} 7`);

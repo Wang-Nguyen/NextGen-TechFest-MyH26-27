@@ -11,7 +11,7 @@ import AdminWorkspace from "./admin-workspace";
 import SiteLogo from "../site-logo";
 import SignIn from "../tai-khoan/sign-in";
 import Panel, { adminModuleLinks, canViewAdminModule, moduleTitles } from "./panels";
-import { adminNavigation, programCreation, type AdminModule } from "./admin-navigation";
+import { adminNavigation, assessmentCreation, programCreation, type AdminModule } from "./admin-navigation";
 
 export const metadata: Metadata = { title: "Quản trị TechFest" };
 const overviewDate = new Intl.DateTimeFormat("vi-VN", {
@@ -73,10 +73,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const intro = current ? moduleIntro[current] : undefined;
   const { icon: IntroIcon, color } = adminNavigation[current ?? "overview"];
   const creatingUnit = current === "schools" && params.them === "don-vi" && globalOperator(viewer);
-  const creatingAssessment = current === "tests" && params.bai === "tao" && globalOperator(viewer);
+  if (current === "tests" && params.bai === "tao" && globalOperator(viewer)) redirect(assessmentCreation.href);
   const createAction = (current === "events" || current === "contests") && globalOperator(viewer) ? programCreation[current] :
     current === "schools" && globalOperator(viewer) && !creatingUnit ? { label: "Thêm đơn vị", href: `${adminPath}?m=schools&them=don-vi#them-don-vi` } :
-    current === "tests" && globalOperator(viewer) && !creatingAssessment ? { label: "Tạo bài đánh giá", href: `${adminPath}?m=tests&bai=tao#tao-bai-danh-gia` } :
+    current === "tests" && globalOperator(viewer) ? assessmentCreation :
     current === "content" && (globalOperator(viewer) || viewer.role === "editor") && params.bai !== "tao"
       ? { label: "Tạo bài viết", href: `${adminPath}?m=content${params.muc ? `&muc=${encodeURIComponent(params.muc)}` : ""}&bai=tao` } : null;
   const shortcuts = [...new Set([...shortcutOrder, ...modules])].filter(module => modules.includes(module)).slice(0, 4);
@@ -118,7 +118,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       </div>}
       {params.m && (current ? <div className="admin-panel-body" data-color={color}>
         <Panel v={viewer} module={current} page={Number(params.trang)} query={typeof params.q === "string" ? params.q.trim().slice(0, 254) : ""}
-          category={params.muc} article={params.bai} report={params.loai} addingUnit={creatingUnit} addingAssessment={creatingAssessment} />
+          category={params.muc} article={params.bai} report={params.loai} addingUnit={creatingUnit} />
       </div> :
         <p className="form-error" role="alert">Bạn không có quyền truy cập phần này.</p>)}
       {stats.length > 0 && <section className="admin-overview-metrics" aria-label="Số liệu vận hành">

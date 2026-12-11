@@ -28,8 +28,7 @@ export default async function CompetitionEntry({ searchParams }: { searchParams:
       <Link href="/cuoc-thi" className="festival-button outlined">Xem các hạng mục đã công bố</Link>
     </InteriorHero>
     <section className="section container">
-      <SectionTitle title="Hạng mục đang nhận đăng ký" />
-      <ContestProgramList tracks={open} registered={registered} entryOnly />
+      <ContestProgramList heading={<SectionTitle title="Hạng mục đang nhận đăng ký" />} tracks={open} registered={registered} entryOnly />
     </section>
   </main>;
 }

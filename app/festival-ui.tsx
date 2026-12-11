@@ -63,7 +63,7 @@ export function ZoneCards() {
   </div>;
 }
 
-export function AssessmentCards({ published }: { published: ReturnType<typeof publishedAssessments> }) {
+export function AssessmentCards({ heading, published }: { heading: ReactNode; published: ReturnType<typeof publishedAssessments> }) {
   const icons = { monitor: Monitor, compass: Compass };
   const items = published.map(bank => {
     const category = assessments[bank.track === "digital" ? 0 : 1];
@@ -76,7 +76,7 @@ export function AssessmentCards({ published }: { published: ReturnType<typeof pu
       </article> };
   });
   return <>
-    <ProgramDirectory items={items} label="bài đánh giá" placeholder="Tên bài đánh giá hoặc loại bài"
+    <ProgramDirectory heading={heading} items={items} label="bài đánh giá" placeholder="Tên bài đánh giá hoặc loại bài"
       empty="Chưa có bài đánh giá nào được công bố." />
     {!items.length && <div className="card-grid two assessment-category-grid">
       {assessments.map(category => {

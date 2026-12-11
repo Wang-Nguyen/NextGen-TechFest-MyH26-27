@@ -1,11 +1,12 @@
+import type { ReactNode } from "react";
 import { contestEntryPath, festivalEntryPath } from "@/lib/access-context";
 import type { publishedSites, publishedTracks } from "@/lib/admin-operations";
 import { editorialData, eventRegistrationDeadline } from "@/lib/program-editorial";
 import ProgramDirectory from "./program-directory";
 import { ProgramCard, programDate, programDateTime } from "./program-public";
 
-export function EventProgramList({ sites, registered }: {
-  sites: ReturnType<typeof publishedSites>; registered: Set<string>;
+export function EventProgramList({ heading, sites, registered }: {
+  heading: ReactNode; sites: ReturnType<typeof publishedSites>; registered: Set<string>;
 }) {
   const items = sites.map(site => {
     const id = String(site.id);
@@ -20,12 +21,12 @@ export function EventProgramList({ sites, registered }: {
         info={info} ended={Boolean(site.ended_at)} registrationCount={Number(site.registration_count)} capacity={Number(site.capacity)}
         registered={registered.has(id)} registrationHref={festivalEntryPath(id)} registrationDeadline={eventRegistrationDeadline(day, info.endDay)} /> };
   });
-  return <ProgramDirectory items={items} label="ngày hội" placeholder="Tên ngày hội hoặc địa điểm"
+  return <ProgramDirectory heading={heading} items={items} label="ngày hội" placeholder="Tên ngày hội hoặc địa điểm"
     empty="Chưa có ngày hội nào được công bố." />;
 }
 
-export function ContestProgramList({ tracks, registered, entryOnly = false }: {
-  tracks: ReturnType<typeof publishedTracks>; registered: Set<string>; entryOnly?: boolean;
+export function ContestProgramList({ heading, tracks, registered, entryOnly = false }: {
+  heading: ReactNode; tracks: ReturnType<typeof publishedTracks>; registered: Set<string>; entryOnly?: boolean;
 }) {
   const items = tracks.map(track => {
     const id = String(track.id);
@@ -39,6 +40,6 @@ export function ContestProgramList({ tracks, registered, entryOnly = false }: {
         time={time} venue={info.venue} info={info} ended={Boolean(track.ended_at)} registrationCount={Number(track.registration_count)}
         registered={registered.has(id)} registrationHref={registrationHref} registrationDeadline={deadline} /> };
   });
-  return <ProgramDirectory items={items} label="hạng mục" placeholder="Tên hạng mục hoặc địa điểm"
+  return <ProgramDirectory heading={heading} items={items} label="hạng mục" placeholder="Tên hạng mục hoặc địa điểm"
     empty={entryOnly ? "Hiện chưa có hạng mục nào mở đăng ký." : "Chưa có hạng mục nào được công bố."} />;
 }

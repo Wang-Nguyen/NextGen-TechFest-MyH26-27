@@ -519,6 +519,9 @@ test("admin uploads, reviews and publishes an assessment document", async ({ pag
   await page.goto(`${admin}?m=tests`);
   await expect(page.getByRole("heading", { name: "Đánh giá năng lực", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Tạo bài đánh giá" }).click();
+  await expect(page).toHaveURL(`${admin}/bai-danh-gia/tao`);
+  await expect(page.getByRole("heading", { name: "Tạo bài đánh giá", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ghi nhận bài đánh giá" })).toHaveCount(0);
 
   const title = "Đề đánh giá năng lực kiểm thử";
   const pdf = Buffer.from("%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n");
@@ -531,6 +534,7 @@ test("admin uploads, reviews and publishes an assessment document", async ({ pag
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
   await page.locator("#tao-bai-danh-gia").screenshot({ path: testInfo.outputPath("assessment-upload-mobile.png"), animations: "disabled" });
   await page.getByRole("button", { name: "Lưu và gửi duyệt" }).click();
+  await expect(page).toHaveURL(`${admin}?m=tests`);
   const assessment = page.getByRole("row").filter({ hasText: title });
   await expect(assessment.getByText("Chờ duyệt", { exact: true })).toBeVisible();
   const previewUrl = (await assessment.getByRole("link", { name: "Tải PDF" }).getAttribute("href"))!;
