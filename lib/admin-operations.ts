@@ -1564,6 +1564,33 @@ export function canManageProgramAttendance(viewer: Viewer, kind: ProgramKind, id
     matchesScope(siteScope(viewer), id));
 }
 
+const programNotStartedMessage = "Chưa tới thời gian bắt đầu chương trình.";
+
+function isBeforeProgramStart(kind: ProgramKind, program: Row) {
+  const info = editorialData(program.details);
+  const firstDay = kind === "events" ? String(program.day) : "";
+  const schedule = kind === "events" ? info.agenda : info.rounds;
+  const starts = programSchedule(schedule)
+    .map(({ day, time }) => localProgramDateTime(`${day || firstDay}T${time || "00:00"}`))
+    .filter(Number.isFinite);
+  const start = starts.length ? Math.min(...starts) : localProgramDateTime(`${firstDay}T00:00`);
+  return Date.now() < start;
+}
+
+function enabledSharedAttendanceQr(target: SharedAttendanceTarget) {
+  const tokenColumn = target.direction === "check-in" ? "check_in_token" : "check_out_token";
+  return one(`SELECT id,site_id,track_id FROM ops_program_qr WHERE ${tokenColumn}=? AND enabled=1`, target.token);
+}
+
+export function sharedAttendanceEarlyMessage(target: SharedAttendanceTarget) {
+  const qr = enabledSharedAttendanceQr(target);
+  if (!qr) return;
+  const kind = qr.site_id === null ? "contests" : "events";
+  const id = String(qr[programColumn[kind]]);
+  const [program] = kind === "events" ? publishedSites(id) : publishedTracks(id);
+  if (program && !program.ended_at && isBeforeProgramStart(kind, program)) return programNotStartedMessage;
+}
+
 function writeProgramAttendance(kind: ProgramKind, id: string, email: string, direction: "in" | "out",
   attendance: Row | undefined, store: { code: string } | { qrId: string }, missingCheckIn: string) {
   const roster = kind === "events" ? one("SELECT checked_at FROM ops_roster WHERE site_id=? AND email=?", id, email) : undefined;
@@ -1603,6 +1630,7 @@ export function recordProgramAttendance(viewer: Viewer, kind: ProgramKind, id: s
       WHERE r.registration_code=? AND r.${programColumn[kind]}=? AND a.delivery_mode=?
       AND a.verified_at IS NOT NULL AND a.deleted_at IS NULL AND a.locked_at IS NULL`, code, id, mode);
     requireRule(registration, "Mã QR không thuộc đăng ký hợp lệ của chương trình này.");
+    requireRule(!isBeforeProgramStart(kind, program), programNotStartedMessage);
     const name = String(registration.participant_name);
     const action = direction === "out" ? "check-out" : "check-in";
     const result = writeProgramAttendance(kind, id, String(registration.email), direction, registration, { code }, `${name} chưa check-in.`);
@@ -1621,13 +1649,13 @@ export function recordSharedProgramAttendance(direction: string, token: string, 
   connection.exec("BEGIN IMMEDIATE");
   try {
     const arrival = target.direction === "check-in";
-    const tokenColumn = arrival ? "check_in_token" : "check_out_token";
-    const qr = one(`SELECT id,site_id,track_id FROM ops_program_qr WHERE ${tokenColumn}=? AND enabled=1`, target.token);
+    const qr = enabledSharedAttendanceQr(target);
     requireRule(qr, "Mã QR không hợp lệ hoặc chưa được Ban tổ chức công khai.");
     const kind = qr.site_id === null ? "contests" : "events";
     const id = String(qr[programColumn[kind]]);
     const [program] = kind === "events" ? publishedSites(id) : publishedTracks(id);
     requireRule(program && !program.ended_at, "Chương trình chưa công bố, đã kết thúc hoặc không còn khả dụng.");
+    requireRule(!isBeforeProgramStart(kind, program), programNotStartedMessage);
     requireRule(one(`SELECT 1 FROM registrations WHERE email=? AND delivery_mode=?
       AND verified_at IS NOT NULL AND deleted_at IS NULL AND locked_at IS NULL`, email, mode),
       "Vui lòng đăng nhập lại để điểm danh.");

@@ -27,6 +27,7 @@ beforeEach(() => {
 afterEach(() => {
   database.close();
   delete globals.techfestDb;
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
 
@@ -107,7 +108,7 @@ describe("festival operations", () => {
     const attendee = { email: "an@example.edu.vn", firstName: "An", lastName: "Lê" };
     addParticipant(attendee.email, "SV001");
     database.prepare("INSERT INTO ops_site_editorial(site_id,version,details) VALUES('site',1,?)")
-      .run(JSON.stringify({ registrationMode: "internal", registrationQuestions: "[]" }));
+      .run(JSON.stringify({ registrationMode: "internal", registrationQuestions: "[]", agenda: "10:00|Trải nghiệm\n08:30|Khai mạc" }));
     const qr = { checkInToken: "a".repeat(48), checkOutToken: "b".repeat(48) };
     database.prepare(`INSERT INTO ops_program_qr(id,site_id,check_in_token,check_out_token)
       VALUES('qr','site',?,?)`).run(qr.checkInToken, qr.checkOutToken);
@@ -119,6 +120,12 @@ describe("festival operations", () => {
     expect(() => revealProgramQr(admin, "events", "site")).toThrow("chưa kết thúc");
     database.exec("UPDATE ops_site_versions SET published_at=1");
     expect(revealProgramQr(admin, "events", "site")).toEqual(qr);
+    const start = Date.parse("2099-06-03T08:30:00+07:00");
+    const clock = vi.spyOn(Date, "now").mockReturnValue(start - 1);
+    expect(checkIn).toThrow("Chưa tới thời gian bắt đầu chương trình.");
+    expect(checkOut).toThrow("Chưa tới thời gian bắt đầu chương trình.");
+    expect(rows("SELECT email FROM ops_program_guest_attendance")).toEqual([]);
+    clock.mockReturnValue(start);
     expect(checkOut).toThrow("cần check-in");
     expect(() => recordSharedProgramAttendance("check-out", qr.checkInToken, attendee.email, "smtp")).toThrow("không hợp lệ");
     const arrival = checkIn();
@@ -131,6 +138,26 @@ describe("festival operations", () => {
     ]);
     await operate("events", "end", { id: "site" });
     expect(checkOut).toThrow("đã kết thúc");
+  });
+
+  it("opens contest attendance at the first dated round, including rounds without a time", () => {
+    addContest();
+    addParticipant("an@example.edu.vn", "SV001");
+    database.exec("DELETE FROM ops_program_endings");
+    database.prepare("UPDATE ops_track_editorial SET details=? WHERE track_id='track'").run(JSON.stringify({
+      rounds: JSON.stringify([
+        { day: "2099-06-04", time: "09:00", title: "Chung kết" },
+        { day: "2099-06-03", time: "", title: "Vòng loại" },
+      ]),
+      registrationOpen: "2099-06-01T08:00",
+    }));
+    const qr = revealProgramQr(admin, "contests", "track");
+    const start = Date.parse("2099-06-03T00:00:00+07:00");
+    const clock = vi.spyOn(Date, "now").mockReturnValue(start - 1);
+    const checkIn = () => recordSharedProgramAttendance("check-in", qr.checkInToken, "an@example.edu.vn", "smtp");
+    expect(checkIn).toThrow("Chưa tới thời gian bắt đầu chương trình.");
+    clock.mockReturnValue(start);
+    expect(checkIn()).toMatchObject({ time: start, title: "Robot" });
   });
 
   it("records the new form version after publication and preserves existing responses", () => {
@@ -182,6 +209,12 @@ describe("festival operations", () => {
     const payload = programAttendancePayload(code);
     expect(() => recordProgramAttendance({ ...checkin, scope: "another-site" }, "events", "site", payload, "in", "smtp")).toThrow("không có quyền");
     expect(() => recordProgramAttendance(judge, "events", "site", payload, "in", "smtp")).toThrow("không có quyền");
+    const start = Date.parse("2099-06-03T00:00:00+07:00");
+    const clock = vi.spyOn(Date, "now").mockReturnValue(start - 1);
+    expect(() => recordProgramAttendance(checkin, "events", "site", payload, "in", "smtp")).toThrow("Chưa tới thời gian bắt đầu chương trình.");
+    expect(() => recordProgramAttendance(checkin, "events", "site", payload, "out", "smtp")).toThrow("Chưa tới thời gian bắt đầu chương trình.");
+    expect(rows("SELECT registration_code FROM ops_program_attendance")).toEqual([]);
+    clock.mockReturnValue(start);
     expect(() => recordProgramAttendance(checkin, "events", "site", payload, "out", "smtp")).toThrow("chưa check-in");
     await operate("schools", "enrol", { group: "group", students: "SV001" });
     const arrival = recordProgramAttendance(checkin, "events", "site", payload, "in", "smtp");

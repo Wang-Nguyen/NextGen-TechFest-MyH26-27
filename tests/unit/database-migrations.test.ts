@@ -155,6 +155,7 @@ it.skipIf(!postgresTestUrl)("imports SQLite and restores missing PostgreSQL admi
         expect(programRegistrationResponseCount(admin, "events", "second")).toBe(1);
         expect(programRegistrationResponses(admin, "events", "second", { limit: 10, offset: 0 })).toHaveLength(1);
         expect(programRegistrationResponses(admin, "events", "second", { limit: 10, offset: 10 })).toEqual([]);
+        await connection.query("UPDATE ops_site_versions SET day='2000-06-03' WHERE site_id='second'");
         const qr = revealProgramQr(admin, "events", "second");
         expect(recordSharedProgramAttendance("check-in", qr.checkInToken, participant.email, "smtp")).toMatchObject({ repeated: false });
         expect(recordSharedProgramAttendance("check-out", qr.checkOutToken, participant.email, "smtp")).toMatchObject({ repeated: false });

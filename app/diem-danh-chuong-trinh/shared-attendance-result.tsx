@@ -7,23 +7,24 @@ import "../program-registration-qr.css";
 
 type Result = { ok: boolean; title?: string; message: string };
 
-export default function SharedAttendanceResult({ direction, action }: {
+export default function SharedAttendanceResult({ direction, action, initialMessage }: {
   direction: "check-in" | "check-out";
   action?: () => Promise<Result>;
+  initialMessage?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const started = useRef(false);
   const [result, submit] = useActionState(async (): Promise<Result> => action?.() ?? {
     ok: false, message: "Mã QR chương trình không hợp lệ.",
-  }, null as Result | null);
+  }, initialMessage ? { ok: false, message: initialMessage } : null);
 
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
-    if (!started.current) {
+    if (!initialMessage && !started.current) {
       started.current = true;
       startTransition(() => submit());
     }
-  }, [submit]);
+  }, [initialMessage, submit]);
 
   const label = direction === "check-in" ? "Check-in" : "Check-out";
   const heading = result ? `${label} ${result.ok ? "thành công" : "thất bại"}` : `Đang ghi nhận ${direction}…`;

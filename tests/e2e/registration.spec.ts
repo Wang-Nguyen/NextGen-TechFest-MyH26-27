@@ -430,9 +430,9 @@ test("organizer records entry and exit from the program QR scanner", async ({ pa
   const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
   database.exec("PRAGMA busy_timeout=5000");
   try {
-    database.prepare("INSERT INTO ops_sites VALUES(?,'Ngày hội điểm danh','Hội trường','2099-06-03',3,'published')").run(id);
+    database.prepare("INSERT INTO ops_sites VALUES(?,'Ngày hội điểm danh','Hội trường','2000-06-03',3,'published')").run(id);
     database.prepare(`INSERT INTO ops_site_versions(site_id,version,label,venue,day,capacity,published_at)
-      VALUES(?,1,'Ngày hội điểm danh','Hội trường','2099-06-03',3,1)`).run(id);
+      VALUES(?,1,'Ngày hội điểm danh','Hội trường','2000-06-03',3,1)`).run(id);
     database.prepare(`INSERT INTO registrations(email,first_name,last_name,birth_date,phone,student_id,verified_at,delivery_mode)
       VALUES(?,'An','Lê','2000-01-01','+84901234567','',1,'preview')`).run(email);
     database.prepare(`INSERT INTO ops_program_registrations(site_id,email,participant_name,answers,submitted_at,registration_code)
@@ -522,7 +522,7 @@ test("previews five registration responses and opens the full list ten at a time
   }
 });
 
-test("schedules a festival and uses its two shared QR codes through participant sign-in", async ({ page, browser, baseURL }, testInfo) => {
+test("schedules a festival and uses its two shared QR codes through participant sign-in", async ({ page, browser, baseURL, request }, testInfo) => {
   test.setTimeout(120_000);
   const admin = "/quyen-quan-tri-admin";
   await page.goto(admin);
@@ -590,6 +590,10 @@ test("schedules a festival and uses its two shared QR codes through participant 
     const outUrl = await scan();
     expect(inUrl).toContain("/diem-danh-chuong-trinh/check-in/");
     expect(outUrl).toContain("/diem-danh-chuong-trinh/check-out/");
+    const earlyMessage = "Chưa tới thời gian bắt đầu chương trình.";
+    const anonymousScan = await request.get(outUrl, { maxRedirects: 0 });
+    expect(anonymousScan.status()).toBe(200);
+    expect(await anonymousScan.text()).toContain(earlyMessage);
     await page.setViewportSize({ width: 375, height: 850 });
     await dialog.screenshot({ path: testInfo.outputPath("shared-program-qr.png") });
 
@@ -604,6 +608,13 @@ test("schedules a festival and uses its two shared QR codes through participant 
     await scanFromDetails("https://example.invalid/qr");
     await expect(attendeePage.getByRole("status")).toContainText("của chương trình này");
     await attendeePage.getByRole("button", { name: "Đóng camera" }).click();
+    await scanFromDetails(inUrl);
+    await expect(attendeePage.getByRole("dialog").getByRole("alert")).toHaveText(earlyMessage);
+    await attendeePage.goto(outUrl);
+    await expect(attendeePage.getByRole("dialog").getByRole("alert")).toHaveText(earlyMessage);
+    expect(database.prepare("SELECT checked_in_at FROM ops_program_guest_attendance WHERE email=?").get(email)).toBeUndefined();
+
+    database.prepare("UPDATE ops_site_versions SET day='2000-06-03' WHERE site_id=?").run(id);
     await scanFromDetails(inUrl);
     await expect(attendeePage.getByRole("heading", { name: "Check-in thành công" })).toBeVisible();
     await scanFromDetails(outUrl);
