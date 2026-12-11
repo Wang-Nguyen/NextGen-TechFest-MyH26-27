@@ -89,7 +89,11 @@ test("program lists search without accents and paginate by viewport width", asyn
         const directory = (await list.boundingBox())!;
         expect(searchBox.x).toBeGreaterThan(title.x + title.width);
         expect(searchBox.x + searchBox.width).toBeCloseTo(directory.x + directory.width, 0);
-        expect(Math.abs((title.y + title.height / 2) - (searchBox.y + searchBox.height / 2))).toBeLessThan(2);
+        expect(searchBox.y + searchBox.height).toBeLessThanOrEqual(title.y);
+        const count = (await list.locator("[aria-live='polite']").boundingBox())!;
+        const pager = (await list.getByRole("navigation", { name: "Phân trang ngày hội" }).boundingBox())!;
+        expect(count.y).toBeGreaterThanOrEqual(pager.y + pager.height);
+        expect(count.x + count.width / 2).toBeCloseTo(directory.x + directory.width / 2, 0);
       }
       if (route !== "/") {
         await list.screenshot({ path: testInfo.outputPath(`program-list-${route.slice(1)}-desktop.png`), animations: "disabled" });
@@ -105,7 +109,7 @@ test("program lists search without accents and paginate by viewport width", asyn
       if (route === "/ngay-hoi") {
         const title = (await list.getByRole("heading", { name: "Lịch ngày hội" }).boundingBox())!;
         const searchBox = (await search.boundingBox())!;
-        expect(searchBox.y).toBeGreaterThanOrEqual(title.y + title.height);
+        expect(searchBox.y + searchBox.height).toBeLessThanOrEqual(title.y);
       }
       await next.click();
       await expect(cards).toHaveCount(2);
@@ -114,6 +118,13 @@ test("program lists search without accents and paginate by viewport width", asyn
       await expect(cards).toHaveCount(1);
       await expect(cards.first()).toContainText(`Sáng tạo ${prefix} 7`);
       await expect(next).toHaveCount(0);
+      if (route === "/ngay-hoi") {
+        const card = (await cards.first().boundingBox())!;
+        const count = (await list.locator("[aria-live='polite']").boundingBox())!;
+        const directory = (await list.boundingBox())!;
+        expect(count.y).toBeGreaterThanOrEqual(card.y + card.height);
+        expect(count.x + count.width / 2).toBeCloseTo(directory.x + directory.width / 2, 0);
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
       if (route !== "/") {
         await list.screenshot({ path: testInfo.outputPath(`program-list-${route.slice(1)}-mobile.png`), animations: "disabled" });

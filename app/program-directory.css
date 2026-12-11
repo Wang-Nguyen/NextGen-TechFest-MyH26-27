@@ -36,6 +36,11 @@
 .home-contests .program-directory-footer { color: #f9f5ff; }
 .home-contests .program-directory-footer p, .home-contests .program-directory-heading .home-section-link { color: #e9d9f6; }
 
+.festival-page #lich.section { padding-block-start: clamp(20px, 3vw, 40px); }
+#lich .program-directory-header { flex-direction: column; align-items: stretch; gap: 10px; }
+#lich .program-search { order: -1; flex: none; width: min(27.5rem, 100%); }
+#lich .program-directory-footer { flex-direction: column-reverse; max-width: none; margin-top: 20px; text-align: center; }
+
 @media (max-width: 839px) {
   .program-directory-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
