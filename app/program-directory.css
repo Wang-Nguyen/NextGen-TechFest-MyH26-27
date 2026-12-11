@@ -40,9 +40,7 @@
 :is(#lich, #hang-muc) .program-directory-header { flex-direction: column; align-items: stretch; gap: 10px; }
 :is(#lich, #hang-muc) .program-search { order: -1; flex: none; width: min(27.5rem, 100%); }
 #lich .program-directory-footer { flex-direction: column-reverse; max-width: none; margin-top: 20px; text-align: center; }
-#hang-muc .program-directory-heading { justify-content: space-between; gap: 8px 20px; }
 #hang-muc .program-directory-heading h2 { font-size: clamp(1.65rem, 3vw, 2.4rem); }
-#hang-muc .contest-results-link { min-height: 44px; padding: 8px 12px; font-size: .86rem; }
 #hang-muc .program-directory-footer[data-empty] {
   justify-content: center;
   margin-top: 0;
