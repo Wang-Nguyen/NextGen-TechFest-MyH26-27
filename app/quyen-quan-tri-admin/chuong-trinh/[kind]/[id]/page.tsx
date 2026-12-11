@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, UsersRound } from "lucide-react";
+import { ArrowLeft, ClipboardCheck, UsersRound } from "lucide-react";
 import { programId } from "@/lib/access-context";
-import { adminViewer, canReadProgramResponses, isAdministrator, roles } from "@/lib/admin-operations";
+import { adminViewer, canManageProgramAttendance, canReadProgramResponses, isAdministrator, roles } from "@/lib/admin-operations";
 import { isMailPreview } from "@/lib/mail";
 import { adminCookieName } from "@/lib/store";
 import AdminWorkspace from "../../../admin-workspace";
@@ -35,10 +35,16 @@ export default async function ProgramManagementPage({ params }: { params: Promis
         </Link>
         <div className="ops-program-detail-heading">
           <h1>{program.title}</h1>
-          {canReadProgramResponses(viewer, kind, id) &&
-            <Link className="festival-button outlined" prefetch={false} href={programManagementPath(kind, id) + "/phan-hoi"}>
-              <UsersRound size={17} aria-hidden="true" /> Danh sách đăng ký
-            </Link>}
+          <div className="ops-program-head-actions">
+            {canReadProgramResponses(viewer, kind, id) &&
+              <Link className="festival-button outlined" prefetch={false} href={programManagementPath(kind, id) + "/phan-hoi"}>
+                <UsersRound size={17} aria-hidden="true" /> Danh sách đăng ký
+              </Link>}
+            {canManageProgramAttendance(viewer, kind, id) &&
+              <Link className="festival-button outlined" prefetch={false} href={programManagementPath(kind, id) + "/diem-danh"}>
+                <ClipboardCheck size={17} aria-hidden="true" /> Điểm danh
+              </Link>}
+          </div>
         </div>
       </div>
       {program.content}

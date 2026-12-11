@@ -65,7 +65,7 @@ const options = (data: DataRow[], label = "label"): Option[] => data.map(r => ({
 const fixed = (values: readonly (readonly [string,string])[]): Option[] => values.map(([value,label])=>({value,label}));
 const tests = fixed([["digital","Năng lực số"],["career","Nghề nghiệp"]]);
 
-function Block({ id, title, icon: Icon = ClipboardList, action, create, children }: {
+export function Block({ id, title, icon: Icon = ClipboardList, action, create, children }: {
   id?: string; title: string; icon?: LucideIcon; action?: ReactNode; create?: { label: string; form: ReactNode }; children?: ReactNode;
 }) {
   const heading = <h2 className="ops-block-heading"><span><Icon size={19} aria-hidden="true" /></span>{title}</h2>;
@@ -718,14 +718,14 @@ export function managedProgram(v: Viewer, kind: ProgramKind, id: string) {
   if (!canViewAdminModule(v, kind)) return;
   if (kind === "events") {
     const [event] = eventRows(v, id);
-    if (event) return { title: s(event.label), content: <>
+    if (event) return { title: s(event.label), published: Number(event.has_live) === 1, content: <>
       {can(v,"events") && <EventManagement v={v} r={event} />}
       {can(v,"sites") && <EventSlots site={id} capacity={Number(event.capacity)} />}
       {can(v,"attendance") && <EventAttendance v={v} site={id} published={Number(event.has_live) === 1} />}
     </> };
   } else {
     const [track] = trackRows(v, id);
-    if (track) return { title: s(track.title), content: <ContestManagement v={v} r={track} /> };
+    if (track) return { title: s(track.title), published: contestStatus(track).published, content: <ContestManagement v={v} r={track} /> };
   }
 }
 

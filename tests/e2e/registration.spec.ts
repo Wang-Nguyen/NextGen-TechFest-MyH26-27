@@ -549,6 +549,43 @@ test("organizer records entry and exit in separate program QR panels", async ({ 
     await expect(checkIn.getByRole("status")).toContainText("Lê An đã check-in.");
     expect(database.prepare("SELECT checked_in_at,checked_out_at FROM ops_program_attendance WHERE registration_code=?").get(code))
       .toMatchObject({ checked_in_at: expect.any(Number), checked_out_at: expect.any(Number) });
+
+    await page.getByRole("link", { name: "Điểm danh", exact: true }).click();
+    await expect(page).toHaveURL(`${admin}/chuong-trinh/ngay-hoi/${id}/diem-danh`, { timeout: 15_000 });
+    const table = page.getByRole("table", { name: "Danh sách điểm danh" });
+    const row = table.getByRole("row").filter({ hasText: email });
+    await expect(row.locator("time")).toHaveCount(2);
+    database.prepare("DELETE FROM ops_program_attendance WHERE registration_code=?").run(code);
+    await page.getByRole("button", { name: "Làm mới" }).click();
+    await expect(row.getByText("Chưa check-in")).toBeVisible();
+    await row.getByRole("button", { name: "Check-in cho Lê An" }).click();
+    await expect(row.locator("time")).toHaveCount(1);
+    const views = page.getByRole("navigation", { name: "Trạng thái điểm danh" });
+    await views.getByRole("link", { name: "Đã check-out (0)" }).click();
+    await expect(page.getByText("Chưa có ai check-out.")).toBeVisible();
+    await views.getByRole("link", { name: "Đã check-in (1)" }).click();
+    await expect(row.locator("time")).toHaveCount(1);
+    await row.getByRole("button", { name: "Check-out cho Lê An" }).click();
+    await expect(row.locator("time")).toHaveCount(2);
+    await views.getByRole("link", { name: "Đã check-out (1)" }).click();
+    await expect(views.getByRole("link", { name: "Đã check-out (1)" })).toHaveAttribute("aria-current", "page");
+    await page.reload();
+    await expect(row.locator("time")).toHaveCount(2);
+    for (const width of [1280, 375]) {
+      await page.setViewportSize({ width, height: 850 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      await table.screenshot({ path: testInfo.outputPath(`program-attendance-list-${width}.png`) });
+    }
+    await page.getByRole("searchbox", { name: "Tìm người tham gia" }).fill("khong-co-trong-danh-sach");
+    await page.getByRole("button", { name: "Tìm", exact: true }).click();
+    await expect(page.getByText("Không tìm thấy người tham gia phù hợp.")).toBeVisible();
+    await page.getByRole("link", { name: "Xóa tìm kiếm" }).click();
+    await expect(row.locator("time")).toHaveCount(2);
+    await expect(page).toHaveURL(/trang-thai=check-out$/);
+    await page.getByRole("searchbox", { name: "Tìm người tham gia" }).fill("le an");
+    await page.getByRole("button", { name: "Tìm", exact: true }).click();
+    await expect(page).toHaveURL(/tim=le\+an$/);
+    await expect(row.locator("time")).toHaveCount(2);
   } finally {
     database.prepare("DELETE FROM ops_program_attendance WHERE registration_code=?").run(code);
     database.prepare("DELETE FROM ops_program_registrations WHERE site_id=?").run(id);
@@ -624,6 +661,10 @@ test("opens registration responses from the program header and paginates the lis
     await viewAll.click();
     await expect(page).toHaveURL(`${trackPath}/phan-hoi`, { timeout: 15_000 });
     await expect(page.getByText("0 người đã đăng ký", { exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "Chi tiết chương trình" }).click();
+    await page.getByRole("link", { name: "Điểm danh", exact: true }).click();
+    await expect(page).toHaveURL(`${trackPath}/diem-danh`, { timeout: 15_000 });
+    await expect(page.getByText("Chưa có người tham gia chương trình này.")).toBeVisible();
   } finally {
     database.close();
   }
@@ -729,6 +770,9 @@ test("schedules a festival and uses its two shared QR codes through participant 
     await attendeePage.getByRole("dialog").screenshot({ path: testInfo.outputPath("shared-attendance-success.png") });
     expect(database.prepare("SELECT checked_in_at,checked_out_at FROM ops_program_guest_attendance WHERE email=?").get(email))
       .toMatchObject({ checked_in_at: expect.any(Number), checked_out_at: expect.any(Number) });
+    await page.goto(`/quyen-quan-tri-admin/chuong-trinh/ngay-hoi/${id}/diem-danh`);
+    const guestRow = page.getByRole("row").filter({ hasText: email });
+    await expect(guestRow.locator("time")).toHaveCount(2);
   } finally {
     await participant.close();
     database.close();

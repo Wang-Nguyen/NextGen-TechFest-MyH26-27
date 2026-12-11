@@ -357,15 +357,20 @@ export function registrationActivation(token: string, mode: DeliveryMode) {
 
 const verifiedRegistrationFilter = "verified_at IS NOT NULL AND delivery_mode = ? AND deleted_at IS NULL";
 
-function verifiedRegistrationSearch(connection: TechFestDatabase, query: string) {
+export function participantSearch(connection: TechFestDatabase, fields: string, query: string) {
   const term = foldParticipantSearch(query.trim()).replace(/[!%_]/g, "!$&");
-  if (!term) return { where: verifiedRegistrationFilter, parameters: [] };
-  const fields = `last_name || ' ' || first_name || ' ' || email || ' ' || student_id || ' ' || phone ||
-    CASE WHEN phone LIKE '+84%' THEN ' 0' || substr(phone, 4) ELSE '' END`;
+  if (!term) return { condition: "", parameters: [] };
   const folded = connection instanceof PostgresDatabase
     ? `lower(translate(regexp_replace(normalize(${fields}, NFD), '[\u0300-\u036f]', '', 'g'), 'Đđ', 'dd'))`
     : `fold_participant_search(${fields})`;
-  return { where: `${verifiedRegistrationFilter} AND ${folded} LIKE ? ESCAPE '!'`, parameters: [`%${term}%`] };
+  return { condition: `${folded} LIKE ? ESCAPE '!'`, parameters: [`%${term}%`] };
+}
+
+function verifiedRegistrationSearch(connection: TechFestDatabase, query: string) {
+  const fields = `last_name || ' ' || first_name || ' ' || email || ' ' || student_id || ' ' || phone ||
+    CASE WHEN phone LIKE '+84%' THEN ' 0' || substr(phone, 4) ELSE '' END`;
+  const { condition, parameters } = participantSearch(connection, fields, query);
+  return { where: condition ? `${verifiedRegistrationFilter} AND ${condition}` : verifiedRegistrationFilter, parameters };
 }
 
 export function countVerified(mode: DeliveryMode, query = "") {

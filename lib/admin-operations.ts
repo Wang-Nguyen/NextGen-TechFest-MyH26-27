@@ -3,10 +3,11 @@ import { randomBytes, randomUUID } from "node:crypto";
 import type { SQLInputValue } from "node:sqlite";
 import sharp from "sharp";
 import { articleAttachmentId, articleAttachmentIds, articleAttachmentPath, articleImageMaxBytes, encodeArticleDocument, maxArticleUploads, readArticleDocument } from "./article-document";
-import { adminCredentials, administratorEmail, adminSessionKind, clearParticipantAccountAccess, db, hash, newToken, revokeAdminSessions, sessionDuration, type AdminSessionKind } from "./store";
+import { adminCredentials, administratorEmail, adminSessionKind, clearParticipantAccountAccess, db, hash, newToken, participantSearch, revokeAdminSessions, sessionDuration, type AdminSessionKind } from "./store";
 import { isValidEmail, normalizePhone, readRegistration, type DeliveryMode } from "./registration";
 import { normalizeTotpSecret } from "./totp";
 import { allScope } from "./admin-scope";
+import { pageWindow } from "./admin-pagination";
 import { readProgramAttendanceCode, sharedAttendanceTarget, type SharedAttendanceTarget } from "./program-attendance-code";
 import { contestTeamRegistration, readTeamRegistration, type TeamRegistration } from "./team-registration";
 import { contestFields, contestFormats, editorialData, eventFields, eventRegistrationDeadline, localProgramDateTime, maxProgramCapacity, missingProgramFields, programRegistrationStatus, programSchedule, programTimePattern, registrationAnswerLimits, registrationQuestions, teamSizeError, validProgramDay, type ProgramKind } from "./program-editorial";
@@ -1616,24 +1617,113 @@ function writeProgramAttendance(kind: ProgramKind, id: string, email: string, di
 
 export function recordProgramAttendance(viewer: Viewer, kind: ProgramKind, id: string, payload: string,
   direction: "in" | "out", mode: DeliveryMode) {
-  requireRule(canManageProgramAttendance(viewer, kind, id));
   const code = readProgramAttendanceCode(payload);
   requireRule(code, "Mã QR đăng ký không hợp lệ.");
+  return recordStaffProgramAttendance(viewer, kind, id, { code }, direction, mode);
+}
+
+function programAttendanceSource(kind: ProgramKind, id: string) {
+  const column = programColumn[kind];
+  const eventId = kind === "events" ? id : null;
+  return { sql: `
+    WITH attendees AS (
+      SELECT email FROM ops_program_registrations WHERE ${column}=?
+      UNION
+      SELECT g.email FROM ops_program_guest_attendance g JOIN ops_program_qr q ON q.id=g.qr_id WHERE q.${column}=?
+      UNION
+      SELECT email FROM ops_roster WHERE site_id=?
+    )
+    SELECT a.email, COALESCE(r.participant_name, a.last_name || ' ' || a.first_name) AS name,
+      COALESCE(p.checked_in_at, g.checked_in_at, roster.checked_at) AS checked_in_at,
+      COALESCE(p.checked_out_at, g.checked_out_at) AS checked_out_at,
+      r.registration_code, q.id AS qr_id, a.delivery_mode, a.verified_at, a.deleted_at, a.locked_at
+    FROM attendees JOIN registrations a USING(email)
+    LEFT JOIN ops_program_registrations r ON r.email=a.email AND r.${column}=?
+    LEFT JOIN ops_program_attendance p ON p.registration_code=r.registration_code
+    LEFT JOIN ops_program_qr q ON q.${column}=?
+    LEFT JOIN ops_program_guest_attendance g ON g.qr_id=q.id AND g.email=a.email
+    LEFT JOIN ops_roster roster ON roster.email=a.email AND roster.site_id=?
+  `, values: [id, id, eventId, id, id, eventId] };
+}
+
+export type ProgramAttendanceView = "all" | "check-in" | "check-out";
+
+const attendanceViewCondition = {
+  all: "",
+  "check-in": "checked_in_at IS NOT NULL",
+  "check-out": "checked_out_at IS NOT NULL",
+} satisfies Record<ProgramAttendanceView, string>;
+
+export function programAttendanceList(viewer: Viewer, kind: ProgramKind, id: string, query: string, requestedPage: number,
+  mode: DeliveryMode, view: ProgramAttendanceView) {
+  requireRule(canManageProgramAttendance(viewer, kind, id));
+  const { sql, values } = programAttendanceSource(kind, id);
+  const { condition, parameters } = participantSearch(storage(), "name || ' ' || email", query);
+  const args = [...values, ...parameters];
+  const source = `FROM (${sql}) AS program_attendees`;
+  const counts = one(`SELECT COUNT(*) AS total, COUNT(checked_in_at) AS checked_in, COUNT(checked_out_at) AS checked_out
+    ${source}${condition ? ` WHERE ${condition}` : ""}`, ...args);
+  const totals = { all: Number(counts?.total ?? 0), "check-in": Number(counts?.checked_in ?? 0), "check-out": Number(counts?.checked_out ?? 0) };
+  const total = totals[view];
+  const limit = 10;
+  const window = pageWindow(total, requestedPage, limit);
+  const filters = [condition, attendanceViewCondition[view]].filter(Boolean).join(" AND ");
+  const attendees = rows(`SELECT * ${source}${filters ? ` WHERE ${filters}` : ""} ORDER BY LOWER(name), email LIMIT ? OFFSET ?`,
+    ...args, limit, window.start).map(row => ({
+    email: String(row.email),
+    name: String(row.name),
+    checkedInAt: row.checked_in_at === null ? null : Number(row.checked_in_at),
+    checkedOutAt: row.checked_out_at === null ? null : Number(row.checked_out_at),
+    eligible: row.delivery_mode === mode && Boolean(row.verified_at) && !row.deleted_at && !row.locked_at,
+  }));
+  return { ...window, totals, attendees };
+}
+
+export function recordProgramAttendanceFromList(viewer: Viewer, kind: ProgramKind, id: string, email: string,
+  direction: "in" | "out", mode: DeliveryMode) {
+  return recordStaffProgramAttendance(viewer, kind, id, { email }, direction, mode);
+}
+
+function recordStaffProgramAttendance(viewer: Viewer, kind: ProgramKind, id: string, target: { code: string } | { email: string },
+  direction: "in" | "out", mode: DeliveryMode) {
+  requireRule(canManageProgramAttendance(viewer, kind, id));
   const connection = storage();
   connection.exec("BEGIN IMMEDIATE");
   try {
     const [program] = kind === "events" ? publishedSites(id) : publishedTracks(id);
     requireRule(program, "Chương trình không còn khả dụng.");
-    const registration = one(`SELECT r.email,r.participant_name,p.checked_in_at,p.checked_out_at
-      FROM ops_program_registrations r JOIN registrations a ON a.email=r.email
-      LEFT JOIN ops_program_attendance p ON p.registration_code=r.registration_code
-      WHERE r.registration_code=? AND r.${programColumn[kind]}=? AND a.delivery_mode=?
-      AND a.verified_at IS NOT NULL AND a.deleted_at IS NULL AND a.locked_at IS NULL`, code, id, mode);
-    requireRule(registration, "Mã QR không thuộc đăng ký hợp lệ của chương trình này.");
+    let registration: Row | undefined;
+    if ("code" in target) {
+      registration = one(`SELECT r.email,r.participant_name AS name,r.registration_code,p.checked_in_at,p.checked_out_at
+        FROM ops_program_registrations r JOIN registrations a ON a.email=r.email
+        LEFT JOIN ops_program_attendance p ON p.registration_code=r.registration_code
+        WHERE r.registration_code=? AND r.${programColumn[kind]}=? AND a.delivery_mode=?
+        AND a.verified_at IS NOT NULL AND a.deleted_at IS NULL AND a.locked_at IS NULL`, target.code, id, mode);
+      requireRule(registration, "Mã QR không thuộc đăng ký hợp lệ của chương trình này.");
+    } else {
+      const { sql, values } = programAttendanceSource(kind, id);
+      registration = one(`SELECT * FROM (${sql}) AS program_attendees
+        WHERE email=? AND delivery_mode=? AND verified_at IS NOT NULL AND deleted_at IS NULL AND locked_at IS NULL`,
+        ...values, target.email, mode);
+      requireRule(registration, "Người tham gia chưa đủ điều kiện điểm danh trong chương trình này.");
+    }
     requireRule(!isBeforeProgramStart(kind, program), programNotStartedMessage);
-    const name = String(registration.participant_name);
+    const name = String(registration.name);
     const action = direction === "out" ? "check-out" : "check-in";
-    const result = writeProgramAttendance(kind, id, String(registration.email), direction, registration, { code }, `${name} chưa check-in.`);
+    const code = registration.registration_code;
+    let store: { code: string } | { qrId: string };
+    if (typeof code === "string") {
+      store = { code };
+    } else {
+      let qrId = registration.qr_id;
+      if (!qrId) {
+        ensureProgramQr(kind, id);
+        qrId = one(`SELECT id FROM ops_program_qr WHERE ${programColumn[kind]}=?`, id)?.id ?? null;
+      }
+      requireRule(typeof qrId === "string", "Không tìm thấy mã QR chương trình.");
+      store = { qrId };
+    }
+    const result = writeProgramAttendance(kind, id, String(registration.email), direction, registration, store, `${name} chưa check-in.`);
     if (!result.repeated) audit(viewer, `attendance.program-${action}`, id);
     connection.exec("COMMIT");
     return { message: `${name} đã ${action}${result.repeated ? " trước đó" : ""}.`, time: result.time };

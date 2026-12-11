@@ -1,13 +1,14 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { programId } from "@/lib/access-context";
 import { isAdminNetworkAllowed } from "@/lib/admin-network";
-import { adminViewer, operationError, recordProgramAttendance, revealProgramQr } from "@/lib/admin-operations";
+import { adminViewer, operationError, recordProgramAttendance, recordProgramAttendanceFromList, revealProgramQr } from "@/lib/admin-operations";
 import { appUrl, verificationMode } from "@/lib/mail";
 import { sharedAttendancePath } from "@/lib/program-attendance-code";
 import type { ProgramKind } from "@/lib/program-editorial";
+import { isValidEmail } from "@/lib/registration";
 import { adminCookieName } from "@/lib/store";
 import QRCode from "qrcode";
 
@@ -42,6 +43,22 @@ export async function scanProgramAttendance(kind: ProgramKind, id: string, _stat
   try {
     const result = recordProgramAttendance(viewer, kind, id, code, direction, verificationMode());
     revalidatePath("/tai-khoan");
+    return { ok: true, ...result };
+  } catch (error) {
+    return { ok: false, message: operationError(error).message };
+  }
+}
+
+export async function markProgramAttendance(kind: ProgramKind, id: string, email: string, direction: "in" | "out"): Promise<ScanState> {
+  if (!isAdminNetworkAllowed(await headers())) return { ok: false, message: "Mạng của bạn chưa được phép truy cập cổng quản trị." };
+  const viewer = adminViewer((await cookies()).get(adminCookieName)?.value);
+  if (!viewer) return { ok: false, message: "Vui lòng đăng nhập lại để điểm danh." };
+  if ((kind !== "events" && kind !== "contests") || !programId(id) || typeof email !== "string" || !isValidEmail(email) ||
+    (direction !== "in" && direction !== "out")) return { ok: false, message: "Yêu cầu điểm danh không hợp lệ." };
+  try {
+    const result = recordProgramAttendanceFromList(viewer, kind, id, email, direction, verificationMode());
+    revalidatePath("/tai-khoan");
+    refresh();
     return { ok: true, ...result };
   } catch (error) {
     return { ok: false, message: operationError(error).message };
