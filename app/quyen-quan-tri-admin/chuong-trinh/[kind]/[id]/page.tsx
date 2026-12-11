@@ -3,14 +3,14 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, UsersRound } from "lucide-react";
 import { programId } from "@/lib/access-context";
-import { adminViewer, isAdministrator, roles } from "@/lib/admin-operations";
+import { adminViewer, canReadProgramResponses, isAdministrator, roles } from "@/lib/admin-operations";
 import { isMailPreview } from "@/lib/mail";
 import { adminCookieName } from "@/lib/store";
 import AdminWorkspace from "../../../admin-workspace";
 import { adminNavigation } from "../../../admin-navigation";
-import { adminModuleLinks, managedProgram, moduleTitles } from "../../../panels";
+import { adminModuleLinks, managedProgram, moduleTitles, programManagementPath } from "../../../panels";
 
 export const metadata: Metadata = { title: "Quản lý chương trình" };
 
@@ -33,7 +33,13 @@ export default async function ProgramManagementPage({ params }: { params: Promis
         <Link className="ops-program-back" href={`${adminPath}?m=${kind}`}><ArrowLeft size={17} aria-hidden="true" />
           {kind === "events" ? "Danh sách ngày hội" : "Danh sách hạng mục thi"}
         </Link>
-        <h1>{program.title}</h1>
+        <div className="ops-program-detail-heading">
+          <h1>{program.title}</h1>
+          {canReadProgramResponses(viewer, kind, id) &&
+            <Link className="festival-button outlined" prefetch={false} href={programManagementPath(kind, id) + "/phan-hoi"}>
+              <UsersRound size={17} aria-hidden="true" /> Phản hồi đăng ký
+            </Link>}
+        </div>
       </div>
       {program.content}
     </div>

@@ -1707,7 +1707,7 @@ export function participantProgramRegistrations(email: string) {
 
 type ProgramAnswer = { label: string; answer: string };
 
-function canReadProgramResponses(viewer: Viewer, kind: ProgramKind, id: string) {
+export function canReadProgramResponses(viewer: Viewer, kind: ProgramKind, id: string) {
   return can(viewer, kind) && (globalOperator(viewer) || (kind === "events" && matchesScope(siteScope(viewer), id)));
 }
 

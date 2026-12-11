@@ -7,7 +7,6 @@ import { isAdminNetworkAllowed } from "@/lib/admin-network";
 import { adminViewer, isAdministrator, programPreview, roles } from "@/lib/admin-operations";
 import { adminPath } from "@/lib/admin-path";
 import { isMailPreview } from "@/lib/mail";
-import { editorialData } from "@/lib/program-editorial";
 import { adminCookieName } from "@/lib/store";
 import { adminNavigation } from "../../../../admin-navigation";
 import AdminWorkspace from "../../../../admin-workspace";
@@ -38,8 +37,7 @@ export default async function ProgramResponsesPage({ params, searchParams }: {
         </Link>
         <h1>{program.label ?? program.title}</h1>
       </div>
-      <ProgramResponses viewer={viewer} kind={kind} id={id}
-        internal={editorialData(program.details).registrationMode === "internal"} requestedPage={requestedPage} />
+      <ProgramResponses viewer={viewer} kind={kind} id={id} requestedPage={requestedPage} />
     </div>
   </AdminWorkspace>;
 }

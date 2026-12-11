@@ -183,28 +183,23 @@ function ProgramReadiness({ missing }: { missing:string[] }) {
   </p>;
 }
 
-export function ProgramResponses({ viewer, kind, id, internal, requestedPage }: {
-  viewer: Viewer; kind: ProgramKind; id: string; internal: boolean; requestedPage?: number;
+export function ProgramResponses({ viewer, kind, id, requestedPage }: {
+  viewer: Viewer; kind: ProgramKind; id: string; requestedPage: number;
 }) {
   const total = programRegistrationResponseCount(viewer, kind, id);
-  if (total === undefined || (!internal && !total && requestedPage === undefined)) return null;
-  const preview = requestedPage === undefined;
-  const size = preview ? adminListPageSize : 10;
-  const { page, pages, start } = pageWindow(total, requestedPage ?? 1, size);
+  if (total === undefined) return null;
+  const size = 10;
+  const { page, pages, start } = pageWindow(total, requestedPage, size);
   const responses = total ? programRegistrationResponses(viewer, kind, id, { limit: size, offset: start }) : [];
   const { columns, rows: data } = programResponseTable(responses);
   const path = programManagementPath(kind, id) + "/phan-hoi";
-  return <Block title={`Phản hồi đăng ký (${total.toLocaleString("vi-VN")})`} action={total > 0 &&
-    <div className="admin-row-actions">
-      {preview && total > size && <Link prefetch={false} className="festival-button outlined admin-button-compact" href={path}>
-        <ArrowUpRight size={16} aria-hidden="true" /> Xem chi tiết
-      </Link>}
-      <a className="festival-button outlined admin-button-compact" href={path + "/xlsx"}>
-        <Download size={16} aria-hidden="true" /> Xuất Excel
-      </a>
-    </div>}>
+  return <Block title="Phản hồi đăng ký" icon={UsersRound} action={total > 0 &&
+    <a className="festival-button outlined admin-button-compact" href={path + "/xlsx"}>
+      <Download size={16} aria-hidden="true" /> Xuất Excel
+    </a>}>
+    <p className="supporting"><strong>{total.toLocaleString("vi-VN")}</strong> người đã đăng ký</p>
     {data.length ? <div className="table-scroll" role="region" aria-label="Bảng phản hồi đăng ký" tabIndex={0}>
-      <table className={`ops-response-table${preview ? " ops-response-table-compact" : ""}`} role="table" aria-label="Phản hồi đăng ký">
+      <table className="ops-response-table" role="table" aria-label="Phản hồi đăng ký">
         <thead><tr role="row">{columns.map(title => <th key={title} scope="col" role="columnheader">{title}</th>)}</tr></thead>
         <tbody>{data.map((values, index) => <tr key={responses[index].email} role="row">
           {values.map((value, column) => <td key={columns[column]} role="cell">
@@ -214,11 +209,11 @@ export function ProgramResponses({ viewer, kind, id, internal, requestedPage }: 
         </tr>)}</tbody>
       </table>
     </div> : <p className="ops-empty">Chưa có phản hồi đăng ký.</p>}
-    {!preview && pages > 1 && <nav className="admin-pagination" aria-label="Phân trang phản hồi đăng ký">
+    {pages > 1 && <nav className="admin-pagination" aria-label="Phân trang phản hồi đăng ký">
       {page > 1 && <Link prefetch={false} className="festival-button outlined" href={`${path}?trang=${page - 1}`}>
         <ChevronLeft size={16} aria-hidden="true" /> Trang trước
       </Link>}
-      <span>Trang {page} / {pages} · {total.toLocaleString("vi-VN")} người</span>
+      <span>Trang {page} / {pages}</span>
       {page < pages && <Link prefetch={false} className="festival-button outlined" href={`${path}?trang=${page + 1}`}>
         Trang sau <ChevronRight size={16} aria-hidden="true" />
       </Link>}
@@ -326,7 +321,7 @@ function EventManagement({ v, r }: { v: Viewer; r: DataRow }) {
   const { ended, draft, scheduled, reviewState, state, label } = eventStatus(r);
   const version = Number(r.version);
   const id = s(r.id);
-  return <>
+  return (
     <section className="ops-program-card">
       <div className="ops-program-head">
         <h2 className="ops-program-title">{info.summary || r.label}</h2>
@@ -362,8 +357,7 @@ function EventManagement({ v, r }: { v: Viewer; r: DataRow }) {
           }} />}
       </div>
     </section>
-    <ProgramResponses viewer={v} kind="events" id={id} internal={info.registrationMode==="internal"} />
-  </>;
+  );
 }
 
 export function ProgramCreationForm({ v, kind }: { v: Viewer; kind: "events" | "contests" }) {
@@ -717,7 +711,6 @@ function ContestManagement({ v, r }: { v: Viewer; r: DataRow }) {
       </div>
     </section>
     {published && canManageProgramAttendance(v, "contests", id) && <ProgramScanPanel kind="contests" id={id} />}
-    <ProgramResponses viewer={v} kind="contests" id={id} internal={info.registrationMode==="internal"} />
   </>;
 }
 

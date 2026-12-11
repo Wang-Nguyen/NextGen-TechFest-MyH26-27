@@ -544,7 +544,7 @@ test("organizer records entry and exit from the program QR scanner", async ({ pa
   }
 });
 
-test("previews five registration responses and opens the full list ten at a time", async ({ page }) => {
+test("opens registration responses from the program header and paginates the list", async ({ page }, testInfo) => {
   const admin = "/quyen-quan-tri-admin";
   await page.goto(admin);
   await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
@@ -568,30 +568,47 @@ test("previews five registration responses and opens the full list ten at a time
       insertAccount.run(email);
       insertResponse.run(id, email, `Người tham gia ${index}`, JSON.stringify([{ label: "Ghi chú", answer: `Phản hồi ${index}` }]), index, randomUUID().replaceAll("-", ""));
     }
-    for (let index = 1; index <= 5; index++) register(index);
     const programPath = `${admin}/chuong-trinh/ngay-hoi/${id}`;
     await page.goto(programPath);
+    const viewAll = page.getByRole("link", { name: "Phản hồi đăng ký", exact: true });
+    await expect(page.locator(".admin-page-intro").getByRole("link", { name: "Phản hồi đăng ký" })).toBeVisible();
+    await expect(viewAll.locator("svg")).toBeVisible();
+    const viewport = page.viewportSize()!;
+    await page.setViewportSize({ width: 375, height: 850 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+    await page.locator(".admin-page-intro").screenshot({ path: testInfo.outputPath("program-responses-link-mobile.png") });
+    await page.setViewportSize(viewport);
     const table = page.getByRole("table", { name: "Phản hồi đăng ký" });
     const people = table.locator("tbody tr");
-    await expect(page.getByRole("group", { name: "5 người đã đăng ký trên sức chứa 100" })).toHaveText("5 / 100");
-    await expect(people).toHaveCount(5);
-    const viewAll = page.getByRole("link", { name: "Xem chi tiết", exact: true });
-    await expect(viewAll).toHaveCount(0);
-
-    for (let index = 6; index <= 11; index++) register(index);
-    await page.reload();
-    await expect(page.getByRole("group", { name: "11 người đã đăng ký trên sức chứa 100" })).toHaveText("11 / 100");
-    await expect(people).toHaveCount(5);
-    await expect(people.first()).toContainText("Người tham gia 11");
     await viewAll.click();
     await expect(page).toHaveURL(`${programPath}/phan-hoi`, { timeout: 15_000 });
+    await expect(page.getByText("0 người đã đăng ký", { exact: true })).toBeVisible();
+    await expect(page.getByText("Chưa có phản hồi đăng ký.")).toBeVisible();
+    await expect(table).toHaveCount(0);
+
+    for (let index = 1; index <= 11; index++) register(index);
+    await page.getByRole("link", { name: "Chi tiết chương trình" }).click();
+    await expect(page.getByRole("group", { name: "11 người đã đăng ký trên sức chứa 100" })).toHaveText("11 / 100");
+    await expect(table).toHaveCount(0);
+    await viewAll.click();
+    await expect(page).toHaveURL(`${programPath}/phan-hoi`, { timeout: 15_000 });
+    await expect(page.getByText("11 người đã đăng ký", { exact: true })).toBeVisible();
     await expect(people).toHaveCount(10);
+    await expect(people.first()).toContainText("Người tham gia 11");
     await expect(table.getByRole("columnheader", { name: "Ghi chú" })).toBeVisible();
     await page.getByRole("link", { name: "Trang sau" }).click();
     await expect(page).toHaveURL(/\/phan-hoi\?trang=2$/, { timeout: 15_000 });
     await expect(people).toHaveCount(1);
     await expect(people.first()).toContainText("Phản hồi 1");
     await expect(page.getByRole("link", { name: "Xuất Excel" })).toHaveAttribute("href", `${programPath}/phan-hoi/xlsx`);
+
+    const track = randomUUID();
+    database.prepare("INSERT INTO ops_tracks(id,title,rules,quota) VALUES(?,'Cuộc thi thử','Thể lệ',10)").run(track);
+    const trackPath = `${admin}/chuong-trinh/cuoc-thi/${track}`;
+    await page.goto(trackPath);
+    await viewAll.click();
+    await expect(page).toHaveURL(`${trackPath}/phan-hoi`, { timeout: 15_000 });
+    await expect(page.getByText("0 người đã đăng ký", { exact: true })).toBeVisible();
   } finally {
     database.close();
   }

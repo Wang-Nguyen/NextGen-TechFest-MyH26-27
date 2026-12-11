@@ -795,6 +795,8 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .ops-contest-revision-list, .ops-pending-assignment-list { display: grid; gap: 8px; margin-block: 8px; }
 .ops-program-detail > .admin-page-intro { flex-direction: column; align-items: flex-start; gap: 9px; margin: 0; }
 .ops-program-detail h1 { overflow-wrap: anywhere; }
+.ops-program-detail-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; width: 100%; }
+.ops-program-detail-heading h1 { min-width: 0; }
 .ops-program-back { display: inline-flex; align-items: center; gap: 7px; font-size: .875rem; font-weight: 700; }
 .ops-block-toolbar { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 12px; }
 .ops-block-toolbar .ops-block-heading { margin: 0; }
@@ -815,7 +817,6 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 }
 .ops-response-table :is(th, td):first-child { font-weight: 700; }
 .ops-response-table tr:nth-child(even) td { background: light-dark(#f7f9fc, #232c3f); }
-.admin-content .ops-response-table-compact :is(th, td) { padding: 6px 9px; font-size: .8rem; line-height: 1.35; }
 .ops-response-cell-label { display: none; }
 @media (max-width: 640px) {
   .ops-response-table, .ops-response-table tbody, .ops-response-table tr { display: block; }
