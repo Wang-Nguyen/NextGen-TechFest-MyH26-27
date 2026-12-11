@@ -828,6 +828,17 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .ops-response-table :is(th, td):first-child { font-weight: 700; }
 .ops-response-table tr:nth-child(even) td { background: light-dark(#f7f9fc, #232c3f); }
 .ops-response-cell-label { display: none; }
+.ops-delegation-table :is(th, td) { min-width: 0; vertical-align: middle; }
+.ops-delegation-table :is(th, td):nth-child(4) { font-variant-numeric: tabular-nums; }
+.ops-delegation-contact { display: grid; gap: 2px; }
+.ops-delegation-contact > span + span { color: var(--admin-muted); font-size: .875em; }
+@media (min-width: 641px) {
+  .ops-delegation-table :is(th, td):nth-child(4) { width: 5rem; text-align: center; }
+  .ops-delegation-table :is(th, td):last-child { width: clamp(9rem, 20%, 15rem); }
+}
+@media (min-width: 1100px) {
+  .ops-delegation-table :is(th, td):last-child { width: 16.5rem; }
+}
 .ops-attendance-toolbar, .ops-attendance-views, .ops-attendance-search {
   display: flex;
   flex-wrap: wrap;
