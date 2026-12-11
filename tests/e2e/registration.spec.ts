@@ -249,6 +249,56 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
   await expect(lastName).toHaveValue("Trần Văn");
 });
 
+test("searches participant accounts across pages from the admin toolbar", async ({ page }, testInfo) => {
+  const admin = "/quyen-quan-tri-admin";
+  await page.goto(admin);
+  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
+  await page.getByRole("button", { name: microsoftButton }).click();
+  await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
+
+  const prefix = randomUUID().slice(0, 8);
+  const email = `${prefix}-0@example.com`;
+  const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  try {
+    const insert = database.prepare(`INSERT INTO registrations(email,first_name,last_name,birth_date,phone,student_id,verified_at,delivery_mode)
+      VALUES(?,'Anh',?,'2000-01-01',?,?,?,'preview')`);
+    for (let index = 0; index < 7; index++) {
+      insert.run(`${prefix}-${index}@example.com`, index === 0 ? "Đỗ Ngọc" : "Nguyễn", `+8498765432${index}`, `${prefix}-${index}`, 100 + index);
+    }
+    await page.goto(`${admin}?m=participants`);
+    const row = page.getByRole("row").filter({ hasText: email });
+    const search = page.getByRole("searchbox", { name: "Tìm tài khoản người tham gia" });
+    await expect(row).toHaveCount(0);
+    await search.fill("do ngoc anh");
+    await expect(row).toBeVisible();
+    await expect(search).toBeFocused();
+    await search.fill("0987654320");
+    await search.press("Enter");
+    await expect(page).toHaveURL(/q=0987654320/);
+    await expect(row).toBeVisible();
+
+    await search.fill(prefix);
+    await expect(page.getByRole("status").filter({ hasText: "7 tài khoản phù hợp" })).toBeVisible();
+    await page.getByRole("link", { name: "Trang sau" }).click();
+    await expect(row).toBeVisible();
+    await expect(search).toHaveValue(prefix);
+    await search.fill("%_");
+    await expect(page.getByText("Không tìm thấy tài khoản phù hợp.")).toBeVisible();
+    await search.fill("");
+    await expect(page.getByText("tài khoản đã xác nhận email")).toBeVisible();
+
+    await page.setViewportSize({ width: 375, height: 850 });
+    const searchForm = page.getByRole("search").filter({ has: search });
+    await expect(searchForm).toHaveCSS("outline-style", "solid");
+    await search.blur();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+    await searchForm.screenshot({ path: testInfo.outputPath("participant-search-mobile.png") });
+  } finally {
+    database.prepare("DELETE FROM registrations WHERE email LIKE ?").run(`${prefix}-%@example.com`);
+    database.close();
+  }
+});
+
 test("grants admin only to the configured Microsoft object and rejects invalid tokens", async ({ page }) => {
   await page.goto(`/quyen-quan-tri-admin/truong/${randomUUID()}`);
   await expect(page).toHaveURL(/\/quyen-quan-tri-admin$/);

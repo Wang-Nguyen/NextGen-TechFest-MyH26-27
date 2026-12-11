@@ -31,7 +31,7 @@ const moduleIntro: Partial<Record<AdminModule, { title?: string; text: string }>
   audit: { text:"Tra cứu các thay đổi và người thực hiện." },
 };
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ "chuyen-den"?: string; "loi-dang-nhap"?: string; m?: string; trang?: string; muc?: string; bai?: string; loai?: string; them?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ "chuyen-den"?: string; "loi-dang-nhap"?: string; m?: string; trang?: string; q?: string | string[]; muc?: string; bai?: string; loai?: string; them?: string }> }) {
   const session = (await cookies()).get(adminCookieName)?.value;
   const viewer = adminViewer(session);
   const params = await searchParams;
@@ -115,7 +115,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </Link>}
       </div>}
       {params.m && (current ? <div className="admin-panel-body" data-color={color}>
-        <Panel v={viewer} module={current} page={Number(params.trang)} category={params.muc} article={params.bai} report={params.loai} addingUnit={creatingUnit} />
+        <Panel v={viewer} module={current} page={Number(params.trang)} query={typeof params.q === "string" ? params.q.trim().slice(0, 254) : ""}
+          category={params.muc} article={params.bai} report={params.loai} addingUnit={creatingUnit} />
       </div> :
         <p className="form-error" role="alert">Bạn không có quyền truy cập phần này.</p>)}
       {stats.length > 0 && <section className="admin-overview-metrics" aria-label="Số liệu vận hành">

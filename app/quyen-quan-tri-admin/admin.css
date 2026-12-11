@@ -633,6 +633,8 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .admin-list-heading .supporting { margin: 0; }
 .admin-workspace :is(a, button, input, select, textarea, summary, [role="region"]):focus-visible,
 .admin-login :is(a, button, input):focus-visible { outline: 2px solid var(--admin-blue); outline-offset: 2px; }
+.admin-workspace .admin-directory-input[role="search"]:has(input:focus-visible) { outline: 2px solid var(--admin-blue); outline-offset: 2px; }
+.admin-workspace .admin-directory-input[role="search"] input:focus-visible { outline: none; }
 .admin-sidebar :is(a, button):focus-visible { outline-offset: -2px; }
 .ops-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
 .ops-metrics > div { display: flex; align-items: center; gap: 10px; padding: 10px 12px; min-width: 0; border: 1px solid var(--admin-line); border-radius: 12px; background: var(--admin-surface); box-shadow: var(--admin-shadow); }

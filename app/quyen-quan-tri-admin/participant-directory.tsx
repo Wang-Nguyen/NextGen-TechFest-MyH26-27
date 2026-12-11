@@ -1,9 +1,10 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, LockKeyhole, LockKeyholeOpen, Pencil, Plus, Trash2, UsersRound, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, LockKeyhole, LockKeyholeOpen, Pencil, Plus, Search, Trash2, UsersRound, X } from "lucide-react";
+import Form from "next/form";
 import Image from "next/image";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { adminPath } from "@/lib/admin-path";
 import { fields, type Registration } from "@/lib/registration";
 import OperationForm from "./operation-form";
@@ -13,14 +14,27 @@ const dateTime = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short",
 });
 
-export default function ParticipantDirectory({ entries, today, canDelete, total, page, pages }: {
-  entries: Participant[]; today: string; canDelete: boolean; total: number; page: number; pages: number;
+export default function ParticipantDirectory({ entries, today, canDelete, total, page, pages, query }: {
+  entries: Participant[]; today: string; canDelete: boolean; total: number; page: number; pages: number; query: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const searchTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [formTarget, setFormTarget] = useState<string | null>();
   const editing = entries.find(entry => entry.email === formTarget);
   // Reset uncontrolled inputs when the refreshed row arrives, even if the save result arrived first.
   const savedValues = editing && JSON.stringify(fields.map(({ name }) => editing[name]));
+
+  useEffect(() => () => clearTimeout(searchTimer.current), []);
+  useEffect(() => {
+    if (search.current && search.current !== document.activeElement) search.current.value = query;
+  }, [query]);
+
+  function pageLink(nextPage: number) {
+    const params = new URLSearchParams({ m: "participants", trang: String(nextPage) });
+    if (query) params.set("q", query);
+    return `${adminPath}?${params}`;
+  }
 
   function open(email: string | null) {
     setFormTarget(email);
@@ -36,7 +50,19 @@ export default function ParticipantDirectory({ entries, today, canDelete, total,
       <button className="admin-primary ops-create-link" type="button" onClick={() => open(null)}><Plus size={17} aria-hidden="true" />Thêm tài khoản</button>
     </section>
     <div className="admin-directory-toolbar">
-      <p className="admin-result-count">{total.toLocaleString("vi-VN")} tài khoản đã xác nhận email</p>
+      <Form action={adminPath} role="search" className="admin-directory-input" replace scroll={false}
+        onSubmit={() => clearTimeout(searchTimer.current)}>
+        <input type="hidden" name="m" value="participants" />
+        <Search size={18} aria-hidden="true" />
+        <input ref={search} type="search" name="q" aria-label="Tìm tài khoản người tham gia"
+          placeholder="Tìm tên, email, SĐT, mã học sinh…" defaultValue={query} maxLength={254}
+          onChange={event => {
+            const form = event.currentTarget.form;
+            clearTimeout(searchTimer.current);
+            searchTimer.current = setTimeout(() => form?.requestSubmit(), 300);
+          }} />
+      </Form>
+      <p className="admin-result-count" role="status">{total.toLocaleString("vi-VN")} {query ? "tài khoản phù hợp" : "tài khoản đã xác nhận email"}</p>
     </div>
     <section className="admin-directory-panel participant-directory" aria-label="Tài khoản người tham gia">
       {entries.length ? <table className="admin-directory-table participant-table" role="table" aria-label="Danh sách tài khoản người tham gia">
@@ -77,14 +103,14 @@ export default function ParticipantDirectory({ entries, today, canDelete, total,
             </div></td>
           </tr>;
         })}</tbody>
-      </table> : <p className="admin-directory-empty">Chưa có tài khoản nào xác nhận email.</p>}
+      </table> : <p className="admin-directory-empty">{query ? "Không tìm thấy tài khoản phù hợp." : "Chưa có tài khoản nào xác nhận email."}</p>}
     </section>
     {pages > 1 && <nav className="participant-pagination" aria-label="Phân trang tài khoản người tham gia">
-      {page > 1 && <Link className="festival-button outlined" prefetch={false} href={`${adminPath}?m=participants&trang=${page - 1}`}>
+      {page > 1 && <Link className="festival-button outlined" prefetch={false} href={pageLink(page - 1)}>
         <ChevronLeft size={16} aria-hidden="true" /> Trang trước
       </Link>}
       <span>Trang {page} / {pages}</span>
-      {page < pages && <Link className="festival-button outlined" prefetch={false} href={`${adminPath}?m=participants&trang=${page + 1}`}>
+      {page < pages && <Link className="festival-button outlined" prefetch={false} href={pageLink(page + 1)}>
         Trang sau <ChevronRight size={16} aria-hidden="true" />
       </Link>}
     </nav>}

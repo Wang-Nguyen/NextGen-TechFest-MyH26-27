@@ -1070,8 +1070,8 @@ function Audit({v}:{v:Viewer}) {
   </Table></Block>;
 }
 
-export default function Panel({ v, module, page, category, article, report, addingUnit }: {
-  v: Viewer; module: AdminModule; page: number; category?: string; article?: string; report?: string; addingUnit?: boolean;
+export default function Panel({ v, module, page, query, category, article, report, addingUnit }: {
+  v: Viewer; module: AdminModule; page: number; query?: string; category?: string; article?: string; report?: string; addingUnit?: boolean;
 }) {
   switch(module) {
     case "events": return <Events v={v}/>;
@@ -1083,12 +1083,12 @@ export default function Panel({ v, module, page, category, article, report, addi
     case "staff": return <Staff v={v}/>;
     case "participants": {
       const mode = verificationMode();
-      const total = countVerified(mode);
+      const total = countVerified(mode, query);
       const pages = Math.max(1, Math.ceil(total / adminListPageSize));
       const currentPage = Number.isSafeInteger(page) ? Math.min(Math.max(page, 1), pages) : 1;
-      const entries = total ? listVerified(mode, adminListPageSize, (currentPage - 1) * adminListPageSize) : [];
+      const entries = total ? listVerified(mode, adminListPageSize, (currentPage - 1) * adminListPageSize, query) : [];
       return <ParticipantDirectory entries={entries.map(entry => ({ ...entry }))} total={total} page={currentPage} pages={pages}
-        today={todayInVietnam()} canDelete={isAdministrator(v)} />;
+        query={query ?? ""} today={todayInVietnam()} canDelete={isAdministrator(v)} />;
     }
     case "audit": return <Audit v={v}/>;
   }

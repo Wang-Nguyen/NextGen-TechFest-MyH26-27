@@ -7,6 +7,7 @@ import type { GoogleIdentity } from "./google-auth";
 import { passwordResetDuration, registrationPolicyVersion, verificationDuration, type DeliveryMode, type Registration } from "./registration";
 
 const globals = globalThis as typeof globalThis & { techfestDb?: TechFestDatabase };
+const foldParticipantSearch = (value: string) => value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replaceAll("đ", "d");
 const minute = 60_000;
 export const sessionDuration = 8 * 60 * minute;
 export const adminCookieName = "techfest_admin_v2";
@@ -54,6 +55,7 @@ export function db() {
   }
   mkdirSync(dirname(path), { recursive: true });
   const connection = new DatabaseSync(path);
+  connection.function("fold_participant_search", { deterministic: true }, value => foldParticipantSearch(String(value)));
   connection.exec(`
     PRAGMA busy_timeout = 5000;
     PRAGMA journal_mode = WAL;
@@ -355,20 +357,35 @@ export function registrationActivation(token: string, mode: DeliveryMode) {
 
 const verifiedRegistrationFilter = "verified_at IS NOT NULL AND delivery_mode = ? AND deleted_at IS NULL";
 
-export function countVerified(mode: DeliveryMode) {
-  return Number(db().prepare(`SELECT COUNT(*) AS total FROM registrations WHERE ${verifiedRegistrationFilter}`).get(mode)?.total ?? 0);
+function verifiedRegistrationSearch(connection: TechFestDatabase, query: string) {
+  const term = foldParticipantSearch(query.trim()).replace(/[!%_]/g, "!$&");
+  if (!term) return { where: verifiedRegistrationFilter, parameters: [] };
+  const fields = `last_name || ' ' || first_name || ' ' || email || ' ' || student_id || ' ' || phone ||
+    CASE WHEN phone LIKE '+84%' THEN ' 0' || substr(phone, 4) ELSE '' END`;
+  const folded = connection instanceof PostgresDatabase
+    ? `lower(translate(regexp_replace(normalize(${fields}, NFD), '[\u0300-\u036f]', '', 'g'), 'Đđ', 'dd'))`
+    : `fold_participant_search(${fields})`;
+  return { where: `${verifiedRegistrationFilter} AND ${folded} LIKE ? ESCAPE '!'`, parameters: [`%${term}%`] };
 }
 
-export function listVerified(mode: DeliveryMode, limit: number, offset: number) {
-  return db().prepare(`
+export function countVerified(mode: DeliveryMode, query = "") {
+  const connection = db();
+  const { where, parameters } = verifiedRegistrationSearch(connection, query);
+  return Number(connection.prepare(`SELECT COUNT(*) AS total FROM registrations WHERE ${where}`).get(mode, ...parameters)?.total ?? 0);
+}
+
+export function listVerified(mode: DeliveryMode, limit: number, offset: number, query = "") {
+  const connection = db();
+  const { where, parameters } = verifiedRegistrationSearch(connection, query);
+  return connection.prepare(`
     SELECT email, first_name AS "firstName", last_name AS "lastName", birth_date AS "birthDate",
       phone, student_id AS "studentId", verified_at AS "verifiedAt", locked_at AS "lockedAt",
       CASE WHEN EXISTS (SELECT 1 FROM google_participants g WHERE g.email = registrations.email)
         THEN 1 ELSE 0 END AS "googleLinked"
-    FROM registrations WHERE ${verifiedRegistrationFilter}
+    FROM registrations WHERE ${where}
     ORDER BY verified_at DESC, email
     LIMIT ? OFFSET ?
-  `).all(mode, limit, offset) as unknown as (Registration & { verifiedAt: number; lockedAt: number | null; googleLinked: 0 | 1 })[];
+  `).all(mode, ...parameters, limit, offset) as unknown as (Registration & { verifiedAt: number; lockedAt: number | null; googleLinked: 0 | 1 })[];
 }
 
 export function recordAdminLoginAttempt(username: string) {

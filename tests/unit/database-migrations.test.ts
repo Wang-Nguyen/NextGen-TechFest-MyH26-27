@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { participantProgramRegistrations, programRegistrationResponseCount, programRegistrationResponses, recordSharedProgramAttendance, revealProgramQr, rows, submitProgramRegistration, type Viewer } from "../../lib/admin-operations";
-import { db } from "../../lib/store";
+import { countVerified, db, listVerified } from "../../lib/store";
 
 const globals = globalThis as typeof globalThis & { techfestDb?: ReturnType<typeof db> };
 const require = createRequire(import.meta.url);
@@ -146,6 +146,9 @@ it.skipIf(!postgresTestUrl)("imports SQLite and restores missing PostgreSQL admi
         expect(rows("SELECT version FROM techfest_schema")).toEqual([{ version: 16 }]);
         expect(rows("SELECT form_version FROM ops_program_registrations")).toEqual([{ form_version: null }, { form_version: null }]);
         expect((await connection.query("SELECT id,rowid FROM ops_sites ORDER BY rowid")).rows).toEqual(before.rows);
+        expect(countVerified("smtp", "LE AN")).toBe(1);
+        expect(listVerified("smtp", 5, 0, "0901234567")).toMatchObject([{ email: "an@example.com" }]);
+        expect(countVerified("smtp", "%")).toBe(0);
         const participant = { email: "an@example.com", firstName: "An", lastName: "Lê" };
         expect(submitProgramRegistration("events", "second", "[]", participant, new FormData()).ok).toBe(true);
         expect(rows("SELECT form_version FROM ops_program_registrations WHERE site_id='second'")).toEqual([
