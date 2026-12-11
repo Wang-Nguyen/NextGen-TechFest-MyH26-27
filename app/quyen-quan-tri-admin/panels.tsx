@@ -527,8 +527,8 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
             confirmation={{ message: `Xóa đăng ký đoàn “${r.school}” tại “${r.site}”? Trường vẫn có thể đăng ký lại.`, actionLabel: "Xác nhận xóa" }} />}
         </div></td></tr>)}
     </Table></Block>
-    {approved.length>0 && <Block title="Cấp suất từ tài khoản đã xác nhận">
-      <p className="supporting">Nhập tối đa 100 mục, mỗi dòng một mã số học sinh. Nếu học sinh chưa cung cấp mã, dùng email đã xác nhận. Ban điều hành hoặc Super Admin đối chiếu và gắn tài khoản với trường ở lần cấp suất đầu.</p>
+    {approved.length>0 && <Block title="Cấp suất tham gia cho học sinh">
+      <p className="supporting">Chọn đoàn và điền mỗi học sinh trên một dòng. Dùng mã số học sinh hoặc email đăng ký nếu tài khoản chưa có mã số. Mỗi lần có thể cấp suất cho tối đa 100 học sinh có tài khoản đã xác nhận.</p>
       <OperationForm module="schools" operation="enrol" label="Cấp suất"><Select name="group" label="Đoàn đã duyệt" items={approved} /><TextArea name="students" label="Danh sách mã số học sinh hoặc email" maxLength={26000} /></OperationForm>
     </Block>}
   </>;
