@@ -95,6 +95,15 @@ test("program lists search without accents and paginate by viewport width", asyn
         expect(count.y).toBeGreaterThanOrEqual(pager.y + pager.height);
         expect(count.x + count.width / 2).toBeCloseTo(directory.x + directory.width / 2, 0);
       }
+      if (route === "/cuoc-thi") {
+        const title = (await list.getByRole("heading", { name: "Hạng mục đã công bố" }).boundingBox())!;
+        const searchBox = (await search.boundingBox())!;
+        const results = (await list.getByRole("link", { name: "Xem kết quả" }).boundingBox())!;
+        const directory = (await list.boundingBox())!;
+        expect(searchBox.y + searchBox.height).toBeLessThanOrEqual(title.y);
+        expect(results.x).toBeGreaterThan(title.x + title.width);
+        expect(results.x + results.width).toBeCloseTo(directory.x + directory.width, 0);
+      }
       if (route !== "/") {
         await list.screenshot({ path: testInfo.outputPath(`program-list-${route.slice(1)}-desktop.png`), animations: "disabled" });
       }
@@ -128,6 +137,14 @@ test("program lists search without accents and paginate by viewport width", asyn
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
       if (route !== "/") {
         await list.screenshot({ path: testInfo.outputPath(`program-list-${route.slice(1)}-mobile.png`), animations: "disabled" });
+      }
+      if (route === "/cuoc-thi") {
+        await input.fill(`không có kết quả ${prefix}`);
+        await input.press("Enter");
+        await expect(cards).toHaveCount(0);
+        await expect(list.locator(".program-directory-footer[data-empty]")).toHaveText("Không tìm thấy hạng mục phù hợp.");
+        await expect(list.getByRole("link", { name: "Xem kết quả" })).toHaveAttribute("href", "/cuoc-thi/ket-qua");
+        await list.screenshot({ path: testInfo.outputPath("contest-empty-mobile.png"), animations: "disabled" });
       }
     }
   } finally {

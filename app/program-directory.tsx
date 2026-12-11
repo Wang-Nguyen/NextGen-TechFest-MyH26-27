@@ -67,7 +67,7 @@ export default function ProgramDirectory({ heading, items, label, placeholder, e
     <div id={resultsId} className="program-directory-grid">
       {matches.slice(start, start + pageSize).map(item => <div className="program-directory-item" key={item.id}>{item.content}</div>)}
     </div>
-    <div className="program-directory-footer">
+    <div className="program-directory-footer" data-empty={total === 0 || undefined}>
       <p aria-live="polite">
         {total ? `${range} / ${countFormat.format(total)} ${label}`
           : term ? `Không tìm thấy ${label} phù hợp.` : empty}

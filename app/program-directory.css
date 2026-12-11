@@ -36,10 +36,23 @@
 .home-contests .program-directory-footer { color: #f9f5ff; }
 .home-contests .program-directory-footer p, .home-contests .program-directory-heading .home-section-link { color: #e9d9f6; }
 
-.festival-page #lich.section { padding-block-start: clamp(20px, 3vw, 40px); }
-#lich .program-directory-header { flex-direction: column; align-items: stretch; gap: 10px; }
-#lich .program-search { order: -1; flex: none; width: min(27.5rem, 100%); }
+.festival-page :is(#lich, #hang-muc).section { padding-block-start: clamp(20px, 3vw, 40px); }
+:is(#lich, #hang-muc) .program-directory-header { flex-direction: column; align-items: stretch; gap: 10px; }
+:is(#lich, #hang-muc) .program-search { order: -1; flex: none; width: min(27.5rem, 100%); }
 #lich .program-directory-footer { flex-direction: column-reverse; max-width: none; margin-top: 20px; text-align: center; }
+#hang-muc .program-directory-heading { justify-content: space-between; gap: 8px 20px; }
+#hang-muc .program-directory-heading h2 { font-size: clamp(1.65rem, 3vw, 2.4rem); }
+#hang-muc .contest-results-link { min-height: 44px; padding: 8px 12px; font-size: .86rem; }
+#hang-muc .program-directory-footer[data-empty] {
+  justify-content: center;
+  margin-top: 0;
+  max-width: none;
+  padding: 22px 16px;
+  border: 1px solid var(--page-edge);
+  border-radius: 14px;
+  background: var(--page-soft);
+  text-align: center;
+}
 
 @media (max-width: 839px) {
   .program-directory-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

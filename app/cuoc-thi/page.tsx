@@ -15,10 +15,12 @@ export default async function Competitions() {
       <Link href="#hang-muc" className="festival-button filled">Khám phá hạng mục <ArrowDown size={17} aria-hidden="true" /></Link>
       <Link href="/dang-ky-du-thi" className="festival-button outlined">Đăng ký dự thi <ArrowUpRight size={17} aria-hidden="true" /></Link>
     </InteriorHero>
-    <section className="section container" id="hang-muc">
+    <section className="section container" id="hang-muc" aria-label="Hạng mục đã công bố" tabIndex={-1}>
       <ContestProgramList tracks={published} registered={registered} heading={<>
         <SectionTitle title="Hạng mục đã công bố" />
-        <Link href="/cuoc-thi/ket-qua" className="text-link">Kết quả đã công bố <ArrowUpRight size={17} aria-hidden="true" /></Link>
+        <Link href="/cuoc-thi/ket-qua" className="festival-button outlined contest-results-link">
+          Xem kết quả <ArrowUpRight size={16} aria-hidden="true" />
+        </Link>
       </>} />
     </section>
   </main>;
