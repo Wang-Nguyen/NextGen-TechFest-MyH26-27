@@ -37,7 +37,7 @@ export default async function ProgramManagementPage({ params }: { params: Promis
           <h1>{program.title}</h1>
           {canReadProgramResponses(viewer, kind, id) &&
             <Link className="festival-button outlined" prefetch={false} href={programManagementPath(kind, id) + "/phan-hoi"}>
-              <UsersRound size={17} aria-hidden="true" /> Phản hồi đăng ký
+              <UsersRound size={17} aria-hidden="true" /> Danh sách đăng ký
             </Link>}
         </div>
       </div>

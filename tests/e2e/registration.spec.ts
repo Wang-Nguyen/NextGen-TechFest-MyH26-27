@@ -585,8 +585,8 @@ test("opens registration responses from the program header and paginates the lis
     }
     const programPath = `${admin}/chuong-trinh/ngay-hoi/${id}`;
     await page.goto(programPath);
-    const viewAll = page.getByRole("link", { name: "Phản hồi đăng ký", exact: true });
-    await expect(page.locator(".admin-page-intro").getByRole("link", { name: "Phản hồi đăng ký" })).toBeVisible();
+    const viewAll = page.locator(".admin-page-intro").getByRole("link", { name: "Danh sách đăng ký", exact: true });
+    await expect(viewAll).toBeVisible();
     await expect(viewAll.locator("svg")).toBeVisible();
     const viewport = page.viewportSize()!;
     await page.setViewportSize({ width: 375, height: 850 });
