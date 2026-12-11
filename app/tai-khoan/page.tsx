@@ -125,11 +125,11 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
                     <div className="profile-program-actions">
                       <span className="profile-status" data-state={pass.cancelled ? "idle" : pass.checked_at || pass.registration?.checked_in_at ? "complete" : "waiting"}>
                         <ClipboardCheck size={15} aria-hidden="true" />
-                        {pass.cancelled ? "Đã hủy" : pass.registration?.checked_out_at ? "Đã check-out" : pass.checked_at || pass.registration?.checked_in_at ? "Đã check-in" : "Chưa check-in"}
+                        {pass.cancelled ? "Đã hủy" : pass.checked_out_at || pass.registration?.checked_out_at ? "Đã check-out" : pass.checked_at || pass.registration?.checked_in_at ? "Đã check-in" : "Chưa check-in"}
                       </span>
                       {pass.registration?.code && <ProgramRegistrationQr code={pass.registration.code} title={pass.label} />}
                       {pass.qr && <RegistrationQrDialog image={pass.qr} title={pass.label} code={pass.code ?? undefined}
-                        label={pass.registration?.code ? "QR suất đã cấp" : "Hiện QR"} checkInOnly />}
+                        label={pass.registration?.code ? "QR suất đã cấp" : "Hiện QR"} issuedPass />}
                     </div>
                   </div>
                   <div className="profile-assessments">

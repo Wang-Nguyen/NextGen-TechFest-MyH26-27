@@ -7,11 +7,11 @@ import "./program-registration-qr.css";
 
 type ProgramImages = { image?: string; checkoutImage?: string; message?: string };
 
-export default function RegistrationQrDialog({ image, title, code, checkInOnly = false, label = "Hiện QR", loadProgramImages }: {
+export default function RegistrationQrDialog({ image, title, code, issuedPass = false, label = "Hiện QR", loadProgramImages }: {
   image?: string;
   title: string;
   code?: string;
-  checkInOnly?: boolean;
+  issuedPass?: boolean;
   label?: string;
   loadProgramImages?: () => Promise<ProgramImages>;
 }) {
@@ -53,7 +53,7 @@ export default function RegistrationQrDialog({ image, title, code, checkInOnly =
       <div className="registration-qr-dialog-panel">
         <header className="registration-qr-dialog-heading">
           <div>
-            <h2 id={`${id}-title`}>{program ? "Mã QR chương trình" : checkInOnly ? "Mã QR check-in" : "Mã QR đăng ký"}</h2>
+            <h2 id={`${id}-title`}>{program ? "Mã QR chương trình" : issuedPass ? "Mã QR suất tham gia" : "Mã QR đăng ký"}</h2>
             <p>{title}</p>
           </div>
           <button type="button" autoFocus aria-label="Đóng hộp thoại QR" onClick={() => dialog.current?.close()}>
@@ -67,13 +67,13 @@ export default function RegistrationQrDialog({ image, title, code, checkInOnly =
           </div>}
           {source && <Image src={source}
             alt={program ? `Mã QR ${checkout ? "check-out" : "check-in"} ${title}`
-              : checkInOnly ? "Mã QR dùng để check-in tại ngày hội" : `Mã QR đăng ký ${title}`}
+              : `Mã QR ${issuedPass ? "suất tham gia" : "đăng ký"} ${title}`}
             width={256} height={256} unoptimized />}
           {code && <code>{code}</code>}
           <p id={`${id}-help`} role={!source ? (pending ? "status" : "alert") : undefined}>{!source
             ? pending ? "Đang mở mã QR…" : images?.message ?? "Chưa mở được mã QR."
             : program ? `Chiếu mã này để người tham gia tự ${checkout ? "check-out" : "check-in"}.`
-            : checkInOnly ? "Xuất trình mã này cho Ban tổ chức khi check-in." : "Xuất trình mã này cho Ban tổ chức khi check-in và check-out."}</p>
+            : "Xuất trình mã này cho Ban tổ chức khi check-in và check-out."}</p>
         </div>
         <footer>
           <button className="festival-button outlined" type="button" onClick={() => dialog.current?.close()}>Đóng</button>

@@ -3,7 +3,7 @@
 import { Camera, ClipboardCheck, LogIn, LogOut, X } from "lucide-react";
 import { useActionState, useCallback, useId, useRef, useState } from "react";
 import type { ProgramKind } from "@/lib/program-editorial";
-import { readProgramAttendanceCode } from "@/lib/program-attendance-code";
+import { readAttendancePassCode, readProgramAttendanceCode } from "@/lib/program-attendance-code";
 import { scanProgramAttendance } from "./program-attendance-action";
 import AttendanceCamera from "../attendance-camera";
 
@@ -35,10 +35,12 @@ function AttendanceScanForm({ kind, id, direction, cameraOpen, toggleCamera, clo
   const form = useRef<HTMLFormElement>(null);
   const code = useRef<HTMLInputElement>(null);
   const onRead = useCallback((payload: string) => {
-    if (!readProgramAttendanceCode(payload)) return "Hãy đưa mã QR đăng ký TechFest vào khung hình.";
+    if (!readProgramAttendanceCode(payload) && !(kind === "events" && readAttendancePassCode(payload))) {
+      return "Hãy đưa mã QR điểm danh TechFest vào khung hình.";
+    }
     if (code.current) code.current.value = payload;
     form.current?.requestSubmit();
-  }, []);
+  }, [kind]);
 
   return <form ref={form} action={action} onSubmit={closeCamera} className="ops-form ops-program-scanner"
     aria-labelledby={titleId} aria-busy={pending}>
@@ -47,7 +49,7 @@ function AttendanceScanForm({ kind, id, direction, cameraOpen, toggleCamera, clo
       <p className="supporting">{description}</p>
     </header>
     <input type="hidden" name="direction" value={direction} />
-    <label className="ops-field">Mã QR đăng ký
+    <label className="ops-field">{kind === "events" ? "Mã tham gia hoặc mã QR đăng ký" : "Mã QR đăng ký"}
       <input name="code" ref={code} required maxLength={50} autoComplete="off" spellCheck={false} />
     </label>
     <div className="ops-submit">

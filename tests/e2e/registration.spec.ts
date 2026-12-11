@@ -175,12 +175,11 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
       const pass = page.getByRole("article").filter({ has: page.getByRole("heading", { name: label }) });
       await expect(events.getByRole("article")).toHaveCount(1);
       await pass.getByRole("button", { name: /^QR suất đã cấp/ }).click();
-      const checkInDialog = page.getByRole("dialog", { name: "Mã QR check-in" });
-      await expect(checkInDialog.getByText(code, { exact: true })).toBeVisible();
-      const checkInQr = checkInDialog.getByRole("img", { name: "Mã QR dùng để check-in tại ngày hội" });
-      await expect(checkInQr).toBeVisible();
+      const passDialog = page.getByRole("dialog", { name: "Mã QR suất tham gia" });
+      await expect(passDialog.getByText(code, { exact: true })).toBeVisible();
+      await expect(passDialog.getByRole("img", { name: `Mã QR suất tham gia ${label}` })).toBeVisible();
       await page.keyboard.press("Escape");
-      await expect(checkInDialog).not.toBeVisible();
+      await expect(passDialog).not.toBeVisible();
       await page.setViewportSize(desktop);
 
       database.prepare("INSERT INTO ops_removed_sites VALUES(?)").run(id);
@@ -536,7 +535,8 @@ test("organizer records entry and exit in separate program QR panels", async ({ 
     await page.goto(`${admin}/chuong-trinh/ngay-hoi/${id}`);
     const checkIn = page.getByRole("form", { name: "Check-in", exact: true });
     const checkOut = page.getByRole("form", { name: "Check-out", exact: true });
-    const outField = checkOut.getByRole("textbox", { name: "Mã QR đăng ký" });
+    await expect(page.getByRole("heading", { name: "Ghi nhận có mặt" })).toHaveCount(0);
+    const outField = checkOut.getByRole("textbox", { name: "Mã tham gia hoặc mã QR đăng ký" });
     for (const width of [1280, 375]) {
       await page.setViewportSize({ width, height: 850 });
       const entry = (await checkIn.boundingBox())!;
@@ -625,9 +625,30 @@ test("organizer records entry and exit in separate program QR panels", async ({ 
     expect(database.prepare("SELECT 1 FROM ops_program_attendance WHERE registration_code=?").get(code)).toBeUndefined();
     expect(database.prepare("SELECT 1 FROM ops_program_registrations WHERE registration_code=?").get(code)).toBeDefined();
     expect(database.prepare("SELECT 1 FROM registrations WHERE email=?").get(email)).toBeDefined();
+
+    database.prepare("UPDATE ops_site_versions SET day='2000-06-03' WHERE site_id=?").run(id);
+    database.prepare("DELETE FROM ops_program_registrations WHERE site_id=?").run(id);
+    database.prepare("INSERT INTO ops_schools VALUES(?,'Trường kiểm thử điểm danh')").run(id);
+    database.prepare("INSERT INTO ops_groups VALUES(?,?,?,1,'approved')").run(id, id, id);
+    const passCode = `TF-${code.slice(0, 18).toUpperCase()}`;
+    database.prepare("INSERT INTO ops_roster VALUES(?,?,?,?,?,NULL)").run(id, id, id, email, passCode);
+    await page.getByRole("link", { name: "Chi tiết chương trình" }).click();
+    const inField = checkIn.getByRole("textbox", { name: "Mã tham gia hoặc mã QR đăng ký" });
+    await inField.fill(passCode);
+    await inField.press("Enter");
+    await expect(checkIn.getByRole("status")).toContainText("Lê An đã check-in.");
+    const passQr = await QRCode.toDataURL(passCode, { width: 384, margin: 4 });
+    await page.evaluate(value => sessionStorage.setItem("e2e-camera-qr", value), passQr);
+    await checkOut.getByRole("button", { name: "Quét bằng camera" }).click();
+    await expect(checkOut.getByRole("status")).toContainText("Lê An đã check-out.");
+    expect(database.prepare("SELECT checked_in_at,checked_out_at FROM ops_program_guest_attendance WHERE email=?").get(email))
+      .toMatchObject({ checked_in_at: expect.any(Number), checked_out_at: expect.any(Number) });
   } finally {
     database.prepare("DELETE FROM ops_program_attendance WHERE registration_code=?").run(code);
     database.prepare("DELETE FROM ops_program_registrations WHERE site_id=?").run(id);
+    database.prepare("DELETE FROM ops_roster WHERE site_id=?").run(id);
+    database.prepare("DELETE FROM ops_groups WHERE site_id=?").run(id);
+    database.prepare("DELETE FROM ops_schools WHERE id=?").run(id);
     database.prepare("DELETE FROM registrations WHERE email=?").run(email);
     database.prepare("DELETE FROM ops_site_versions WHERE site_id=?").run(id);
     database.prepare("DELETE FROM ops_sites WHERE id=?").run(id);

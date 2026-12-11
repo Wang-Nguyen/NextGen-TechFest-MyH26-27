@@ -8,7 +8,7 @@ import { isValidEmail, normalizePhone, readRegistration, type DeliveryMode } fro
 import { normalizeTotpSecret } from "./totp";
 import { allScope } from "./admin-scope";
 import { pageWindow } from "./admin-pagination";
-import { readProgramAttendanceCode, sharedAttendanceTarget, type SharedAttendanceTarget } from "./program-attendance-code";
+import { readAttendancePassCode, readProgramAttendanceCode, sharedAttendanceTarget, type SharedAttendanceTarget } from "./program-attendance-code";
 import { contestTeamRegistration, readTeamRegistration, type TeamRegistration } from "./team-registration";
 import { contestFields, contestFormats, editorialData, eventFields, eventRegistrationDeadline, localProgramDateTime, maxProgramCapacity, missingProgramFields, programRegistrationStatus, programSchedule, programTimePattern, registrationAnswerLimits, registrationQuestions, teamSizeError, validProgramDay, type ProgramKind } from "./program-editorial";
 
@@ -1649,8 +1649,10 @@ function writeProgramAttendance(kind: ProgramKind, id: string, email: string, di
 export function recordProgramAttendance(viewer: Viewer, kind: ProgramKind, id: string, payload: string,
   direction: "in" | "out", mode: DeliveryMode) {
   const code = readProgramAttendanceCode(payload);
-  requireRule(code, "Mã QR đăng ký không hợp lệ.");
-  return recordStaffProgramAttendance(viewer, kind, id, { code }, direction, mode);
+  if (code) return recordStaffProgramAttendance(viewer, kind, id, { code }, direction, mode);
+  const passCode = kind === "events" && readAttendancePassCode(payload);
+  requireRule(passCode, "Mã điểm danh không hợp lệ.");
+  return recordStaffProgramAttendance(viewer, kind, id, { passCode }, direction, mode);
 }
 
 function programAttendanceSource(kind: ProgramKind, id: string) {
@@ -1667,7 +1669,7 @@ function programAttendanceSource(kind: ProgramKind, id: string) {
     SELECT a.email, COALESCE(r.participant_name, a.last_name || ' ' || a.first_name) AS name,
       COALESCE(p.checked_in_at, g.checked_in_at, roster.checked_at) AS checked_in_at,
       COALESCE(p.checked_out_at, g.checked_out_at) AS checked_out_at,
-      r.registration_code, q.id AS qr_id, a.delivery_mode, a.verified_at, a.deleted_at, a.locked_at
+      r.registration_code, q.id AS qr_id, roster.code AS pass_code, a.delivery_mode, a.verified_at, a.deleted_at, a.locked_at
     FROM attendees JOIN registrations a USING(email)
     LEFT JOIN ops_program_registrations r ON r.email=a.email AND r.${column}=?
     LEFT JOIN ops_program_attendance p ON p.registration_code=r.registration_code
@@ -1715,7 +1717,7 @@ export function recordProgramAttendanceFromList(viewer: Viewer, kind: ProgramKin
   return recordStaffProgramAttendance(viewer, kind, id, { email }, direction, mode);
 }
 
-function recordStaffProgramAttendance(viewer: Viewer, kind: ProgramKind, id: string, target: { code: string } | { email: string },
+function recordStaffProgramAttendance(viewer: Viewer, kind: ProgramKind, id: string, target: { code: string } | { passCode: string } | { email: string },
   direction: "in" | "out", mode: DeliveryMode) {
   requireRule(canManageProgramAttendance(viewer, kind, id));
   const connection = storage();
@@ -1733,10 +1735,11 @@ function recordStaffProgramAttendance(viewer: Viewer, kind: ProgramKind, id: str
       requireRule(registration, "Mã QR không thuộc đăng ký hợp lệ của chương trình này.");
     } else {
       const { sql, values } = programAttendanceSource(kind, id);
+      const byPass = "passCode" in target;
       registration = one(`SELECT * FROM (${sql}) AS program_attendees
-        WHERE email=? AND delivery_mode=? AND verified_at IS NOT NULL AND deleted_at IS NULL AND locked_at IS NULL`,
-        ...values, target.email, mode);
-      requireRule(registration, "Người tham gia chưa đủ điều kiện điểm danh trong chương trình này.");
+        WHERE ${byPass ? "pass_code" : "email"}=? AND delivery_mode=? AND verified_at IS NOT NULL AND deleted_at IS NULL AND locked_at IS NULL`,
+        ...values, byPass ? target.passCode : target.email, mode);
+      requireRule(registration, byPass ? "Mã tham gia không hợp lệ cho ngày hội này." : "Người tham gia chưa đủ điều kiện điểm danh trong chương trình này.");
     }
     requireRule(!isBeforeProgramStart(kind, program), programNotStartedMessage);
     const name = String(registration.name);
@@ -2030,18 +2033,21 @@ export function publicResults() {
 }
 export function participantPasses(email: string) {
   return rows(`SELECT r.id,CASE WHEN x.site_id IS NULL THEN r.code END AS code,
-    r.site_id,r.checked_at,v.label,v.day,CASE WHEN x.site_id IS NOT NULL THEN 1 ELSE 0 END AS cancelled,
+    r.site_id,r.checked_at,g.checked_out_at,v.label,v.day,CASE WHEN x.site_id IS NOT NULL THEN 1 ELSE 0 END AS cancelled,
     d.status AS digital,c.status AS career,
     CASE WHEN p.released IS NOT NULL THEN p.summary END AS summary,
     CASE WHEN p.released IS NOT NULL THEN d.score END AS score
     FROM ops_roster r JOIN ops_site_versions v ON v.site_id=r.site_id AND v.version=(
       SELECT MAX(version) FROM ops_site_versions WHERE site_id=r.site_id AND published_at<=?)
     LEFT JOIN ops_removed_sites x ON x.site_id=r.site_id
+    LEFT JOIN ops_program_qr q ON q.site_id=r.site_id
+    LEFT JOIN ops_program_guest_attendance g ON g.qr_id=q.id AND g.email=r.email
     LEFT JOIN ops_progress d ON d.member_id=r.id AND d.track='digital'
     LEFT JOIN ops_progress c ON c.member_id=r.id AND c.track='career'
     LEFT JOIN ops_profiles p ON p.member_id=r.id
     WHERE r.email=? ORDER BY day`,Date.now(),email) as {
-      id: string; code: string | null; site_id: string; label: string; day: string; checked_at: number | null; cancelled: 0 | 1;
+      id: string; code: string | null; site_id: string; label: string; day: string; checked_at: number | null;
+      checked_out_at: number | null; cancelled: 0 | 1;
       digital: string | null; career: string | null; summary: string | null; score: number | null;
     }[];
 }

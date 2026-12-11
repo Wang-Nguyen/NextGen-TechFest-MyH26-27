@@ -8,6 +8,10 @@ export function readProgramAttendanceCode(payload: string) {
   return /^TF-REG-([a-f0-9]{32})$/i.exec(payload.trim())?.[1].toLowerCase();
 }
 
+export function readAttendancePassCode(payload: string) {
+  return /^TF-(?!REG-)[a-z0-9][a-z0-9-]{0,36}$/i.exec(payload.trim())?.[0].toUpperCase();
+}
+
 export type SharedAttendanceTarget = { direction: "check-in" | "check-out"; token: string };
 
 export function sharedAttendanceTarget(direction: unknown, token: unknown): SharedAttendanceTarget | undefined {

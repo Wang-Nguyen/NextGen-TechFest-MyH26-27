@@ -553,21 +553,18 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
 }
 
 function ProgramScanPanel({ kind, id }: { kind: ProgramKind; id: string }) {
-  return <Block title="Điểm danh bằng QR đăng ký" icon={QrCode}>
-    <p className="supporting">Dùng mã QR trong hồ sơ của người tham gia. Nếu dùng đầu đọc rời, đặt con trỏ vào ô mã của bảng tương ứng trước khi quét.</p>
+  return <Block title={kind === "events" ? "Điểm danh bằng mã hoặc QR" : "Điểm danh bằng QR đăng ký"} icon={QrCode}>
+    <p className="supporting">{kind === "events"
+      ? "Nhập mã tham gia hoặc quét mã QR trong hồ sơ của người tham gia. Với đầu đọc rời, chọn ô check-in hoặc check-out trước khi quét."
+      : "Quét mã QR trong hồ sơ của người tham gia. Với đầu đọc rời, chọn ô check-in hoặc check-out trước khi quét."}</p>
     <ProgramAttendanceScanner kind={kind} id={id} />
   </Block>;
 }
 
 function EventAttendance({ v, site, published }: { v: Viewer; site: string; published: boolean }) {
-  const canCheck=ops(v) || v.role === "coordinator" || v.role === "checkin";
   const data=v.role==="checkin"?[]:rosterFor(v,false,site);
   return <>
     {published && canManageProgramAttendance(v, "events", site) && <ProgramScanPanel kind="events" id={site} />}
-    {canCheck && <Block title="Ghi nhận có mặt" icon={ClipboardCheck}><p className="supporting">Nhập mã tham gia hoặc quét QR bằng đầu đọc ở chế độ bàn phím.</p>
-      <OperationForm module="attendance" operation="check" label="Xác nhận check-in">
-        <input type="hidden" name="site" value={site} /><Input name="code" label="Mã tham gia" maxLength={40} />
-      </OperationForm></Block>}
     {v.role!=="checkin" && <Block title="Danh sách suất tham gia"><Table heads={["Mã tham gia","Trường","Điểm","Check-in","Bài số","Bài nghề"]} count={data.length}>
       {data.map(r=><tr key={r.id}><td><code>{r.code}</code></td><td>{r.school}</td><td>{r.site}</td><td>{r.checked_at?dateTime.format(Number(r.checked_at)):"Chưa có mặt"}</td><td>{status(r.digital)}</td><td>{status(r.career)}</td></tr>)}
     </Table></Block>}

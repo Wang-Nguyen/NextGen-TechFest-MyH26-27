@@ -244,6 +244,24 @@ describe("festival operations", () => {
     expect(rows("SELECT checked_at FROM ops_roster")).toEqual([{ checked_at: null }]);
   });
 
+  it("uses an issued pass for entry and exit in the program attendance workflow", async () => {
+    addEvent();
+    addParticipant("an@example.edu.vn", "SV001");
+    await operate("schools", "enrol", { group: "group", students: "SV001" });
+    const [pass] = participantPasses("an@example.edu.vn");
+    const code = pass.code!.toLowerCase();
+    const start = Date.parse("2099-06-03T00:00:00+07:00");
+    const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+
+    expect(() => recordProgramAttendance(admin, "events", "site", code, "out", "smtp")).toThrow("chưa check-in");
+    const entry = recordProgramAttendance(admin, "events", "site", code, "in", "smtp");
+    clock.mockReturnValue(start + 60_000);
+    const exit = recordProgramAttendance(admin, "events", "site", code, "out", "smtp");
+    expect(participantPasses("an@example.edu.vn")[0]).toMatchObject({ checked_at: entry.time, checked_out_at: exit.time });
+    expect(recordProgramAttendance(admin, "events", "site", code, "out", "smtp").time).toBe(exit.time);
+    expect(recordProgramAttendance(admin, "events", "site", code, "in", "smtp").time).toBe(entry.time);
+  });
+
   it("rejects locked participants on both lookup paths and rolls back the whole list", async () => {
     addEvent();
     addParticipant("an@example.edu.vn", "SV001");
