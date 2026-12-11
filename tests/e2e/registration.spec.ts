@@ -492,7 +492,7 @@ test("admin requires an allowed IP at both ends of Microsoft sign-in", async ({ 
   expect(new URL(result.headers().location).searchParams.get("loi-dang-nhap")).toBe("denied");
 });
 
-test("organizer records entry and exit from the program QR scanner", async ({ page }) => {
+test("organizer records entry and exit in separate program QR panels", async ({ page }, testInfo) => {
   const admin = "/quyen-quan-tri-admin";
   await page.goto(admin);
   await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
@@ -513,25 +513,40 @@ test("organizer records entry and exit from the program QR scanner", async ({ pa
     database.prepare(`INSERT INTO ops_program_registrations(site_id,email,participant_name,answers,submitted_at,registration_code)
       VALUES(?,?,'Lê An','[]',1,?)`).run(id, email, code);
     const cameraQr = await QRCode.toDataURL(programAttendancePayload(code), { width: 384, margin: 4 });
-    await mockQrCamera(page, cameraQr);
+    await mockQrCamera(page);
     await page.goto(`${admin}/chuong-trinh/ngay-hoi/${id}`);
-    const panel = page.locator(".ops-program-scanner");
-    const field = panel.getByRole("textbox", { name: "Mã QR đăng ký" });
-    const direction = panel.getByLabel("Thao tác");
-    const camera = panel.getByRole("button", { name: "Quét bằng camera" });
+    const checkIn = page.getByRole("form", { name: "Check-in", exact: true });
+    const checkOut = page.getByRole("form", { name: "Check-out", exact: true });
+    const outField = checkOut.getByRole("textbox", { name: "Mã QR đăng ký" });
     for (const width of [1280, 375]) {
       await page.setViewportSize({ width, height: 850 });
-      const selectBounds = (await direction.boundingBox())!;
-      const cameraBounds = (await camera.boundingBox())!;
-      expect(selectBounds.x).toBeCloseTo(cameraBounds.x, 1);
-      expect(selectBounds.width).toBeCloseTo(cameraBounds.width, 1);
+      const entry = (await checkIn.boundingBox())!;
+      const exit = (await checkOut.boundingBox())!;
+      if (width === 375) {
+        expect(exit.x).toBeCloseTo(entry.x, 1);
+        expect(exit.y).toBeGreaterThanOrEqual(entry.y + entry.height);
+      } else {
+        expect(exit.y).toBeCloseTo(entry.y, 1);
+        expect(exit.x).toBeGreaterThanOrEqual(entry.x + entry.width);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      await page.locator(".ops-program-scan-grid").screenshot({ path: testInfo.outputPath(`attendance-panels-${width}.png`) });
     }
-    await camera.click();
-    await expect(panel.getByRole("status")).toContainText("Lê An đã check-in.");
-    await direction.selectOption("out");
-    await field.fill(programAttendancePayload(code));
-    await field.press("Enter");
-    await expect(panel.getByRole("status")).toContainText("Lê An đã check-out.");
+    await outField.fill(programAttendancePayload(code));
+    await checkOut.getByRole("button", { name: "Ghi nhận check-out" }).click();
+    await expect(checkOut.getByRole("alert")).toContainText("Lê An chưa check-in.");
+
+    await checkOut.getByRole("button", { name: "Quét bằng camera" }).click();
+    await expect(checkOut.getByRole("button", { name: "Đóng camera" })).toBeVisible();
+    await page.evaluate(value => sessionStorage.setItem("e2e-camera-qr", value), cameraQr);
+    await checkIn.getByRole("button", { name: "Quét bằng camera" }).click();
+    await expect(checkOut.locator("video")).toHaveCount(0);
+    await expect(checkIn.getByRole("status")).toContainText("Lê An đã check-in.");
+
+    await outField.fill(programAttendancePayload(code));
+    await outField.press("Enter");
+    await expect(checkOut.getByRole("status")).toContainText("Lê An đã check-out.");
+    await expect(checkIn.getByRole("status")).toContainText("Lê An đã check-in.");
     expect(database.prepare("SELECT checked_in_at,checked_out_at FROM ops_program_attendance WHERE registration_code=?").get(code))
       .toMatchObject({ checked_in_at: expect.any(Number), checked_out_at: expect.any(Number) });
   } finally {

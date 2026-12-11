@@ -536,7 +536,7 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
 
 function ProgramScanPanel({ kind, id }: { kind: ProgramKind; id: string }) {
   return <Block title="Điểm danh bằng QR đăng ký" icon={QrCode}>
-    <p className="supporting">Chọn check-in hoặc check-out, rồi quét mã trong hồ sơ của người tham gia. Nếu dùng đầu đọc rời, đặt con trỏ vào ô mã trước khi quét.</p>
+    <p className="supporting">Dùng mã QR trong hồ sơ của người tham gia. Nếu dùng đầu đọc rời, đặt con trỏ vào ô mã của bảng tương ứng trước khi quét.</p>
     <ProgramAttendanceScanner kind={kind} id={id} />
   </Block>;
 }
