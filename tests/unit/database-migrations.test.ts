@@ -144,7 +144,12 @@ it.skipIf(!postgresTestUrl)("imports SQLite and restores missing PostgreSQL admi
         delete globals.techfestDb;
         expect(rows("SELECT id FROM ops_article_categories ORDER BY rowid DESC")).toEqual([]);
         delete globals.techfestDb;
-        expect(rows("SELECT version FROM techfest_schema")).toEqual([{ version: 17 }]);
+        expect(rows("SELECT version FROM techfest_schema")).toEqual([{ version: 18 }]);
+        await connection.query(`CREATE UNIQUE INDEX ops_banks_published_track ON ops_banks(track) WHERE published_at IS NOT NULL;
+          UPDATE techfest_schema SET version=17`);
+        await migratePostgres(connection, sqlitePath);
+        expect((await connection.query("SELECT to_regclass('ops_banks_published_track') AS old_index")).rows)
+          .toEqual([{ old_index: null }]);
         expect(rows("SELECT form_version FROM ops_program_registrations")).toEqual([{ form_version: null }, { form_version: null }]);
         expect((await connection.query("SELECT id,rowid FROM ops_sites ORDER BY rowid")).rows).toEqual(before.rows);
         expect(countVerified("smtp", "LE AN")).toBe(1);

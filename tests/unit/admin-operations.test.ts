@@ -45,7 +45,7 @@ function addParticipant(email: string, studentId: string, locked = false) {
     VALUES(?,'An','Lê','2000-01-01','+84901234567',?,1,'smtp',?)`).run(email, studentId, locked ? 1 : null);
 }
 
-it("imports assessment questions and publishes only one approved version per assessment type", async () => {
+it("imports assessment questions and lists every published assessment of the same type", async () => {
   const reviewer: Viewer = { ...admin, id: "assessment-reviewer" };
   const questions = Array.from({ length: 12 }, (_, index) => `Câu hỏi ${index + 1}?`).join("\n");
   const file = new File([questions], "cau-hoi.txt", { type: "text/plain" });
@@ -62,10 +62,11 @@ it("imports assessment questions and publishes only one approved version per ass
   const second = String(rows("SELECT id FROM ops_banks WHERE version=2")[0].id);
   await operate("tests", "approve", { id: second }, reviewer);
   await operate("tests", "bank-publish", { id: second });
-  expect(publishedAssessments()).toEqual([{ id: second, title: "Bài nghề phiên bản mới", track: "career" }]);
-  expect(publishedAssessment(first)).toBeUndefined();
+  expect(publishedAssessments()).toHaveLength(2);
+  expect(publishedAssessments()).toEqual(expect.arrayContaining([{ id: second, title: "Bài nghề phiên bản mới", track: "career" }]));
+  expect(publishedAssessment(first)?.questions).toBe(questions);
   await operate("tests", "bank-unpublish", { id: second });
-  expect(publishedAssessments()).toEqual([]);
+  expect(publishedAssessments()).toEqual([{ id: first, title: "Bài nghề đầu tiên", track: "career" }]);
 });
 
 function addEvent() {

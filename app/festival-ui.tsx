@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { publishedAssessments } from "@/lib/admin-operations";
 import { assessments, faqs, guides, prototypeImages, zones, type PrototypeImageName } from "@/lib/festival";
+import ProgramDirectory from "./program-directory";
 
 export function SectionTitle({ label, title, text }: { label?: string; title: string; text?: string }) {
   return <div className="section-title">
@@ -64,21 +65,29 @@ export function ZoneCards() {
 
 export function AssessmentCards({ published }: { published: ReturnType<typeof publishedAssessments> }) {
   const icons = { monitor: Monitor, compass: Compass };
-  return <div className="card-grid two">
-    {assessments.map(assessment => {
-      const Icon = icons[assessment.icon];
-      const bank = published.find(item => item.track === (assessment.type === "so" ? "digital" : "career"));
-      return <article className="tile assessment-card" key={assessment.type} data-assessment={assessment.type}>
-        <div className="icon-box"><Icon size={23} aria-hidden="true" /></div>
-        <h3>{assessment.title}</h3><p>{assessment.description}</p>
-        {bank && <div className="action-row">
-          <Link className="festival-button outlined" href={`/danh-gia/bai/${bank.id}`}>
-            {bank.title} <ArrowUpRight size={16} aria-hidden="true" />
-          </Link>
-        </div>}
-      </article>;
-    })}
-  </div>;
+  const items = published.map(bank => {
+    const category = assessments[bank.track === "digital" ? 0 : 1];
+    const Icon = icons[category.icon];
+    return { id: bank.id, searchText: `${bank.title} ${category.title}`,
+      content: <article className="tile assessment-card" data-assessment={category.type}>
+        <div className="icon-box"><Icon size={20} aria-hidden="true" /></div>
+        <h3><Link href={`/danh-gia/bai/${bank.id}`}>{bank.title}</Link></h3>
+        <p>{category.title}</p>
+      </article> };
+  });
+  return <>
+    <ProgramDirectory items={items} label="bài đánh giá" placeholder="Tên bài đánh giá hoặc loại bài"
+      empty="Chưa có bài đánh giá nào được công bố." />
+    {!items.length && <div className="card-grid two assessment-category-grid">
+      {assessments.map(category => {
+        const Icon = icons[category.icon];
+        return <article className="tile assessment-card" key={category.type} data-assessment={category.type}>
+          <div className="icon-box"><Icon size={20} aria-hidden="true" /></div>
+          <h3>{category.title}</h3><p>{category.description}</p>
+        </article>;
+      })}
+    </div>}
+  </>;
 }
 
 const resourceIcons = {

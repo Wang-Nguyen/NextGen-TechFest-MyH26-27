@@ -305,7 +305,7 @@ function storage() {
       if (connection.isTransaction) connection.exec("ROLLBACK");
     }
   }
-  connection.exec("CREATE UNIQUE INDEX IF NOT EXISTS ops_banks_published_track ON ops_banks(track) WHERE published_at IS NOT NULL");
+  connection.exec("DROP INDEX IF EXISTS ops_banks_published_track");
   initialized = connection;
   return connection;
 }
@@ -1051,10 +1051,9 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       case "tests/bank-publish": {
         requireRule(globalOperator(viewer));
         target = text("id",64);
-        const bank = one("SELECT track,published_at FROM ops_banks WHERE id=? AND status='approved'", target);
+        const bank = one("SELECT published_at FROM ops_banks WHERE id=? AND status='approved'", target);
         requireRule(bank, "Bài đánh giá cần được duyệt trước khi công bố.");
         if (!bank.published_at) {
-          run("UPDATE ops_banks SET published_at=NULL WHERE track=? AND published_at IS NOT NULL", bank.track);
           run("UPDATE ops_banks SET published_at=? WHERE id=?", Date.now(), target);
         }
         break;
@@ -1579,7 +1578,7 @@ async function readAssessmentFile(file: FormDataEntryValue | null) {
 const publishedAssessmentFilter = "status='approved' AND published_at IS NOT NULL";
 
 export function publishedAssessments() {
-  return rows(`SELECT id, title, track FROM ops_banks WHERE ${publishedAssessmentFilter}`) as
+  return rows(`SELECT id, title, track FROM ops_banks WHERE ${publishedAssessmentFilter} ORDER BY published_at DESC, id`) as
     { id: string; title: string; track: "digital" | "career" }[];
 }
 

@@ -620,7 +620,7 @@ function Tests({ v, addingAssessment }: { v: Viewer; addingAssessment?: boolean 
               <OperationForm module="tests" operation="approve" record={s(r.id)} label="Duyệt bài" buttonIcon={<Check size={14} aria-hidden="true" />} />}
             {r.status === "approved" && !r.published_at &&
               <OperationForm module="tests" operation="bank-publish" record={s(r.id)} label="Công bố" buttonIcon={<Upload size={14} aria-hidden="true" />}
-                confirmation={{ actionLabel: "Công bố bài", message: `Công bố “${r.title}” trên trang Đánh giá năng lực và thay bài đang hiển thị cùng loại (nếu có)?` }} />}
+                confirmation={{ actionLabel: "Công bố bài", message: `Công bố “${r.title}” trên trang Đánh giá năng lực?` }} />}
             {Boolean(r.published_at) && <>
               <Link className="festival-button outlined" href={`/danh-gia/bai/${r.id}`}>Xem bài</Link>
               <OperationForm module="tests" operation="bank-unpublish" record={s(r.id)} label="Gỡ khỏi website"

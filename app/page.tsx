@@ -1,13 +1,12 @@
 import { ArrowDown, ArrowRight, ArrowUpRight, CalendarDays, Check, Compass, School, Trophy } from "lucide-react";
 import Link from "next/link";
-import { publishedAssessments, publishedContent, publishedSites, publishedTracks } from "@/lib/admin-operations";
+import { publishedAssessments, publishedContent, publishedSites, publishedTracks, registeredProgramIds } from "@/lib/admin-operations";
 import { articleExcerpt } from "@/lib/article-document";
-import { assessments, guides, prototypeImages, zones } from "@/lib/festival";
-import { editorialData } from "@/lib/program-editorial";
-import { AssessmentCards, FaqList, PrototypeImage, SectionTitle } from "./festival-ui";
-import { programDate, programDateTime } from "./program-public";
+import { guides, zones } from "@/lib/festival";
+import { currentParticipant } from "@/lib/participant-access";
+import { AssessmentCards, FaqList, SectionTitle } from "./festival-ui";
+import { ContestProgramList, EventProgramList } from "./program-directories";
 import HomeBanner from "./home-banner";
-import HomeContestShowcase from "./home-contest-showcase";
 import "./festival-home.css";
 
 export const dynamic = "force-dynamic";
@@ -33,32 +32,17 @@ const participation = [
   },
 ] as const;
 
-function eventDate(site: ReturnType<typeof publishedSites>[number]) {
-  const { endDay } = editorialData(site.details);
-  const start = programDate(String(site.day));
-  return endDay && endDay !== site.day ? `${start} – ${programDate(endDay)}` : start;
-}
-
-export default function Home() {
+export default async function Home() {
   const events = publishedSites();
   const contests = publishedTracks();
+  const assessments = publishedAssessments();
+  const participant = await currentParticipant();
   const figures = [
     [events.length, "Ngày hội đã công bố"],
     [contests.length, "Hạng mục đã công bố"],
     [zones.length, "Cụm trải nghiệm"],
     [assessments.length, "Bài đánh giá năng lực"],
   ] as const;
-  const contestShowcase = contests.slice(0, 3).map(item => {
-    const info = editorialData(item.details);
-    return {
-      title: String(item.title),
-      description: info.summary,
-      meta: [`Hạn nộp ${programDateTime.format(Number(item.deadline))}`, info.venue, item.ended_at && "Đã kết thúc"].filter(Boolean).join(" · "),
-      href: `/cuoc-thi/${item.id}`,
-      image: info.coverUrl || "/techfest/prototype/event.webp",
-      imageAlt: info.coverUrl ? info.coverAlt : prototypeImages.event,
-    };
-  });
   const announcements = publishedContent().slice(0, 3);
   const resources = announcements.length ? announcements.map(notice => ({
     href: `/tin-tuc/${notice.id}`,
@@ -68,7 +52,6 @@ export default function Home() {
   })) : guides.map(guide => ({
     href: guide.href, label: guide.category, title: guide.title, description: guide.description,
   }));
-  const featuredDays = events.slice(0, 3);
 
   return <main className="festival-home">
     <section className="home-stage" aria-labelledby="techfest-title">
@@ -140,35 +123,29 @@ export default function Home() {
     <section id="lich-techfest" className="section home-calendar">
       <div className="container">
         <div className="home-section-head">
-          <SectionTitle label="Lịch ngày hội" title="Tìm điểm tổ chức gần bạn" text={featuredDays.length ? "Xem thời gian, địa điểm và hướng dẫn tại từng điểm đã công bố." : undefined} />
+          <SectionTitle title="Lịch ngày hội" />
           <Link className="home-section-link" href="/ngay-hoi#lich">Xem toàn bộ lịch ngày hội <ArrowUpRight size={18} aria-hidden="true" /></Link>
         </div>
-        {featuredDays.length ? <div className="home-calendar-grid">
-          <PrototypeImage name="event" className="home-calendar-photo" sizes="(max-width: 820px) 100vw, 620px" />
-          <ul className="home-date-list">{featuredDays.map(site =>
-            <li key={site.id}><Link href={`/ngay-hoi/${site.id}`}>
-              <CalendarDays size={21} aria-hidden="true" /><span><strong>{site.label}</strong><small>{eventDate(site)}</small><small>{site.venue}</small>{site.ended_at && <small>Đã kết thúc</small>}</span><ArrowUpRight size={18} aria-hidden="true" />
-            </Link></li>
-          )}</ul>
-        </div> : <p className="tile">Chưa có ngày hội nào được công bố.</p>}
+        <EventProgramList sites={events} registered={registeredProgramIds("events", participant?.email)} />
       </div>
     </section>
 
     <section id="hang-muc-noi-bat" className="section home-contests">
       <div className="container">
-        {contestShowcase.length ? <HomeContestShowcase entries={contestShowcase} /> : <>
+        <div className="home-section-head">
           <SectionTitle title="Hạng mục dự thi" />
-          <p className="tile">Chưa có hạng mục nào được công bố.</p>
-        </>}
+          <Link className="home-section-link" href="/cuoc-thi">Tất cả hạng mục <ArrowUpRight size={18} aria-hidden="true" /></Link>
+        </div>
+        <ContestProgramList tracks={contests} registered={registeredProgramIds("contests", participant?.email)} />
       </div>
     </section>
 
-    <section className="section home-assessment"><div className="container home-assessment-grid">
-      <div>
-        <SectionTitle label="Đánh giá năng lực" title="Hiểu mình qua hai bài đánh giá" text="Tìm hiểu năng lực số và sở thích nghề nghiệp. Kết quả được cập nhật trong hồ sơ cá nhân sau khi phát hành." />
+    <section className="section home-assessment"><div className="container">
+      <div className="home-section-head">
+        <SectionTitle title="Đánh giá năng lực" />
         <Link className="home-section-link" href="/danh-gia">Tìm hiểu đánh giá <ArrowUpRight size={18} aria-hidden="true" /></Link>
       </div>
-      <AssessmentCards published={publishedAssessments()} />
+      <AssessmentCards published={assessments} />
     </div></section>
 
     <section className="section container home-resources">

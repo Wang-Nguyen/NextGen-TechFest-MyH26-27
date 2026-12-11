@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
 
 const publicPaths = [
   "/", "/gioi-thieu", "/huong-dan", "/ngay-hoi", "/cuoc-thi", "/cuoc-thi/ket-qua",
@@ -33,8 +35,87 @@ test("home and admin sign-in fit the supported viewport widths", async ({ page }
     for (const width of [360, 390, 768, 1024, 1440, 1920]) {
       await page.setViewportSize({ width, height: 900 });
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-      await page.screenshot({ path: testInfo.outputPath(`${name}-${width}.png`), animations: "disabled" });
+      await page.screenshot({ path: testInfo.outputPath(`${name}-${width}.png`), animations: "disabled", caret: "initial" });
     }
   }
   expect(pageErrors).toEqual([]);
+});
+
+test("program lists search without accents and paginate by viewport width", async ({ page, request }, testInfo) => {
+  test.setTimeout(120_000);
+  expect((await request.get("/")).status()).toBe(200);
+  const prefix = randomUUID().slice(0, 8);
+  const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  database.exec("PRAGMA busy_timeout=5000");
+  const ids = Array.from({ length: 7 }, (_, index) => `program-${prefix}-${index + 1}`);
+  try {
+    database.exec("BEGIN IMMEDIATE");
+    const firstVersion = Number(database.prepare("SELECT COALESCE(MAX(version), 0) AS v FROM ops_banks WHERE track='digital'").get()?.v);
+    for (const [index, id] of ids.entries()) {
+      const title = `Sáng tạo ${prefix} ${index + 1}`;
+      database.prepare("INSERT INTO ops_sites VALUES(?,?,'Hội trường','2099-06-03',100,'published')").run(id, title);
+      database.prepare(`INSERT INTO ops_site_versions(site_id,version,label,venue,day,capacity,published_at)
+        VALUES(?,1,?,'Hội trường','2099-06-03',100,?)`).run(id, title, index + 1);
+      database.prepare("INSERT INTO ops_tracks VALUES(?,?,'Thể lệ',100)").run(id, title);
+      database.prepare("INSERT INTO ops_track_approvals(track_id,author,deadline,approved_at) VALUES(?,'test',?,1)")
+        .run(id, Date.parse("2099-06-03T00:00:00Z"));
+      database.prepare("INSERT INTO ops_track_editorial VALUES(?,'{}',?)").run(id, index + 1);
+      database.prepare(`INSERT INTO ops_banks(id,track,version,title,questions,author,status,published_at)
+        VALUES(?,'digital',?,?,'Câu hỏi','test','approved',?)`).run(id, firstVersion + index + 1, title, index + 1);
+    }
+    database.exec("COMMIT");
+
+    const directories = [
+      ["/ngay-hoi", "ngày hội"], ["/cuoc-thi", "hạng mục"], ["/danh-gia", "bài đánh giá"],
+      ["/", "ngày hội"], ["/", "hạng mục"], ["/", "bài đánh giá"],
+    ] as const;
+    for (const [route, name] of directories) {
+      await page.setViewportSize({ width: 1280, height: 850 });
+      await page.goto(route);
+      const search = page.getByRole("search", { name: `Tìm kiếm ${name}`, exact: true });
+      const list = search.locator("..");
+      const cards = list.getByRole("article");
+      const input = search.getByRole("searchbox");
+      const next = list.getByRole("button", { name: "Trang sau" });
+      const prev = list.getByRole("button", { name: "Trang trước" });
+
+      await input.fill(`sang tao ${prefix}`);
+      await search.getByRole("button", { name: "Tìm kiếm" }).click();
+      await expect(cards).toHaveCount(6);
+      await expect(cards.first()).toContainText(`Sáng tạo ${prefix} 7`);
+      if (route !== "/") {
+        await list.screenshot({ path: testInfo.outputPath(`program-list-${route.slice(1)}-desktop.png`), animations: "disabled" });
+      }
+      await next.click();
+      await expect(cards).toHaveCount(1);
+      await expect(next).toBeDisabled();
+      await prev.click();
+      await expect(cards).toHaveCount(6);
+
+      await page.setViewportSize({ width: 375, height: 850 });
+      await expect(cards).toHaveCount(5);
+      await next.click();
+      await expect(cards).toHaveCount(2);
+      await input.fill(`sang tao ${prefix} 7`);
+      await input.press("Enter");
+      await expect(cards).toHaveCount(1);
+      await expect(cards.first()).toContainText(`Sáng tạo ${prefix} 7`);
+      await expect(next).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+      if (route !== "/") {
+        await list.screenshot({ path: testInfo.outputPath(`program-list-${route.slice(1)}-mobile.png`), animations: "disabled" });
+      }
+    }
+  } finally {
+    if (database.isTransaction) database.exec("ROLLBACK");
+    for (const id of ids) {
+      database.prepare("DELETE FROM ops_banks WHERE id=?").run(id);
+      database.prepare("DELETE FROM ops_track_editorial WHERE track_id=?").run(id);
+      database.prepare("DELETE FROM ops_track_approvals WHERE track_id=?").run(id);
+      database.prepare("DELETE FROM ops_tracks WHERE id=?").run(id);
+      database.prepare("DELETE FROM ops_site_versions WHERE site_id=?").run(id);
+      database.prepare("DELETE FROM ops_sites WHERE id=?").run(id);
+    }
+    database.close();
+  }
 });

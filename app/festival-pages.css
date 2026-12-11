@@ -142,9 +142,7 @@
 .festival-page .festival-callout .festival-button.outlined { color: var(--festival-night); border-color: transparent; background: var(--festival-lime); }
 .festival-page .festival-callout .festival-button.outlined:hover { background: var(--festival-stage-action-hover); }
 .festival-page .festival-callout .festival-button:focus-visible { outline-color: var(--festival-lime); }
-.festival-page .assessment-card { min-height: 232px; }
 .festival-page .assessment-card[data-assessment="nghe"] { --page-accent: #644098; --page-soft: #f4edf9; }
-.festival-page .assessment-card h3 { font-size: clamp(1.2rem, 2vw, 1.6rem); }
 
 .festival-page .journey { gap: 12px; }
 .festival-page .journey li { border-color: var(--page-edge); padding: clamp(15px, 1.8vw, 23px); }

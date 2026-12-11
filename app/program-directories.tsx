@@ -1,0 +1,44 @@
+import { contestEntryPath, festivalEntryPath } from "@/lib/access-context";
+import type { publishedSites, publishedTracks } from "@/lib/admin-operations";
+import { editorialData, eventRegistrationDeadline } from "@/lib/program-editorial";
+import ProgramDirectory from "./program-directory";
+import { ProgramCard, programDate, programDateTime } from "./program-public";
+
+export function EventProgramList({ sites, registered }: {
+  sites: ReturnType<typeof publishedSites>; registered: Set<string>;
+}) {
+  const items = sites.map(site => {
+    const id = String(site.id);
+    const title = String(site.label);
+    const venue = String(site.venue);
+    const info = editorialData(site.details);
+    const day = String(site.day);
+    const firstDate = programDate(day);
+    const dates = info.endDay && info.endDay !== day ? `${firstDate} – ${programDate(info.endDay)}` : firstDate;
+    return { id, searchText: [title, venue, info.summary].join(" "),
+      content: <ProgramCard href={`/ngay-hoi/${id}`} image="event" title={title} time={dates} venue={venue}
+        info={info} ended={Boolean(site.ended_at)} registrationCount={Number(site.registration_count)} capacity={Number(site.capacity)}
+        registered={registered.has(id)} registrationHref={festivalEntryPath(id)} registrationDeadline={eventRegistrationDeadline(day, info.endDay)} /> };
+  });
+  return <ProgramDirectory items={items} label="ngày hội" placeholder="Tên ngày hội hoặc địa điểm"
+    empty="Chưa có ngày hội nào được công bố." />;
+}
+
+export function ContestProgramList({ tracks, registered, entryOnly = false }: {
+  tracks: ReturnType<typeof publishedTracks>; registered: Set<string>; entryOnly?: boolean;
+}) {
+  const items = tracks.map(track => {
+    const id = String(track.id);
+    const title = String(track.title);
+    const info = editorialData(track.details);
+    const registrationHref = contestEntryPath(id);
+    const deadline = Number(track.deadline);
+    const time = `Hạn nộp ${programDateTime.format(deadline)}`;
+    return { id, searchText: [title, info.venue, info.summary].join(" "),
+      content: <ProgramCard href={entryOnly ? registrationHref : `/cuoc-thi/${id}`} image="robot" title={title}
+        time={time} venue={info.venue} info={info} ended={Boolean(track.ended_at)} registrationCount={Number(track.registration_count)}
+        registered={registered.has(id)} registrationHref={registrationHref} registrationDeadline={deadline} /> };
+  });
+  return <ProgramDirectory items={items} label="hạng mục" placeholder="Tên hạng mục hoặc địa điểm"
+    empty={entryOnly ? "Hiện chưa có hạng mục nào mở đăng ký." : "Chưa có hạng mục nào được công bố."} />;
+}
