@@ -17,10 +17,13 @@ export default function ParticipantDirectory({ entries, today, canDelete, total,
   entries: Participant[]; today: string; canDelete: boolean; total: number; page: number; pages: number;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [editing, setEditing] = useState<Participant | null>(null);
+  const [formTarget, setFormTarget] = useState<string | null>();
+  const editing = entries.find(entry => entry.email === formTarget);
+  // Reset uncontrolled inputs when the refreshed row arrives, even if the save result arrived first.
+  const savedValues = editing && JSON.stringify(fields.map(({ name }) => editing[name]));
 
-  function open(entry: Participant | null) {
-    setEditing(entry);
+  function open(email: string | null) {
+    setFormTarget(email);
     dialog.current?.showModal();
   }
 
@@ -62,7 +65,7 @@ export default function ParticipantDirectory({ entries, today, canDelete, total,
             </dl></td>
             <td role="cell"><span className="admin-status" data-active={!entry.lockedAt}>{entry.lockedAt ? "Đã khóa" : "Đang hoạt động"}</span></td>
             <td role="cell"><div className="admin-row-actions">
-              <button className="festival-button outlined" type="button" onClick={() => open(entry)}><Pencil size={14} aria-hidden="true" /> Sửa</button>
+              <button className="festival-button outlined" type="button" onClick={() => open(entry.email)}><Pencil size={14} aria-hidden="true" /> Sửa</button>
               <OperationForm key={entry.lockedAt ? "unlock" : "lock"} module="participants"
                 operation={entry.lockedAt ? "unlock" : "lock"} record={entry.email} label={entry.lockedAt ? "Mở khóa" : "Khóa"}
                 buttonTone={entry.lockedAt ? "success" : "danger"}
@@ -85,7 +88,7 @@ export default function ParticipantDirectory({ entries, today, canDelete, total,
         Trang sau <ChevronRight size={16} aria-hidden="true" />
       </Link>}
     </nav>}
-    <dialog ref={dialog} className="admin-staff-dialog" aria-labelledby="participant-dialog-title">
+    <dialog ref={dialog} className="admin-staff-dialog" aria-labelledby="participant-dialog-title" onClose={() => setFormTarget(undefined)}>
       <div className="admin-dialog-heading">
         <h2 id="participant-dialog-title">{editing ? "Sửa tài khoản" : "Thêm tài khoản người tham gia"}</h2>
         <button type="button" className="admin-icon-button" aria-label="Đóng biểu mẫu" onClick={() => dialog.current?.close()}>
@@ -94,9 +97,9 @@ export default function ParticipantDirectory({ entries, today, canDelete, total,
       </div>
       <p className="supporting">{editing ? "Email xác nhận dùng để đăng nhập." :
         "Người nhận mở thư mời rồi đăng nhập bằng địa chỉ Gmail nhận thư."}</p>
-      <OperationForm key={editing?.email ?? "new"} module="participants" operation={editing ? "edit" : "add"}
+      {(editing || formTarget === null) && <OperationForm key={editing?.email ?? "new"} module="participants" operation={editing ? "edit" : "add"}
         label={editing ? "Lưu thay đổi" : "Gửi email kích hoạt"} record={editing?.email} editorial={Boolean(editing)}>
-        <div className="ops-grid">
+        <div className="ops-grid" key={savedValues}>
           {fields.map(({ name, label, ...input }) => {
             const value = name === "phone" ? editing?.phone.replace(/^\+84/, "") : editing?.[name];
             const inputType = "type" in input ? input.type : "date";
@@ -107,7 +110,7 @@ export default function ParticipantDirectory({ entries, today, canDelete, total,
             </label>;
           })}
         </div>
-      </OperationForm>
+      </OperationForm>}
     </dialog>
   </>;
 }

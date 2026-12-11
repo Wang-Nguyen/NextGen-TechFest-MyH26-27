@@ -222,6 +222,31 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
   const googleMark = account.getByRole("img", { name: "Đã liên kết Google" });
   await expect(googleMark).toBeVisible();
   await expect(googleMark).toHaveJSProperty("naturalWidth", 80);
+
+  const accountRow = page.getByRole("row").filter({ hasText: email });
+  const edit = accountRow.getByRole("button", { name: "Sửa", exact: true });
+  await edit.click();
+  const editor = page.getByRole("dialog", { name: "Sửa tài khoản" });
+  const lastName = editor.getByRole("textbox", { name: "Họ", exact: true });
+  const phone = editor.getByRole("textbox", { name: "Số điện thoại", exact: true });
+  await lastName.fill("Trần Văn");
+  await phone.fill("0987654321");
+  await editor.getByRole("button", { name: "Lưu thay đổi" }).click();
+  await expect(editor.getByRole("status")).toHaveText("Đã lưu thay đổi.");
+  await expect(lastName).toHaveValue("Trần Văn");
+  await expect(phone).toHaveValue("987654321");
+  await editor.getByRole("button", { name: "Đóng biểu mẫu" }).click();
+  await expect(accountRow).toContainText("Trần Văn");
+  await expect(accountRow).toContainText("+84987654321");
+  await edit.click();
+  await expect(lastName).toHaveValue("Trần Văn");
+  await expect(phone).toHaveValue("987654321");
+  await expect(editor.getByRole("status")).toHaveCount(0);
+  await lastName.fill("Nội dung chưa lưu");
+  await lastName.press("Escape");
+  await expect(editor).toBeHidden();
+  await edit.click();
+  await expect(lastName).toHaveValue("Trần Văn");
 });
 
 test("grants admin only to the configured Microsoft object and rejects invalid tokens", async ({ page }) => {
