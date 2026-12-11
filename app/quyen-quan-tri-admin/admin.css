@@ -828,14 +828,38 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .ops-response-table :is(th, td):first-child { font-weight: 700; }
 .ops-response-table tr:nth-child(even) td { background: light-dark(#f7f9fc, #232c3f); }
 .ops-response-cell-label { display: none; }
-.ops-attendance-views, .ops-attendance-search {
+.ops-attendance-toolbar, .ops-attendance-views, .ops-attendance-search {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
+  align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
 }
-.ops-attendance-search .ops-field { flex: 0 1 22rem; min-width: 0; }
+.ops-attendance-toolbar { justify-content: space-between; gap: 12px 20px; margin-bottom: 12px; }
+.ops-attendance-search { flex: 0 1 25rem; min-width: 0; max-width: 100%; }
+.ops-attendance-search .ops-field { flex: 1 0 9rem; min-width: 0; }
+.ops-attendance-search .ops-field input { min-height: 38px; padding: 6px 10px; font-size: .875rem; }
+.ops-attendance-toolbar .festival-button { min-height: 38px; }
+.ops-attendance-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--admin-field-bg);
+  color: var(--admin-muted);
+  font-size: .875rem;
+}
+.ops-attendance-notice svg { flex: none; }
+.ops-attendance-table :is(th, td) { vertical-align: middle; }
+.ops-attendance-table :is(th, td):first-child { width: 34%; }
+.ops-attendance-table :is(th, td):nth-child(2),
+.ops-attendance-table :is(th, td):nth-child(3) { width: 19%; }
+.ops-attendance-person { display: grid; gap: 2px; }
+.ops-attendance-person > span, .ops-attendance-muted { color: var(--admin-muted); font-size: .875em; font-weight: 400; }
+.ops-attendance-table .ops-attendance-actions :is(.ops-form, form) { margin: 0; min-width: 0; }
+.ops-attendance-actions .ops-form-controls { display: none; }
+.ops-attendance-actions :is(.form-error, .ops-success) { margin: 6px 0 0; font-size: .82rem; }
 @media (max-width: 640px) {
   .ops-response-table, .ops-response-table tbody, .ops-response-table tr { display: block; }
   .ops-response-table thead {
@@ -850,6 +874,17 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
     padding: 7px 10px;
   }
   .ops-response-cell-label { display: inline; color: var(--admin-muted); font-weight: 650; }
+  .ops-attendance-table.ops-response-table td:nth-child(n) { width: auto; }
+}
+@media (max-width: 480px) {
+  .ops-attendance-refresh { inline-size: 36px; }
+  .ops-attendance-refresh span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 .ops-readiness { margin: 0; border-radius: 8px; padding: 9px 12px; background: light-dark(#fff5e3, #43321f); color: light-dark(#744811, #f2c889); font-size: .82rem; }
 .ops-readiness strong { margin-right: 4px; }

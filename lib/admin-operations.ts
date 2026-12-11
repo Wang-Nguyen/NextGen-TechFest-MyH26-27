@@ -962,6 +962,30 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         run("UPDATE ops_roster SET checked_at=? WHERE id=? AND checked_at IS NULL", Date.now(), target);
         break;
       }
+      case "attendance/program-clear": {
+        requireRule(globalOperator(viewer));
+        const kind = text("kind", 8);
+        requireRule(kind === "events" || kind === "contests");
+        target = text("id", 80);
+        const email = text("email", 254);
+        requireRule(isValidEmail(email));
+        const [program] = kind === "events" ? publishedSites(target) : publishedTracks(target);
+        requireRule(program, "Chương trình không còn khả dụng.");
+        const { sql, values } = programAttendanceSource(kind, target);
+        const attendance = one(`SELECT * FROM (${sql}) AS program_attendees WHERE email=?`, ...values, email);
+        if (!attendance || (attendance.checked_in_at === null && attendance.checked_out_at === null)) {
+          connection.exec("COMMIT");
+          return "Bản ghi điểm danh đã được xóa.";
+        }
+        requireRule(String(attendance.checked_in_at ?? "") === text("checkedInAt", 20, false) &&
+          String(attendance.checked_out_at ?? "") === text("checkedOutAt", 20, false),
+        "Điểm danh vừa thay đổi. Hãy làm mới danh sách rồi thử lại.");
+        const { registration_code: code, qr_id: qrId } = attendance;
+        if (typeof code === "string") run("DELETE FROM ops_program_attendance WHERE registration_code=?", code);
+        if (typeof qrId === "string") run("DELETE FROM ops_program_guest_attendance WHERE qr_id=? AND email=?", qrId, email);
+        if (kind === "events") run("UPDATE ops_roster SET checked_at=NULL WHERE site_id=? AND email=?", target, email);
+        break;
+      }
       case "tests/progress": {
         requireRule(viewer.role !== "school");
         target = text("member", 64);
@@ -1462,6 +1486,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
     audit(viewer, `${module}.${operation}`, auditTarget ?? target);
     connection.exec("COMMIT");
     if (module === "participants" && operation === "delete") return "Đã xóa tài khoản người tham gia.";
+    if (module === "attendance" && operation === "program-clear") return "Đã xóa bản ghi điểm danh.";
     if (module === "schools" && operation === "delete") return "Đã xóa đoàn.";
     if (module === "schools" && operation === "school-delete") return "Đã xóa trường hoặc đơn vị.";
     if (operation === "end") return "Đã kết thúc chương trình.";
@@ -1576,6 +1601,12 @@ function isBeforeProgramStart(kind: ProgramKind, program: Row) {
     .filter(Number.isFinite);
   const start = starts.length ? Math.min(...starts) : localProgramDateTime(`${firstDay}T00:00`);
   return Date.now() < start;
+}
+
+export function programAttendanceNotice(kind: ProgramKind, id: string) {
+  const [program] = kind === "events" ? publishedSites(id) : publishedTracks(id);
+  if (!program) return "Bạn có thể ghi nhận điểm danh sau khi chương trình được công bố và bắt đầu.";
+  if (isBeforeProgramStart(kind, program)) return programNotStartedMessage;
 }
 
 function enabledSharedAttendanceQr(target: SharedAttendanceTarget) {

@@ -574,7 +574,9 @@ test("organizer records entry and exit in separate program QR panels", async ({ 
     for (const width of [1280, 375]) {
       await page.setViewportSize({ width, height: 850 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-      await table.screenshot({ path: testInfo.outputPath(`program-attendance-list-${width}.png`) });
+      await table.locator("xpath=ancestor::section[1]").screenshot({
+        path: testInfo.outputPath(`program-attendance-list-${width}.png`), animations: "disabled",
+      });
     }
     await page.getByRole("searchbox", { name: "Tìm người tham gia" }).fill("khong-co-trong-danh-sach");
     await page.getByRole("button", { name: "Tìm", exact: true }).click();
@@ -586,6 +588,24 @@ test("organizer records entry and exit in separate program QR panels", async ({ 
     await page.getByRole("button", { name: "Tìm", exact: true }).click();
     await expect(page).toHaveURL(/tim=le\+an$/);
     await expect(row.locator("time")).toHaveCount(2);
+
+    database.prepare("UPDATE ops_site_versions SET day='2099-06-03' WHERE site_id=?").run(id);
+    await page.reload();
+    await expect(page.getByText("Chưa tới thời gian bắt đầu chương trình.", { exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "Xóa tìm kiếm" }).click();
+    const remove = row.getByRole("button", { name: "Xóa điểm danh", exact: true });
+    const confirmation = page.getByRole("dialog", { name: "Xóa điểm danh" });
+    await remove.click();
+    await expect(confirmation).toContainText(email);
+    await confirmation.getByRole("button", { name: "Hủy" }).click();
+    await expect(row.locator("time")).toHaveCount(2);
+    await remove.click();
+    await confirmation.getByRole("button", { name: "Xác nhận xóa" }).click();
+    await expect(page.getByText("Chưa có ai check-out.")).toBeVisible();
+    await expect(views.getByRole("link", { name: "Đã check-in (0)" })).toBeVisible();
+    expect(database.prepare("SELECT 1 FROM ops_program_attendance WHERE registration_code=?").get(code)).toBeUndefined();
+    expect(database.prepare("SELECT 1 FROM ops_program_registrations WHERE registration_code=?").get(code)).toBeDefined();
+    expect(database.prepare("SELECT 1 FROM registrations WHERE email=?").get(email)).toBeDefined();
   } finally {
     database.prepare("DELETE FROM ops_program_attendance WHERE registration_code=?").run(code);
     database.prepare("DELETE FROM ops_program_registrations WHERE site_id=?").run(id);
@@ -773,6 +793,11 @@ test("schedules a festival and uses its two shared QR codes through participant 
     await page.goto(`/quyen-quan-tri-admin/chuong-trinh/ngay-hoi/${id}/diem-danh`);
     const guestRow = page.getByRole("row").filter({ hasText: email });
     await expect(guestRow.locator("time")).toHaveCount(2);
+    await guestRow.getByRole("button", { name: "Xóa điểm danh", exact: true }).click();
+    await page.getByRole("dialog", { name: "Xóa điểm danh" }).getByRole("button", { name: "Xác nhận xóa" }).click();
+    await expect(guestRow).toHaveCount(0);
+    expect(database.prepare("SELECT 1 FROM ops_program_guest_attendance WHERE email=?").get(email)).toBeUndefined();
+    expect(database.prepare("SELECT 1 FROM registrations WHERE email=?").get(email)).toBeDefined();
   } finally {
     await participant.close();
     database.close();

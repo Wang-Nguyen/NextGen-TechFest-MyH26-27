@@ -3,7 +3,7 @@
 import { adminPath } from "@/lib/admin-path";
 import { isAdminNetworkAllowed } from "@/lib/admin-network";
 import { cookies, headers } from "next/headers";
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { adminViewer, audit, can, hasAdminAccess, operationError, perform, permissions, type Module, type Viewer } from "@/lib/admin-operations";
 import { getVerificationDelivery, sendVerification, verificationMode } from "@/lib/mail";
@@ -66,6 +66,11 @@ export async function operate(module: Module, _state: { ok: boolean; message: st
     if (module === "sites" || module === "attendance") {
       const site = form.get("site");
       if (typeof site === "string") revalidatePath(`${adminPath}/chuong-trinh/ngay-hoi/${encodeURIComponent(site.trim())}`);
+    }
+    if (module === "attendance" && operation === "program-clear") {
+      revalidatePath("/tai-khoan");
+      revalidatePath(`${adminPath}/chuong-trinh/[kind]/[id]`, "page");
+      refresh();
     }
     if (module === "events") {
       revalidatePath("/tai-khoan");

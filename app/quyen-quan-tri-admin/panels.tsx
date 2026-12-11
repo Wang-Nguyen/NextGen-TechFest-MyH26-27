@@ -718,14 +718,14 @@ export function managedProgram(v: Viewer, kind: ProgramKind, id: string) {
   if (!canViewAdminModule(v, kind)) return;
   if (kind === "events") {
     const [event] = eventRows(v, id);
-    if (event) return { title: s(event.label), published: Number(event.has_live) === 1, content: <>
+    if (event) return { title: s(event.label), content: <>
       {can(v,"events") && <EventManagement v={v} r={event} />}
       {can(v,"sites") && <EventSlots site={id} capacity={Number(event.capacity)} />}
       {can(v,"attendance") && <EventAttendance v={v} site={id} published={Number(event.has_live) === 1} />}
     </> };
   } else {
     const [track] = trackRows(v, id);
-    if (track) return { title: s(track.title), published: contestStatus(track).published, content: <ContestManagement v={v} r={track} /> };
+    if (track) return { title: s(track.title), content: <ContestManagement v={v} r={track} /> };
   }
 }
 

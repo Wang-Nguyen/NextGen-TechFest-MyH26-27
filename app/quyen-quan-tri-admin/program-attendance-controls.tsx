@@ -9,20 +9,18 @@ import { markProgramAttendance } from "./program-attendance-action";
 export function RefreshProgramAttendance() {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  return <button className="festival-button outlined admin-button-compact" type="button" disabled={pending}
+  return <button className="festival-button outlined admin-button-compact ops-attendance-refresh" type="button" disabled={pending}
     onClick={() => startTransition(() => router.refresh())}>
-    <RefreshCw size={16} aria-hidden="true" /> {pending ? "Đang tải…" : "Làm mới"}
+    <RefreshCw size={16} aria-hidden="true" /> <span>{pending ? "Đang tải…" : "Làm mới"}</span>
   </button>;
 }
 
 export function ProgramAttendanceControl({ kind, id, email, name, direction }: {
-  kind: ProgramKind; id: string; email: string; name: string; direction?: "in" | "out";
+  kind: ProgramKind; id: string; email: string; name: string; direction: "in" | "out";
 }) {
-  const [result, action, pending] = useActionState(async () => {
-    if (direction) return markProgramAttendance(kind, id, email, direction);
-    return { ok: false, message: "Vui lòng làm mới danh sách." };
-  }, { ok: false, message: "" });
-  if (!direction) return <span>—</span>;
+  const [result, action, pending] = useActionState(
+    () => markProgramAttendance(kind, id, email, direction), { ok: false, message: "" },
+  );
   const label = direction === "in" ? "Check-in" : "Check-out";
   return <form action={action} aria-busy={pending}>
     <button type="submit" className="festival-button outlined admin-button-compact" disabled={pending}
