@@ -3,6 +3,26 @@ import { DatabaseSync } from "node:sqlite";
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
 
+test("puts Trường học first under news on desktop and mobile", async ({ page }) => {
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto("/tin-tuc");
+    const sections = page.getByRole("navigation", { name: "Chuyên mục tin tức" });
+    await expect(sections.getByRole("link").first()).toHaveText("Trường học");
+    if (width === 375) await page.getByRole("button", { name: "Mở điều hướng" }).click();
+
+    const navigation = page.getByRole("navigation", { name: "Điều hướng chính" });
+    await expect(navigation.locator(":scope > a[href='/cong-truong']")).toHaveCount(0);
+    await navigation.getByRole("button", { name: "Mở chuyên mục Tin tức" }).click();
+    const school = navigation.locator("#news-category-menu").getByRole("link").first();
+    await expect(school).toHaveText("Trường học");
+    await school.click();
+    await expect(page).toHaveURL(/\/cong-truong$/);
+    await expect(page).toHaveTitle(/Trường học/);
+    await expect(page.getByRole("heading", { name: "Dành cho giáo viên và nhà trường" })).toBeVisible();
+  }
+});
+
 test("lists published news by date and keeps portrait covers in proportion", async ({ page }) => {
   await page.goto("/tin-tuc");
   const ids = { category: randomUUID(), newest: randomUUID(), older: randomUUID(), draft: randomUUID() };

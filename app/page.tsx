@@ -2,7 +2,7 @@ import { ArrowDown, ArrowRight, ArrowUpRight, CalendarDays, Check, Compass, Scho
 import Link from "next/link";
 import { publishedAssessments, publishedContent, publishedSites, publishedTracks, registeredProgramIds } from "@/lib/admin-operations";
 import { articleExcerpt } from "@/lib/article-document";
-import { guides, zones } from "@/lib/festival";
+import { guides, schoolSection, zones } from "@/lib/festival";
 import { currentParticipant } from "@/lib/participant-access";
 import { AssessmentCards, FaqList, SectionTitle } from "./festival-ui";
 import { ContestProgramList, EventProgramList } from "./program-directories";
@@ -28,7 +28,7 @@ const participation = [
   {
     icon: School, theme: "school", title: "Đoàn trường", audience: "Dành cho giáo viên và đại diện trường",
     details: ["Xem hướng dẫn đăng ký đoàn", "Chuẩn bị danh sách và phương án phân nhóm", "Tìm hiểu quy trình check-in và đối soát"],
-    href: "/cong-truong", action: "Đến cổng trường THPT",
+    href: schoolSection.href, action: "Đến trang Trường học",
   },
 ] as const;
 

@@ -10,6 +10,8 @@ export const prototypeImages = {
 
 export type PrototypeImageName = keyof typeof prototypeImages;
 
+export const schoolSection = { href: "/cong-truong", label: "Trường học" } as const;
+
 export const zones = [
   { letter: "A", title: "AI & Năng lực số", subtitle: "Thử thách tư duy", image: "ai", color: "blue", description: "Khám phá cách AI hoạt động, làm nhiệm vụ kiểm chứng thông tin và thực hành an toàn số." },
   { letter: "B", title: "Robotics & Drone mô phỏng", subtitle: "Điều khiển và thực hành", image: "robot", color: "violet", description: "Thử sức với robot và luyện đường bay trên phần mềm mô phỏng ngay tại ngày hội." },
@@ -30,7 +32,7 @@ export const journey = [
 ] as const;
 
 export const faqs = [
-  ["Ai có thể tham gia NEXTGEN TECHFEST?", "Chương trình hướng đến học sinh THPT. Giáo viên và nhà trường có thể xem quy trình phối hợp trong mục Trường THPT."],
+  ["Ai có thể tham gia NEXTGEN TECHFEST?", "Chương trình hướng đến học sinh THPT. Giáo viên và nhà trường có thể xem quy trình phối hợp trong mục Trường học ở phần Tin tức."],
   ["Tham gia ngày hội có đồng nghĩa với đăng ký dự thi không?", "Hai luồng đăng ký độc lập. Xem thể lệ của từng hạng mục và đăng ký riêng khi Ban tổ chức mở nhận hồ sơ."],
   ["Hai bài đánh giá gồm những gì?", "Hai bài tập trung vào năng lực số và định hướng nghề nghiệp nền tảng. Thời lượng và cách thực hiện theo hướng dẫn của Ban tổ chức tại điểm ngày hội."],
   ["Có bắt buộc dùng Zalo để tham gia không?", "Website là kênh chính. Zalo không phải điều kiện bắt buộc để tham gia."],

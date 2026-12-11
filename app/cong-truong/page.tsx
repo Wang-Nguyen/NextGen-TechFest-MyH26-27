@@ -1,8 +1,9 @@
 import { ArrowDown, ClipboardList, School, UsersRound } from "lucide-react";
 import Link from "next/link";
+import { schoolSection } from "@/lib/festival";
 import { InteriorHero, SectionTitle } from "../festival-ui";
 
-export const metadata = { title: "Trường THPT" };
+export const metadata = { title: schoolSection.label };
 
 const tasks = [
   [School, "Chuẩn bị đăng ký đoàn", "Thống nhất người đại diện của trường và chọn điểm tham gia phù hợp."],
@@ -12,7 +13,7 @@ const tasks = [
 
 export default function Schools() {
   return <main className="festival-page" data-theme="school">
-    <InteriorHero category="Trường THPT" title="Dành cho giáo viên và nhà trường" description="Chuẩn bị đăng ký đoàn, phân nhóm học sinh và đối soát tiến độ hai bài đánh giá tại ngày hội." image="team">
+    <InteriorHero category={schoolSection.label} title="Dành cho giáo viên và nhà trường" description="Chuẩn bị đăng ký đoàn, phân nhóm học sinh và đối soát tiến độ hai bài đánh giá tại ngày hội." image="team">
       <Link href="#quy-trinh-truong" className="festival-button filled">Xem quy trình <ArrowDown size={17} aria-hidden="true" /></Link>
     </InteriorHero>
     <section className="section container" id="quy-trinh-truong"><SectionTitle title="Quy trình phối hợp với nhà trường" />

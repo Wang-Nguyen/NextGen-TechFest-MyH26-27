@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { articleExcerpt } from "@/lib/article-document";
+import { schoolSection } from "@/lib/festival";
 import type { publishedContent } from "@/lib/admin-operations";
 
 type NewsItem = ReturnType<typeof publishedContent>[number];
@@ -31,6 +32,7 @@ export function NewsMasthead({ title, categories, activeId }: {
       <h1>{title}</h1>
       {!activeId && <p>Thông báo và tài liệu chính thức từ Ban tổ chức TechFest.</p>}
       <nav className="news-sections" aria-label="Chuyên mục tin tức">
+        <Link href={schoolSection.href}>{schoolSection.label}</Link>
         <Link href="/tin-tuc" aria-current={!activeId ? "page" : undefined}>Tất cả tin</Link>
         {categories.map(category => <Link key={category.id} href={`/tin-tuc/chuyen-muc/${category.id}`}
           aria-current={category.id === activeId ? "page" : undefined}>{category.name}</Link>)}

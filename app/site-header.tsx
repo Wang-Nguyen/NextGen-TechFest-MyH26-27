@@ -4,11 +4,12 @@ import { ArrowUpRight, ChevronDown, Menu, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { schoolSection } from "@/lib/festival";
 import SiteLogo from "./site-logo";
 
 const links = [
   ["/", "Trang chủ"], ["/gioi-thieu", "Giới thiệu"], ["/ngay-hoi", "Ngày hội"], ["/cuoc-thi", "Cuộc thi"],
-  ["/danh-gia", "Đánh giá năng lực"], ["/cong-truong", "Trường THPT"], ["/tin-tuc", "Tin tức"], ["/huong-dan", "Hướng dẫn"],
+  ["/danh-gia", "Đánh giá năng lực"], ["/tin-tuc", "Tin tức"], ["/huong-dan", "Hướng dẫn"],
 ] as const;
 
 const profileLinks = [
@@ -69,19 +70,21 @@ export default function SiteHeader({ signedIn, categories }: {
       <nav ref={navigation} id="festival-navigation" className={`festival-nav ${open ? "is-open" : ""}`} aria-label="Điều hướng chính">
         {links.map(([href, name]) => {
           const active = path === href || (href !== "/" && path.startsWith(href + "/"));
-          if (href === "/tin-tuc" && categories.length > 0) return <div key={href} className="festival-nav-dropdown"
+          if (href === "/tin-tuc") return <div key={href} className="festival-nav-dropdown"
             onMouseEnter={() => setNewsOpen(true)} onMouseLeave={() => setNewsOpen(false)}
             onFocusCapture={() => setNewsOpen(true)}
             onBlurCapture={event => {
               if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setNewsOpen(false);
             }}>
-            <div className="festival-nav-news-link">
+            <div className="festival-nav-news-link" data-active={active || path === schoolSection.href}>
               <Link href={href} aria-current={active ? "page" : undefined} onClick={close}>{name}</Link>
               <button id="news-menu-button" type="button" aria-label="Mở chuyên mục Tin tức"
                 aria-expanded={newsOpen} aria-controls="news-category-menu"
                 onClick={() => setNewsOpen(true)}><ChevronDown size={14} aria-hidden="true" /></button>
             </div>
             <div id="news-category-menu" className="festival-nav-submenu" hidden={!newsOpen}>
+              <Link href={schoolSection.href} aria-current={path === schoolSection.href ? "page" : undefined}
+                onClick={close}>{schoolSection.label}</Link>
               {categories.map(category => <Link key={category.id} href={`/tin-tuc/chuyen-muc/${encodeURIComponent(category.id)}`}
                 onClick={close}>{category.name}</Link>)}
             </div>
