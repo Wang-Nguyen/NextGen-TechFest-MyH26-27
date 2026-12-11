@@ -510,6 +510,57 @@ test("admin requires an allowed IP at both ends of Microsoft sign-in", async ({ 
   expect(new URL(result.headers().location).searchParams.get("loi-dang-nhap")).toBe("denied");
 });
 
+test("admin uploads, reviews and publishes an assessment document", async ({ page, request }, testInfo) => {
+  const admin = "/quyen-quan-tri-admin";
+  await page.goto(admin);
+  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
+  await page.getByRole("button", { name: microsoftButton }).click();
+  await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
+  await page.goto(`${admin}?m=tests`);
+  await expect(page.getByRole("heading", { name: "Đánh giá năng lực", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Tạo bài đánh giá" }).click();
+
+  const title = "Đề đánh giá năng lực kiểm thử";
+  const pdf = Buffer.from("%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n");
+  await page.getByLabel("Tên bài đánh giá").fill(title);
+  await page.getByLabel("Loại bài đánh giá").selectOption("digital");
+  await page.getByLabel(/Tệp đề bài/).setInputFiles({ name: "de-bai.pdf", mimeType: "application/pdf", buffer: pdf });
+  await expect(page.getByText("de-bai.pdf", { exact: true })).toBeVisible();
+  await page.locator("#tao-bai-danh-gia").screenshot({ path: testInfo.outputPath("assessment-upload-desktop.png"), animations: "disabled" });
+  await page.setViewportSize({ width: 375, height: 850 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+  await page.locator("#tao-bai-danh-gia").screenshot({ path: testInfo.outputPath("assessment-upload-mobile.png"), animations: "disabled" });
+  await page.getByRole("button", { name: "Lưu và gửi duyệt" }).click();
+  const assessment = page.getByRole("row").filter({ hasText: title });
+  await expect(assessment.getByText("Chờ duyệt", { exact: true })).toBeVisible();
+  const previewUrl = (await assessment.getByRole("link", { name: "Tải PDF" }).getAttribute("href"))!;
+  const file = await page.request.get(previewUrl);
+  expect(await file.body()).toEqual(pdf);
+  expect((await request.get(previewUrl)).status()).toBe(404);
+
+  const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  database.exec("PRAGMA busy_timeout=5000");
+  const id = database.prepare("SELECT id FROM ops_banks WHERE title=?").get(title)!.id;
+  database.prepare("UPDATE ops_banks SET author='test-assessment-author' WHERE id=?").run(id);
+  database.close();
+  const publicPath = `/danh-gia/bai/${id}`;
+  expect((await request.get(`${publicPath}/tai-ve`)).status()).toBe(404);
+
+  await page.reload();
+  await assessment.getByRole("button", { name: "Duyệt bài" }).click();
+  await assessment.getByRole("button", { name: "Công bố", exact: true }).click();
+  await page.getByRole("dialog", { name: "Công bố", exact: true }).getByRole("button", { name: "Công bố bài" }).click();
+  await expect(assessment.getByText("Đang công bố", { exact: true })).toBeVisible();
+
+  await page.goto("/danh-gia");
+  await page.getByRole("link", { name: title }).click();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Tải đề bài PDF" })).toHaveAttribute("href", `${publicPath}/tai-ve`);
+  expect(await (await request.get(`${publicPath}/tai-ve`)).body()).toEqual(pdf);
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: title })).toHaveAttribute("href", publicPath);
+});
+
 test("organizer records entry and exit in separate program QR panels", async ({ page }, testInfo) => {
   const admin = "/quyen-quan-tri-admin";
   await page.goto(admin);

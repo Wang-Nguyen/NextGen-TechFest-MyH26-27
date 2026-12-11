@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { participantProgramRegistrations, programRegistrationResponseCount, programRegistrationResponses, recordSharedProgramAttendance, revealProgramQr, rows, submitProgramRegistration, type Viewer } from "../../lib/admin-operations";
+import { assessmentDocumentResponse, participantProgramRegistrations, perform, programRegistrationResponseCount, programRegistrationResponses, recordSharedProgramAttendance, revealProgramQr, rows, submitProgramRegistration, type Viewer } from "../../lib/admin-operations";
 import { countVerified, db, listVerified } from "../../lib/store";
 
 const globals = globalThis as typeof globalThis & { techfestDb?: ReturnType<typeof db> };
@@ -137,13 +137,14 @@ it.skipIf(!postgresTestUrl)("imports SQLite and restores missing PostgreSQL admi
         const before = await connection.query("SELECT id,rowid FROM ops_sites ORDER BY rowid");
         await connection.query(`ALTER TABLE ops_article_categories DROP COLUMN rowid;
           ALTER TABLE ops_program_registrations DROP COLUMN form_version;
+          ALTER TABLE ops_banks DROP COLUMN document, DROP COLUMN published_at;
           DROP TABLE ops_program_guest_attendance;
           DROP TABLE ops_program_qr;
           UPDATE techfest_schema SET version=14`);
         delete globals.techfestDb;
         expect(rows("SELECT id FROM ops_article_categories ORDER BY rowid DESC")).toEqual([]);
         delete globals.techfestDb;
-        expect(rows("SELECT version FROM techfest_schema")).toEqual([{ version: 16 }]);
+        expect(rows("SELECT version FROM techfest_schema")).toEqual([{ version: 17 }]);
         expect(rows("SELECT form_version FROM ops_program_registrations")).toEqual([{ form_version: null }, { form_version: null }]);
         expect((await connection.query("SELECT id,rowid FROM ops_sites ORDER BY rowid")).rows).toEqual(before.rows);
         expect(countVerified("smtp", "LE AN")).toBe(1);
@@ -155,6 +156,22 @@ it.skipIf(!postgresTestUrl)("imports SQLite and restores missing PostgreSQL admi
           { form_version: expect.stringMatching(/^[a-f0-9]{64}$/) },
         ]);
         const admin: Viewer = { id: "administrator", role: "administrator", name: "Admin", scope: null };
+        const pdf = "%PDF-1.4\n%%EOF";
+        const draft = new FormData();
+        draft.set("operation", "bank");
+        draft.set("title", "Bài đánh giá thử");
+        draft.set("track", "digital");
+        draft.set("assessmentFile", new File([pdf], "de-bai.pdf"));
+        await perform(admin, "tests", draft, "smtp");
+        const bankId = String(rows("SELECT id FROM ops_banks")[0].id);
+        expect(assessmentDocumentResponse(bankId).status).toBe(404);
+        const publish = new FormData();
+        publish.set("id", bankId);
+        publish.set("operation", "approve");
+        await perform({ ...admin, id: "reviewer" }, "tests", publish, "smtp");
+        publish.set("operation", "bank-publish");
+        await perform(admin, "tests", publish, "smtp");
+        expect(await assessmentDocumentResponse(bankId).text()).toBe(pdf);
         expect(programRegistrationResponseCount(admin, "events", "second")).toBe(1);
         expect(programRegistrationResponses(admin, "events", "second", { limit: 10, offset: 0 })).toHaveLength(1);
         expect(programRegistrationResponses(admin, "events", "second", { limit: 10, offset: 10 })).toEqual([]);

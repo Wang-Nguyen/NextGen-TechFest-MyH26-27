@@ -818,6 +818,10 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .admin-create-form { min-inline-size: 0; margin-bottom: 14px; }
 .admin-create-form[hidden] { display: none; }
 #them-don-vi { scroll-margin-block-start: 78px; }
+#tao-bai-danh-gia { scroll-margin-block-start: 78px; }
+.ops-assessment-file { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; cursor: pointer; overflow-wrap: anywhere; }
+.admin-content .ops-assessment-file input[type="file"] { position: absolute; width: 1px; height: 1px; padding: 0; clip-path: inset(50%); }
+.ops-assessment-file:has(input:focus-visible) .festival-button { outline: 2px solid var(--admin-blue); outline-offset: 2px; }
 .ops-response-table :is(th, td) {
   min-width: 9rem;
   max-width: 21rem;

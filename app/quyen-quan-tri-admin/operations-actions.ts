@@ -86,6 +86,11 @@ export async function operate(module: Module, _state: { ok: boolean; message: st
       revalidatePath("/cuoc-thi/ket-qua");
       revalidatePath("/dang-ky-du-thi");
     }
+    if (module === "tests" && (operation === "bank-publish" || operation === "bank-unpublish")) {
+      revalidatePath("/");
+      revalidatePath("/danh-gia");
+      revalidatePath("/danh-gia/bai/[id]", "page");
+    }
     if (module === "content") {
       revalidatePath("/tin-tuc");
       revalidatePath("/tin-tuc/[id]", "page");

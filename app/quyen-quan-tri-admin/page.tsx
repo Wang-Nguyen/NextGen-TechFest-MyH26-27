@@ -23,7 +23,7 @@ const shortcutOrder: AdminModule[] = ["events", "contests", "participants", "rep
 const moduleIntro: Partial<Record<AdminModule, { title?: string; text: string }>> = {
   events: { title:"Quản lý ngày hội", text:"Soạn, xem trước, duyệt và công bố thông tin ngày hội theo phiên bản." },
   schools: { text:"Quản lý người đại diện, xác nhận đoàn và cấp suất tham gia." },
-  tests: { text:"Ghi nhận tiến độ, duyệt bộ đề và phát hành hồ sơ năng lực." },
+  tests: { text:"Tạo và công bố bài đánh giá, ghi nhận tiến độ và phát hành hồ sơ năng lực." },
   contests: { title:"Quản lý cuộc thi", text:"Soạn thể lệ, công bố hạng mục, tiếp nhận hồ sơ và phân công chấm." },
   content: { text:"Soạn bài, phân chuyên mục và xuất bản tin TechFest." },
   reports: { text:"Xem và tải từng báo cáo theo phạm vi được cấp." },
@@ -73,8 +73,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const intro = current ? moduleIntro[current] : undefined;
   const { icon: IntroIcon, color } = adminNavigation[current ?? "overview"];
   const creatingUnit = current === "schools" && params.them === "don-vi" && globalOperator(viewer);
+  const creatingAssessment = current === "tests" && params.bai === "tao" && globalOperator(viewer);
   const createAction = (current === "events" || current === "contests") && globalOperator(viewer) ? programCreation[current] :
     current === "schools" && globalOperator(viewer) && !creatingUnit ? { label: "Thêm đơn vị", href: `${adminPath}?m=schools&them=don-vi#them-don-vi` } :
+    current === "tests" && globalOperator(viewer) && !creatingAssessment ? { label: "Tạo bài đánh giá", href: `${adminPath}?m=tests&bai=tao#tao-bai-danh-gia` } :
     current === "content" && (globalOperator(viewer) || viewer.role === "editor") && params.bai !== "tao"
       ? { label: "Tạo bài viết", href: `${adminPath}?m=content${params.muc ? `&muc=${encodeURIComponent(params.muc)}` : ""}&bai=tao` } : null;
   const shortcuts = [...new Set([...shortcutOrder, ...modules])].filter(module => modules.includes(module)).slice(0, 4);
@@ -116,7 +118,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       </div>}
       {params.m && (current ? <div className="admin-panel-body" data-color={color}>
         <Panel v={viewer} module={current} page={Number(params.trang)} query={typeof params.q === "string" ? params.q.trim().slice(0, 254) : ""}
-          category={params.muc} article={params.bai} report={params.loai} addingUnit={creatingUnit} />
+          category={params.muc} article={params.bai} report={params.loai} addingUnit={creatingUnit} addingAssessment={creatingAssessment} />
       </div> :
         <p className="form-error" role="alert">Bạn không có quyền truy cập phần này.</p>)}
       {stats.length > 0 && <section className="admin-overview-metrics" aria-label="Số liệu vận hành">

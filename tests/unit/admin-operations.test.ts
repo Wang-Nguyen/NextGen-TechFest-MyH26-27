@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import sharp from "sharp";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { articleCategories, articleCategoryIds, participantPasses, perform, programRegistrationCode, publishedArticle, publishedCategoryArticles, publishedSites, publishedTracks, publicResults, recordProgramAttendance, recordSharedProgramAttendance, revealProgramQr, rows, submitProgramRegistration, type Module, type Viewer } from "../../lib/admin-operations";
+import { articleCategories, articleCategoryIds, participantPasses, perform, programRegistrationCode, publishedArticle, publishedAssessment, publishedAssessments, publishedCategoryArticles, publishedSites, publishedTracks, publicResults, recordProgramAttendance, recordSharedProgramAttendance, revealProgramQr, rows, submitProgramRegistration, type Module, type Viewer } from "../../lib/admin-operations";
 import { programAttendancePayload } from "../../lib/program-attendance-code";
 import { reportTable } from "../../lib/admin-reports";
 import { readArticleDocument } from "../../lib/article-document";
@@ -44,6 +44,29 @@ function addParticipant(email: string, studentId: string, locked = false) {
   database.prepare(`INSERT INTO registrations(email,first_name,last_name,birth_date,phone,student_id,verified_at,delivery_mode,locked_at)
     VALUES(?,'An','Lê','2000-01-01','+84901234567',?,1,'smtp',?)`).run(email, studentId, locked ? 1 : null);
 }
+
+it("imports assessment questions and publishes only one approved version per assessment type", async () => {
+  const reviewer: Viewer = { ...admin, id: "assessment-reviewer" };
+  const questions = Array.from({ length: 12 }, (_, index) => `Câu hỏi ${index + 1}?`).join("\n");
+  const file = new File([questions], "cau-hoi.txt", { type: "text/plain" });
+  await operate("tests", "bank", { title: "Bài nghề đầu tiên", track: "career", assessmentFile: file });
+  const first = String(rows("SELECT id FROM ops_banks WHERE version=1")[0].id);
+  await expect(operate("tests", "bank-publish", { id: first })).rejects.toThrow("cần được duyệt");
+  await expect(operate("tests", "approve", { id: first })).rejects.toThrow("khác người soạn");
+  await operate("tests", "approve", { id: first }, reviewer);
+  expect(publishedAssessment(first)).toBeUndefined();
+  await operate("tests", "bank-publish", { id: first });
+  expect(publishedAssessment(first)?.questions).toBe(questions);
+
+  await operate("tests", "bank", { title: "Bài nghề phiên bản mới", track: "career", questions });
+  const second = String(rows("SELECT id FROM ops_banks WHERE version=2")[0].id);
+  await operate("tests", "approve", { id: second }, reviewer);
+  await operate("tests", "bank-publish", { id: second });
+  expect(publishedAssessments()).toEqual([{ id: second, title: "Bài nghề phiên bản mới", track: "career" }]);
+  expect(publishedAssessment(first)).toBeUndefined();
+  await operate("tests", "bank-unpublish", { id: second });
+  expect(publishedAssessments()).toEqual([]);
+});
 
 function addEvent() {
   database.exec(`INSERT INTO ops_sites VALUES('site','Ngày hội','Hội trường','2099-06-03',3,'published');

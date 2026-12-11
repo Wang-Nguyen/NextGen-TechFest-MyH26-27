@@ -25,6 +25,7 @@ import ProgramTimeInput from "./program-time-input";
 import ProgramCoverInput from "./program-cover-input";
 import ProgramRegistrationEditor from "./program-registration-editor";
 import { OperationField, OperationFieldError } from "./operation-field-error";
+import AssessmentFileInput from "./assessment-file-input";
 import IntegerInput from "./integer-input";
 import { registrationNamePattern } from "@/lib/registration";
 import { programResponseTable } from "@/lib/program-response-table";
@@ -37,7 +38,7 @@ import CreateBlock from "./create-block";
 import { PaginatedItems, PaginatedTable } from "./paginated-list";
 
 export const moduleTitles = {
-  events: "Ngày hội", schools: "Trường và Đơn vị", tests: "Đánh giá",
+  events: "Ngày hội", schools: "Trường và Đơn vị", tests: "Đánh giá năng lực",
   contests: "Cuộc thi", content: "Bài viết", reports: "Báo cáo",
   participants: "Tài khoản người tham gia", staff: "Tài khoản Quản trị", audit: "Nhật ký",
 } satisfies Record<AdminModule, string>;
@@ -571,10 +572,11 @@ function EventAttendance({ v, site, published }: { v: Viewer; site: string; publ
   </>;
 }
 
-function Tests({v}:{v:Viewer}) {
+function Tests({ v, addingAssessment }: { v: Viewer; addingAssessment?: boolean }) {
   const manage = ops(v);
   const data=rosterFor(v).filter(r=>r.checked_at);
-  const banks=manage?rows(`SELECT b.id,b.track,b.title,b.version,b.status,b.author,b.questions FROM ops_banks b
+  const banks=manage?rows(`SELECT b.id,b.track,b.title,b.version,b.status,b.author,b.questions,b.published_at,
+    CASE WHEN b.document IS NULL THEN 0 ELSE 1 END as has_document FROM ops_banks b
     ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=b.id AND log.action LIKE 'tests.%'),b.rowid) DESC,b.rowid DESC`):[];
   const marked = data.filter(r=>r.digital==="done" && r.career==="done" && !r.profile);
   const profiles = manage || v.role === "mentor" ? rows(`SELECT p.*,r.code,r.site_id,
@@ -592,6 +594,42 @@ function Tests({v}:{v:Viewer}) {
     }
   }
   return <>
+    {manage && addingAssessment && <Block id="tao-bai-danh-gia" title="Tạo bài đánh giá" icon={FileText}
+      action={<Link className="festival-button outlined admin-button-compact" href={`${adminPath}?m=tests`}>Đóng biểu mẫu</Link>}>
+      <OperationForm module="tests" operation="bank" label="Lưu và gửi duyệt" editorial>
+        <div className="ops-grid ops-grid-two">
+          <Input name="title" label="Tên bài đánh giá" />
+          <Select name="track" label="Loại bài đánh giá" items={tests} />
+        </div>
+        <AssessmentFileInput />
+        <TextArea name="questions" label="Nhập câu hỏi trực tiếp" required={false} maxLength={18000}
+          placeholder="Mỗi câu một dòng. Năng lực số cần 20 câu, nghề nghiệp cần 12 câu." />
+      </OperationForm>
+    </Block>}
+    {manage && <Block title="Bài đánh giá" icon={FileText}
+      action={<Link className="festival-button outlined admin-button-compact" href="/danh-gia#bai-danh-gia">Xem trang công khai <ArrowUpRight size={16} aria-hidden="true" /></Link>}>
+      <Table heads={["Tên bài", "Loại bài", "Phiên bản", "Trạng thái", "Thao tác"]} count={banks.length}>
+        {banks.map(r => <tr key={r.id}><td>{r.title}</td><td>{trackLabel(r.track)}</td><td>{r.version}</td>
+          <td>{r.published_at ? "Đang công bố" : r.status === "approved" ? "Đã duyệt" : "Chờ duyệt"}</td>
+          <td><div className="admin-row-actions">
+            {r.questions && <RowDisclosure label="Đọc câu hỏi" icon={FileText}><p className="ops-wrap">{r.questions}</p></RowDisclosure>}
+            {Number(r.has_document) === 1 && <a className="festival-button outlined" href={`${adminPath}/bai-danh-gia/${r.id}/tai-ve`}>
+              <Download size={14} aria-hidden="true" /> Tải PDF
+            </a>}
+            {r.status === "review" && r.author !== v.id &&
+              <OperationForm module="tests" operation="approve" record={s(r.id)} label="Duyệt bài" buttonIcon={<Check size={14} aria-hidden="true" />} />}
+            {r.status === "approved" && !r.published_at &&
+              <OperationForm module="tests" operation="bank-publish" record={s(r.id)} label="Công bố" buttonIcon={<Upload size={14} aria-hidden="true" />}
+                confirmation={{ actionLabel: "Công bố bài", message: `Công bố “${r.title}” trên trang Đánh giá năng lực và thay bài đang hiển thị cùng loại (nếu có)?` }} />}
+            {Boolean(r.published_at) && <>
+              <Link className="festival-button outlined" href={`/danh-gia/bai/${r.id}`}>Xem bài</Link>
+              <OperationForm module="tests" operation="bank-unpublish" record={s(r.id)} label="Gỡ khỏi website"
+                buttonTone="danger" buttonIcon={<Archive size={14} aria-hidden="true" />}
+                confirmation={{ actionLabel: "Gỡ bài", message: `Gỡ “${r.title}” khỏi trang Đánh giá năng lực?` }} />
+            </>}
+          </div></td></tr>)}
+      </Table>
+    </Block>}
     {v.role!=="school" && <Block title="Ghi nhận bài đánh giá"><p className="supporting">Phiếu giấy chờ nhập chưa được tính vào số hoàn thành. Nhập điểm bài số theo thang 100 khi ghi hoàn tất.</p>
       <OperationForm module="tests" operation="progress" label="Lưu trạng thái">
         <fieldset className="ops-assessment-group">
@@ -638,16 +676,6 @@ function Tests({v}:{v:Viewer}) {
           </div></td></tr>;
       })}
     </Table></Block>}
-    {ops(v) && <Block title="Phiên bản bộ đề" create={{ label: "Tạo bộ đề", form: <OperationForm module="tests" operation="bank" label="Lưu và gửi duyệt">
-      <div className="ops-grid"><Select name="track" label="Bài đánh giá" items={tests} /><Input name="title" label="Tên bộ đề" /></div>
-      <TextArea name="questions" label="Mỗi câu một dòng (20 câu bài số, 12 câu bài nghề)" maxLength={18000} />
-    </OperationForm> }}>
-    <Table heads={["Bộ đề","Bài","Phiên bản","Trạng thái","Thao tác"]} count={banks.length}>{banks.map(r=><tr key={r.id}><td>{r.title}</td><td>{trackLabel(r.track)}</td><td>{r.version}</td><td>{status(r.status)}</td>
-      <td><div className="admin-row-actions"><RowDisclosure label="Đọc nội dung bộ đề" icon={FileText}><p className="ops-wrap">{r.questions}</p></RowDisclosure>
-        {r.status==="review" && r.author!==v.id &&
-          <OperationForm module="tests" operation="approve" record={s(r.id)} label="Duyệt và khóa" buttonIcon={<LockKeyhole size={14} aria-hidden="true" />} />}
-      </div></td></tr>)}</Table>
-    </Block>}
   </>;
 }
 
@@ -1078,13 +1106,13 @@ function Audit({v}:{v:Viewer}) {
   </Table></Block>;
 }
 
-export default function Panel({ v, module, page, query, category, article, report, addingUnit }: {
-  v: Viewer; module: AdminModule; page: number; query?: string; category?: string; article?: string; report?: string; addingUnit?: boolean;
+export default function Panel({ v, module, page, query, category, article, report, addingUnit, addingAssessment }: {
+  v: Viewer; module: AdminModule; page: number; query?: string; category?: string; article?: string; report?: string; addingUnit?: boolean; addingAssessment?: boolean;
 }) {
   switch(module) {
     case "events": return <Events v={v}/>;
     case "schools": return <Schools v={v} addingUnit={addingUnit} />;
-    case "tests": return <Tests v={v}/>;
+    case "tests": return <Tests v={v} addingAssessment={addingAssessment} />;
     case "contests": return <Contests v={v}/>;
     case "content": return <Content v={v} category={category} article={article} />;
     case "reports": return <Reports v={v} chosen={report} />;

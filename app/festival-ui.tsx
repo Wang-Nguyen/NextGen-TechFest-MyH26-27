@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUpRight, CalendarDays, ChevronRight, Compass, Monitor, 
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import type { publishedAssessments } from "@/lib/admin-operations";
 import { assessments, faqs, guides, prototypeImages, zones, type PrototypeImageName } from "@/lib/festival";
 
 export function SectionTitle({ label, title, text }: { label?: string; title: string; text?: string }) {
@@ -61,14 +62,20 @@ export function ZoneCards() {
   </div>;
 }
 
-export function AssessmentCards() {
+export function AssessmentCards({ published }: { published: ReturnType<typeof publishedAssessments> }) {
   const icons = { monitor: Monitor, compass: Compass };
   return <div className="card-grid two">
     {assessments.map(assessment => {
       const Icon = icons[assessment.icon];
+      const bank = published.find(item => item.track === (assessment.type === "so" ? "digital" : "career"));
       return <article className="tile assessment-card" key={assessment.type} data-assessment={assessment.type}>
         <div className="icon-box"><Icon size={23} aria-hidden="true" /></div>
         <h3>{assessment.title}</h3><p>{assessment.description}</p>
+        {bank && <div className="action-row">
+          <Link className="festival-button outlined" href={`/danh-gia/bai/${bank.id}`}>
+            {bank.title} <ArrowUpRight size={16} aria-hidden="true" />
+          </Link>
+        </div>}
       </article>;
     })}
   </div>;

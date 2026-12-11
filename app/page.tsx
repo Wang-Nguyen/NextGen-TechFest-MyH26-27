@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowRight, ArrowUpRight, CalendarDays, Check, Compass, School, Trophy } from "lucide-react";
 import Link from "next/link";
-import { publishedContent, publishedSites, publishedTracks } from "@/lib/admin-operations";
+import { publishedAssessments, publishedContent, publishedSites, publishedTracks } from "@/lib/admin-operations";
 import { articleExcerpt } from "@/lib/article-document";
 import { assessments, guides, prototypeImages, zones } from "@/lib/festival";
 import { editorialData } from "@/lib/program-editorial";
@@ -168,7 +168,7 @@ export default function Home() {
         <SectionTitle label="Đánh giá năng lực" title="Hiểu mình qua hai bài đánh giá" text="Tìm hiểu năng lực số và sở thích nghề nghiệp. Kết quả được cập nhật trong hồ sơ cá nhân sau khi phát hành." />
         <Link className="home-section-link" href="/danh-gia">Tìm hiểu đánh giá <ArrowUpRight size={18} aria-hidden="true" /></Link>
       </div>
-      <AssessmentCards />
+      <AssessmentCards published={publishedAssessments()} />
     </div></section>
 
     <section className="section container home-resources">

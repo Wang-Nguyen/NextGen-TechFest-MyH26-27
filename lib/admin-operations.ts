@@ -139,7 +139,8 @@ function storage() {
     CREATE TABLE IF NOT EXISTS ops_banks(
       id TEXT PRIMARY KEY, track TEXT NOT NULL CHECK(track IN ('digital','career')), version INTEGER NOT NULL,
       title TEXT NOT NULL, questions TEXT NOT NULL, author TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'review' CHECK(status IN ('review','approved')), UNIQUE(track,version)
+      status TEXT NOT NULL DEFAULT 'review' CHECK(status IN ('review','approved')),
+      document BLOB, published_at INTEGER, UNIQUE(track,version)
     ) STRICT;
     CREATE TABLE IF NOT EXISTS ops_profiles(
       member_id TEXT PRIMARY KEY REFERENCES ops_roster(id), summary TEXT NOT NULL, author TEXT NOT NULL,
@@ -292,6 +293,19 @@ function storage() {
     registration_code TEXT PRIMARY KEY REFERENCES ops_program_registrations(registration_code) ON DELETE CASCADE,
     checked_in_at INTEGER NOT NULL, checked_out_at INTEGER CHECK(checked_out_at IS NULL OR checked_out_at >= checked_in_at)
   ) STRICT`);
+  const bankColumns = () => new Set(connection.prepare("PRAGMA table_info(ops_banks)").all().map(column => column.name));
+  if (!bankColumns().has("published_at") || !bankColumns().has("document")) {
+    connection.exec("BEGIN IMMEDIATE");
+    try {
+      const columns = bankColumns();
+      if (!columns.has("document")) connection.exec("ALTER TABLE ops_banks ADD COLUMN document BLOB");
+      if (!columns.has("published_at")) connection.exec("ALTER TABLE ops_banks ADD COLUMN published_at INTEGER");
+      connection.exec("COMMIT");
+    } finally {
+      if (connection.isTransaction) connection.exec("ROLLBACK");
+    }
+  }
+  connection.exec("CREATE UNIQUE INDEX IF NOT EXISTS ops_banks_published_track ON ops_banks(track) WHERE published_at IS NOT NULL");
   initialized = connection;
   return connection;
 }
@@ -697,6 +711,9 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
   const image = articleSave || (module==="events" && operation==="save") ||
     (module==="contests" && ["track","track-edit"].includes(operation))
     ? await readProgramImage(form.get("coverFile")) : null;
+  const savingAssessment = module === "tests" && operation === "bank";
+  if (savingAssessment) requireRule(globalOperator(viewer));
+  const assessmentFile = savingAssessment ? await readAssessmentFile(form.get("assessmentFile")) : undefined;
   const connection = storage();
   connection.exec("BEGIN IMMEDIATE");
   try {
@@ -1011,20 +1028,42 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         break;
       }
       case "tests/bank": {
-        requireRule(globalOperator(viewer));
         const track = text("track", 10);
         requireRule(["digital","career"].includes(track), "Loại bài không hợp lệ.");
-        const questions = text("questions", 18_000);
+        const entered = text("questions", 18_000, false);
+        requireRule(assessmentFile?.questions === undefined || !entered, "Chọn tệp TXT hoặc nhập câu hỏi trực tiếp.", "questions");
+        const questions = assessmentFile?.questions ?? entered;
         const lines = questions.split(/\r?\n/).map(v => v.trim()).filter(Boolean);
-        requireRule(lines.length === (track === "digital" ? 20 : 12) && lines.every(line => line.length <= 500), "Mỗi câu một dòng. Bài số cần 20 câu và bài nghề cần 12 câu.");
+        requireRule((!questions && assessmentFile?.document) ||
+          (lines.length === (track === "digital" ? 20 : 12) && lines.every(line => line.length <= 500)),
+        "Bài số cần 20 câu và bài nghề cần 12 câu, mỗi câu một dòng. Bạn cũng có thể tải tệp PDF.", assessmentFile?.questions === undefined ? "questions" : "assessmentFile");
         const version = Number(one("SELECT MAX(version) AS v FROM ops_banks WHERE track=?", track)?.v) + 1;
-        run("INSERT INTO ops_banks(id,track,version,title,questions,author) VALUES(?,?,?,?,?,?)", id, track, version, text("title"), lines.join("\n"), viewer.id);
+        run("INSERT INTO ops_banks(id,track,version,title,questions,author,document) VALUES(?,?,?,?,?,?,?)",
+          id, track, version, text("title"), lines.join("\n"), viewer.id, assessmentFile?.document ?? null);
         break;
       }
       case "tests/approve": {
         requireRule(globalOperator(viewer));
         target = text("id",64);
         requireRule(run("UPDATE ops_banks SET status='approved' WHERE id=? AND status='review' AND author<>?", target,viewer.id).changes, "Bộ đề cần một người duyệt khác người soạn.");
+        break;
+      }
+      case "tests/bank-publish": {
+        requireRule(globalOperator(viewer));
+        target = text("id",64);
+        const bank = one("SELECT track,published_at FROM ops_banks WHERE id=? AND status='approved'", target);
+        requireRule(bank, "Bài đánh giá cần được duyệt trước khi công bố.");
+        if (!bank.published_at) {
+          run("UPDATE ops_banks SET published_at=NULL WHERE track=? AND published_at IS NOT NULL", bank.track);
+          run("UPDATE ops_banks SET published_at=? WHERE id=?", Date.now(), target);
+        }
+        break;
+      }
+      case "tests/bank-unpublish": {
+        requireRule(globalOperator(viewer));
+        target = text("id",64);
+        requireRule(run("UPDATE ops_banks SET published_at=NULL WHERE id=? AND published_at IS NOT NULL", target).changes,
+          "Bài đánh giá hiện không hiển thị trên website.");
         break;
       }
       case "tests/profile": {
@@ -1487,6 +1526,8 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
     connection.exec("COMMIT");
     if (module === "participants" && operation === "delete") return "Đã xóa tài khoản người tham gia.";
     if (module === "attendance" && operation === "program-clear") return "Đã xóa bản ghi điểm danh.";
+    if (module === "tests" && operation === "bank-publish") return "Đã công bố bài đánh giá.";
+    if (module === "tests" && operation === "bank-unpublish") return "Đã gỡ bài đánh giá khỏi website.";
     if (module === "schools" && operation === "delete") return "Đã xóa đoàn.";
     if (module === "schools" && operation === "school-delete") return "Đã xóa trường hoặc đơn vị.";
     if (operation === "end") return "Đã kết thúc chương trình.";
@@ -1510,6 +1551,52 @@ export function operationError(error: unknown) {
   if (error instanceof RuleError) return { message: error.message, field: error.field };
   if (error instanceof Error && /UNIQUE constraint/.test(error.message)) return { message: "Bản ghi đã tồn tại." };
   return { message: "Chưa lưu được thay đổi. Hãy kiểm tra thông tin và thử lại." };
+}
+
+async function readAssessmentFile(file: FormDataEntryValue | null) {
+  if (file === null || (file instanceof File && !file.name)) return;
+  requireRule(file instanceof File && file.size > 0 && file.size <= 4 * 1024 * 1024,
+    "Chọn tệp PDF hoặc TXT tối đa 4 MB.", "assessmentFile");
+  const extension = file.name.split(".").at(-1)?.toLowerCase();
+  const bytes = Buffer.from(await file.arrayBuffer());
+  if (extension === "pdf") {
+    requireRule(bytes.subarray(0, 5).toString("ascii") === "%PDF-" && bytes.subarray(-1024).includes("%%EOF"),
+      "Tệp PDF không hợp lệ.", "assessmentFile");
+    return { document: bytes };
+  }
+  requireRule(extension === "txt" && file.size <= 72_000, "Chọn tệp TXT hoặc PDF hợp lệ.", "assessmentFile");
+  let questions: string;
+  try {
+    questions = new TextDecoder("utf-8", { fatal: true }).decode(bytes).trim();
+  } catch {
+    throw new RuleError("Lưu tệp TXT với mã hóa UTF-8 rồi thử lại.", "assessmentFile");
+  }
+  requireRule(questions.length > 0 && questions.length <= 18_000 && !questions.includes("\0"),
+    "Tệp TXT cần có nội dung và tối đa 18.000 ký tự.", "assessmentFile");
+  return { questions };
+}
+
+const publishedAssessmentFilter = "status='approved' AND published_at IS NOT NULL";
+
+export function publishedAssessments() {
+  return rows(`SELECT id, title, track FROM ops_banks WHERE ${publishedAssessmentFilter}`) as
+    { id: string; title: string; track: "digital" | "career" }[];
+}
+
+export function publishedAssessment(id: string) {
+  return one(`SELECT title, track, questions, CASE WHEN document IS NULL THEN 0 ELSE 1 END AS has_document
+    FROM ops_banks WHERE id=? AND ${publishedAssessmentFilter}`, id);
+}
+
+export function assessmentDocumentResponse(id: string, includeUnpublished = false) {
+  const filter = includeUnpublished ? "" : ` AND ${publishedAssessmentFilter}`;
+  const document = storage().prepare(`SELECT document FROM ops_banks WHERE id=?${filter}`).get(id)?.document;
+  if (!(document instanceof Uint8Array)) return new Response(null, { status: 404 });
+  return new Response(new Uint8Array(document), { headers: {
+    "Content-Type": "application/pdf",
+    "Content-Disposition": 'attachment; filename="bai-danh-gia.pdf"',
+    "Cache-Control": "private, no-store",
+  } });
 }
 
 export function canExportSupport(viewer: Viewer) {
