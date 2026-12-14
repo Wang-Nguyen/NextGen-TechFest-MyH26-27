@@ -670,15 +670,31 @@ test("reviews and publishes articles from the news review queue", async ({ page 
   await page.getByRole("button", { name: "Tạo bài viết" }).click();
   await expect(page.getByRole("link", { name: title, exact: true })).toBeVisible();
   await page.getByRole("navigation", { name: "Chức năng quản trị" }).getByRole("link", { name: "Duyệt Tin" }).click();
-  await expect(page.getByRole("heading", { name: "Hàng chờ duyệt" })).toBeVisible();
+  const reviewTable = page.getByRole("table", { name: "Hàng chờ duyệt" });
+  await expect(reviewTable.getByRole("columnheader")).toHaveText(["STT", "Bài viết và chuyên mục", "Tác giả và thời gian", "Trạng thái", "Thao tác"]);
+  await expect(page.getByRole("navigation", { name: "Trạng thái duyệt tin" }).getByRole("link")).toHaveCount(4);
+  const desktop = page.viewportSize()!;
+  for (const width of [desktop.width, 375]) {
+    await page.setViewportSize({ ...desktop, width });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await page.screenshot({ path: testInfo.outputPath(`news-review-${width}.png`), animations: "disabled" });
+  }
+  await page.setViewportSize(desktop);
   await page.getByRole("link", { name: title, exact: true }).click();
   await expect(page.getByText("Bài này cần một người duyệt khác tác giả.")).toBeVisible();
 
   const reviewUrl = new URL(page.url());
   const id = reviewUrl.searchParams.get("bai")!;
+  const returnId = randomUUID();
+  const reviewCategory = randomUUID();
   const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
   try {
     database.prepare("UPDATE ops_content SET author=? WHERE id=?").run("e2e-editor", id);
+    database.prepare("INSERT INTO ops_article_categories(id,name,name_key) VALUES (?,?,?)")
+      .run(reviewCategory,"Tin hàng chờ " + reviewCategory,reviewCategory);
+    database.prepare("INSERT INTO ops_article_category_links(article_id,category_id) VALUES (?,?)").run(id,reviewCategory);
+    database.prepare("INSERT INTO ops_content(id,title,body,author,status) VALUES (?,?,?,?,'review')")
+      .run(returnId,"Bài phải chỉnh sửa " + returnId,"Nội dung cần bổ sung.","e2e-editor");
   } finally {
     database.close();
   }
@@ -688,7 +704,21 @@ test("reviews and publishes articles from the news review queue", async ({ page 
   await expect.poll(() => new URL(page.url()).searchParams.get("loai")).toBe("approved");
   await page.getByRole("button", { name: "Xuất bản", exact: true }).click();
   await page.getByRole("dialog", { name: "Xuất bản" }).getByRole("button", { name: "Xác nhận xuất bản" }).click();
-  await expect(page.getByRole("heading", { name: "Chờ xuất bản" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Bài đã xuất bản" }).getByRole("link", { name: title, exact: true })).toBeVisible();
+  const filters = page.getByRole("search", { name: "Tìm bài duyệt" });
+  await filters.getByRole("searchbox").fill(title);
+  await filters.getByRole("combobox", { name: "Danh mục bài duyệt" }).selectOption(reviewCategory);
+  await filters.getByRole("combobox", { name: "Tác giả bài duyệt" }).selectOption("e2e-editor");
+  await filters.getByRole("button", { name: "Lọc" }).click();
+  await expect.poll(() => new URL(page.url()).searchParams.get("tac-gia")).toBe("e2e-editor");
+  await expect(page.getByRole("table", { name: "Bài đã xuất bản" }).getByRole("link", { name: title, exact: true })).toBeVisible();
+  await page.goto(path + "?m=news-review");
+  const pendingRow = page.getByRole("row").filter({ hasText: returnId });
+  await pendingRow.getByRole("link", { name: "Bài phải chỉnh sửa " + returnId, exact: true }).click();
+  await page.getByRole("button", { name: "Trả về bản nháp" }).click();
+  await page.getByRole("dialog", { name: "Trả về bản nháp" }).getByRole("button", { name: "Trả về bản nháp" }).click();
+  await expect(page.getByRole("table", { name: "Bài bị từ chối" }).getByRole("row").filter({ hasText: returnId }))
+    .toContainText("Bị từ chối");
   await page.goto("/tin-tuc");
   const publishedLink = page.getByRole("link", { name: title });
   await expect(publishedLink).toHaveAttribute("href", new RegExp(`^/tin-tuc/dot-duyet-tin-.+--${id}$`));

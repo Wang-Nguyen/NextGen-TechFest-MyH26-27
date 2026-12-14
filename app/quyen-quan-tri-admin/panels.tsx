@@ -2,12 +2,13 @@ import { adminPath } from "@/lib/admin-path";
 import Image from "next/image";
 import Link from "next/link";
 import Form from "next/form";
-import { Activity, Archive, ArrowLeft, ArrowRightLeft, ArrowUpRight, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, ClipboardList, Download, Eye, FileText, FolderOpen, FolderTree, History, ImageIcon, Inbox, LockKeyhole, Pencil, QrCode, Save, Search, Send, Square, Ticket, Trash2, Trophy, Upload, UserMinus, UsersRound, X, type LucideIcon } from "lucide-react";
+import { Activity, Archive, ArrowLeft, ArrowRightLeft, ArrowUpRight, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, CircleX, ClipboardCheck, ClipboardList, Clock3, Download, Eye, FileText, FolderOpen, FolderTree, History, ImageIcon, Inbox, LockKeyhole, Pencil, QrCode, Save, Search, Send, Square, Ticket, Trash2, Trophy, Upload, UserMinus, UserRound, UsersRound, X, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { articleCategoryIds, availableScopeTargets, can, canExportSupport, canManageProgramAttendance, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, profileMentors, programRegistrationResponseCount, programRegistrationResponses, publishedSites, rosterFor, rows, roles, schoolsFor, schoolScope, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
 import { parseReportDates, reportDateParams, reportTable, reportTitles, type ReportKind } from "@/lib/admin-reports";
 import ReportDownloadList from "./report-download-list";
 import NewsSelectionTable from "./news-selection-table";
+import ReviewRefreshButton from "./review-refresh-button";
 import { articleExcerpt } from "@/lib/article-document";
 import { allScope } from "@/lib/admin-scope";
 import { verificationMode } from "@/lib/mail";
@@ -918,16 +919,37 @@ function Contests({v}:{v:Viewer}) {
   </>;
 }
 
-function managedArticles(v: Viewer, reviewing = false) {
+function managedArticles(v: Viewer) {
   return rows(`SELECT a.*,c.alt AS cover_alt,staff.label AS author_label,e.slug,e.excerpt,e.featured
     FROM ops_content a LEFT JOIN ops_content_reviewers r ON r.content_id=a.id
     LEFT JOIN ops_article_covers c ON c.article_id=a.id
     LEFT JOIN ops_article_editorial e ON e.article_id=a.id
     LEFT JOIN ops_staff staff ON staff.id=a.author
     WHERE (?=0 OR a.author=?) AND (?=0 OR r.reviewer_id=?)
-    ${reviewing ? "AND a.status IN ('review','approved')" : ""}
     ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=a.id AND log.action LIKE 'content.%'),a.rowid) DESC,a.rowid DESC`,
     Number(v.role === "editor"),v.id,Number(v.role === "approver"),v.id);
+}
+
+function articlesForReview(v: Viewer) {
+  return rows(`SELECT a.*,c.alt AS cover_alt,staff.label AS author_label,e.excerpt,e.featured,
+    workflow.recorded AS workflow_at,
+    CASE WHEN a.status='draft' THEN 'returned' ELSE a.status END AS review_status
+    FROM ops_content a
+    LEFT JOIN ops_content_reviewers r ON r.content_id=a.id
+    LEFT JOIN ops_article_covers c ON c.article_id=a.id
+    LEFT JOIN ops_article_editorial e ON e.article_id=a.id
+    LEFT JOIN ops_staff staff ON staff.id=a.author
+    LEFT JOIN (
+      SELECT target, MAX(recorded) AS recorded,
+        MAX(CASE WHEN action='content.return' THEN 1 ELSE 0 END) AS was_returned
+      FROM ops_audit
+      WHERE action IN ('content.review','content.approve','content.return','content.publish','content.archive')
+      GROUP BY target
+    ) workflow ON workflow.target=a.id
+    WHERE (?=0 OR r.reviewer_id=?)
+      AND (a.status IN ('review','approved','published','archived') OR (a.status='draft' AND workflow.was_returned=1))
+    ORDER BY COALESCE(workflow.recorded,a.published_at,a.rowid) DESC,a.rowid DESC`,
+  Number(v.role === "approver"),v.id);
 }
 
 function managedArticleCategories() {
@@ -1024,90 +1046,169 @@ function articleAuthor(row: DataRow, v: Viewer) {
     ? configuredAdmin("administrator")?.label : row.author === "bootstrap" ? configuredAdmin("super")?.label : undefined) || "—";
 }
 
-function reviewPath(state: string, id?: string, query?: string) {
+
+type ReviewFilters = { query?: string; category?: string; author?: string };
+
+function reviewPath(state: string, id?: string, { query, category, author }: ReviewFilters = {}) {
   const params = new URLSearchParams({ m: "news-review", loai: state });
   if (id) params.set("bai", id);
   if (query) params.set("q", query);
-  return `${adminPath}?${params}`;
+  if (category) params.set("muc", category);
+  if (author) params.set("tac-gia", author);
+  return adminPath + "?" + params;
 }
 
-function NewsReview({ v, state, article, query = "" }: { v: Viewer; state?: string; article?: string; query?: string }) {
-  const data = managedArticles(v, true);
-  const tab = state === "approved" ? "approved" : "review";
+const reviewTabs = [
+  { key: "review", label: "Chờ duyệt", icon: Clock3 },
+  { key: "approved", label: "Đã duyệt", icon: CircleCheck },
+  { key: "returned", label: "Bị từ chối", icon: CircleX },
+  { key: "all", label: "Tất cả", icon: ClipboardList },
+] as const;
+
+const reviewCards = [
+  { key: "review", label: "Chờ kiểm duyệt", tone: "amber", icon: Clock3, description: "Bài viết đang chờ người duyệt" },
+  { key: "published", label: "Đã xuất bản", tone: "mint", icon: CircleCheck, description: "Bài viết đang hiển thị trong mục Tin tức" },
+  { key: "returned", label: "Bị từ chối", tone: "rose", icon: CircleX, description: "Bài viết đã trả về để chỉnh sửa" },
+] as const;
+
+function NewsReview({ v, state, article, query = "", category, author }: ReviewFilters & { v: Viewer; state?: string; article?: string }) {
+  const data = articlesForReview(v);
+  const tab = state === "published" ? "published" : reviewTabs.find(item => item.key === state)?.key ?? "review";
   const term = newsSearchText(query);
-  const listed = data.filter(row => row.status === tab && (!term || newsSearchText(s(row.title)).includes(term)));
-  const selected = data.find(row => row.id === article);
   const categories = managedArticleCategories();
-  const membership = articleCategoryIds((selected ? [selected] : listed).map(row => s(row.id)));
+  const membership = articleCategoryIds(data.map(row => s(row.id)));
+  const authors = [...new Map(data.map(row => [s(row.author), articleAuthor(row, v)]))
+    .entries()].sort((a, b) => a[1].localeCompare(b[1], "vi"));
+  const activeCategory = categories.find(item => item.id === category)?.id;
+  const activeAuthor = authors.find(([id]) => id === author)?.[0];
+  const filters = { query, category: activeCategory, author: activeAuthor };
+  const filtered = Boolean(query || activeCategory || activeAuthor);
+  const listed = data.filter(row => {
+    const matchesTab = tab === "all" || row.review_status === tab || (tab === "approved" && row.review_status === "published");
+    if (!matchesTab || (activeAuthor && row.author !== activeAuthor)) return false;
+    if (activeCategory && !membership.get(s(row.id))?.includes(activeCategory)) return false;
+    return !term || [s(row.title), articleAuthor(row, v)].some(value => newsSearchText(value).includes(term));
+  });
+  const selected = data.find(row => row.id === article);
   const categoryNames = (id: string) => categories.filter(item => membership.get(id)?.includes(item.id)).map(item => item.name).join(", ") || "Chưa phân mục";
+  const reviewBadge = (row: DataRow) => <span className="admin-status article-status" data-article-state={s(row.review_status)}
+    data-active={row.review_status === "published"}>{row.review_status === "returned" ? "Bị từ chối" :
+      row.review_status === "published" ? "Đã xuất bản" : status(row.review_status)}</span>;
   if (selected) {
     const id = s(selected.id);
     return <Block title={s(selected.title)} icon={FileText} action={<Link className="festival-button outlined admin-button-refined"
-      href={reviewPath(tab, undefined, query)}><ArrowLeft size={16} aria-hidden="true" /> Quay lại</Link>}>
+      href={reviewPath(tab, undefined, filters)}><ArrowLeft size={16} aria-hidden="true" /> Quay lại</Link>}>
       <div className="news-review-detail">
         <div className="news-review-byline">
-          <span className="admin-status article-status" data-article-state={s(selected.status)}>{status(selected.status)}</span>
+          {reviewBadge(selected)}
           <span>{articleAuthor(selected, v)}</span><span>{categoryNames(id)}</span>
           {Boolean(selected.featured) && <span>Tin nổi bật</span>}
         </div>
         {Boolean(selected.excerpt) && <p className="supporting">{s(selected.excerpt)}</p>}
-        {Boolean(selected.cover_alt) && <Image className="article-cover-preview" src={`${adminPath}/media-bai-viet/${id}`}
+        {Boolean(selected.cover_alt) && <Image className="article-cover-preview" src={adminPath + "/media-bai-viet/" + id}
           alt={s(selected.cover_alt)} width={960} height={540} unoptimized />}
         <ArticleBody body={s(selected.body)} previewImages />
-        <div className="admin-row-actions news-review-actions">
+        {(selected.status === "review" || selected.status === "approved") && <div className="admin-row-actions news-review-actions">
           {selected.status === "review" && <>
             <OperationForm module="content" operation="return" record={id} label="Trả về bản nháp" buttonIcon={<ArrowLeft size={16} />}
-              successHref={reviewPath("review", undefined, query)}
+              successHref={reviewPath("returned", undefined, filters)}
               confirmation={{ message: "Trả bài về bản nháp để tác giả chỉnh sửa?", actionLabel: "Trả về bản nháp" }} />
             {selected.author !== v.id ? <OperationForm module="content" operation="approve" record={id} label="Duyệt bài"
-              buttonIcon={<Check size={16} />} successHref={reviewPath("approved", id, query)} />
+              buttonIcon={<Check size={16} />} successHref={reviewPath("approved", id, filters)} />
               : <p className="supporting">Bài này cần một người duyệt khác tác giả.</p>}
           </>}
           {selected.status === "approved" && <OperationForm module="content" operation="publish" record={id} label="Xuất bản"
-            buttonIcon={<Upload size={16} />} successHref={reviewPath("approved")}
+            buttonIcon={<Upload size={16} />} successHref={reviewPath("published", undefined, filters)}
             confirmation={{ message: "Công bố bài viết này trong mục Tin tức?", actionLabel: "Xác nhận xuất bản" }} />}
-        </div>
+        </div>}
       </div>
     </Block>;
   }
-  return <>
+  const tableLabel = tab === "review" ? "Hàng chờ duyệt" : tab === "published" ? "Bài đã xuất bản" :
+    tab === "approved" ? "Bài đã duyệt" : tab === "returned" ? "Bài bị từ chối" : "Tất cả bài kiểm duyệt";
+  const emptyMessage = tab === "review" ? "Không có bài viết nào cần kiểm duyệt." :
+    tab === "published" ? "Chưa có bài viết đã xuất bản." : tab === "approved" ? "Chưa có bài viết đã duyệt." :
+    tab === "returned" ? "Chưa có bài viết bị từ chối." : "Chưa có bài viết trong quy trình kiểm duyệt.";
+  return <div className="news-review-page">
+    <section className="admin-page-intro news-review-intro" aria-labelledby="news-review-heading">
+      <div className="admin-intro-copy">
+        <span className="admin-intro-icon news-review-metric-icon" data-tone="amber"><ClipboardCheck size={21} aria-hidden="true" /></span>
+        <div><h1 id="news-review-heading">Kiểm duyệt tin bài</h1>
+          <p className="supporting">Xem bài gửi duyệt, trả bài cần chỉnh sửa và xuất bản tin TechFest.</p></div>
+      </div>
+      <ReviewRefreshButton />
+    </section>
+    <nav className="news-review-metrics" aria-label="Tổng quan kiểm duyệt">
+      {reviewCards.map(({ key, label, icon: Icon, tone, description }) => <Link key={key} href={reviewPath(key, undefined, filters)}
+        className="news-review-metric" data-tone={tone} aria-current={key === tab ? "page" : undefined}>
+        <span className="news-review-metric-label">{label}</span>
+        <span className="news-review-metric-icon" data-tone={tone}><Icon size={18} aria-hidden="true" /></span>
+        <strong>{data.filter(row => row.review_status === key).length.toLocaleString("vi-VN")}</strong>
+        <span className="news-review-metric-description">{description}</span>
+      </Link>)}
+    </nav>
     <div className="admin-directory-toolbar news-review-toolbar">
       <nav aria-label="Trạng thái duyệt tin">
-        {([["review", "Chờ duyệt"], ["approved", "Đã duyệt"]] as const).map(([key, label]) =>
-          <Link key={key} href={reviewPath(key, undefined, query)} aria-current={tab === key ? "page" : undefined}>
-            {label} <span>{data.filter(row => row.status === key).length}</span>
+        {reviewTabs.map(({ key, label, icon: Icon }) =>
+          <Link key={key} href={reviewPath(key, undefined, filters)} data-state={key}
+            aria-current={(tab === "published" ? "approved" : tab) === key ? "page" : undefined}>
+            <Icon size={15} aria-hidden="true" />{label}
           </Link>)}
       </nav>
-      <Form key={JSON.stringify([tab, query])} action={adminPath} role="search" aria-label="Tìm bài duyệt">
+      <Form key={JSON.stringify([tab, filters])} action={adminPath} role="search" aria-label="Tìm bài duyệt">
         <input type="hidden" name="m" value="news-review" /><input type="hidden" name="loai" value={tab} />
         <label className="admin-directory-input"><Search size={17} aria-hidden="true" />
-          <input type="search" name="q" aria-label="Tìm theo tiêu đề" placeholder="Tìm theo tiêu đề…" defaultValue={query} maxLength={120} />
+          <input type="search" name="q" aria-label="Tìm theo tiêu đề hoặc tác giả" placeholder="Tìm theo tiêu đề hoặc tác giả…" defaultValue={query} maxLength={120} />
         </label>
-        <button className="festival-button outlined admin-button-refined" type="submit">Lọc</button>
+        <label className="admin-directory-input admin-role-filter"><FolderTree size={17} aria-hidden="true" />
+          <select name="muc" aria-label="Danh mục bài duyệt" defaultValue={activeCategory ?? ""}>
+            <option value="">Tất cả danh mục</option>
+            {categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select><ChevronDown className="admin-select-chevron" size={15} aria-hidden="true" />
+        </label>
+        <label className="admin-directory-input admin-role-filter"><UserRound size={17} aria-hidden="true" />
+          <select name="tac-gia" aria-label="Tác giả bài duyệt" defaultValue={activeAuthor ?? ""}>
+            <option value="">Tất cả tác giả</option>
+            {authors.map(([id, name]) => <option key={id} value={id}>{name === "—" ? "Không rõ tác giả" : name}</option>)}
+          </select><ChevronDown className="admin-select-chevron" size={15} aria-hidden="true" />
+        </label>
+        <div className="news-review-filter-actions">
+          <button className="festival-button outlined admin-button-refined" type="submit">Lọc</button>
+          {filtered && <Link className="admin-icon-button admin-details-trigger" title="Xóa bộ lọc" aria-label="Xóa bộ lọc" href={reviewPath(tab)}>
+            <X size={17} aria-hidden="true" /></Link>}
+        </div>
       </Form>
     </div>
-    <Block title={tab === "approved" ? "Chờ xuất bản" : "Hàng chờ duyệt"} icon={ClipboardCheck}>
-      <NewsSelectionTable key={JSON.stringify([query, tab])} label="Danh sách duyệt tin"
-        className="admin-directory-table admin-articles-table admin-review-table"
-        columns={["Bài viết", "Danh mục", "Tác giả", "Trạng thái", "Thao tác"]} rows={listed.map(row => {
+    <section className="admin-directory-panel news-review-directory" aria-label={tableLabel}>
+      <NewsSelectionTable key={JSON.stringify([tab, filters])} label={tableLabel} className="admin-directory-table admin-articles-table admin-review-table"
+        columns={["Bài viết và chuyên mục", "Tác giả và thời gian", "Trạng thái", "Thao tác"]} rows={listed.map(row => {
           const id = s(row.id);
-          const href = reviewPath(tab, id, query);
+          const href = reviewPath(tab, id, filters);
+          const timestamp = row.workflow_at ?? row.published_at;
           return { id, label: s(row.title), cells: <>
-            <th scope="row" role="rowheader" className="article-row-title"><Link className="article-title-link" href={href}>{row.title}</Link>
-              <p className="supporting article-excerpt">{s(row.excerpt) || articleExcerpt(s(row.body), 110)}</p></th>
-            <td role="cell" className="article-row-category">{categoryNames(id)}</td>
-            <td role="cell" className="article-row-author">{articleAuthor(row, v)}</td>
-            <td role="cell" className="article-row-status"><span className="admin-status article-status" data-article-state={s(row.status)}>{status(row.status)}</span></td>
+            <th scope="row" role="rowheader" className="article-row-title">
+              <Link className="article-title-link" href={href}>{row.title}</Link>
+              <span className="news-review-category"><FolderOpen size={14} aria-hidden="true" />{categoryNames(id)}</span>
+            </th>
+            <td role="cell" className="article-row-author">{articleAuthor(row, v)}
+              {timestamp != null && <time className="news-review-time" dateTime={new Date(Number(timestamp)).toISOString()}>
+                {dateTime.format(Number(timestamp))}
+              </time>}
+            </td>
+            <td role="cell" className="article-row-status">{reviewBadge(row)}</td>
             <td role="cell" className="article-actions-cell"><div className="admin-row-actions article-list-actions">
               <Link className="festival-button outlined article-icon-action" href={href}
-                aria-label={`Xem bài ${s(row.title)}`} title="Xem bài viết"><Eye size={17} aria-hidden="true" /></Link>
+                aria-label={"Xem bài " + s(row.title)} title="Xem bài viết"><Eye size={17} aria-hidden="true" /></Link>
             </div></td>
           </> };
-        })} empty={<div className="news-category-empty"><ClipboardCheck size={32} aria-hidden="true" />
-          <p>{query ? "Không tìm thấy bài viết phù hợp." : tab === "approved" ? "Chưa có bài chờ xuất bản." : "Chưa có bài chờ duyệt."}</p>
+        })} empty={<div className="news-category-empty news-review-empty">
+          <ClipboardCheck size={36} aria-hidden="true" />
+          <p>{filtered ? "Không tìm thấy bài viết phù hợp." : emptyMessage}</p>
+          {filtered ? <Link href={reviewPath(tab)}>Xóa bộ lọc</Link> :
+            tab === "review" && <span>Bài viết gửi duyệt sẽ xuất hiện tại đây.</span>}
         </div>} />
-    </Block>
-  </>;
+    </section>
+  </div>;
 }
 
 function Content({ v, category, article, query = "", state }: {
@@ -1368,8 +1469,8 @@ function Audit({v}:{v:Viewer}) {
   </Table></Block>;
 }
 
-export default function Panel({ v, module, page, query, category, article, report, reportFrom, reportTo, addingUnit, addingCategory }: {
-  v: Viewer; module: AdminModule; page: number; query?: string; category?: string; article?: string; report?: string;
+export default function Panel({ v, module, page, query, category, article, author, report, reportFrom, reportTo, addingUnit, addingCategory }: {
+  v: Viewer; module: AdminModule; page: number; query?: string; category?: string; article?: string; author?: string; report?: string;
   addingUnit?: boolean; addingCategory?: boolean; reportFrom?: string; reportTo?: string;
 }) {
   switch(module) {
@@ -1379,7 +1480,7 @@ export default function Panel({ v, module, page, query, category, article, repor
     case "contests": return <Contests v={v}/>;
     case "news-categories": return <NewsCategories v={v} query={query} addingCategory={addingCategory} />;
     case "content": return <Content v={v} category={category} article={article} query={query} state={report} />;
-    case "news-review": return <NewsReview v={v} article={article} query={query} state={report} />;
+    case "news-review": return <NewsReview v={v} article={article} query={query} category={category} author={author} state={report} />;
     case "reports": return <Reports v={v} chosen={report} from={reportFrom} to={reportTo} />;
     case "staff": return <Staff v={v}/>;
     case "participants": {

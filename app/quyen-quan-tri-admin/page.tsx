@@ -27,13 +27,12 @@ const moduleIntro: Partial<Record<AdminModule, { title?: string; text: string }>
   contests: { title:"Quản lý cuộc thi", text:"Soạn thể lệ, công bố hạng mục, tiếp nhận hồ sơ và phân công chấm." },
   "news-categories": { text: "Tổ chức danh mục và xem các bài viết trong từng danh mục." },
   content: { text:"Soạn bài, phân chuyên mục và xuất bản tin TechFest." },
-  "news-review": { text: "Đọc bài gửi duyệt và quản lý các bài đã duyệt chờ xuất bản." },
   reports: { text:"Xem và tải từng báo cáo theo phạm vi được cấp." },
   staff: { text:"Cấp quyền và quản lý tài khoản nhân sự." },
   audit: { text:"Tra cứu các thay đổi và người thực hiện." },
 };
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ "chuyen-den"?: string; "loi-dang-nhap"?: string; m?: string; trang?: string; q?: string | string[]; muc?: string; bai?: string; loai?: string; them?: string; tu?: string; den?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ "chuyen-den"?: string; "loi-dang-nhap"?: string; m?: string; trang?: string; q?: string | string[]; muc?: string; bai?: string; loai?: string; them?: string; tu?: string; den?: string; "tac-gia"?: string }> }) {
   const session = (await cookies()).get(adminCookieName)?.value;
   const viewer = adminViewer(session);
   const params = await searchParams;
@@ -112,7 +111,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </Link>)}
         </div>}
       </section>}
-      {params.m && current !== "staff" && current !== "participants" && !articleEditorRoute && <div className="admin-page-intro ops-module-intro" data-color={color}>
+      {params.m && current !== "staff" && current !== "participants" && current !== "news-review" && !articleEditorRoute && <div className="admin-page-intro ops-module-intro" data-color={color}>
         <div className="admin-intro-copy">
           <span className="admin-intro-icon"><IntroIcon size={22} aria-hidden="true" /></span>
           <div><h1>{intro?.title || title}</h1>
@@ -125,7 +124,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       </div>}
       {params.m && (current ? <div className="admin-panel-body" data-color={color}>
         <Panel v={viewer} module={current} page={Number(params.trang)} query={typeof params.q === "string" ? params.q.trim().slice(0, 254) : ""}
-          category={params.muc} article={params.bai} report={params.loai} reportFrom={params.tu} reportTo={params.den}
+          category={params.muc} article={params.bai} author={params["tac-gia"]} report={params.loai} reportFrom={params.tu} reportTo={params.den}
           addingUnit={creatingUnit} addingCategory={creatingCategory} />
       </div> :
         <p className="form-error" role="alert">Bạn không có quyền truy cập phần này.</p>)}
