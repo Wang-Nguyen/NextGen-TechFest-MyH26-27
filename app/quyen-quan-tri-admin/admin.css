@@ -401,7 +401,7 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .participant-number-col { width: 4rem; }
 .participant-email-col { width: 34%; }
 .participant-date-col { width: 10rem; }
-.participant-actions-col { width: 5.25rem; }
+.participant-actions-col { width: 8rem; }
 .participant-table :is(th, td) { padding: 8px 14px; white-space: normal; overflow-wrap: anywhere; }
 .participant-table tbody tr + tr > :is(th, td) { border-top: 1px solid var(--admin-line); }
 .participant-table .participant-account {
@@ -424,6 +424,25 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
   font-weight: 500;
 }
 .participant-account-email img { flex: none; border-radius: 3px; background: #fff; }
+.participant-row-actions { display: flex; justify-content: flex-end; align-items: start; gap: 6px; }
+.participant-row-actions > .ops-form { margin: 0; }
+.participant-row-actions .ops-submit { margin: 0; justify-content: flex-end; }
+.participant-row-actions .admin-icon-button,
+.participant-row-actions .ops-submit > .admin-icon-action {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: none;
+}
+.participant-row-actions .admin-icon-button { color: var(--admin-blue); background: var(--admin-icon-bg); }
+.participant-row-actions .admin-icon-button:hover { background: var(--admin-hover); }
+.participant-row-actions .ops-submit > .admin-icon-action[data-tone="danger"] { background: var(--admin-danger-bg); color: var(--danger); }
+.participant-row-actions .ops-submit > .admin-icon-action[data-tone="danger"]:hover { background: light-dark(#ffe1e7, #603543); }
+.participant-access-actions { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--admin-line); }
 .admin-content :is(.participant-table, .ops-delegation-table) :is(th:last-child, .admin-details-cell) { text-align: end; }
 .admin-details-trigger { border: 1px solid var(--admin-line); color: var(--admin-blue); }
 
@@ -1152,7 +1171,7 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .admin-content .article-list-actions .festival-button {
   white-space: nowrap;
 }
-.admin-content .article-list-actions .festival-button.article-icon-action {
+.admin-content .article-list-actions .festival-button:is(.article-icon-action, .admin-icon-action) {
   width: 44px;
   min-height: 44px;
   padding: 0;

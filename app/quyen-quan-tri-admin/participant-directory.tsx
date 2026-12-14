@@ -9,7 +9,6 @@ import { adminPath } from "@/lib/admin-path";
 import { adminListPageSize } from "@/lib/admin-pagination";
 import { fields, type Registration } from "@/lib/registration";
 import OperationForm from "./operation-form";
-import RowDetailsDialog from "./row-details-dialog";
 
 type Participant = Registration & { verifiedAt: number; lockedAt: number | null; googleLinked: 0 | 1 };
 const dateTime = new Intl.DateTimeFormat("vi-VN", {
@@ -73,7 +72,7 @@ export default function ParticipantDirectory({ entries, today, canDelete, total,
       {entries.length ? <table className="admin-directory-table participant-table" role="table" aria-label="Danh sách tài khoản người tham gia">
         <colgroup><col className="participant-number-col" /><col /><col className="participant-email-col" />
           <col className="participant-date-col" /><col className="participant-actions-col" /></colgroup>
-        <thead role="rowgroup"><tr role="row">{["STT", "Tên tài khoản", "Email", "Ngày xác nhận", "Chi tiết"].map(label =>
+        <thead role="rowgroup"><tr role="row">{["STT", "Tên tài khoản", "Email", "Ngày xác nhận", "Thao tác"].map(label =>
           <th key={label} scope="col" role="columnheader">{label}</th>)}</tr></thead>
         <tbody role="rowgroup">{entries.map((entry, index) => {
           const verifiedAt = new Date(entry.verifiedAt);
@@ -93,30 +92,16 @@ export default function ParticipantDirectory({ entries, today, canDelete, total,
               <time dateTime={verifiedAt.toISOString()} title={dateTime.format(verifiedAt)}>{confirmationDate.format(verifiedAt)}</time>
             </td>
             <td role="cell" className="admin-details-cell">
-              <RowDetailsDialog title={`${entry.lastName} ${entry.firstName}`} label={`Xem chi tiết tài khoản ${entry.email}`}>
-                <dl className="admin-details-meta">
-                  <div><dt>Email</dt><dd>{entry.email}</dd></div>
-                  <div><dt>Trạng thái</dt><dd>{entry.lockedAt ? "Đã khóa" : "Đang hoạt động"}</dd></div>
-                  <div><dt>Điện thoại</dt><dd>{entry.phone}</dd></div>
-                  <div><dt>Mã học sinh</dt><dd>{entry.studentId || "—"}</dd></div>
-                  <div><dt>Ngày sinh</dt><dd><time dateTime={entry.birthDate}>{entry.birthDate.split("-").reverse().join("/")}</time></dd></div>
-                  <div><dt>Xác nhận email</dt><dd><time dateTime={verifiedAt.toISOString()}>{dateTime.format(verifiedAt)}</time></dd></div>
-                </dl>
-                <div className="admin-row-actions">
-                  <button className="festival-button outlined" type="button" onClick={event => {
-                    event.currentTarget.closest("dialog")?.close();
-                    open(entry.email);
-                  }}><Pencil size={14} aria-hidden="true" /> Sửa</button>
-                  <OperationForm key={entry.lockedAt ? "unlock" : "lock"} module="participants"
-                    operation={entry.lockedAt ? "unlock" : "lock"} record={entry.email} label={entry.lockedAt ? "Mở khóa" : "Khóa"}
-                    buttonTone={entry.lockedAt ? "success" : "danger"}
-                    buttonIcon={entry.lockedAt ? <LockKeyholeOpen size={14} aria-hidden="true" /> : <LockKeyhole size={14} aria-hidden="true" />} />
-                  {canDelete && <OperationForm module="participants" operation="delete" record={entry.email} label="Xóa" buttonTone="danger"
-                    buttonIcon={<Trash2 size={14} aria-hidden="true" />}
-                    confirmation={{ message: `Xóa vĩnh viễn tài khoản ${entry.email} cùng các đơn đăng ký, lượt check-in và kết quả đánh giá gắn với tài khoản? Email và mã học sinh có thể dùng để đăng ký lại.`,
-                      actionLabel: "Xóa vĩnh viễn" }} />}
-                </div>
-              </RowDetailsDialog>
+              <div className="participant-row-actions">
+                <button className="admin-icon-button" type="button" aria-haspopup="dialog" title="Sửa tài khoản"
+                  aria-label={`Sửa tài khoản ${entry.email}`} onClick={() => open(entry.email)}>
+                  <Pencil size={18} aria-hidden="true" />
+                </button>
+                {canDelete && <OperationForm module="participants" operation="delete" record={entry.email} label="Xóa tài khoản"
+                  buttonTone="danger" iconOnly buttonIcon={<Trash2 size={18} aria-hidden="true" />}
+                  confirmation={{ message: `Xóa vĩnh viễn tài khoản ${entry.email} cùng các đơn đăng ký, lượt check-in và kết quả đánh giá gắn với tài khoản? Email và mã học sinh có thể dùng để đăng ký lại.`,
+                    actionLabel: "Xóa vĩnh viễn" }} />}
+              </div>
             </td>
           </tr>;
         })}</tbody>
@@ -138,8 +123,15 @@ export default function ParticipantDirectory({ entries, today, canDelete, total,
           <X size={20} aria-hidden="true" />
         </button>
       </div>
-      <p className="supporting">{editing ? "Email xác nhận dùng để đăng nhập." :
-        "Người nhận mở thư mời rồi đăng nhập bằng địa chỉ Gmail nhận thư."}</p>
+      {editing ? <dl className="admin-details-meta">
+        <div><dt>Trạng thái</dt><dd><span className="admin-status" data-active={!editing.lockedAt}>
+          {editing.lockedAt ? "Đã khóa" : "Đang hoạt động"}
+        </span></dd></div>
+        <div><dt>Xác nhận email</dt><dd><time dateTime={new Date(editing.verifiedAt).toISOString()}>
+          {dateTime.format(editing.verifiedAt)}
+        </time></dd></div>
+        <div><dt>Google</dt><dd>{editing.googleLinked === 1 ? "Đã liên kết" : "Chưa liên kết"}</dd></div>
+      </dl> : <p className="supporting">Người nhận mở thư mời rồi đăng nhập bằng địa chỉ Gmail nhận thư.</p>}
       {(editing || formTarget === null) && <OperationForm key={editing?.email ?? "new"} module="participants" operation={editing ? "edit" : "add"}
         label={editing ? "Lưu thay đổi" : "Gửi email kích hoạt"} record={editing?.email} editorial={Boolean(editing)}>
         <div className="ops-grid" key={savedValues}>
@@ -154,6 +146,12 @@ export default function ParticipantDirectory({ entries, today, canDelete, total,
           })}
         </div>
       </OperationForm>}
+      {editing && <div className="admin-row-actions participant-access-actions">
+        <OperationForm key={`${editing.email}:${editing.lockedAt ? "unlock" : "lock"}`} module="participants"
+          operation={editing.lockedAt ? "unlock" : "lock"} record={editing.email} label={editing.lockedAt ? "Mở khóa" : "Khóa"}
+          buttonTone={editing.lockedAt ? "success" : "danger"}
+          buttonIcon={editing.lockedAt ? <LockKeyholeOpen size={14} aria-hidden="true" /> : <LockKeyhole size={14} aria-hidden="true" />} />
+      </div>}
     </dialog>
   </>;
 }

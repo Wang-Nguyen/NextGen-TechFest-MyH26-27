@@ -72,7 +72,7 @@ export default function OperationForm({ module, operation, label, children, reco
       </OperationErrorContext.Provider>
     </fieldset>
     <div className="ops-submit">
-      <button className={`festival-button filled${iconOnly ? " article-icon-action" : buttonIcon ? "" : " admin-button-refined"}`}
+      <button className={`festival-button filled${iconOnly ? " admin-icon-action" : buttonIcon ? "" : " admin-button-refined"}`}
         aria-label={iconOnly ? label : undefined} title={iconOnly ? label : undefined} aria-busy={iconOnly && pending || undefined}
         data-tone={buttonTone} type="submit" disabled={pending}>
         {icon}

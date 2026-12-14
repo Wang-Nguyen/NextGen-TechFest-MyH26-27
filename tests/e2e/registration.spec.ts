@@ -222,15 +222,17 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
   await expect(googleMark).toBeVisible();
   await expect(googleMark).toHaveJSProperty("naturalWidth", 80);
 
-  const viewAccount = accountRow.getByRole("button", { name: `Xem chi tiết tài khoản ${email}` });
-  await expect(viewAccount).toHaveText("");
-  await viewAccount.click();
-  const accountDetails = accountRow.getByRole("dialog");
-  const edit = accountDetails.getByRole("button", { name: "Sửa", exact: true });
+  const edit = accountRow.getByRole("button", { name: `Sửa tài khoản ${email}` });
+  const remove = accountRow.getByRole("button", { name: "Xóa tài khoản", exact: true });
+  await expect(edit).toHaveText("");
+  await expect(remove).toHaveText("");
   await edit.click();
   const editor = page.getByRole("dialog", { name: "Sửa tài khoản" });
   const lastName = editor.getByRole("textbox", { name: "Họ", exact: true });
   const phone = editor.getByRole("textbox", { name: "Số điện thoại", exact: true });
+  await expect(editor).toContainText("Xác nhận email");
+  await expect(editor).toContainText("Đang hoạt động");
+  await expect(editor.getByRole("button", { name: "Khóa", exact: true })).toBeVisible();
   await lastName.fill("Trần Văn");
   await phone.fill("0987654321");
   await editor.getByRole("button", { name: "Lưu thay đổi" }).click();
@@ -240,8 +242,6 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
   await editor.getByRole("button", { name: "Đóng biểu mẫu" }).click();
   await expect(accountRow).toContainText("Trần Văn");
   await expect(accountRow).not.toContainText("+84987654321");
-  await viewAccount.click();
-  await expect(accountDetails).toContainText("+84987654321");
   await edit.click();
   await expect(lastName).toHaveValue("Trần Văn");
   await expect(phone).toHaveValue("987654321");
@@ -249,9 +249,17 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
   await lastName.fill("Nội dung chưa lưu");
   await lastName.press("Escape");
   await expect(editor).toBeHidden();
-  await viewAccount.click();
   await edit.click();
   await expect(lastName).toHaveValue("Trần Văn");
+  await editor.getByRole("button", { name: "Đóng biểu mẫu" }).click();
+  await remove.click();
+  const confirmation = page.getByRole("dialog", { name: "Xóa tài khoản", exact: true });
+  await expect(confirmation).toContainText(email);
+  await confirmation.getByRole("button", { name: "Hủy" }).click();
+  await expect(accountRow).toBeVisible();
+  await remove.click();
+  await confirmation.getByRole("button", { name: "Xóa vĩnh viễn", exact: true }).click();
+  await expect(accountRow).toHaveCount(0);
 });
 
 test("searches participant accounts across pages from the admin toolbar", async ({ page }, testInfo) => {
@@ -270,9 +278,9 @@ test("searches participant accounts across pages from the admin toolbar", async 
     for (let index = 0; index < 7; index++) {
       insert.run(`${prefix}-${index}@example.com`, index === 0 ? "Đỗ Ngọc" : "Nguyễn", `+8498765432${index}`, `${prefix}-${index}`, 100 + index);
     }
-    await page.goto(`${admin}?m=participants`);
+    await page.getByRole("navigation", { name: "Chức năng quản trị" }).getByRole("link", { name: "Tài khoản người tham gia" }).click();
     const directory = page.getByRole("table", { name: "Danh sách tài khoản người tham gia" });
-    await expect(directory.getByRole("columnheader")).toHaveText(["STT", "Tên tài khoản", "Email", "Ngày xác nhận", "Chi tiết"]);
+    await expect(directory.getByRole("columnheader")).toHaveText(["STT", "Tên tài khoản", "Email", "Ngày xác nhận", "Thao tác"]);
     const row = page.getByRole("row").filter({ hasText: email });
     const search = page.getByRole("searchbox", { name: "Tìm tài khoản người tham gia" });
     await expect(row).toHaveCount(0);
