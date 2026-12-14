@@ -57,7 +57,7 @@ export default async function Home() {
     <section className="home-stage" aria-labelledby="techfest-title">
       <div className="container home-stage-inner">
         <div className="home-stage-copy" data-parallax-copy>
-          <p className="home-stage-label">Ngày hội công nghệ dành cho học sinh THPT</p>
+          <p className="home-stage-label">Ngày hội trải nghiệm công nghệ</p>
           <h1 id="techfest-title"><span>NEXTGEN</span>{" "}<span>TECHFEST <b>2027</b></span></h1>
           <p className="home-stage-description">Trực tiếp trải nghiệm AI, Robotics và sáng tạo số. Thi đấu cùng bạn bè và khám phá năng lực của chính mình.</p>
           <div className="action-row">
