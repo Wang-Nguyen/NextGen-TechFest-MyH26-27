@@ -1329,7 +1329,32 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 }
 .article-format-options .article-intent-option span { display: flex; justify-content: center; gap: 5px; border-color: transparent; }
 .article-format-options .article-intent-option input:checked + span { background: var(--admin-surface); border-color: var(--admin-line); }
-.article-editor-caption { margin: 4px 0 0; font-size: .8rem; }
+.article-compose-card :is(.article-add-image, .article-editor-shell)[hidden] { display: none; }
+.article-media-upload { margin-top: 8px; }
+.article-media-dropzone {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  min-height: clamp(170px, 24vw, 230px);
+  padding: 16px;
+  border: 2px dashed var(--admin-field-line);
+  border-radius: 14px;
+  background: var(--admin-field-bg);
+  text-align: center;
+  cursor: pointer;
+}
+.article-media-dropzone:is(:hover, :focus-within, [data-dragging]) { border-color: var(--admin-blue); background: var(--admin-hover); }
+.article-media-dropzone .article-cover-icon { width: 52px; height: 52px; color: var(--admin-blue); }
+.article-media-dropzone > span:not(.article-cover-icon) { color: var(--admin-muted); font-size: .8rem; }
+.article-media-dropzone input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.article-media-selected { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--admin-line); border-radius: 8px; }
+.article-media-selected > svg { flex: none; color: var(--admin-blue); }
+.article-media-selected > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+@media (hover: none) {
+  .article-media-dropzone .article-media-drag-hint { display: none; }
+}
 .article-sync-slug { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 3px; border: 0; background: transparent; color: var(--admin-blue); font: inherit; font-size: .78rem; cursor: pointer; }
 .article-sync-slug:hover { text-decoration: underline; }
 .article-slug-field { display: flex; align-items: center; min-width: 0; }

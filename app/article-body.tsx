@@ -3,6 +3,7 @@ import { Fragment, type ReactNode } from "react";
 import { ArrowUpRight, FileText, Video } from "lucide-react";
 import { articleAttachmentId, articleImageUrl, readArticleDocument, readArticleDraft, type ArticleNode } from "@/lib/article-document";
 import { articleFormat } from "@/lib/article-editorial";
+import type { ArticleFileLink } from "@/lib/article-file";
 import { adminPath } from "@/lib/admin-path";
 import "./article.css";
 
@@ -44,8 +45,12 @@ function articleNode(node: ArticleNode, previewImages: boolean, localImage?: (id
   }
 }
 
-export function ArticleMedia({ format, mediaUrl }: { format: unknown; mediaUrl: unknown }) {
+export function ArticleMedia({ format, mediaUrl, mediaFile }: { format: unknown; mediaUrl: unknown; mediaFile?: ArticleFileLink }) {
   const type = articleFormat(format);
+  if (type !== "rich" && mediaFile) return <div className="article-media">
+    {type === "video" ? <video className="article-video" controls preload="metadata" playsInline src={mediaFile.href} aria-label={mediaFile.name} />
+      : <a className="article-media-link" href={mediaFile.href} download={mediaFile.name}><FileText size={18} aria-hidden="true" /> {mediaFile.name}</a>}
+  </div>;
   const href = articleImageUrl(mediaUrl);
   if (type === "rich" || !href) return null;
   const Icon = type === "video" ? Video : FileText;
@@ -63,12 +68,13 @@ export function ArticleMedia({ format, mediaUrl }: { format: unknown; mediaUrl: 
   </div>;
 }
 
-export default function ArticleBody({ body, draft = false, previewImages = false, localImage, format, mediaUrl }: {
+export default function ArticleBody({ body, draft = false, previewImages = false, localImage, format, mediaUrl, mediaFile }: {
   body: string; draft?: boolean; previewImages?: boolean; localImage?: (id: string) => string | undefined;
   format?: unknown; mediaUrl?: unknown;
+  mediaFile?: ArticleFileLink;
 }) {
   return <div className="article-body">
-    <ArticleMedia format={format} mediaUrl={mediaUrl} />
+    <ArticleMedia format={format} mediaUrl={mediaUrl} mediaFile={mediaFile} />
     {articleNode(draft ? readArticleDraft(body) : readArticleDocument(body), previewImages, localImage)}
   </div>;
 }

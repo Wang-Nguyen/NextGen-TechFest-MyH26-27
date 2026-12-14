@@ -12,6 +12,7 @@ import { articleAttachmentId, articleAttachmentIds, articleAttachmentPath, artic
   isArticleIndent, isArticlePaint, isArticleTextAlignment, maxArticleUploads, readArticleDocument } from "@/lib/article-document";
 import { OperationField, OperationFieldError } from "./operation-field-error";
 import { articleSlug, type ArticleFormat } from "@/lib/article-editorial";
+import { articleFileOptions, validArticleFile, type ArticleFileLink } from "@/lib/article-file";
 import ArticleBody from "../article-body";
 import { articleTableExtensions, newArticleTable } from "./article-table-editor";
 
@@ -112,14 +113,22 @@ const contentFormats = [
 ] as const;
 
 export default function ArticleEditor({ body = "", cover = "", coverAlt = "", title = "", slug = "", excerpt = "", featured = false,
-  author, status, creating, mayPublish, reviewers, categories, publishedDate = "", initialFormat = "rich", initialMediaUrl = "", showOnHome = true }: {
+  author, status, creating, mayPublish, reviewers, categories, publishedDate = "", initialFormat = "rich", initialMediaUrl = "",
+  initialMediaFile, showOnHome = true }: {
   body?: string; cover?: string; coverAlt?: string; title?: string; slug?: string; excerpt?: string; featured?: boolean;
   author: string; status: string; creating: boolean; mayPublish: boolean; reviewers: { value: string; label: string }[]; categories?: ReactNode;
   publishedDate?: string; initialFormat?: ArticleFormat; initialMediaUrl?: string; showOnHome?: boolean;
+  initialMediaFile?: ArticleFileLink;
 }) {
   const id = useId();
   const [format, setFormat] = useState<ArticleFormat>(initialFormat);
-  const [mediaUrl, setMediaUrl] = useState(initialMediaUrl);
+  const [chosenMedia, setChosenMedia] = useState<ArticleFileLink>();
+  const [mediaError, setMediaError] = useState("");
+  const [draggingMedia, setDraggingMedia] = useState(false);
+  const mediaInput = useRef<HTMLInputElement>(null);
+  const storedMedia = format === initialFormat ? initialMediaFile : undefined;
+  const legacyMediaUrl = format === initialFormat ? initialMediaUrl : "";
+  useEffect(() => () => { if (chosenMedia) URL.revokeObjectURL(chosenMedia.href); }, [chosenMedia]);
   const [headline, setHeadline] = useState(title);
   const [path, setPath] = useState(slug);
   const [autoSlug, setAutoSlug] = useState(!slug);
@@ -223,6 +232,22 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
     void request?.catch(() => {});
   }
 
+  function selectMedia(file: File | undefined, input: HTMLInputElement) {
+    setMediaError("");
+    setChosenMedia(undefined);
+    if (!file || format === "rich") return;
+    const options = articleFileOptions[format];
+    if (!validArticleFile(file, format)) {
+      input.value = "";
+      setMediaError(`Chọn tệp ${options.formats}, tối đa ${options.limit}.`);
+      return;
+    }
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    input.files = transfer.files;
+    setChosenMedia({ name: file.name, href: URL.createObjectURL(file) });
+  }
+
   function addImage() {
     if (!editor) return;
     const alt = imageAlt.trim();
@@ -302,26 +327,49 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
             <h2 id={id} className="article-card-heading"><FileText size={17} aria-hidden="true" /> Nội dung bài viết</h2>
             <fieldset className="article-format-options" aria-label="Định dạng nội dung">
               {contentFormats.map(({ key, label, icon: Icon }) => <label className="article-intent-option" key={key}>
-                <input type="radio" name="articleFormat" value={key} checked={format === key} onChange={() => setFormat(key)} />
+                <input type="radio" name="articleFormat" value={key} checked={format === key} onChange={() => {
+                  setFormat(key); setChosenMedia(undefined); setMediaError(""); setDraggingMedia(false);
+                }} />
                 <span><Icon size={16} aria-hidden="true" /> {label}</span>
               </label>)}
             </fieldset>
           </div>
           <OperationFieldError name="articleFormat" />
-          {format !== "rich" && <OperationField><span>{format === "document" ? "Liên kết tài liệu" : "Liên kết video"}</span>
-            <input name="mediaUrl" type="url" required maxLength={1000} value={mediaUrl} placeholder="https://…"
-              onChange={event => setMediaUrl(event.target.value)} />
-            <small className="supporting">{format === "document" ? "Dán liên kết HTTPS tới tệp PDF hoặc Word mà người đọc có thể mở."
-              : "Dán liên kết HTTPS. Video YouTube sẽ phát được ngay trong bài."}</small>
-            <OperationFieldError name="mediaUrl" />
-          </OperationField>}
-          {format !== "rich" && <span className="supporting article-editor-caption">Nội dung bổ sung (không bắt buộc)</span>}
-          <button className="festival-button outlined admin-button-refined article-add-image" type="button"
+          {format !== "rich" && <div className="article-media-upload ops-field">
+            <label className="article-media-dropzone" data-dragging={draggingMedia || undefined}
+              onDragOver={event => { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; setDraggingMedia(true); }}
+              onDragLeave={event => { if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDraggingMedia(false); }}
+              onDrop={event => {
+                event.preventDefault();
+                setDraggingMedia(false);
+                if (mediaInput.current && !mediaInput.current.matches(":disabled")) selectMedia(event.dataTransfer.files[0], mediaInput.current);
+              }}>
+              <span className="article-cover-icon"><Upload size={23} aria-hidden="true" /></span>
+              <strong>{format === "document" ? "Chọn hoặc tải tài liệu lên" : "Chọn hoặc tải video lên"}</strong>
+              <span id={id + "-media-hint"}>{articleFileOptions[format].formats} · Tối đa {articleFileOptions[format].limit}</span>
+              <span className="article-media-drag-hint">Bấm để chọn tệp hoặc kéo thả vào đây</span>
+              <input key={format} ref={mediaInput} type="file" name={chosenMedia ? "articleFile" : undefined}
+                accept={articleFileOptions[format].accept} required={!storedMedia && !legacyMediaUrl}
+                aria-label={format === "document" ? "Tải tài liệu" : "Tải video"} aria-describedby={id + "-media-hint"}
+                onChange={event => selectMedia(event.target.files?.[0], event.currentTarget)} />
+            </label>
+            {(chosenMedia || storedMedia || legacyMediaUrl) && <div className="article-media-selected">
+              <DocumentIcon size={17} aria-hidden="true" />
+              <span>{chosenMedia?.name || storedMedia?.name || "Đang dùng liên kết đã lưu"}</span>
+              {chosenMedia && <button type="button" className="admin-icon-button" aria-label="Bỏ tệp đã chọn" onClick={() => {
+                if (mediaInput.current) mediaInput.current.value = "";
+                setChosenMedia(undefined);
+              }}><X size={17} aria-hidden="true" /></button>}
+            </div>}
+            {mediaError && <p className="form-error" role="alert">{mediaError}</p>}
+            <OperationFieldError name="articleFile" />
+          </div>}
+          <button className="festival-button outlined admin-button-refined article-add-image" type="button" hidden={format !== "rich"}
             aria-expanded={imageOpen} aria-controls={imageOpen ? id + "-image" : undefined}
             disabled={!editor} onClick={() => setImageOpen(value => !value)}>
             <ImagePlus size={16} aria-hidden="true" /> Chèn ảnh
           </button>
-          <div className="article-editor-shell" ref={editorShell}>
+          <div className="article-editor-shell" ref={editorShell} hidden={format !== "rich"}>
             <div className="article-editor-tools" role="group" aria-label="Định dạng văn bản">
               <div className="article-tool-group" role="group" aria-label="Lịch sử chỉnh sửa">
                 <button type="button" aria-label="Hoàn tác" title="Hoàn tác" disabled={!active?.undo} onClick={() => editor?.chain().focus().undo().run()}><Undo2 size={17} /></button>
@@ -502,7 +550,7 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
         <h3>{headline.trim() || "Bài viết chưa có tiêu đề"}</h3>
         {summary.trim() && <p>{summary}</p>}
         {previewCover && <Image className="article-cover-preview" src={previewCover} alt="" width={960} height={540} unoptimized />}
-        <ArticleBody body={content} draft previewImages format={format} mediaUrl={mediaUrl}
+        <ArticleBody body={content} draft previewImages format={format} mediaUrl={legacyMediaUrl} mediaFile={chosenMedia ?? storedMedia}
           localImage={uploadId => uploads.current.get(uploadId)?.previewSrc} />
       </article>
     </dialog>

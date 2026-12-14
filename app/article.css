@@ -26,6 +26,7 @@
 .article-body :is(td, th) > p { margin: 0; }
 .article-media { display: grid; justify-items: start; gap: 9px; margin-block: 12px; }
 .article-media iframe { width: 100%; max-width: 768px; aspect-ratio: 16 / 9; border: 0; border-radius: 10px; }
+.article-video { display: block; width: 100%; max-width: 768px; max-height: 65vh; border-radius: 10px; background: #141923; }
 .article-media-link { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--admin-line, var(--page-edge)); border-radius: 8px; color: var(--admin-blue, var(--page-accent)); text-underline-offset: 3px; }
 
 .news-wrap { max-width: 1000px; }

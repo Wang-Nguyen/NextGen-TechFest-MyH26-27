@@ -7,6 +7,7 @@ import { articleCategories, articleCategoryIds, publishedArticle, publishedCateg
 import { programId } from "@/lib/access-context";
 import { articleExcerpt } from "@/lib/article-document";
 import { articlePublicPath, articleRouteId } from "@/lib/article-editorial";
+import { articleFileLink } from "@/lib/article-file";
 import { appUrl } from "@/lib/mail";
 import ArticleBody from "../../article-body";
 import { NewsBreadcrumb, NewsDate } from "../news-ui";
@@ -43,7 +44,8 @@ export default async function NewsArticle({ params }: Props) {
         <Image className="news-article-cover" src={`/media-bai-viet/${id}`} alt={String(article.cover_alt)}
           width={960} height={540} unoptimized priority />
       </figure>}
-      <ArticleBody body={String(article.body)} format={article.format} mediaUrl={article.media_url} />
+      <ArticleBody body={String(article.body)} format={article.format} mediaUrl={article.media_url}
+        mediaFile={articleFileLink(article.media_id, article.media_name)} />
     </article>
     {related.length > 0 && <section className="container news-article news-related" aria-labelledby="news-related-title">
       <h2 id="news-related-title" className="news-section-title">Cùng chuyên mục</h2>

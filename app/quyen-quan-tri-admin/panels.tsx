@@ -11,6 +11,7 @@ import NewsSelectionTable from "./news-selection-table";
 import ReviewRefreshButton from "./review-refresh-button";
 import { articleExcerpt } from "@/lib/article-document";
 import { articleDateValue, articleFormat } from "@/lib/article-editorial";
+import { articleFileLink } from "@/lib/article-file";
 import { allScope } from "@/lib/admin-scope";
 import { verificationMode } from "@/lib/mail";
 import { staffPasswordMax, staffPasswordMin } from "@/lib/password";
@@ -922,11 +923,12 @@ function Contests({v}:{v:Viewer}) {
 
 function managedArticles(v: Viewer) {
   return rows(`SELECT a.*,c.alt AS cover_alt,staff.label AS author_label,e.slug,e.excerpt,e.featured,
-    p.display_at,p.byline,p.format,p.media_url,p.show_on_home
+    p.display_at,p.byline,p.format,p.media_url,p.show_on_home,m.id AS media_id,m.name AS media_name
     FROM ops_content a LEFT JOIN ops_content_reviewers r ON r.content_id=a.id
     LEFT JOIN ops_article_covers c ON c.article_id=a.id
     LEFT JOIN ops_article_editorial e ON e.article_id=a.id
     LEFT JOIN ops_article_presentation p ON p.article_id=a.id
+    LEFT JOIN ops_article_files m ON m.article_id=a.id AND m.kind=p.format
     LEFT JOIN ops_staff staff ON staff.id=a.author
     WHERE (?=0 OR a.author=?) AND (?=0 OR r.reviewer_id=?)
     ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=a.id AND log.action LIKE 'content.%'),a.rowid) DESC,a.rowid DESC`,
@@ -935,6 +937,7 @@ function managedArticles(v: Viewer) {
 
 function articlesForReview(v: Viewer) {
   return rows(`SELECT a.*,c.alt AS cover_alt,staff.label AS author_label,e.excerpt,e.featured,p.byline,p.format,p.media_url,p.show_on_home,
+    m.id AS media_id,m.name AS media_name,
     workflow.recorded AS workflow_at,
     CASE WHEN a.status='draft' THEN 'returned' ELSE a.status END AS review_status
     FROM ops_content a
@@ -942,6 +945,7 @@ function articlesForReview(v: Viewer) {
     LEFT JOIN ops_article_covers c ON c.article_id=a.id
     LEFT JOIN ops_article_editorial e ON e.article_id=a.id
     LEFT JOIN ops_article_presentation p ON p.article_id=a.id
+    LEFT JOIN ops_article_files m ON m.article_id=a.id AND m.kind=p.format
     LEFT JOIN ops_staff staff ON staff.id=a.author
     LEFT JOIN (
       SELECT target, MAX(recorded) AS recorded,
@@ -1112,7 +1116,8 @@ function NewsReview({ v, state, article, query = "", category, author }: ReviewF
         {Boolean(selected.excerpt) && <p className="supporting">{s(selected.excerpt)}</p>}
         {Boolean(selected.cover_alt) && <Image className="article-cover-preview" src={adminPath + "/media-bai-viet/" + id}
           alt={s(selected.cover_alt)} width={960} height={540} unoptimized />}
-        <ArticleBody body={s(selected.body)} previewImages format={selected.format} mediaUrl={selected.media_url} />
+        <ArticleBody body={s(selected.body)} previewImages format={selected.format} mediaUrl={selected.media_url}
+          mediaFile={articleFileLink(selected.media_id, selected.media_name, true)} />
         {(selected.status === "review" || selected.status === "approved") && <div className="admin-row-actions news-review-actions">
           {selected.status === "review" && <>
             <OperationForm module="content" operation="return" record={id} label="Trả về bản nháp" buttonIcon={<ArrowLeft size={16} />}
@@ -1264,6 +1269,7 @@ function Content({ v, category, article, query = "", state }: {
           title={s(selected?.title)} slug={s(selected?.slug)} excerpt={s(selected?.excerpt)} featured={Boolean(selected?.featured)}
           author={selected ? s(selected.byline) || articleAuthor(selected, v) : v.name} status={status(editorState)}
           publishedDate={articleDateValue(selected?.display_at)} initialFormat={articleFormat(selected?.format)} initialMediaUrl={s(selected?.media_url)}
+          initialMediaFile={articleFileLink(selected?.media_id, selected?.media_name, true)}
           showOnHome={selected?.show_on_home == null || Number(selected.show_on_home) === 1}
           creating={newPost} mayPublish={administrator} reviewers={reviewers}
           categories={<div className="article-compose-card article-category-picker" role="group" aria-labelledby="article-category-heading">
@@ -1282,7 +1288,8 @@ function Content({ v, category, article, query = "", state }: {
             <ArticlePublicationFields byline={s(selected.byline)} publishedDate={articleDateValue(selected.display_at ?? selected.published_at)} />
           </OperationForm>}
         {selectedCover && <Image className="article-cover-preview" src={selectedCover} alt={s(selected?.cover_alt)} width={480} height={270} unoptimized />}
-        <ArticleBody body={s(selected?.body)} previewImages format={selected?.format} mediaUrl={selected?.media_url} />
+        <ArticleBody body={s(selected?.body)} previewImages format={selected?.format} mediaUrl={selected?.media_url}
+          mediaFile={articleFileLink(selected?.media_id, selected?.media_name, true)} />
       </Block>}
     </div>}
     {!editorOpen && <>

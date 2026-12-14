@@ -788,32 +788,81 @@ test("reviews and publishes articles from the news review queue", async ({ page 
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
 });
 
-test("publishes linked article formats and edits the display date and byline", async ({ page }, testInfo) => {
+test("publishes uploaded article files and edits the display date and byline", async ({ page }, testInfo) => {
   const path = "/quyen-quan-tri-admin";
   await page.goto(path);
   await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
   await page.getByRole("button", { name: microsoftButton }).click();
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
-  for (const { type, field, action, url } of [
-    { type: "Tài liệu (PDF/Doc)", field: "Liên kết tài liệu", action: "Mở tài liệu", url: "https://example.com/tai-lieu.pdf" },
-    { type: "Video", field: "Liên kết video", action: "Mở video", url: "https://example.com/video" },
+  const clip = await page.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 32;
+    const context = canvas.getContext("2d")!;
+    const stream = canvas.captureStream(15);
+    try {
+      const recorder = new MediaRecorder(stream, { mimeType: "video/webm;codecs=vp8" });
+      const chunks: Blob[] = [];
+      recorder.ondataavailable = event => chunks.push(event.data);
+      const stopped = new Promise<void>(resolve => { recorder.onstop = () => resolve(); });
+      recorder.start();
+      for (const color of ["red", "blue", "green"]) {
+        context.fillStyle = color;
+        context.fillRect(0, 0, 32, 32);
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      recorder.stop();
+      await stopped;
+      return Array.from(new Uint8Array(await new Blob(chunks).arrayBuffer()));
+    } finally {
+      stream.getTracks().forEach(track => track.stop());
+    }
+  });
+  for (const { type, field, name, mimeType, buffer } of [
+    { type: "Tài liệu (PDF/Doc)", field: "Tải tài liệu", name: "tài liệu.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n") },
+    { type: "Video", field: "Tải video", name: "video.webm", mimeType: "video/webm", buffer: Buffer.from(clip) },
   ]) {
     const title = `Định dạng ${type} ${randomUUID().slice(0, 8)}`;
     await page.goto(`${path}?m=content&bai=tao`);
     await page.getByLabel("Tiêu đề", { exact: true }).fill(title);
     await page.getByRole("radio", { name: type, exact: true }).check();
-    await page.getByLabel(field).fill(url);
+    if (type === "Video") {
+      await page.getByLabel(field, { exact: true }).setInputFiles({ name, mimeType, buffer });
+    } else {
+      const transfer = await page.evaluateHandle(({ name, mimeType, bytes }) => {
+        const data = new DataTransfer();
+        data.items.add(new File([new Uint8Array(bytes)], name, { type: mimeType }));
+        return data;
+      }, { name, mimeType, bytes: Array.from(buffer) });
+      await page.locator(".article-media-dropzone").dispatchEvent("drop", { dataTransfer: transfer });
+      await transfer.dispose();
+    }
+    await expect(page.getByRole("textbox", { name: "Nội dung bài viết" })).toBeHidden();
     await page.getByLabel("Ngày xuất bản", { exact: true }).fill("2026-11-19");
     await page.getByLabel("Tác giả biên tập").fill("Ban biên tập TechFest");
     await page.getByRole("radio", { name: type === "Video" ? /Tin tức và trang chủ/ : /Chỉ mục Tin tức/ }).check();
     await page.getByRole("switch", { name: /Tin nổi bật/ }).check();
-    await page.getByRole("radio", { name: "Xuất bản", exact: true }).check();
+    if (type !== "Video") await page.getByRole("radio", { name: "Xuất bản", exact: true }).check();
     await page.getByRole("button", { name: "Xem trước" }).click();
-    await expect(page.getByRole("dialog", { name: "Xem trước bài viết" }).getByRole("link", { name: action })).toHaveAttribute("href", url);
+    const preview = page.getByRole("dialog", { name: "Xem trước bài viết" });
+    if (type === "Video") await expect(preview.locator("video")).toHaveAttribute("src", /^blob:/);
+    else await expect(preview.getByRole("link", { name })).toHaveAttribute("href", /^blob:/);
     await page.getByRole("button", { name: "Đóng xem trước" }).click();
     if (type === "Video") await page.locator(".article-editor-page").screenshot({ path: testInfo.outputPath("article-media-editor.png"), animations: "disabled" });
     await page.getByRole("button", { name: "Tạo bài viết", exact: true }).click();
     const articleLink = page.getByRole("table", { name: "Danh sách bài viết" }).getByRole("link", { name: title, exact: true });
+    if (type === "Video") {
+      await articleLink.click();
+      await page.getByRole("button", { name: "Xem trước" }).click();
+      const privateFile = await page.getByRole("dialog", { name: "Xem trước bài viết" }).locator("video").getAttribute("src");
+      expect(privateFile).toMatch(/^\/quyen-quan-tri-admin\/media-bai-viet\/tep\//);
+      expect((await page.request.head(privateFile!)).status()).toBe(200);
+      expect((await page.request.get(privateFile!.slice(path.length))).status()).toBe(404);
+      await page.goto(path + "?m=content");
+      const draft = page.getByRole("table", { name: "Danh sách bài viết" }).getByRole("row")
+        .filter({ has: page.getByRole("link", { name: title, exact: true }) });
+      await draft.getByRole("button", { name: "Xuất bản", exact: true }).click();
+      await expect(draft.getByText("Đã công bố", { exact: true })).toBeVisible();
+    }
     await articleLink.click();
     await expect(page.getByLabel("Ngày xuất bản", { exact: true })).toHaveValue("2026-11-19");
     await page.getByLabel("Ngày xuất bản", { exact: true }).fill("2026-11-21");
@@ -826,7 +875,15 @@ test("publishes linked article formats and edits the display date and byline", a
     else await expect(homeArticle).toHaveCount(0);
     await page.goto("/tin-tuc");
     await page.getByRole("link", { name: title, exact: true }).click();
-    await expect(page.getByRole("link", { name: action })).toHaveAttribute("href", url);
+    const media = type === "Video" ? page.locator("video") : page.getByRole("link", { name, exact: true });
+    const url = await media.getAttribute(type === "Video" ? "src" : "href");
+    expect(url).toMatch(/^\/media-bai-viet\/tep\//);
+    const response = await page.request.get(url!, { headers: { range: "bytes=1-8" } });
+    expect(response.status()).toBe(206);
+    expect(response.headers()["content-type"]).toBe(mimeType);
+    expect(await response.body()).toEqual(buffer.subarray(1, 9));
+    if (type === "Video") await expect.poll(() => media.evaluate(video => (video as HTMLVideoElement).readyState)).toBeGreaterThan(0);
+    else expect(response.headers()["content-disposition"]).toMatch(/^attachment;/);
     await expect(page.getByText("Nhóm nội dung TechFest", { exact: true })).toBeVisible();
     await expect(page.locator(".news-article-heading time")).toHaveAttribute("datetime", /^2026-11-21T/);
   }

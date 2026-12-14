@@ -4,6 +4,7 @@ import type { SQLInputValue } from "node:sqlite";
 import sharp from "sharp";
 import { articleAttachmentId, articleAttachmentIds, articleAttachmentPath, articleImageMaxBytes, articleImageUrl, encodeArticleDocument, maxArticleUploads, readArticleDocument } from "./article-document";
 import { articleFormat, parseArticleDate } from "./article-editorial";
+import { articleFileError, readArticleFile } from "./article-file-server";
 import { adminCredentials, administratorEmail, adminSessionKind, clearParticipantAccountAccess, db, hash, newToken, participantSearch, revokeAdminSessions, sessionDuration, type AdminSessionKind } from "./store";
 import { isValidEmail, normalizePhone, readRegistration, type DeliveryMode } from "./registration";
 import { normalizeTotpSecret } from "./totp";
@@ -216,6 +217,12 @@ function storage() {
       format TEXT NOT NULL DEFAULT 'rich' CHECK(format IN ('rich','document','video')),
       media_url TEXT NOT NULL DEFAULT '',
       show_on_home INTEGER NOT NULL DEFAULT 1 CHECK(show_on_home IN (0,1))
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_article_files(
+      id TEXT PRIMARY KEY,
+      article_id TEXT NOT NULL UNIQUE REFERENCES ops_content(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL CHECK(kind IN ('document','video')),
+      name TEXT NOT NULL, mime TEXT NOT NULL, content BLOB NOT NULL
     ) STRICT;
     CREATE TABLE IF NOT EXISTS ops_content_reviewers(
       content_id TEXT PRIMARY KEY REFERENCES ops_content(id), reviewer_id TEXT NOT NULL
@@ -718,11 +725,23 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
     if (form.has("publicationDate") || form.has("editorByline")) saveArticlePublication(articleId);
     if (form.has("articleFormat")) {
       requireRule(form.get("articleFormat") === contentFormat, "Chọn định dạng nội dung hợp lệ.", "articleFormat");
-      const url = contentFormat === "rich" ? "" : articleImageUrl(text("mediaUrl",1000,false));
-      requireRule(url !== undefined, "Nhập liên kết HTTPS hợp lệ.", "mediaUrl");
+      let url = "";
+      if (contentFormat !== "rich" && !articleFile) {
+        const stored = one("SELECT id FROM ops_article_files WHERE article_id=? AND kind=?", articleId, contentFormat);
+        const previous = one("SELECT media_url FROM ops_article_presentation WHERE article_id=? AND format=?", articleId, contentFormat);
+        url = stored ? "" : articleImageUrl(text("mediaUrl",1000,false) || previous?.media_url) || "";
+        requireRule(stored || url, "Chọn tệp để đính kèm bài viết.", "articleFile");
+      }
       run(`INSERT INTO ops_article_presentation(article_id,format,media_url,show_on_home) VALUES(?,?,?,?)
         ON CONFLICT(article_id) DO UPDATE SET format=excluded.format,media_url=excluded.media_url,show_on_home=excluded.show_on_home`,
       articleId, contentFormat, url, Number(form.get("articlePlacement") !== "news"));
+      if (articleFile) {
+        run(`INSERT INTO ops_article_files(id,article_id,kind,name,mime,content) VALUES(?,?,?,?,?,?)
+          ON CONFLICT(article_id) DO UPDATE SET id=excluded.id,kind=excluded.kind,name=excluded.name,mime=excluded.mime,content=excluded.content`,
+        randomUUID(), articleId, articleFile.kind, articleFile.name, articleFile.mime, articleFile.bytes);
+      } else {
+        run("DELETE FROM ops_article_files WHERE article_id=? AND kind<>?", articleId, contentFormat);
+      }
     }
     if (form.has("slug") || form.has("excerpt")) {
       const slug = text("slug", 42, false);
@@ -751,6 +770,15 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
   const id = randomUUID();
   requireRule(can(viewer, module));
   const articleSave = module === "content" && richArticle && ["draft", "edit"].includes(operation);
+  const file = articleSave ? form.get("articleFile") : null;
+  let articleFile: Awaited<ReturnType<typeof readArticleFile>>;
+  if (file && contentFormat !== "rich") {
+    requireRule(file instanceof File, articleFileError(contentFormat), "articleFile");
+    if (file.size > 0) {
+      articleFile = await readArticleFile(file, contentFormat);
+      requireRule(articleFile, articleFileError(contentFormat), "articleFile");
+    }
+  }
   const articleUploads = new Map<string, Buffer>();
   if (articleSave) {
     const files = form.getAll("bodyImages").filter(file => !(file instanceof File && !file.name && file.size === 0));
@@ -2139,10 +2167,11 @@ export function publishedContent({ home = false } = {}) {
 
 export function publishedArticle(id: string) {
   return one(`SELECT a.id,a.title,a.body,COALESCE(p.display_at,a.published_at) AS published_at,
-    c.alt AS cover_alt,e.slug,e.excerpt,p.byline,p.format,p.media_url
+    c.alt AS cover_alt,e.slug,e.excerpt,p.byline,p.format,p.media_url,m.id AS media_id,m.name AS media_name
     FROM ops_content a LEFT JOIN ops_article_covers c ON c.article_id=a.id
     LEFT JOIN ops_article_editorial e ON e.article_id=a.id
     LEFT JOIN ops_article_presentation p ON p.article_id=a.id
+    LEFT JOIN ops_article_files m ON m.article_id=a.id AND m.kind=p.format
     WHERE a.id=? AND a.status='published'`, id);
 }
 
@@ -2187,6 +2216,21 @@ function canReadArticleMedia(article: Row | undefined, viewer?: Viewer) {
   return article && (article.status === "published" || (viewer && can(viewer, "content") &&
     (globalOperator(viewer) || (viewer.role === "editor" && article.author === viewer.id) ||
       (viewer.role === "approver" && article.reviewer_id === viewer.id))));
+}
+
+export function articleFileInfo(id: string, viewer?: Viewer) {
+  const file = one(`SELECT a.status,a.author,r.reviewer_id,m.kind,m.name,m.mime,LENGTH(m.content) AS size
+    FROM ops_article_files m JOIN ops_content a ON a.id=m.article_id
+    LEFT JOIN ops_content_reviewers r ON r.content_id=a.id WHERE m.id=?`, id);
+  if (!file || !canReadArticleMedia(file, viewer)) return;
+  return { name: String(file.name), kind: String(file.kind), mime: String(file.mime), size: Number(file.size) };
+}
+
+export function articleFileBytes(id: string, start: number, length: number, viewer?: Viewer) {
+  const file = one(`SELECT a.status,a.author,r.reviewer_id,SUBSTR(m.content,?,?) AS content
+    FROM ops_article_files m JOIN ops_content a ON a.id=m.article_id
+    LEFT JOIN ops_content_reviewers r ON r.content_id=a.id WHERE m.id=?`, start + 1, length, id);
+  if (canReadArticleMedia(file, viewer)) return file?.content as Uint8Array | undefined;
 }
 
 export function articleCover(id: string, viewer?: Viewer) {
