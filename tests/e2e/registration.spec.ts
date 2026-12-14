@@ -1011,6 +1011,56 @@ test("admin requires an allowed IP at both ends of Microsoft sign-in", async ({ 
   expect(new URL(result.headers().location).searchParams.get("loi-dang-nhap")).toBe("denied");
 });
 
+test("authors multiple-choice assessments and keeps inputs when switching tabs", async ({ page }) => {
+  const path = "/quyen-quan-tri-admin";
+  await page.goto(path);
+  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
+  await page.getByRole("button", { name: microsoftButton }).click();
+  await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
+  await page.goto(path + "/bai-danh-gia/tao");
+  await page.setViewportSize({ width: 375, height: 850 });
+  const title = `Đề trắc nghiệm ${randomUUID()}`;
+  await page.getByLabel("Tên bài đánh giá").fill(title);
+  await page.getByLabel("Loại bài đánh giá").selectOption("career");
+  const upload = page.getByRole("tab", { name: "Tải file lên" });
+  await page.getByLabel("Tệp đề bài").setInputFiles({
+    name: "de-cu.txt", mimeType: "text/plain", buffer: Buffer.from("Tệp này thuộc tab tải lên"),
+  });
+  const manual = page.getByRole("tab", { name: "Soạn câu trắc nghiệm" });
+  await upload.focus();
+  await upload.press("ArrowRight");
+  await expect(manual).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("link", { name: "Tải file mẫu Excel" })).toHaveCount(0);
+  const first = page.getByRole("group", { name: "Câu 1", exact: true });
+  await first.getByLabel("Câu hỏi").fill("Câu hỏi 1");
+  await upload.click();
+  await expect(page.getByText("de-cu.txt")).toBeVisible();
+  await page.getByRole("button", { name: "Bỏ tệp đã chọn" }).click();
+  await expect(page.getByText("de-cu.txt")).toHaveCount(0);
+  await page.getByLabel("Tệp đề bài").setInputFiles({
+    name: "de-cu.txt", mimeType: "text/plain", buffer: Buffer.from("Tệp này thuộc tab tải lên"),
+  });
+  await manual.click();
+  await expect(first.getByLabel("Câu hỏi")).toHaveValue("Câu hỏi 1");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+  for (let index = 1; index <= 12; index++) {
+    if (index > 1) await page.getByRole("button", { name: "Thêm câu hỏi" }).click();
+    const card = page.getByRole("group", { name: `Câu ${index}`, exact: true });
+    await card.getByLabel("Câu hỏi").fill(`Câu hỏi ${index}`);
+    for (const letter of ["A", "B", "C", "D"]) await card.getByLabel(`Lựa chọn ${letter}`).fill(`Nội dung ${letter}`);
+    await card.getByLabel("Đáp án đúng").selectOption("C");
+  }
+  await page.getByRole("button", { name: "Lưu và gửi duyệt" }).click();
+  await expect(page.getByRole("row").filter({ hasText: title })).toContainText("Chờ duyệt");
+  const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  try {
+    const answerKey = database.prepare("SELECT answers FROM ops_bank_answer_keys k JOIN ops_banks b ON b.id=k.bank_id WHERE b.title=?").get(title);
+    expect(JSON.parse(String(answerKey?.answers))).toEqual(Array(12).fill("C"));
+  } finally {
+    database.close();
+  }
+});
+
 test("downloads import templates from assessment and enrolment screens", async ({ page }) => {
   const path = "/quyen-quan-tri-admin";
   await page.goto(path);

@@ -1,0 +1,56 @@
+"use client";
+
+import { Download, Upload, X } from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { adminWorkbookMaxBytes } from "@/lib/admin-import-columns";
+import { OperationFieldError } from "./operation-field-error";
+
+export default function AdminImportFile({ name, label, template, hint, allowDocuments = false }: {
+  name: string;
+  label: string;
+  template: string;
+  hint: string;
+  allowDocuments?: boolean;
+}) {
+  const hintId = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const [fileName, setFileName] = useState("");
+  const [error, setError] = useState("");
+
+  return <div className="ops-field">
+    <span>{label}</span>
+    <div className="admin-import-actions">
+      <label className="ops-assessment-file">
+        <input ref={input} type="file" name={name} aria-label={label} accept={allowDocuments ? ".xlsx,.pdf,.txt" : ".xlsx"}
+          aria-describedby={hintId} onChange={event => {
+            const file = event.currentTarget.files?.[0];
+            const limit = allowDocuments && file && /\.(pdf|txt)$/i.test(file.name) ? 4 * adminWorkbookMaxBytes : adminWorkbookMaxBytes;
+            if (file && file.size > limit) {
+              event.currentTarget.value = "";
+              setFileName("");
+              setError(`Tệp vượt quá ${limit / adminWorkbookMaxBytes} MB.`);
+              return;
+            }
+            setFileName(file?.name ?? "");
+            setError("");
+          }} />
+        <span className="festival-button outlined admin-button-refined"><Upload size={16} aria-hidden="true" /> Tải file lên</span>
+      </label>
+      <a className="festival-button outlined admin-button-refined" href={template}>
+        <Download size={16} aria-hidden="true" /> Tải file mẫu Excel
+      </a>
+    </div>
+    {fileName && <div className="admin-import-selection">
+      <span className="admin-import-filename" role="status">{fileName}</span>
+      <button type="button" className="admin-icon-button" aria-label="Bỏ tệp đã chọn" onClick={() => {
+        if (!input.current) return;
+        input.current.value = "";
+        setFileName("");
+        input.current.focus();
+      }}><X size={16} aria-hidden="true" /></button>
+    </div>}
+    <small id={hintId}>{hint}</small>
+    {error && <small className="ops-field-error" role="alert">{error}</small>}
+    <OperationFieldError name={name} />
+  </div>;
+}

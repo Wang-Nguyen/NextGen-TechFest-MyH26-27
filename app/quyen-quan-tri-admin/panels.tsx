@@ -32,7 +32,8 @@ import ProgramTimeInput from "./program-time-input";
 import ProgramCoverInput from "./program-cover-input";
 import ProgramRegistrationEditor from "./program-registration-editor";
 import { OperationField, OperationFieldError } from "./operation-field-error";
-import AssessmentFileInput from "./assessment-file-input";
+import AdminImportFile from "./admin-import-file";
+import AssessmentQuestionTabs from "./assessment-question-tabs";
 import IntegerInput from "./integer-input";
 import { registrationNamePattern } from "@/lib/registration";
 import { programResponseTable } from "@/lib/program-response-table";
@@ -585,18 +586,15 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
         </td></tr>;
       })}
     </Table></Block>
-    <Block title="Cấp suất tham gia cho học sinh" action={<a className="festival-button outlined admin-button-refined"
+    <Block id="cap-suat-hoc-sinh" title="Cấp suất tham gia cho học sinh" action={approved.length === 0 && <a className="festival-button outlined admin-button-refined"
       href={`${adminPath}/mau-excel/cap-suat`}><Download size={16} aria-hidden="true" /> Tải file mẫu Excel</a>}>
       <p className="supporting">Chọn đoàn rồi tải Excel hoặc nhập mỗi học sinh trên một dòng. Dùng mã học sinh, hoặc email đăng ký nếu tài khoản chưa có mã. Tối đa 100 tài khoản đã xác nhận mỗi lần.</p>
       {approved.length > 0 ? <OperationForm module="schools" operation="enrol" label="Cấp suất">
         <Select name="group" label="Đoàn đã duyệt" items={approved} />
-        <OperationField required={false}><span>Nhập danh sách từ Excel</span>
-          <input name="studentsFile" type="file" accept=".xlsx" />
-          <small>Thay dòng ví dụ trong file mẫu. Giữ cột ở dạng văn bản để giữ số 0 ở đầu mã.</small>
-          <OperationFieldError name="studentsFile" />
-        </OperationField>
+        <AdminImportFile name="studentsFile" label="Nhập danh sách từ Excel" template={`${adminPath}/mau-excel/cap-suat`}
+          hint="Thay dòng ví dụ trong mẫu XLSX. Giữ cột ở dạng văn bản để giữ số 0 ở đầu mã." />
         <TextArea name="students" label="Danh sách mã số học sinh hoặc email" required={false} maxLength={26000} />
-      </OperationForm> : <p className="ops-empty">Chưa có đoàn đã duyệt và đang mở cấp suất.</p>}
+      </OperationForm> : <p className="ops-empty">Cần có đoàn đã duyệt và đang mở cấp suất để nhập danh sách Excel.</p>}
     </Block>
   </>;
 }
@@ -621,17 +619,13 @@ function EventAttendance({ v, site, published }: { v: Viewer; site: string; publ
 }
 
 export function AssessmentCreationForm() {
-  return <Block id="tao-bai-danh-gia" title="Thông tin bài đánh giá" icon={FileText}
-    action={<a className="festival-button outlined admin-button-refined" href={`${adminPath}/mau-excel/de-danh-gia`}>
-      <Download size={16} aria-hidden="true" /> Tải file mẫu Excel</a>}>
+  return <Block id="tao-bai-danh-gia" title="Thông tin bài đánh giá" icon={FileText}>
     <OperationForm module="tests" operation="bank" label="Lưu và gửi duyệt" editorial cancelHref={`${adminPath}?m=tests`}>
       <div className="ops-grid ops-grid-two">
         <Input name="title" label="Tên bài đánh giá" />
         <Select name="track" label="Loại bài đánh giá" items={tests} />
       </div>
-      <AssessmentFileInput />
-      <TextArea name="questions" label="Nhập câu hỏi trực tiếp" required={false} maxLength={18000}
-        placeholder="Mỗi câu một dòng. Năng lực số cần 20 câu, nghề nghiệp cần 12 câu." />
+      <AssessmentQuestionTabs />
     </OperationForm>
   </Block>;
 }

@@ -1134,10 +1134,22 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         const questions = assessmentFile?.questions ?? entered;
         const lines = questions.split(/\r?\n/).map(v => v.trim()).filter(Boolean);
         const count = track === "digital" ? 20 : 12;
-        const mcq = assessmentFile?.mcq;
+        const manual = form.getAll("mcqPrompt");
+        const options = assessmentChoices.map(letter => form.getAll(`mcqOption${letter}`));
+        const answers = form.getAll("mcqAnswer");
+        const hasManual = [manual, ...options, answers].some(column => column.length > 0);
+        if (hasManual) {
+          requireRule(!assessmentFile && !entered, "Chỉ dùng một cách nhập câu hỏi.", "manualQuestions");
+          requireRule([manual, ...options, answers].every(column => column.length === count),
+            `Bài đánh giá này cần đúng ${count} câu.`, "manualQuestions");
+        }
+        const mcq = hasManual
+          ? manual.map((prompt, index) => validatedAssessmentQuestion(
+            [prompt, ...options.map(column => column[index]), answers[index]], `Câu ${index + 1}`, "manualQuestions"))
+          : assessmentFile?.mcq;
         requireRule(mcq ? mcq.length === count : (!questions && assessmentFile?.document) ||
           (lines.length === count && lines.every(line => line.length <= 500)),
-        "Bài số cần 20 câu và bài nghề cần 12 câu, mỗi câu một dòng. Bạn cũng có thể tải tệp PDF.", mcq || assessmentFile?.questions !== undefined ? "assessmentFile" : "questions");
+        "Tải tệp PDF hoặc nhập đúng 20 câu cho bài số, 12 câu cho bài nghề.", entered ? "questions" : "assessmentFile");
         const version = Number(one("SELECT MAX(version) AS v FROM ops_banks WHERE track=?", track)?.v) + 1;
         run("INSERT INTO ops_banks(id,track,version,title,questions,author,document) VALUES(?,?,?,?,?,?,?)",
           id, track, version, text("title"), mcq ? encodeAssessmentMcq(mcq) : lines.join("\n"), viewer.id, assessmentFile?.document ?? null);
@@ -1696,6 +1708,20 @@ async function importRows(file: File, columns: readonly string[], limit: number,
   catch (error) { throw new RuleError(error instanceof Error ? error.message : "Không đọc được tệp XLSX.", field); }
 }
 
+function validatedAssessmentQuestion(cells: unknown[], location: string, field: string) {
+  const values = assessmentImportColumns.map((_, index) => {
+    const cell = cells[index];
+    return typeof cell === "string" || typeof cell === "number" ? String(cell).trim() : "";
+  });
+  const [prompt, a, b, c, d, key] = values;
+  const options = [a, b, c, d];
+  const answer = key.toUpperCase();
+  requireRule([prompt, ...options].every(value => value && value.length <= 500 && !value.includes("\0")) &&
+    assessmentChoices.some(letter => letter === answer) && cells.slice(6).every(cell => cell == null),
+  `${location}: điền câu hỏi, đủ bốn lựa chọn và đáp án đúng A, B, C hoặc D.`, field);
+  return { prompt, options, answer };
+}
+
 async function readAssessmentFile(file: FormDataEntryValue | null) {
   if (file === null || (file instanceof File && !file.name)) return;
   requireRule(file instanceof File && file.size > 0 && file.size <= 4 * 1024 * 1024,
@@ -1703,17 +1729,7 @@ async function readAssessmentFile(file: FormDataEntryValue | null) {
   const extension = file.name.split(".").at(-1)?.toLowerCase();
   if (extension === "xlsx") {
     const rows = await importRows(file, assessmentImportColumns, 20, "assessmentFile");
-    return { mcq: rows.map(({ cells, line }) => {
-      const values = assessmentImportColumns.map((_, i) => typeof cells[i] === "string" || typeof cells[i] === "number"
-        ? String(cells[i]).trim() : "");
-      const [prompt, ...rest] = values;
-      const options = rest.slice(0, 4);
-      const answer = rest[4].toUpperCase();
-      requireRule(prompt && [prompt, ...options].every(value => value && value.length <= 500 && !value.includes("\0")) &&
-        assessmentChoices.some(letter => letter === answer) && cells.slice(6).every(cell => cell == null),
-      `Dòng ${line}: điền câu hỏi, đủ bốn lựa chọn và đáp án đúng A, B, C hoặc D.`, "assessmentFile");
-      return { prompt, options, answer };
-    }) };
+    return { mcq: rows.map(({ cells, line }) => validatedAssessmentQuestion(cells, `Dòng ${line}`, "assessmentFile")) };
   }
   const bytes = Buffer.from(await file.arrayBuffer());
   if (extension === "pdf") {
