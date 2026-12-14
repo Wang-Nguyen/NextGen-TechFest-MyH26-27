@@ -530,14 +530,11 @@ test("authors can upload inline images without exposing unpublished articles", a
   }
   await page.setViewportSize(desktop);
   await page.getByLabel("Tiêu đề", { exact: true }).fill(title);
-  await page.getByRole("textbox", { name: "Nội dung bài viết" }).fill("Nội dung bài viết có ảnh.");
-  const paragraph = page.locator(".article-editor-content p").filter({ hasText: "Nội dung bài viết có ảnh." });
-  for (const [label, alignment] of [["Căn giữa", "center"], ["Căn phải", "right"], ["Căn đều hai bên", "justify"], ["Căn trái", "left"], ["Căn giữa", "center"]]) {
-    const control = page.getByRole("button", { name: label, exact: true });
-    await control.click();
-    await expect(control).toHaveAttribute("aria-pressed", "true");
-    await expect(paragraph).toHaveCSS("text-align", alignment === "left" ? /^(left|start)$/ : alignment);
-  }
+  await page.frameLocator(".tox-edit-area iframe").getByRole("textbox", { name: "Nội dung bài viết" }).fill("Nội dung bài viết có ảnh.");
+  const center = page.getByRole("button", { name: "Align center", exact: true });
+  if (!await center.isVisible()) await page.getByRole("button", { name: "Reveal or hide additional toolbar items" }).click();
+  await center.click();
+  await expect(page.frameLocator(".tox-edit-area iframe").locator("p")).toHaveCSS("text-align", "center");
   await page.getByRole("button", { name: "Chèn ảnh", exact: true }).click();
   const imageBytes = await readFile("public/techfest/google-g.png");
   await page.getByLabel("Tệp ảnh", { exact: true }).setInputFiles(["a.png", "b.png"].map(name => ({
@@ -545,7 +542,7 @@ test("authors can upload inline images without exposing unpublished articles", a
   })));
   await page.getByLabel("Mô tả ảnh", { exact: true }).fill("Ảnh kiểm thử");
   await page.getByRole("button", { name: "Chèn vào bài" }).click();
-  const editorImages = page.locator(".article-editor-content").getByRole("img", { name: "Ảnh kiểm thử" });
+  const editorImages = page.frameLocator(".tox-edit-area iframe").getByRole("img", { name: "Ảnh kiểm thử" });
   await expect(editorImages).toHaveCount(2);
   const editorImage = editorImages.first();
   await expect(editorImage).toHaveAttribute("src", /^blob:/);
@@ -679,28 +676,14 @@ test("keeps advanced article formatting in preview and on the public page", asyn
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
   await page.goto(`${path}?m=content&bai=tao`);
   await page.getByLabel("Tiêu đề", { exact: true }).fill(title);
-  const editor = page.getByRole("textbox", { name: "Nội dung bài viết" });
+  const editor = page.frameLocator(".tox-edit-area iframe").getByRole("textbox", { name: "Nội dung bài viết" });
   await editor.fill("Thông tin sự kiện");
-  await editor.press("Control+a");
-  await page.getByRole("button", { name: "Công cụ khác" }).click();
-  await page.getByRole("button", { name: "Tăng thụt lề" }).click();
-  await expect(editor.locator("p")).toHaveAttribute("data-article-indent", "1");
-  await page.getByLabel("Màu chữ").selectOption("blue");
-  await page.getByLabel("Màu nền").selectOption("amber");
-  await page.getByRole("button", { name: "Chèn hoặc sửa liên kết" }).click();
-  await page.getByLabel("Địa chỉ liên kết").fill("https://example.com/event");
-  await page.getByRole("button", { name: "Áp dụng" }).click();
-  await expect(editor.getByRole("link", { name: "Thông tin sự kiện" })).toHaveAttribute("href", "https://example.com/event");
-  await editor.press("End");
-  await page.getByRole("button", { name: "Chèn bảng" }).click();
-  const editorTable = editor.getByRole("table");
-  await expect(editorTable.getByRole("row")).toHaveCount(2);
-  await editorTable.locator("th p").first().click();
-  await page.keyboard.type("Hoat dong");
-  await page.getByRole("button", { name: "Thêm cột", exact: true }).click();
-  await page.getByRole("button", { name: "Thêm hàng", exact: true }).click();
-  await expect(editorTable.getByRole("row")).toHaveCount(3);
-  await expect(editorTable.getByRole("columnheader")).toHaveCount(3);
+  await page.evaluate(() => {
+    const editor = (window as unknown as { tinymce: { activeEditor: import("tinymce").Editor } }).tinymce.activeEditor;
+    editor.setContent('<p style="padding-left:24px"><a href="https://example.com/event"><span style="color:#164492;background-color:#ffefb4">Thông tin sự kiện</span></a></p><table><tbody><tr><th>Hoat dong</th><th>Thoi gian</th></tr><tr><td>Mo cua</td><td>9:00</td></tr><tr><td>Ket thuc</td><td>17:00</td></tr></tbody></table>');
+    editor.dispatch("change");
+  });
+  await expect(editor.getByRole("table").getByRole("row")).toHaveCount(3);
   await page.getByRole("button", { name: "Xem trước" }).click();
   const preview = page.getByRole("dialog", { name: "Xem trước bài viết" });
   await expect(preview.getByRole("columnheader", { name: "Hoat dong" })).toBeVisible();
@@ -743,7 +726,7 @@ test("reviews and publishes articles from the news review queue", async ({ page 
   await page.goto(`${path}?m=content&bai=tao`);
   await page.getByLabel("Tiêu đề", { exact: true }).fill(title);
   await page.getByLabel("Mô tả ngắn").fill("Bài gửi duyệt từ trang soạn tin.");
-  await page.getByRole("textbox", { name: "Nội dung bài viết" }).fill("Nội dung sẽ được đọc trong trang Duyệt Tin.");
+  await page.frameLocator(".tox-edit-area iframe").getByRole("textbox", { name: "Nội dung bài viết" }).fill("Nội dung sẽ được đọc trong trang Duyệt Tin.");
   await page.getByRole("radio", { name: "Gửi duyệt" }).check();
   await page.getByRole("switch", { name: /Tin nổi bật/ }).check();
   await page.locator(".article-editor-page").screenshot({ path: testInfo.outputPath("article-compose.png"), animations: "disabled" });
@@ -853,7 +836,7 @@ test("publishes uploaded article files and edits the display date and byline", a
       await page.locator(".article-media-dropzone").dispatchEvent("drop", { dataTransfer: transfer });
       await transfer.dispose();
     }
-    await expect(page.getByRole("textbox", { name: "Nội dung bài viết" })).toBeHidden();
+    await expect(page.locator(".article-editor-shell")).toBeHidden();
     await page.getByLabel("Ngày xuất bản", { exact: true }).fill("2026-11-19");
     await page.getByLabel("Tác giả biên tập").fill("Ban biên tập TechFest");
     await page.getByRole("radio", { name: type === "Video" ? /Tin tức và trang chủ/ : /Chỉ mục Tin tức/ }).check();

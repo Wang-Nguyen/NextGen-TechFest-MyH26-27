@@ -31,8 +31,8 @@ function articleNode(node: ArticleNode, previewImages: boolean, localImage?: (id
     case "blockquote": return <blockquote>{children}</blockquote>;
     case "table": return <div className="article-table-scroll"><table><tbody>{children}</tbody></table></div>;
     case "tableRow": return <tr>{children}</tr>;
-    case "tableCell": return <td>{children}</td>;
-    case "tableHeader": return <th scope="col">{children}</th>;
+    case "tableCell": return <td colSpan={node.attrs?.colspan} rowSpan={node.attrs?.rowspan}>{children}</td>;
+    case "tableHeader": return <th scope="col" colSpan={node.attrs?.colspan} rowSpan={node.attrs?.rowspan}>{children}</th>;
     case "image": {
       const src = node.attrs?.src;
       if (!src) return null;

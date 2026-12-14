@@ -33,7 +33,7 @@ const attachmentPattern = /^\/media-bai-viet\/noi-dung\/([a-f0-9]{8}-[a-f0-9]{4}
 export type ArticleNode = {
   type: string;
   text?: string;
-  attrs?: { level?: number; src?: string; alt?: string; textAlign?: ArticleTextAlignment; indent?: number };
+  attrs?: { level?: number; src?: string; alt?: string; textAlign?: ArticleTextAlignment; indent?: number; colspan?: number; rowspan?: number };
   marks?: { type: string; attrs?: { href?: string; ink?: string; highlight?: string } }[];
   content?: ArticleNode[];
 };
@@ -105,8 +105,11 @@ function cleanNode(input: unknown, allowed: string[], depth = 0): ArticleNode {
   if (["doc", "blockquote", "bulletList", "orderedList", "listItem", "table", "tableRow", "tableCell", "tableHeader"].includes(node.type) && !clean.content?.length) {
     throw new Error("Empty article block");
   }
-  if (node.type === "table" && clean.content?.some(row => row.content?.length !== clean.content?.[0].content?.length)) {
-    throw new Error("Uneven article table");
+  if (node.type === "tableCell" || node.type === "tableHeader") {
+    for (const key of ["colspan", "rowspan"] as const) {
+      const span = node.attrs?.[key];
+      if (typeof span === "number" && Number.isInteger(span) && span >= 2 && span <= 50) clean.attrs = { ...clean.attrs, [key]: span };
+    }
   }
   if (node.type === "listItem" && clean.content?.[0].type !== "paragraph") throw new Error("Invalid list item");
   return clean;

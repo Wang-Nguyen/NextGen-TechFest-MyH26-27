@@ -2,88 +2,47 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Image from "next/image";
-import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, CalendarDays, ClipboardCheck, Ellipsis, Eraser, Eye, File as DocumentIcon, FileText, Heading2, House, ImagePlus, IndentDecrease, IndentIncrease, Italic, Link2, List, ListOrdered, Maximize2, Minimize2, Redo2, RefreshCw, Strikethrough, Table2, Underline, Undo2, Upload, Video, X } from "lucide-react";
-import { EditorContent, Extension, Mark, useEditor, useEditorState } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
-import TiptapImage from "@tiptap/extension-image";
-import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, deleteTable } from "@tiptap/pm/tables";
+import { CalendarDays, ClipboardCheck, Eye, File as DocumentIcon, FileText, House, ImagePlus, Link2, RefreshCw, Upload, Video, X } from "lucide-react";
+import { Editor as TinyMCE } from "@tinymce/tinymce-react";
+import type { Editor } from "tinymce";
+import { generateHTML, generateJSON } from "@tiptap/react";
 import { adminPath } from "@/lib/admin-path";
-import { articleAttachmentId, articleAttachmentIds, articleAttachmentPath, articleImageMaxBytes, articleImageUrl, articlePaintColors,
-  isArticleIndent, isArticlePaint, isArticleTextAlignment, maxArticleUploads, readArticleDocument } from "@/lib/article-document";
+import { articleAttachmentId, articleAttachmentIds, articleAttachmentPath, articleImageMaxBytes, articleImageUrl,
+  maxArticleUploads, readArticleDocument } from "@/lib/article-document";
 import { OperationField, OperationFieldError } from "./operation-field-error";
 import { articleSlug, type ArticleFormat } from "@/lib/article-editorial";
 import { articleFileOptions, validArticleFile, type ArticleFileLink } from "@/lib/article-file";
 import ArticleBody from "../article-body";
-import { articleTableExtensions, newArticleTable } from "./article-table-editor";
+import { articleSchema } from "./article-editor-schema";
 
-const EditorImage = TiptapImage.extend({
-  addAttributes() {
-    return { ...this.parent?.(), previewSrc: { default: null, rendered: false } };
-  },
-  renderHTML({ node, HTMLAttributes }) {
-    const src = HTMLAttributes.src;
-    return ["img", { ...HTMLAttributes, src: node.attrs.previewSrc || (articleAttachmentId(src) ? adminPath + src : src) }];
-  },
-});
-
-const textAlignments = [
-  { value: "left", label: "Căn trái", icon: AlignLeft },
-  { value: "center", label: "Căn giữa", icon: AlignCenter },
-  { value: "right", label: "Căn phải", icon: AlignRight },
-  { value: "justify", label: "Căn đều hai bên", icon: AlignJustify },
-] as const;
-const alignableBlocks = ["paragraph", "heading"];
-const ArticleBlockFormatting = Extension.create({
-  name: "articleBlockFormatting",
-  addGlobalAttributes() {
-    return [{
-      types: alignableBlocks,
-      attributes: {
-        textAlign: {
-          default: "left",
-          parseHTML: element => isArticleTextAlignment(element.style.textAlign) ? element.style.textAlign : "left",
-          renderHTML: ({ textAlign }) => isArticleTextAlignment(textAlign) && textAlign !== "left" ? { style: `text-align: ${textAlign}` } : {},
-        },
-        indent: {
-          default: 0,
-          parseHTML: element => Number(element.getAttribute("data-article-indent")) || 0,
-          renderHTML: ({ indent }) => isArticleIndent(indent) ? { "data-article-indent": indent } : {},
-        },
-      },
-    }];
-  },
-});
-const ArticlePaint = Mark.create({
-  name: "articlePaint",
-  addAttributes() {
-    return {
-      ink: { default: null, parseHTML: element => element.getAttribute("data-article-ink") },
-      highlight: { default: null, parseHTML: element => element.getAttribute("data-article-highlight") },
-    };
-  },
-  parseHTML() {
-    return [{ tag: "span[data-article-ink]" }, { tag: "span[data-article-highlight]" }];
-  },
-  renderHTML({ mark }) {
-    const { ink, highlight } = mark.attrs;
-    return ["span", {
-      ...(isArticlePaint(ink) ? { "data-article-ink": ink } : {}),
-      ...(isArticlePaint(highlight) ? { "data-article-highlight": highlight } : {}),
-    }, 0];
-  },
-});
-const extensions = [StarterKit.configure({ code: false, codeBlock: false, dropcursor: false,
-  horizontalRule: false, link: { autolink: false, openOnClick: false, linkOnPaste: false,
-    isAllowedUri: url => Boolean(articleImageUrl(url)) }, heading: { levels: [2, 3] } }),
-  EditorImage, ArticleBlockFormatting, ArticlePaint, ...articleTableExtensions];
-const tableCommands = [
-  { label: "Thêm hàng", run: addRowAfter },
-  { label: "Thêm cột", run: addColumnAfter },
-  { label: "Xóa hàng", run: deleteRow },
-  { label: "Xóa cột", run: deleteColumn },
-  { label: "Xóa bảng", run: deleteTable },
-];
 const imageTypes = "image/jpeg,image/png,image/webp";
+const tinyArticleOptions = {
+  height: 440,
+  min_height: 280,
+  menubar: "edit view insert format table tools",
+  plugins: "lists advlist link table searchreplace fullscreen wordcount",
+  toolbar: "undo redo | bold italic underline strikethrough | alignleft aligncenter alignright alignjustify | blocks bullist numlist outdent indent | link table forecolor backcolor removeformat fullscreen",
+  toolbar_mode: "sliding" as const,
+  block_formats: "Đoạn văn=p; Tiêu đề 2=h2; Tiêu đề 3=h3",
+  color_map: ["164492", "Xanh dương", "135b39", "Xanh lá", "922331", "Đỏ", "734408", "Vàng",
+    "d9eaff", "Nền xanh dương", "d6f5dd", "Nền xanh lá", "ffe3e7", "Nền đỏ", "ffefb4", "Nền vàng"],
+  custom_colors: false,
+  convert_urls: false,
+  paste_data_images: false,
+  indent_use_margin: false,
+  indentation: "24px",
+  content_style: "body { font: 16px/1.65 system-ui, sans-serif; } img { max-width: 100%; height: auto; }",
+  valid_elements: "p[style|data-article-indent],h2[style|data-article-indent],h3[style|data-article-indent],strong/b,em/i,u,s/strike,span[style|data-article-ink|data-article-highlight],a[href],ul,ol,li,blockquote,br,img[src|alt],table,thead,tbody,tfoot,tr,td[colspan|rowspan],th[colspan|rowspan]",
+  valid_styles: { "*": "text-align,padding-left,color,background-color,text-decoration" },
+  promotion: false,
+  branding: false,
+};
+
+function insertImages(editor: Editor, images: { src: string; alt: string }[]) {
+  const html = images.map(({ src, alt }) => editor.dom.createHTML("img", { src, alt })).join("");
+  editor.focus();
+  editor.insertContent(html);
+}
 
 export function ArticlePreviewButton() {
   return <button type="button" className="festival-button outlined admin-button-refined"
@@ -137,12 +96,8 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
   const preview = useRef<HTMLDialogElement>(null);
   const [content, setContent] = useState(() => JSON.stringify(readArticleDocument(body)));
   const [imageOpen, setImageOpen] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
-  const [linkOpen, setLinkOpen] = useState(false);
-  const [linkUrl, setLinkUrl] = useState("");
-  const [linkError, setLinkError] = useState("");
-  const [expanded, setExpanded] = useState(false);
-  const editorShell = useRef<HTMLDivElement>(null);
+  const editor = useRef<Editor>(null);
+  const [editorReady, setEditorReady] = useState(false);
   const [imageSource, setImageSource] = useState<"file" | "link">("file");
   const [inlineFiles, setInlineFiles] = useState<File[]>([]);
   const [imageUrl, setImageUrl] = useState("");
@@ -154,11 +109,6 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
   const fileInput = useRef<HTMLInputElement>(null);
   const uploads = useRef(new Map<string, { file: File; previewSrc: string }>());
   useEffect(() => () => { if (localCover) URL.revokeObjectURL(localCover); }, [localCover]);
-  useEffect(() => {
-    function updateExpanded() { setExpanded(document.fullscreenElement === editorShell.current); }
-    document.addEventListener("fullscreenchange", updateExpanded);
-    return () => document.removeEventListener("fullscreenchange", updateExpanded);
-  }, []);
   const previewCover = removeCover ? "" : localCover || cover;
   useEffect(() => {
     const pending = uploads.current;
@@ -167,68 +117,25 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
       pending.clear();
     };
   }, []);
-  const editor = useEditor({
-    extensions, content: readArticleDocument(body), immediatelyRender: false,
-    editorProps: { attributes: { role: "textbox", "aria-labelledby": id, "aria-multiline": "true" } },
-    onUpdate: ({ editor: instance }) => {
-      const doc = instance.getJSON();
-      setContent(JSON.stringify(doc));
-      if (!fileInput.current) return;
-      const transfer = new DataTransfer();
-      for (const id of new Set(articleAttachmentIds(doc))) {
-        const upload = uploads.current.get(id);
-        if (upload) transfer.items.add(upload.file);
-      }
-      fileInput.current.files = transfer.files;
-      setHasInlineUploads(transfer.files.length > 0);
-    },
-  });
-  const active = useEditorState({ editor, selector: ({ editor: instance }) => ({
-    bold: instance?.isActive("bold"), italic: instance?.isActive("italic"), underline: instance?.isActive("underline"),
-    strike: instance?.isActive("strike"),
-    heading: instance?.isActive("heading", { level: 2 }), bullets: instance?.isActive("bulletList"),
-    numbers: instance?.isActive("orderedList"), undo: instance?.can().undo(), redo: instance?.can().redo(),
-    alignment: textAlignments.find(({ value }) => instance?.isActive({ textAlign: value }))?.value,
-    canAlign: !!instance && alignableBlocks.some(type => instance.can().updateAttributes(type, {})),
-    indent: instance?.getAttributes("paragraph").indent ?? instance?.getAttributes("heading").indent ?? 0,
-    listItem: instance?.isActive("listItem"), canNest: instance?.can().sinkListItem("listItem"), canLift: instance?.can().liftListItem("listItem"),
-    ink: instance?.getAttributes("articlePaint").ink || "", highlight: instance?.getAttributes("articlePaint").highlight || "",
-    link: instance?.isActive("link"), words: instance?.getText().trim().split(/\s+/u).filter(Boolean).length ?? 0,
-    table: instance?.isActive("table"),
-  }) });
-
-  function changeIndent(delta: number) {
-    if (!editor) return;
-    if (active?.listItem) {
-      if (delta > 0) editor.chain().focus().sinkListItem("listItem").run();
-      else editor.chain().focus().liftListItem("listItem").run();
-      return;
+  function updateContent(html: string) {
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    for (const image of template.content.querySelectorAll("img")) {
+      const src = image.getAttribute("src") ?? "";
+      const uploaded = [...uploads.current].find(([, item]) => item.previewSrc === src)?.[0];
+      if (uploaded) image.setAttribute("src", articleAttachmentPath + uploaded);
+      else if (src.startsWith(adminPath) && articleAttachmentId(src.slice(adminPath.length))) image.setAttribute("src", src.slice(adminPath.length));
     }
-    editor.chain().focus().command(({ tr }) => {
-      tr.doc.nodesBetween(tr.selection.from, tr.selection.to, (node, pos) => {
-        if (!alignableBlocks.includes(node.type.name)) return;
-        const indent = Math.max(0, Math.min(4, Number(node.attrs.indent) + delta));
-        if (indent !== node.attrs.indent) tr.setNodeMarkup(pos, undefined, { ...node.attrs, indent });
-      });
-      return true;
-    }).run();
-  }
-
-  function applyLink() {
-    if (!editor) return;
-    const href = articleImageUrl(linkUrl.trim());
-    if (!href) { setLinkError("Nhập liên kết HTTPS hợp lệ."); return; }
-    if (editor.state.selection.empty && !active?.link) {
-      editor.chain().focus().insertContent({ type: "text", text: href, marks: [{ type: "link", attrs: { href } }] }).run();
-    } else {
-      editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
+    const doc = generateJSON(template.innerHTML, articleSchema);
+    setContent(JSON.stringify(doc));
+    if (!fileInput.current) return;
+    const transfer = new DataTransfer();
+    for (const id of new Set(articleAttachmentIds(doc))) {
+      const upload = uploads.current.get(id);
+      if (upload) transfer.items.add(upload.file);
     }
-    setLinkOpen(false);
-  }
-
-  function toggleExpanded() {
-    const request = expanded ? document.exitFullscreen() : editorShell.current?.requestFullscreen();
-    void request?.catch(() => {});
+    fileInput.current.files = transfer.files;
+    setHasInlineUploads(transfer.files.length > 0);
   }
 
   function selectMedia(file: File | undefined, input: HTMLInputElement) {
@@ -248,21 +155,22 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
   }
 
   function addImage() {
-    if (!editor) return;
+    const instance = editor.current;
+    if (!instance) return;
     const alt = imageAlt.trim();
     if (!alt) { setImageError("Nhập mô tả ảnh."); return; }
 
     if (imageSource === "link") {
       const src = articleImageUrl(imageUrl.trim());
       if (!src) { setImageError("Nhập liên kết HTTPS hợp lệ."); return; }
-      editor.chain().focus().setImage({ src, alt }).run();
+      insertImages(instance, [{ src, alt }]);
     } else {
       if (!inlineFiles.length || inlineFiles.some(file => !imageTypes.split(",").includes(file.type) ||
         !file.size || file.size > articleImageMaxBytes)) {
         setImageError("Chọn tệp JPG, PNG hoặc WebP tối đa 750 KB.");
         return;
       }
-      if (new Set(articleAttachmentIds(editor.getJSON())).size + inlineFiles.length > maxArticleUploads) {
+      if (new Set(articleAttachmentIds(JSON.parse(content))).size + inlineFiles.length > maxArticleUploads) {
         setImageError(`Mỗi bài viết tải tối đa ${maxArticleUploads} ảnh từ máy.`);
         return;
       }
@@ -270,10 +178,11 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
         const uploadId = crypto.randomUUID();
         const previewSrc = URL.createObjectURL(file);
         uploads.current.set(uploadId, { file: new File([file], uploadId, { type: file.type }), previewSrc });
-        return { type: "image", attrs: { src: articleAttachmentPath + uploadId, alt, previewSrc } };
+        return { src: previewSrc, alt };
       });
-      editor.chain().focus().insertContent(images).run();
+      insertImages(instance, images);
     }
+    updateContent(instance.getContent());
     setInlineFiles([]);
     setImageUrl(""); setImageAlt(""); setImageError(""); setImageOpen(false);
   }
@@ -365,87 +274,10 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
           </div>}
           <button className="festival-button outlined admin-button-refined article-add-image" type="button" hidden={format !== "rich"}
             aria-expanded={imageOpen} aria-controls={imageOpen ? id + "-image" : undefined}
-            disabled={!editor} onClick={() => setImageOpen(value => !value)}>
+            disabled={!editorReady} onClick={() => setImageOpen(value => !value)}>
             <ImagePlus size={16} aria-hidden="true" /> Chèn ảnh
           </button>
-          <div className="article-editor-shell" ref={editorShell} hidden={format !== "rich"}>
-            <div className="article-editor-tools" role="group" aria-label="Định dạng văn bản">
-              <div className="article-tool-group" role="group" aria-label="Lịch sử chỉnh sửa">
-                <button type="button" aria-label="Hoàn tác" title="Hoàn tác" disabled={!active?.undo} onClick={() => editor?.chain().focus().undo().run()}><Undo2 size={17} /></button>
-                <button type="button" aria-label="Làm lại" title="Làm lại" disabled={!active?.redo} onClick={() => editor?.chain().focus().redo().run()}><Redo2 size={17} /></button>
-              </div>
-              <div className="article-tool-group" role="group" aria-label="Kiểu chữ">
-                <button type="button" aria-label="In đậm" title="In đậm" aria-pressed={Boolean(active?.bold)} disabled={!editor} onClick={() => editor?.chain().focus().toggleBold().run()}><Bold size={17} /></button>
-                <button type="button" aria-label="In nghiêng" title="In nghiêng" aria-pressed={Boolean(active?.italic)} disabled={!editor} onClick={() => editor?.chain().focus().toggleItalic().run()}><Italic size={17} /></button>
-                <button type="button" aria-label="Gạch chân" title="Gạch chân" aria-pressed={Boolean(active?.underline)} disabled={!editor} onClick={() => editor?.chain().focus().toggleUnderline().run()}><Underline size={17} /></button>
-                <button type="button" aria-label="Gạch ngang" title="Gạch ngang" aria-pressed={Boolean(active?.strike)} disabled={!editor} onClick={() => editor?.chain().focus().toggleStrike().run()}><Strikethrough size={17} /></button>
-              </div>
-              <div className="article-tool-group" role="group" aria-label="Căn lề văn bản">
-                {textAlignments.map(({ value, label, icon: Icon }) =>
-                  <button key={value} type="button" aria-label={label} title={label} aria-pressed={active?.alignment === value} disabled={!active?.canAlign}
-                    onClick={() => editor?.chain().focus().updateAttributes("paragraph", { textAlign: value })
-                      .updateAttributes("heading", { textAlign: value }).run()}>
-                    <Icon size={17} aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-              <button type="button" aria-label="Công cụ khác" title="Công cụ khác" aria-expanded={moreOpen}
-                aria-controls={id + "-more"} onClick={() => { setMoreOpen(!moreOpen); if (moreOpen) setLinkOpen(false); }}>
-                <Ellipsis size={19} aria-hidden="true" />
-              </button>
-            </div>
-            <div id={id + "-more"} hidden={!moreOpen}>
-              <div className="article-editor-tools article-editor-extra" role="group" aria-label="Công cụ bổ sung">
-                <div className="article-tool-group" role="group" aria-label="Đoạn văn và danh sách">
-                  <button type="button" aria-label="Tiêu đề mục" title="Tiêu đề mục" aria-pressed={Boolean(active?.heading)} disabled={!editor} onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}><Heading2 size={17} /></button>
-                  <button type="button" aria-label="Danh sách dấu đầu dòng" title="Danh sách dấu đầu dòng" aria-pressed={Boolean(active?.bullets)} disabled={!editor} onClick={() => editor?.chain().focus().toggleBulletList().run()}><List size={17} /></button>
-                  <button type="button" aria-label="Danh sách đánh số" title="Danh sách đánh số" aria-pressed={Boolean(active?.numbers)} disabled={!editor} onClick={() => editor?.chain().focus().toggleOrderedList().run()}><ListOrdered size={17} /></button>
-                  <button type="button" aria-label="Giảm thụt lề" title="Giảm thụt lề" disabled={active?.listItem ? !active.canLift : !active?.indent} onClick={() => changeIndent(-1)}><IndentDecrease size={17} /></button>
-                  <button type="button" aria-label="Tăng thụt lề" title="Tăng thụt lề" disabled={active?.listItem ? !active.canNest : !active?.canAlign || active.indent >= 4} onClick={() => changeIndent(1)}><IndentIncrease size={17} /></button>
-                </div>
-                <div className="article-tool-group" role="group" aria-label="Liên kết và chế độ xem">
-                  <button type="button" aria-label="Chèn hoặc sửa liên kết" title="Chèn hoặc sửa liên kết" aria-expanded={linkOpen}
-                    disabled={!editor} onClick={() => { setLinkOpen(!linkOpen); setLinkUrl(editor?.getAttributes("link").href || ""); setLinkError(""); }}>
-                    <Link2 size={17} />
-                  </button>
-                  <button type="button" aria-label="Chèn bảng" title="Chèn bảng" disabled={!editor || active?.table}
-                    onClick={() => editor?.chain().focus().insertContent(newArticleTable()).run()}><Table2 size={17} /></button>
-                  <button type="button" aria-label="Xóa định dạng" title="Xóa định dạng" disabled={!editor}
-                    onClick={() => editor?.chain().focus().unsetAllMarks().updateAttributes("paragraph", { textAlign: "left", indent: 0 })
-                      .updateAttributes("heading", { textAlign: "left", indent: 0 }).run()}><Eraser size={17} /></button>
-                  <button type="button" aria-label={expanded ? "Thoát toàn màn hình" : "Toàn màn hình"} title={expanded ? "Thoát toàn màn hình" : "Toàn màn hình"}
-                    onClick={toggleExpanded}>{expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}</button>
-                </div>
-                <div className="article-paint-controls">
-                  {([["ink", "Màu chữ"], ["highlight", "Màu nền"]] as const).map(([key, label]) =>
-                    <label key={key}>{label}
-                      <select value={active?.[key] ?? ""} disabled={!editor} onChange={event =>
-                        editor?.chain().focus().setMark("articlePaint", { [key]: event.target.value || null }).run()}>
-                        {articlePaintColors.map(color => <option key={color.value} value={color.value}>{color.label}</option>)}
-                      </select>
-                    </label>)}
-                </div>
-              </div>
-              {active?.table && <div className="article-table-controls" role="group" aria-label="Chỉnh bảng">
-                {tableCommands.map(({ label, run }) => <button key={label} type="button"
-                  onClick={() => editor?.chain().focus().command(({ state, dispatch }) => run(state, dispatch)).run()}>
-                  {label}
-                </button>)}
-              </div>}
-              {linkOpen && <div className="article-link-tools">
-                <label className="ops-field">Địa chỉ liên kết
-                  <input type="text" inputMode="url" placeholder="https://…" maxLength={1000} value={linkUrl}
-                    onChange={event => { setLinkUrl(event.target.value); setLinkError(""); }}
-                    onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); applyLink(); } }} />
-                </label>
-                <button className="festival-button outlined admin-button-refined" type="button" onClick={applyLink}>Áp dụng</button>
-                {active?.link && <button className="festival-button outlined admin-button-refined" type="button" onClick={() => {
-                  editor?.chain().focus().extendMarkRange("link").unsetLink().run();
-                  setLinkOpen(false);
-                }}>Gỡ liên kết</button>}
-                {linkError && <p role="alert" className="form-error">{linkError}</p>}
-              </div>}
-            </div>
+          <div className="article-editor-shell" hidden={format !== "rich"}>
             {imageOpen && <div className="article-editor-image" id={id + "-image"}>
               <div className="article-image-sources" role="group" aria-label="Nguồn ảnh">
                 <button type="button" aria-pressed={imageSource === "file"} onClick={() => { setImageSource("file"); setImageError(""); }}>
@@ -476,8 +308,16 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
               </button>
               {imageError && <p role="alert" className="form-error">{imageError}</p>}
             </div>}
-            <EditorContent className="article-body article-editor-content" editor={editor} />
-            <div className="article-editor-footer">{active?.words ?? 0} từ</div>
+            <TinyMCE id={id + "-tinymce"} tinymceScriptSrc="/tinymce/tinymce.min.js" licenseKey="gpl"
+              onEditorChange={updateContent}
+              init={{ ...tinyArticleOptions, init_instance_callback: instance => {
+                editor.current = instance;
+                instance.resetContent(generateHTML(readArticleDocument(body), articleSchema));
+                instance.getBody().setAttribute("aria-label", "Nội dung bài viết");
+                instance.getBody().setAttribute("role", "textbox");
+                instance.getBody().setAttribute("aria-multiline", "true");
+                setEditorReady(true);
+              } }} />
           </div>
           <OperationFieldError name="body" />
         </div>
