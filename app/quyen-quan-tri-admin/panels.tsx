@@ -399,10 +399,12 @@ function Events({v}:{v:Viewer}) {
           <div><h3>{r.label}</h3><p><CalendarDays size={16} aria-hidden="true" /> {r.day} <span>·</span> {r.venue}</p></div>
           <span className="admin-status" data-program-state={state}>{label}</span>
         </div>
-        <ProgramCapacity registered={Number(r.registration_count)} capacity={Number(r.capacity)} />
-        <div className="admin-row-actions">
-          <Link className="festival-button outlined" href={programManagementPath("events", s(r.id))} prefetch={false}
-            aria-label={`Xem chi tiết ngày hội ${s(r.label)}`}>Xem chi tiết <ArrowUpRight size={14} aria-hidden="true" /></Link>
+        <div className="ops-program-footer">
+          <ProgramCapacity registered={Number(r.registration_count)} capacity={Number(r.capacity)} />
+          <Link className="admin-icon-button" href={programManagementPath("events", s(r.id))} prefetch={false}
+            aria-label={`Xem chi tiết ngày hội ${s(r.label)}`} title="Xem chi tiết">
+            <Eye size={19} aria-hidden="true" />
+          </Link>
         </div>
       </article>})}</PaginatedItems>}
     </Block>

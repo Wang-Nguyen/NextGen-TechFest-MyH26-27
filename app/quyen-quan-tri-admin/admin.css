@@ -258,6 +258,8 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .ops-program-head h3 { margin:0 0 5px; color:var(--admin-ink); font-size:1.1rem; overflow-wrap:anywhere; }
 .ops-program-head p, .ops-program-meta { display:flex; align-items:center; flex-wrap:wrap; gap:7px; margin:0; color:var(--admin-muted); font-size:.875rem; }
 .ops-program-head svg, .ops-program-meta svg { flex:none; color:light-dark(#4d62b6, #b6c6ff); }
+.ops-program-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ops-program-footer .admin-icon-button { border: 1px solid var(--admin-line); color: var(--admin-blue); }
 .ops-program-card .ops-program-title { margin: 0; color: light-dark(#101423, var(--admin-ink)); font-size: 1.15rem; font-weight: 800; overflow-wrap: anywhere; }
 .ops-program-card .action-row { align-items:start; }
 .ops-program-card .action-row:empty { display:none; }
