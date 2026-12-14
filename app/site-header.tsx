@@ -8,7 +8,7 @@ import { schoolSection } from "@/lib/festival";
 import SiteLogo from "./site-logo";
 
 const links = [
-  ["/", "Trang chủ"], ["/gioi-thieu", "Giới thiệu"], ["/ngay-hoi", "Ngày hội"], ["/cuoc-thi", "Cuộc thi"],
+  ["/gioi-thieu", "Giới thiệu"], ["/ngay-hoi", "Ngày hội"], ["/cuoc-thi", "Cuộc thi"],
   ["/danh-gia", "Đánh giá năng lực"], ["/tin-tuc", "Tin tức"], ["/huong-dan", "Hướng dẫn"],
 ] as const;
 
@@ -69,7 +69,7 @@ export default function SiteHeader({ signedIn, categories }: {
       <Link href="/" className="festival-brand" aria-label="NEXTGEN TECHFEST 2027, trang chủ" onClick={close}><SiteLogo /></Link>
       <nav ref={navigation} id="festival-navigation" className={`festival-nav ${open ? "is-open" : ""}`} aria-label="Điều hướng chính">
         {links.map(([href, name]) => {
-          const active = path === href || (href !== "/" && path.startsWith(href + "/"));
+          const active = path === href || path.startsWith(href + "/");
           if (href === "/tin-tuc") return <div key={href} className="festival-nav-dropdown"
             onMouseEnter={() => setNewsOpen(true)} onMouseLeave={() => setNewsOpen(false)}
             onFocusCapture={() => setNewsOpen(true)}

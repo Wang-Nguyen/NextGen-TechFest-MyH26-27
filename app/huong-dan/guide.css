@@ -1,0 +1,175 @@
+.festival-page :is(.guide-steps, .guide-resources) {
+  scroll-margin-block-start: 88px;
+}
+
+.festival-page .guide-steps {
+  padding-block-end: clamp(24px, 3vw, 40px);
+}
+
+.festival-page .guide-resources {
+  padding-block-start: clamp(16px, 2.5vw, 32px);
+}
+
+.guide-journey {
+  --guide-marker: 36px;
+  --guide-step-gap: 16px;
+  --guide-track: color-mix(in srgb, var(--page-accent) 32%, var(--page-edge));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--guide-step-gap);
+  margin: 0;
+  padding: clamp(18px, 3vw, 36px);
+  border: 1px solid color-mix(in srgb, var(--page-edge) 65%, #fff);
+  border-radius: 20px;
+  background: var(--page-soft);
+  list-style: none;
+}
+
+.guide-journey li {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--guide-marker) minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.guide-journey li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-block: calc(var(--guide-marker) + 4px) calc(4px - var(--guide-step-gap));
+  inset-inline-start: calc((var(--guide-marker) - 2px) / 2);
+  width: 2px;
+  background: var(--guide-track);
+}
+
+.guide-step-number {
+  display: grid;
+  place-items: center;
+  width: var(--guide-marker);
+  aspect-ratio: 1;
+  border: 1px solid var(--guide-track);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--page-accent);
+  font-size: .875rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.guide-journey h3 {
+  margin: 4px 0 5px;
+  color: var(--page-ink);
+  font-size: 1rem;
+  line-height: 1.45;
+  text-wrap: balance;
+}
+
+.guide-journey p {
+  margin: 0;
+  color: var(--page-muted);
+  font-size: .875rem;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.guide-resources .resource-links {
+  gap: 14px;
+}
+
+.guide-resources .resource-links a {
+  grid-template-columns: minmax(0, 1fr) 36px;
+  gap: 12px;
+  padding: clamp(16px, 2.3vw, 24px);
+  border-radius: 18px;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.guide-resources .resource-links a:is(:hover, :focus-visible) {
+  border-color: var(--page-accent);
+  background: var(--page-soft);
+  box-shadow: none;
+}
+
+.guide-resources .resource-links a:focus-visible {
+  outline: 2px solid var(--page-accent);
+  outline-offset: 3px;
+}
+
+.guide-resources .resource-links .icon-box {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--page-edge);
+  border-radius: 12px;
+}
+
+.guide-resources .resource-arrow {
+  width: 36px;
+  height: 36px;
+  padding: 8px;
+  border: 1px solid var(--page-edge);
+  border-radius: 50%;
+  background: #fff;
+}
+
+.guide-resources .resource-copy strong {
+  line-height: 1.45;
+  text-wrap: balance;
+}
+
+.guide-resources .resource-copy span {
+  text-wrap: pretty;
+}
+
+@media (min-width: 960px) {
+  .guide-journey {
+    --guide-step-gap: clamp(18px, 2vw, 28px);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .guide-journey li {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: var(--guide-marker) auto;
+    align-content: start;
+    gap: 12px;
+  }
+
+  .guide-journey li:not(:last-child)::after {
+    inset-block: calc((var(--guide-marker) - 2px) / 2) auto;
+    inset-inline: calc(var(--guide-marker) + 6px) calc(6px - var(--guide-step-gap));
+    width: auto;
+    height: 2px;
+  }
+}
+
+@media (max-width: 767px) {
+  .guide-resources .resource-links {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .guide-resources .resource-links a {
+    grid-template-columns: 38px minmax(0, 1fr) 32px;
+    gap: 10px;
+  }
+
+  .guide-resources .resource-links .icon-box {
+    width: 38px;
+    height: 38px;
+  }
+
+  .guide-resources .resource-copy {
+    grid-area: 1 / 2;
+  }
+
+  .guide-resources .resource-arrow {
+    align-self: start;
+    width: 32px;
+    height: 32px;
+    padding: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guide-resources .resource-links a { transition: none; }
+}

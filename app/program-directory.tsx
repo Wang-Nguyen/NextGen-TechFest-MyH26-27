@@ -25,7 +25,7 @@ function foldSearch(value: string) {
 }
 
 export default function ProgramDirectory({ heading, items, label, placeholder, empty }: {
-  heading: ReactNode; items: DirectoryItem[]; label: string; placeholder: string; empty: string;
+  heading: ReactNode; items: DirectoryItem[]; label: string; placeholder?: string; empty: string;
 }) {
   const [query, setQuery] = useState("");
   const [requestedPage, setRequestedPage] = useState(1);
@@ -33,7 +33,7 @@ export default function ProgramDirectory({ heading, items, label, placeholder, e
   const section = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const resultsId = useId();
-  const term = foldSearch(query);
+  const term = placeholder ? foldSearch(query) : "";
   const matches = term ? items.filter(({ searchText }) => foldSearch(searchText).includes(term)) : items;
   const total = matches.length;
   const { page, pages, start } = pageWindow(total, requestedPage, pageSize);
@@ -53,7 +53,7 @@ export default function ProgramDirectory({ heading, items, label, placeholder, e
   return <div ref={section} className="program-directory">
     <div className="program-directory-header">
       <div className="program-directory-heading">{heading}</div>
-      <form className="program-search" role="search" aria-label={`Tìm kiếm ${label}`} onSubmit={event => {
+      {placeholder && <form className="program-search" role="search" aria-label={`Tìm kiếm ${label}`} onSubmit={event => {
         event.preventDefault();
         applySearch();
       }}>
@@ -62,7 +62,7 @@ export default function ProgramDirectory({ heading, items, label, placeholder, e
             if (event.currentTarget.value === "") applySearch();
           }} />
         <button className="festival-button outlined" type="submit"><Search size={17} aria-hidden="true" /> Tìm kiếm</button>
-      </form>
+      </form>}
     </div>
     <div id={resultsId} className="program-directory-grid">
       {matches.slice(start, start + pageSize).map(item => <div className="program-directory-item" key={item.id}>{item.content}</div>)}

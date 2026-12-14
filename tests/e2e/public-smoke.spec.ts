@@ -32,6 +32,11 @@ test("home and admin sign-in fit the supported viewport widths", async ({ page }
   for (const [name, route] of [["home", "/"], ["admin-login", "/quyen-quan-tri-admin"]]) {
     await page.goto(route);
     await expect(page.locator("main")).toBeVisible();
+    if (name === "home") {
+      const directories = page.locator(".festival-home .program-directory");
+      await expect(directories).toHaveCount(3);
+      await expect(directories.getByRole("search", { includeHidden: true })).toHaveCount(0);
+    }
     for (const width of [360, 390, 768, 1024, 1440, 1920]) {
       await page.setViewportSize({ width, height: 900 });
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -67,7 +72,6 @@ test("program lists search without accents and paginate by viewport width", asyn
 
     const directories = [
       ["/ngay-hoi", "ngày hội"], ["/cuoc-thi", "hạng mục"], ["/danh-gia", "bài đánh giá"],
-      ["/", "ngày hội"], ["/", "hạng mục"], ["/", "bài đánh giá"],
     ] as const;
     for (const [route, name] of directories) {
       await page.setViewportSize({ width: 1280, height: 850 });
@@ -105,9 +109,7 @@ test("program lists search without accents and paginate by viewport width", asyn
         await expect(ranking).toHaveAttribute("href", "/cuoc-thi/ket-qua");
         await expect(list.getByRole("link", { name: "Bảng xếp hạng" })).toHaveCount(0);
       }
-      if (route !== "/") {
-        await list.screenshot({ path: testInfo.outputPath(`program-list-${route.slice(1)}-desktop.png`), animations: "disabled" });
-      }
+      await list.screenshot({ path: testInfo.outputPath(`program-list-${route.slice(1)}-desktop.png`), animations: "disabled" });
       await next.click();
       await expect(cards).toHaveCount(1);
       await expect(next).toBeDisabled();
@@ -136,9 +138,7 @@ test("program lists search without accents and paginate by viewport width", asyn
         expect(count.x + count.width / 2).toBeCloseTo(directory.x + directory.width / 2, 0);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
-      if (route !== "/") {
-        await list.screenshot({ path: testInfo.outputPath(`program-list-${route.slice(1)}-mobile.png`), animations: "disabled" });
-      }
+      await list.screenshot({ path: testInfo.outputPath(`program-list-${route.slice(1)}-mobile.png`), animations: "disabled" });
       if (route === "/cuoc-thi") {
         await input.fill(`không có kết quả ${prefix}`);
         await input.press("Enter");
