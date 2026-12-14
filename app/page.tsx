@@ -170,8 +170,8 @@ export default async function Home() {
       </div>
     </section>
 
-    <section className="section home-faq"><div className="container home-faq-grid">
-      <div><SectionTitle label="Hỗ trợ" title="Câu hỏi thường gặp" /><Link className="home-section-link" href="/huong-dan">Xem hướng dẫn <ArrowUpRight size={18} aria-hidden="true" /></Link></div>
+    <section className="section home-faq"><div className="container">
+      <div className="home-section-head"><SectionTitle label="Hỗ trợ" title="Câu hỏi thường gặp" /><Link className="home-section-link" href="/huong-dan">Xem hướng dẫn <ArrowUpRight size={18} aria-hidden="true" /></Link></div>
       <FaqList />
     </div></section>
 

@@ -40,6 +40,14 @@ test("home and admin sign-in fit the supported viewport widths", async ({ page }
     for (const width of [360, 390, 768, 1024, 1440, 1920]) {
       await page.setViewportSize({ width, height: 900 });
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      if (name === "home") {
+        const offsets = await page.locator(".festival-home .home-section-link").evaluateAll(links => links.map(link => {
+          const heading = link.parentElement!;
+          return Math.abs(heading.getBoundingClientRect().right - link.getBoundingClientRect().right);
+        }));
+        expect(offsets).toHaveLength(6);
+        expect(Math.max(...offsets)).toBeLessThan(1);
+      }
       await page.screenshot({ path: testInfo.outputPath(`${name}-${width}.png`), animations: "disabled", caret: "initial" });
     }
   }

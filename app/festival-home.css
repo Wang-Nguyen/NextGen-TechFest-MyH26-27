@@ -114,11 +114,18 @@
 .festival-home .section-title h2 { color: var(--festival-type); font-size: clamp(1.82rem, 3.3vw, 3rem); letter-spacing: -.057em; line-height: 1.16; }
 .festival-home .section-description { color: #60566c; max-width: 65ch; }
 .festival-home .eyebrow { color: var(--festival-purple); font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; }
-.home-section-head { display: flex; align-items: end; justify-content: space-between; gap: 10px 28px; margin-bottom: 28px; }
+.home-section-head, .festival-home .program-directory-heading:has(> .home-section-link) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px 28px;
+  width: 100%;
+}
+.home-section-head { margin-bottom: 28px; }
 .home-section-head .section-title { margin: 0; }
 .home-section-link { display: inline-flex; align-items: center; gap: 9px; padding: 6px 0; min-height: 44px; width: fit-content; color: var(--festival-purple); font-size: .91rem; font-weight: 700; text-underline-offset: 5px; text-decoration-thickness: 1px; }
 .home-section-link svg { flex: none; }
-.home-section-head > .home-section-link { flex: none; }
+:is(.home-section-head, .program-directory-heading) > .home-section-link { flex: none; margin-inline-start: auto; }
 .home-section-link:hover { color: #33176c; }
 .festival-home .tile { border-color: #e6deed; box-shadow: 0 8px 26px #2c1a4310; }
 .festival-home .tile h3 { color: var(--festival-type); }
@@ -281,7 +288,6 @@
 }
 
 .home-calendar { background: #f7f3fb; }
-.home-faq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: clamp(28px, 5vw, 75px); }
 
 .home-assessment { background: #efe8f8; }
 .home-assessment .tile {
@@ -318,7 +324,6 @@
 .home-audience a svg { flex: none; }
 
 .home-faq { background: #f7f3fb; }
-.home-faq-grid { align-items: start; grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr); }
 .home-faq .faq-list { display: grid; gap: 8px; border: 0; }
 .home-faq .faq-list details { border: 1px solid #e2d7ed; border-radius: 12px; background: #fff; }
 .home-faq .faq-list details[open] { border-color: #bfa9dc; }
@@ -346,8 +351,8 @@
   .home-stage-controls { bottom: 9px; }
   .home-stage h1 { font-size: clamp(2.9rem, 10.2vw, 5.4rem); }
   .home-stage h1 b { display: inline; }
-  .home-faq-grid, .home-resources-grid { grid-template-columns: 1fr; }
-  .home-section-head { align-items: start; flex-direction: column; margin-bottom: 19px; }
+  .home-resources-grid { grid-template-columns: 1fr; }
+  .home-section-head { margin-bottom: 19px; }
 }
 @media (max-width: 600px) {
   .home-stage-description { margin-bottom: 16px; }
