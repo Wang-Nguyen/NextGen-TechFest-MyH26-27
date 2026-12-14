@@ -5,6 +5,25 @@
 .article-body li > p { margin-block: .2em; }
 .article-body blockquote { margin-inline: 0; padding-inline-start: 1em; border-inline-start: 3px solid var(--border); }
 .article-body img { display: block; max-width: 100%; height: auto; border-radius: 12px; margin-block: 1em; }
+.article-body a { color: var(--admin-blue, var(--page-accent)); text-decoration: underline; text-underline-offset: .18em; }
+.article-body [data-article-indent="1"] { padding-inline-start: 1.1em; }
+.article-body [data-article-indent="2"] { padding-inline-start: 2.2em; }
+.article-body [data-article-indent="3"] { padding-inline-start: 3.3em; }
+.article-body [data-article-indent="4"] { padding-inline-start: 4.4em; }
+.article-body [data-article-ink="blue"] { --article-ink-light: #164492; --article-ink-dark: #b5d5ff; }
+.article-body [data-article-ink="green"] { --article-ink-light: #135b39; --article-ink-dark: #98edb8; }
+.article-body [data-article-ink="red"] { --article-ink-light: #922331; --article-ink-dark: #ffbac2; }
+.article-body [data-article-ink="amber"] { --article-ink-light: #734408; --article-ink-dark: #ffe295; }
+.article-body [data-article-ink] { color: light-dark(var(--article-ink-light), var(--article-ink-dark)); }
+.article-body [data-article-highlight="blue"] { background: light-dark(#d9eaff, #253c6a); }
+.article-body [data-article-highlight="green"] { background: light-dark(#d6f5dd, #284a3b); }
+.article-body [data-article-highlight="red"] { background: light-dark(#ffe3e7, #562b37); }
+.article-body [data-article-highlight="amber"] { background: light-dark(#ffefb4, #4f401f); }
+.article-table-scroll { max-width: 100%; overflow-x: auto; }
+.article-body table { width: 100%; max-width: 100%; table-layout: fixed; border-collapse: collapse; margin-block: 10px; }
+.article-body :is(td, th) { border: 1px solid var(--admin-line, var(--page-edge)); padding: 6px 9px; text-align: start; vertical-align: top; }
+.article-body th { background: var(--admin-field-bg, var(--page-soft)); font-weight: 700; }
+.article-body :is(td, th) > p { margin: 0; }
 .article-media { display: grid; justify-items: start; gap: 9px; margin-block: 12px; }
 .article-media iframe { width: 100%; max-width: 768px; aspect-ratio: 16 / 9; border: 0; border-radius: 10px; }
 .article-media-link { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--admin-line, var(--page-edge)); border-radius: 8px; color: var(--admin-blue, var(--page-accent)); text-underline-offset: 3px; }

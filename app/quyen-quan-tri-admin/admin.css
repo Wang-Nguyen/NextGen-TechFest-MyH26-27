@@ -1341,6 +1341,20 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .article-editor-tools button { display: grid; place-items: center; width: 40px; min-height: 40px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--admin-ink); cursor: pointer; }
 .article-editor-tools button:hover:not(:disabled), .article-editor-tools button[aria-pressed="true"], .article-editor-tools button[aria-expanded="true"] { background: var(--admin-hover); border-color: var(--admin-line); }
 .article-editor-tools button:disabled { opacity: .5; cursor: default; }
+.article-tool-group { display: flex; align-items: center; gap: 2px; padding-inline-end: 4px; border-inline-end: 1px solid var(--admin-line); }
+.article-editor-extra { border-radius: 0; }
+.article-paint-controls, .article-link-tools, .article-table-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.article-paint-controls label { display: inline-flex; align-items: center; gap: 5px; font-size: .78rem; }
+.article-paint-controls select { min-height: 36px; max-width: 8rem; padding: 4px 6px; border: 1px solid var(--admin-line); border-radius: 8px; background: var(--admin-surface); color: var(--admin-ink); }
+.article-link-tools, .article-table-controls { align-items: end; padding: 8px 10px; border-bottom: 1px solid var(--admin-line); }
+.article-link-tools .ops-field { flex: 1 1 12rem; }
+.article-link-tools .form-error { flex-basis: 100%; }
+.article-table-controls button { min-height: 36px; padding: 5px 8px; border: 1px solid var(--admin-line); border-radius: 8px; background: var(--admin-surface); color: var(--admin-ink); font: inherit; font-size: .79rem; cursor: pointer; }
+.article-table-controls button:hover { background: var(--admin-hover); }
+.article-editor-content .selectedCell { background: var(--admin-hover); }
+.article-editor-footer { padding: 6px 10px; border-top: 1px solid var(--admin-line); color: var(--admin-muted); text-align: end; font-size: .78rem; }
+.article-editor-shell:fullscreen { display: flex; flex-direction: column; max-width: none; color: var(--admin-ink); }
+.article-editor-shell:fullscreen .article-editor-content { flex: 1; overflow: auto; }
 .article-editor-content .tiptap { min-height: clamp(240px, 36vh, 450px); padding: 12px; outline: none; }
 .article-editor-content .tiptap:focus-visible { outline: 2px solid var(--admin-blue); outline-offset: -2px; }
 .admin-content .article-body img { width: auto; max-height: min(65vh, 460px); object-fit: contain; }
@@ -1549,11 +1563,11 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
   .article-editor-page .ops-editor-form > .ops-submit > .festival-button[type="submit"] { margin-inline-start: auto; }
   .article-editor-page .ops-editor-form > .ops-submit > .ops-back-action svg { display: none; }
   .article-compose .ops-field :is(input, textarea, select) { font-size: 1rem; }
-  .article-editor-tools { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
-  .article-editor-tools button { width: 100%; }
+  .article-editor-tools { gap: 2px; }
+  .article-editor-tools button { width: 38px; }
 }
 @media (max-width: 350px) {
-  .article-editor-tools { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .article-editor-tools button { width: 34px; }
 }
 #chi-tiet-bao-cao { min-inline-size: 0; scroll-margin-block-start: 78px; }
 .ops-editor { display: grid; gap: 13px; min-width: 0; }

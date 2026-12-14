@@ -670,6 +670,51 @@ test("authors can upload inline images without exposing unpublished articles", a
   await expect(articleRow).toHaveCount(0);
 });
 
+test("keeps advanced article formatting in preview and on the public page", async ({ page }) => {
+  const path = "/quyen-quan-tri-admin";
+  const title = `Soạn bài có bảng ${randomUUID().slice(0, 8)}`;
+  await page.goto(path);
+  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
+  await page.getByRole("button", { name: microsoftButton }).click();
+  await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
+  await page.goto(`${path}?m=content&bai=tao`);
+  await page.getByLabel("Tiêu đề", { exact: true }).fill(title);
+  const editor = page.getByRole("textbox", { name: "Nội dung bài viết" });
+  await editor.fill("Thông tin sự kiện");
+  await editor.press("Control+a");
+  await page.getByRole("button", { name: "Công cụ khác" }).click();
+  await page.getByRole("button", { name: "Tăng thụt lề" }).click();
+  await expect(editor.locator("p")).toHaveAttribute("data-article-indent", "1");
+  await page.getByLabel("Màu chữ").selectOption("blue");
+  await page.getByLabel("Màu nền").selectOption("amber");
+  await page.getByRole("button", { name: "Chèn hoặc sửa liên kết" }).click();
+  await page.getByLabel("Địa chỉ liên kết").fill("https://example.com/event");
+  await page.getByRole("button", { name: "Áp dụng" }).click();
+  await expect(editor.getByRole("link", { name: "Thông tin sự kiện" })).toHaveAttribute("href", "https://example.com/event");
+  await editor.press("End");
+  await page.getByRole("button", { name: "Chèn bảng" }).click();
+  const editorTable = editor.getByRole("table");
+  await expect(editorTable.getByRole("row")).toHaveCount(2);
+  await editorTable.locator("th p").first().click();
+  await page.keyboard.type("Hoat dong");
+  await page.getByRole("button", { name: "Thêm cột", exact: true }).click();
+  await page.getByRole("button", { name: "Thêm hàng", exact: true }).click();
+  await expect(editorTable.getByRole("row")).toHaveCount(3);
+  await expect(editorTable.getByRole("columnheader")).toHaveCount(3);
+  await page.getByRole("button", { name: "Xem trước" }).click();
+  const preview = page.getByRole("dialog", { name: "Xem trước bài viết" });
+  await expect(preview.getByRole("columnheader", { name: "Hoat dong" })).toBeVisible();
+  await expect(preview.locator("[data-article-ink=blue][data-article-highlight=amber]")).toHaveText("Thông tin sự kiện");
+  await preview.getByRole("button", { name: "Đóng xem trước" }).click();
+  await page.getByRole("radio", { name: "Xuất bản", exact: true }).check();
+  await page.getByRole("button", { name: "Tạo bài viết", exact: true }).click();
+  await expect(page).toHaveURL(`${path}?m=content`);
+  await page.goto("/tin-tuc");
+  await page.getByRole("link", { name: title, exact: true }).click();
+  await expect(page.getByRole("link", { name: "Thông tin sự kiện" })).toHaveAttribute("href", "https://example.com/event");
+  await expect(page.getByRole("table").getByRole("row")).toHaveCount(3);
+});
+
 test("reviews and publishes articles from the news review queue", async ({ page }, testInfo) => {
   const path = "/quyen-quan-tri-admin";
   const title = `Đợt duyệt tin ${randomUUID().slice(0, 8)}`;

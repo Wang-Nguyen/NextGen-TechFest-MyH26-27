@@ -13,19 +13,25 @@ function articleNode(node: ArticleNode, previewImages: boolean, localImage?: (id
       if (mark.type === "bold") return <strong>{text}</strong>;
       if (mark.type === "italic") return <em>{text}</em>;
       if (mark.type === "underline") return <u>{text}</u>;
+      if (mark.type === "link") return <a href={mark.attrs?.href} rel="noopener noreferrer">{text}</a>;
+      if (mark.type === "articlePaint") return <span data-article-ink={mark.attrs?.ink} data-article-highlight={mark.attrs?.highlight}>{text}</span>;
       return <s>{text}</s>;
     }, node.text) ?? node.text;
-    case "paragraph": return <p style={node.attrs?.textAlign ? { textAlign: node.attrs.textAlign } : undefined}>
+    case "paragraph": return <p data-article-indent={node.attrs?.indent} style={node.attrs?.textAlign ? { textAlign: node.attrs.textAlign } : undefined}>
       {children?.length ? children : <br />}
     </p>;
     case "heading": {
       const Heading = node.attrs?.level === 3 ? "h3" : "h2";
-      return <Heading style={node.attrs?.textAlign ? { textAlign: node.attrs.textAlign } : undefined}>{children}</Heading>;
+      return <Heading data-article-indent={node.attrs?.indent} style={node.attrs?.textAlign ? { textAlign: node.attrs.textAlign } : undefined}>{children}</Heading>;
     }
     case "bulletList": return <ul>{children}</ul>;
     case "orderedList": return <ol>{children}</ol>;
     case "listItem": return <li>{children}</li>;
     case "blockquote": return <blockquote>{children}</blockquote>;
+    case "table": return <div className="article-table-scroll"><table><tbody>{children}</tbody></table></div>;
+    case "tableRow": return <tr>{children}</tr>;
+    case "tableCell": return <td>{children}</td>;
+    case "tableHeader": return <th scope="col">{children}</th>;
     case "image": {
       const src = node.attrs?.src;
       if (!src) return null;
