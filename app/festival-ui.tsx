@@ -63,18 +63,19 @@ export function ZoneCards() {
   </div>;
 }
 
-export function AssessmentCards({ heading, published, showSearch = true }: {
+export function AssessmentCards({ heading, published, online = [], showSearch = true }: {
   heading: ReactNode; published: ReturnType<typeof publishedAssessments>; showSearch?: boolean;
+  online?: { id: string; title: string; track: "digital" | "career"; count: number; minutes: number }[];
 }) {
   const icons = { monitor: Monitor, compass: Compass };
-  const items = published.map(bank => {
+  const items = [...online.map(item => ({ ...item, availableOnline: true })), ...published.map(item => ({ ...item, availableOnline: false }))].map(bank => {
     const category = assessments[bank.track === "digital" ? 0 : 1];
     const Icon = icons[category.icon];
     return { id: bank.id, searchText: `${bank.title} ${category.title}`,
       content: <article className="tile assessment-card" data-assessment={category.type}>
         <div className="icon-box"><Icon size={20} aria-hidden="true" /></div>
-        <h3><Link href={`/danh-gia/bai/${bank.id}`}>{bank.title}</Link></h3>
-        <p>{category.title}</p>
+        <h3><Link href={`/danh-gia/${bank.availableOnline ? "truc-tuyen" : "bai"}/${bank.id}`}>{bank.title}</Link></h3>
+        <p>{category.title}{bank.availableOnline && "count" in bank && "minutes" in bank && ` · ${bank.count} câu · ${bank.minutes} phút`}</p>
       </article> };
   });
   return <>

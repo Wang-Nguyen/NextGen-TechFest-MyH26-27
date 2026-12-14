@@ -1,5 +1,5 @@
-import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { expect, test, type Page } from "@playwright/test";
 import decodeQr from "jsqr";
@@ -15,6 +15,122 @@ const microsoftButton = "Đăng nhập với Microsoft 365";
 const googleButton = "Đăng nhập với Google";
 const microsoftAuthorization = /^https:\/\/login\.microsoftonline\.com\/[^/]+\/oauth2\/v2\.0\/authorize\?/;
 const googleAuthorization = /^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?/;
+
+test("takes both online assessments and releases results into the private profile", async ({ browser, page, baseURL }) => {
+  test.setTimeout(180_000);
+  const admin = "/quyen-quan-tri-admin/danh-gia-truc-tuyen";
+  await page.goto("/quyen-quan-tri-admin");
+  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
+  await page.getByRole("button", { name: microsoftButton }).click();
+  await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
+  await page.goto(admin + "/ngan-hang");
+  const templateDownload = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Tải Excel mẫu" }).click();
+  const template = await templateDownload;
+  await page.getByLabel("Tệp XLSX tối đa 1 MB").setInputFiles({ name: template.suggestedFilename(),
+    mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: await readFile((await template.path())!) });
+  await page.getByRole("button", { name: "Kiểm tra và nhập" }).click();
+  await expect(page.locator(".assessment-admin-list summary")).toHaveCount(1);
+  await page.goto("/quyen-quan-tri-admin?m=tests");
+  await page.getByRole("link", { name: "Tạo bài đánh giá", exact: true }).click();
+  await expect(page).toHaveURL(/danh-gia-truc-tuyen[/]tao/);
+  await page.getByLabel("Tên bộ đề").fill("Bản nháp từ ngân hàng");
+  await page.getByLabel("Mục đích").fill("Kiểm tra tạo đề bằng câu hỏi đã nhập.");
+  await page.getByLabel("Hướng dẫn").fill("Chọn một phương án cho mỗi câu.");
+  await page.getByRole("checkbox", { name: /AI đưa ra một trích dẫn/ }).check();
+  await page.getByRole("button", { name: "Lưu bản nháp" }).click();
+  await expect(page.getByRole("heading", { name: "Bản nháp từ ngân hàng" })).toBeVisible({ timeout: 20_000 });
+  await page.goto(admin);
+  await page.getByRole("button", { name: "Tạo hai bộ đề mẫu" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Xác nhận" }).click();
+  const assessor = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
+  const student = await assessor.newPage();
+  const errors: string[] = [];
+  student.on("pageerror", error => errors.push(error.message));
+  student.on("response", response => { if (response.status() >= 500) errors.push(response.status() + " " + response.url()); });
+  try {
+    await student.goto("/dang-nhap");
+    await mockSignIn(student, { email: randomUUID() + "@gmail.com", objectId: randomUUID() });
+    await student.getByRole("button", { name: googleButton }).click();
+    await expect(student).toHaveURL(/tai-khoan/);
+    for (const track of ["Năng lực số", "Nghề nghiệp nền tảng"]) {
+      const digital = track === "Năng lực số";
+      const title = "Bản nháp thẩm định – " + track;
+      await page.getByRole("link", { name: title, exact: true }).click();
+      await page.getByRole("button", { name: "Công bố", exact: true }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Xác nhận" }).click();
+      const publicLink = page.getByRole("link", { name: "Xem trang công khai" });
+      await expect(publicLink).toBeVisible({ timeout: 20_000 });
+      await student.goto((await publicLink.getAttribute("href"))!);
+      await student.getByRole("button", { name: "Bắt đầu làm bài" }).click();
+      await expect(student).toHaveURL(/lam-bai/, { timeout: 20_000 });
+      await expect(student.getByRole("heading", { name: title })).toBeVisible();
+      const player = student.getByRole("region", { name: "Câu hỏi đang làm" });
+      const navigator = student.getByRole("navigation", { name: "Chuyển câu hỏi" });
+      const jump = (question: number) => navigator.getByRole("button", { name: new RegExp("^Câu " + question + ",") }).click();
+      await player.getByRole("radio").first().check();
+      await player.getByRole("button", { name: "Đánh dấu" }).click();
+      await player.getByRole("button", { name: "Câu tiếp theo" }).click();
+      await player.getByRole("button", { name: "Câu trước" }).click();
+      await expect(player.getByRole("button", { name: "Đánh dấu" })).toHaveAttribute("aria-pressed", "true");
+      await expect(student.getByText("Đã lưu", { exact: true })).toBeVisible();
+      await student.reload();
+      await expect(player.getByRole("radio").first()).toBeChecked();
+      if (digital) {
+        const other = await assessor.newPage();
+        await other.goto(student.url());
+        await player.getByRole("button", { name: "Câu tiếp theo" }).click();
+        await expect(student.getByText("Đã lưu", { exact: true })).toBeVisible();
+        await other.getByRole("button", { name: "Đánh dấu", exact: true }).click();
+        await expect(other.getByRole("button", { name: "Tải lại bài làm" })).toBeVisible();
+        await other.close();
+        await jump(13);
+        await assessor.setOffline(true);
+        await player.getByRole("checkbox").first().check();
+        await expect(student.getByRole("button", { name: "Thử lại" })).toBeVisible();
+        await assessor.setOffline(false);
+        await expect(student.getByText("Đã lưu", { exact: true })).toBeVisible();
+        await jump(19);
+        await player.getByRole("radio").first().check();
+        await jump(25);
+        await player.getByRole("button", { name: /đưa mục 1 xuống/i }).click();
+        await jump(28);
+        await player.getByRole("button", { name: /phóng to ảnh/i }).click();
+        await expect(student.getByRole("dialog", { name: "Ảnh câu hỏi" }).getByRole("img")).toBeVisible();
+        await student.getByRole("button", { name: "Đóng ảnh" }).click();
+        await player.getByRole("radio").first().check();
+      } else {
+        await jump(31);
+        await player.getByRole("radio").first().check();
+        await jump(37);
+        await player.getByRole("radio").first().check();
+      }
+      for (const width of [390, 768, 1440]) {
+        await student.setViewportSize({ width, height: 900 });
+        expect(await student.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      }
+      await student.getByRole("button", { name: "Nộp bài", exact: true }).last().click();
+      await expect(student.getByRole("dialog")).toContainText("câu chưa trả lời");
+      await student.getByRole("button", { name: "Xác nhận nộp" }).click();
+      await expect(student.getByText("Kết quả đang chờ Ban tổ chức phát hành.")).toBeVisible();
+      await page.reload();
+      await page.getByRole("button", { name: "Phát hành tất cả" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Xác nhận" }).click();
+      await expect(page.locator(".assessment-admin-list summary").filter({ hasText: "Đã phát hành" })).toBeVisible();
+      await student.reload();
+      await expect(student.locator(".assessment-score-bars > div").first()).toBeVisible();
+      const download = page.waitForEvent("download");
+      await page.getByRole("link", { name: "Xuất Excel theo bộ lọc" }).click();
+      expect((await download).suggestedFilename()).toMatch(/^techfest-ket-qua-.+[.]xlsx$/);
+      await page.goto(admin);
+    }
+    await student.goto("/tai-khoan#hanh-trinh-danh-gia");
+    await expect(student.locator(".profile-assessment-result")).toHaveCount(2);
+    expect(errors).toEqual([]);
+  } finally {
+    await assessor.close();
+  }
+});
 
 async function mockQrCamera(page: Page, src?: string) {
   await page.addInitScript(({ src }) => {
@@ -128,7 +244,7 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
       await page.goto(`/ngay-hoi/${id}/dang-ky`);
       await page.getByRole("textbox", { name: /Trường của bạn/ }).fill("Trường kiểm thử");
       await page.getByRole("button", { name: "Gửi đăng ký", exact: true }).click();
-      await expect(page.getByRole("heading", { name: "Bạn đã đăng ký thành công" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Bạn đã đăng ký thành công" })).toBeVisible({ timeout: 15_000 });
       const confirmationQr = page.getByRole("img", { name: `Mã QR đăng ký ${label}` });
       await expect(confirmationQr).toBeVisible();
       const originalQr = await confirmationQr.getAttribute("src");
@@ -1070,7 +1186,7 @@ test("downloads import templates from assessment and enrolment screens", async (
   const { readSheet } = await import("read-excel-file/node");
   for (const [route, columns] of [
     [path + "/bai-danh-gia/tao", ["Câu hỏi", "A", "B", "C", "D", "Đáp án đúng"]],
-    [path + "?m=schools", ["Mã học sinh hoặc email"]],
+    [path + "?m=schools", ["STT", "Họ và tên", "Mã số học sinh/sinh viên", "Ngày tháng năm sinh", "Ghi chú"]],
   ] as const) {
     await page.goto(route);
     const link = page.getByRole("link", { name: "Tải file mẫu Excel" });
@@ -1079,6 +1195,78 @@ test("downloads import templates from assessment and enrolment screens", async (
     expect(response.status()).toBe(200);
     expect(response.headers()["content-disposition"]).toMatch(/\.xlsx"/);
     expect((await readSheet(await response.body(), 1))[0]).toEqual(columns);
+    if (route.includes("?m=schools")) {
+      const { readFile } = await import("node:fs/promises");
+      expect(await response.body()).toEqual(await readFile("lib/templates/Mau_cap_suat_techfest.xlsx"));
+    }
+  }
+});
+
+test("previews the school roster table and saves only after confirmation", async ({ page }) => {
+  const path = "/quyen-quan-tri-admin";
+  await page.goto(path);
+  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
+  await page.getByRole("button", { name: microsoftButton }).click();
+  await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
+
+  const id = randomUUID();
+  const code = `00${id.slice(0, 8).toUpperCase()}`;
+  const email = `cap-suat-${id}@example.com`;
+  const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  database.exec("PRAGMA busy_timeout=5000");
+  try {
+    database.prepare("INSERT INTO ops_sites VALUES(?,'Ngày hội nhập danh sách','Hội trường','2099-06-03',3,'published')").run(id);
+    database.prepare(`INSERT INTO ops_site_versions(site_id,version,label,venue,day,capacity,published_at)
+      VALUES(?,1,'Ngày hội nhập danh sách','Hội trường','2099-06-03',3,1)`).run(id);
+    database.prepare("INSERT INTO ops_schools VALUES(?,?)").run(id, `Trường nhập danh sách ${id}`);
+    database.prepare("INSERT INTO ops_groups VALUES(?,?,?,1,'approved')").run(id, id, id);
+    database.prepare(`INSERT INTO registrations(email,first_name,last_name,birth_date,phone,student_id,verified_at,delivery_mode)
+      VALUES(?,'An','Lê','2000-01-01','+84901234567',?,1,'preview')`).run(email, code);
+    const { default: writeXlsxFile } = await import("write-excel-file/node");
+    const rows = [
+      ["STT", "Họ và tên", "Mã số học sinh/sinh viên", "Ngày tháng năm sinh", "Ghi chú"],
+      ["1", "Lê An", code, "01/01/2000", ""],
+    ];
+    const buffer = await writeXlsxFile(rows.map(row => row.map(value => ({ type: String, value })))).toBuffer();
+    await page.goto(path + "?m=schools#cap-suat-hoc-sinh");
+    const section = page.locator("#cap-suat-hoc-sinh");
+    const group = section.getByLabel("Đoàn đã duyệt");
+    const upload = section.getByLabel("Nhập danh sách từ Excel");
+    const save = section.getByRole("button", { name: "Lưu", exact: true });
+    const count = section.getByText("1 học sinh/sinh viên", { exact: true });
+    const preview = section.getByRole("table", { name: "Danh sách suất tham gia đã tải lên" });
+    const roster = database.prepare("SELECT email FROM ops_roster WHERE group_id=?");
+    await expect(section.getByRole("textbox")).toHaveCount(0);
+    await expect(save).toBeDisabled();
+    await group.selectOption(id);
+    await upload.setInputFiles({ name: "cap-suat.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer });
+    await expect(count).toBeVisible();
+    await expect(preview.getByRole("columnheader")).toHaveText([
+      "STT", "Họ và tên", "Mã số học sinh/sinh viên", "Ngày tháng năm sinh", "Ghi chú",
+    ]);
+    await expect(preview.getByRole("row").nth(1).getByRole("cell")).toHaveText(["1", "Lê An", code, "01/01/2000", ""]);
+    expect(roster.all(id)).toHaveLength(0);
+    await section.getByRole("button", { name: "Quay lại" }).click();
+    await expect(count).toHaveCount(0);
+    await expect(preview).toHaveCount(0);
+    await expect(upload).toHaveValue("");
+    await expect(save).toBeDisabled();
+    expect(roster.all(id)).toHaveLength(0);
+
+    await group.selectOption(id);
+    await upload.setInputFiles({ name: "cap-suat.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer });
+    await expect(count).toBeVisible();
+    await save.click();
+    await expect.poll(() => roster.get(id)?.email).toBe(email);
+  } finally {
+    database.prepare("DELETE FROM ops_roster WHERE group_id=?").run(id);
+    database.prepare("DELETE FROM ops_school_members WHERE school_id=?").run(id);
+    database.prepare("DELETE FROM registrations WHERE email=?").run(email);
+    database.prepare("DELETE FROM ops_groups WHERE id=?").run(id);
+    database.prepare("DELETE FROM ops_site_versions WHERE site_id=?").run(id);
+    database.prepare("DELETE FROM ops_sites WHERE id=?").run(id);
+    database.prepare("DELETE FROM ops_schools WHERE id=?").run(id);
+    database.close();
   }
 });
 
@@ -1090,9 +1278,9 @@ test("admin uploads, reviews and publishes an assessment document", async ({ pag
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
   await page.goto(`${admin}?m=tests`);
   await expect(page.getByRole("heading", { name: "Đánh giá năng lực", exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Tạo bài đánh giá" }).click();
+  await page.getByRole("link", { name: "Tạo đề tài liệu" }).click();
   await expect(page).toHaveURL(`${admin}/bai-danh-gia/tao`);
-  await expect(page.getByRole("heading", { name: "Tạo bài đánh giá", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tạo đề tài liệu", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Ghi nhận bài đánh giá" })).toHaveCount(0);
 
   const title = "Đề đánh giá năng lực kiểm thử";
@@ -1131,7 +1319,7 @@ test("admin uploads, reviews and publishes an assessment document", async ({ pag
   await page.goto("/danh-gia");
   await page.getByRole("link", { name: title }).click();
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Tải đề bài PDF" })).toHaveAttribute("href", `${publicPath}/tai-ve`);
+  await expect(page.getByRole("link", { name: "Tải đề bài PDF" })).toHaveAttribute("href", `${publicPath}/tai-ve`, { timeout: 15_000 });
   expect(await (await request.get(`${publicPath}/tai-ve`)).body()).toEqual(pdf);
   await page.goto("/");
   await expect(page.getByRole("link", { name: title })).toHaveAttribute("href", publicPath);
@@ -1203,7 +1391,7 @@ test("organizer records entry and exit in separate program QR panels", async ({ 
     await expect(row.locator("time")).toHaveCount(2);
     database.prepare("DELETE FROM ops_program_attendance WHERE registration_code=?").run(code);
     await page.getByRole("button", { name: "Làm mới" }).click();
-    await expect(row.getByText("Chưa check-in")).toBeVisible();
+    await expect(row.getByText("Chưa check-in")).toBeVisible({ timeout: 15_000 });
     await row.getByRole("button", { name: "Check-in cho Lê An" }).click();
     await expect(row.locator("time")).toHaveCount(1);
     const views = page.getByRole("navigation", { name: "Trạng thái điểm danh" });

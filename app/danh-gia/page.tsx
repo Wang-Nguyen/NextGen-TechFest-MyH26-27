@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUpRight, LockKeyhole } from "lucide-react";
 import { AssessmentCards, InteriorHero, SectionTitle } from "../festival-ui";
 import Link from "next/link";
 import { publishedAssessments } from "@/lib/admin-operations";
+import { onlineAssessmentCatalog } from "@/lib/assessment-store";
 
 export const metadata = { title: "Đánh giá năng lực" };
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ export default function Assessments() {
       <Link href="#bai-danh-gia" className="festival-button filled">Xem các bài đánh giá <ArrowDown size={17} aria-hidden="true" /></Link>
     </InteriorHero>
     <section id="bai-danh-gia" className="section container">
-      <AssessmentCards published={publishedAssessments()} heading={<SectionTitle title="Các bài đánh giá"
+      <AssessmentCards published={publishedAssessments()} online={onlineAssessmentCatalog()} heading={<SectionTitle title="Các bài đánh giá"
         text="Ban tổ chức hướng dẫn thực hiện các bài đánh giá tại điểm ngày hội. Kết quả được cập nhật trong hồ sơ cá nhân sau khi phát hành." />} />
     </section>
     <section className="section tint"><div className="container">

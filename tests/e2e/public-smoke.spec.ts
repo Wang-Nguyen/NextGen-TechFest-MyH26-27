@@ -48,6 +48,16 @@ test("home and admin sign-in fit the supported viewport widths", async ({ page }
         expect(offsets).toHaveLength(6);
         expect(Math.max(...offsets)).toBeLessThan(1);
       }
+      if (name === "admin-login") {
+        const homeLink = page.locator(".admin-login-home");
+        const body = page.locator(".admin-login-body");
+        const linkBounds = await homeLink.boundingBox();
+        const bodyBounds = await body.boundingBox();
+        if (!linkBounds || !bodyBounds) throw new Error("Admin login home link and body must be visible.");
+        expect(Math.abs(
+          linkBounds.x + linkBounds.width / 2 - (bodyBounds.x + bodyBounds.width / 2),
+        )).toBeLessThan(1);
+      }
       await page.screenshot({ path: testInfo.outputPath(`${name}-${width}.png`), animations: "disabled", caret: "initial" });
     }
   }

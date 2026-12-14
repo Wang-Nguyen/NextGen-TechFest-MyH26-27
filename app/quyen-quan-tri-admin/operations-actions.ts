@@ -5,7 +5,7 @@ import { isAdminNetworkAllowed } from "@/lib/admin-network";
 import { cookies, headers } from "next/headers";
 import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { adminViewer, audit, can, hasAdminAccess, operationError, perform, permissions, type Module, type Viewer } from "@/lib/admin-operations";
+import { adminViewer, audit, can, hasAdminAccess, operationError, perform, permissions, readEnrolmentWorkbook, type Module, type Viewer } from "@/lib/admin-operations";
 import { getVerificationDelivery, sendVerification, verificationMode } from "@/lib/mail";
 import { hashPassword, staffPasswordMax, staffPasswordMin } from "@/lib/password";
 import { readRegistration } from "@/lib/registration";
@@ -33,6 +33,23 @@ async function inviteParticipant(viewer: Viewer, form: FormData) {
   audit(viewer, "participants.invite", data.email);
   revalidatePath(adminPath);
   return { ok: true, message: "Đã gửi email kích hoạt. Tài khoản sẽ vào danh sách sau khi người nhận xác nhận email." };
+}
+
+export async function previewEnrolment(form: FormData): Promise<
+  { count: number; rows: Awaited<ReturnType<typeof readEnrolmentWorkbook>> } | { message: string }
+> {
+  const viewer = adminViewer((await cookies()).get(adminCookieName)?.value);
+  if (!viewer || !isAdminNetworkAllowed(await headers()) || !can(viewer, "schools")) {
+    return { message: "Phiên đã hết hoặc bạn không có quyền thao tác." };
+  }
+  const file = form.get("studentsFile");
+  if (!(file instanceof File)) return { message: "Chọn tệp XLSX để nhập danh sách." };
+  try {
+    const rows = await readEnrolmentWorkbook(file);
+    return { count: rows.length, rows };
+  } catch (error) {
+    return { message: operationError(error).message };
+  }
 }
 
 export async function operate(module: Module, _state: { ok: boolean; message: string }, form: FormData) {

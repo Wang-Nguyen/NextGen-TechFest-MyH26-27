@@ -10,12 +10,15 @@ import QRCode from "qrcode";
 import { participantPasses, participantProgramRegistrations } from "@/lib/admin-operations";
 import { accessAuthPath, accessContext, accessDestination, type AccessQuery } from "@/lib/access-context";
 import { verificationMode } from "@/lib/mail";
+import { latestReleasedAssessments, onlineAssessmentHistory } from "@/lib/assessment-store";
 import { participantProfile } from "@/lib/participant-profile";
 import { studentIdLabel } from "@/lib/registration";
 import { legacyParticipantCookieName, participantCookieName, participantForSession } from "@/lib/store";
 import { signOutParticipant } from "../actions";
 import ProgramRegistrationQr from "../program-registration-qr";
 import RegistrationQrDialog from "../registration-qr-dialog";
+import AssessmentResult from "../danh-gia/assessment-result";
+import "../danh-gia/online-assessment.css";
 import "./profile.css";
 
 export const metadata = { title: "Hồ sơ cá nhân" };
@@ -68,6 +71,8 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
   const birthday = new Date(profile.birthDate + "T00:00:00+07:00");
   const gender = profile.gender === "male" ? "Nam" : profile.gender === "female" ? "Nữ" : "Chưa cung cấp";
   const programRegistrations = participantProgramRegistrations(participant.email);
+  const assessmentHistory = onlineAssessmentHistory(participant.email);
+  const releasedAssessments = latestReleasedAssessments(participant.email);
   const eventRegistrations = new Map(programRegistrations.filter(program => program.kind === "event").map(program => [program.id, program]));
   const issuedPasses = participantPasses(participant.email);
   const issuedSiteIds = new Set(issuedPasses.map(pass => pass.site_id));
@@ -156,6 +161,22 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
         </div>
 
         <div className="profile-column">
+          <section className="profile-card" id="hanh-trinh-danh-gia" aria-labelledby="assessment-history-title">
+            <div className="profile-section-head">
+              <span className="profile-icon"><BookOpenCheck size={20} aria-hidden="true" /></span>
+              <h2 id="assessment-history-title">Hồ sơ năng lực số và nghề nghiệp</h2>
+            </div>
+            {releasedAssessments.map(assessment => <details key={assessment.id} className="profile-assessment-result">
+              <summary>{assessment.result.track === "digital" ? "Năng lực số" : "Nghề nghiệp nền tảng"} · {festivalDate.format(assessment.releasedAt)}</summary>
+              <AssessmentResult value={assessment.result} recommendations={assessment.recommendations} activityLinks={assessment.activityLinks} />
+            </details>)}
+            {assessmentHistory.length ? <ul>{assessmentHistory.map(attempt => <li key={attempt.id}>
+              <Link href={`/danh-gia/lam-bai/${attempt.id}`}>{attempt.title}</Link>
+              {" · "}{attempt.status === "released" ? `Phát hành ${festivalDate.format(attempt.releasedAt!)}`
+                : attempt.status === "active" ? "Đang làm" : attempt.status === "expired" ? "Đã hết thời gian" : "Chờ phát hành"}
+            </li>)}</ul> : <p>Chưa có lượt đánh giá trực tuyến.</p>}
+            <Link href="/danh-gia#bai-danh-gia">Xem các bài đánh giá</Link>
+          </section>
           <section className="profile-card profile-details" aria-labelledby="profile-details-title">
             <div className="profile-section-head">
               <span className="profile-icon"><UserRound size={20} aria-hidden="true" /></span>

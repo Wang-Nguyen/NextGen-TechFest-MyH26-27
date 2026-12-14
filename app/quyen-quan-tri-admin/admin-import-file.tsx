@@ -5,12 +5,13 @@ import { useId, useRef, useState } from "react";
 import { adminWorkbookMaxBytes } from "@/lib/admin-import-columns";
 import { OperationFieldError } from "./operation-field-error";
 
-export default function AdminImportFile({ name, label, template, hint, allowDocuments = false }: {
+export default function AdminImportFile({ name, label, template, hint, allowDocuments = false, onFileChange }: {
   name: string;
   label: string;
   template: string;
   hint: string;
   allowDocuments?: boolean;
+  onFileChange?: (file: File | null) => void;
 }) {
   const hintId = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -29,10 +30,12 @@ export default function AdminImportFile({ name, label, template, hint, allowDocu
               event.currentTarget.value = "";
               setFileName("");
               setError(`Tệp vượt quá ${limit / adminWorkbookMaxBytes} MB.`);
+              onFileChange?.(null);
               return;
             }
             setFileName(file?.name ?? "");
             setError("");
+            onFileChange?.(file ?? null);
           }} />
         <span className="festival-button outlined admin-button-refined"><Upload size={16} aria-hidden="true" /> Tải file lên</span>
       </label>
@@ -46,6 +49,7 @@ export default function AdminImportFile({ name, label, template, hint, allowDocu
         if (!input.current) return;
         input.current.value = "";
         setFileName("");
+        onFileChange?.(null);
         input.current.focus();
       }}><X size={16} aria-hidden="true" /></button>
     </div>}

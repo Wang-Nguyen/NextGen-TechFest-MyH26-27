@@ -32,7 +32,7 @@ import ProgramTimeInput from "./program-time-input";
 import ProgramCoverInput from "./program-cover-input";
 import ProgramRegistrationEditor from "./program-registration-editor";
 import { OperationField, OperationFieldError } from "./operation-field-error";
-import AdminImportFile from "./admin-import-file";
+import EnrolmentImportForm from "./enrolment-import-form";
 import AssessmentQuestionTabs from "./assessment-question-tabs";
 import IntegerInput from "./integer-input";
 import { registrationNamePattern } from "@/lib/registration";
@@ -588,13 +588,10 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
     </Table></Block>
     <Block id="cap-suat-hoc-sinh" title="Cấp suất tham gia cho học sinh" action={approved.length === 0 && <a className="festival-button outlined admin-button-refined"
       href={`${adminPath}/mau-excel/cap-suat`}><Download size={16} aria-hidden="true" /> Tải file mẫu Excel</a>}>
-      <p className="supporting">Chọn đoàn rồi tải Excel hoặc nhập mỗi học sinh trên một dòng. Dùng mã học sinh, hoặc email đăng ký nếu tài khoản chưa có mã. Tối đa 100 tài khoản đã xác nhận mỗi lần.</p>
-      {approved.length > 0 ? <OperationForm module="schools" operation="enrol" label="Cấp suất">
+      <p className="supporting">Chọn đoàn, tải file Excel và kiểm tra số lượng trước khi lưu. Mỗi lần cấp tối đa 100 suất.</p>
+      {approved.length > 0 ? <EnrolmentImportForm>
         <Select name="group" label="Đoàn đã duyệt" items={approved} />
-        <AdminImportFile name="studentsFile" label="Nhập danh sách từ Excel" template={`${adminPath}/mau-excel/cap-suat`}
-          hint="Thay dòng ví dụ trong mẫu XLSX. Giữ cột ở dạng văn bản để giữ số 0 ở đầu mã." />
-        <TextArea name="students" label="Danh sách mã số học sinh hoặc email" required={false} maxLength={26000} />
-      </OperationForm> : <p className="ops-empty">Cần có đoàn đã duyệt và đang mở cấp suất để nhập danh sách Excel.</p>}
+      </EnrolmentImportForm> : <p className="ops-empty">Cần có đoàn đã duyệt và đang mở cấp suất để nhập danh sách Excel.</p>}
     </Block>
   </>;
 }
@@ -653,7 +650,9 @@ function Tests({ v }: { v: Viewer }) {
   }
   return <>
     {manage && <Block title="Bài đánh giá" icon={FileText}
-      action={<Link className="festival-button outlined admin-button-compact" href="/danh-gia#bai-danh-gia">Xem trang công khai <ArrowUpRight size={16} aria-hidden="true" /></Link>}>
+      action={<div className="admin-row-actions"><Link className="festival-button filled admin-button-compact" href={`${adminPath}/danh-gia-truc-tuyen`}>Quản lý đề trực tuyến</Link>
+        <Link className="festival-button outlined admin-button-compact" href={`${adminPath}/bai-danh-gia/tao`}>Tạo đề tài liệu</Link>
+        <Link className="festival-button outlined admin-button-compact" href="/danh-gia#bai-danh-gia">Xem trang công khai <ArrowUpRight size={16} aria-hidden="true" /></Link></div>}>
       <Table heads={["Tên bài", "Loại bài", "Phiên bản", "Trạng thái", "Thao tác"]} count={banks.length}>
         {banks.map(r => <tr key={r.id}><td>{r.title}</td><td>{trackLabel(r.track)}</td><td>{r.version}</td>
           <td>{r.published_at ? "Đang công bố" : r.status === "approved" ? "Đã duyệt" : "Chờ duyệt"}</td>

@@ -6,11 +6,11 @@ import { adminViewer, globalOperator, isAdministrator, roles } from "@/lib/admin
 import { adminPath } from "@/lib/admin-path";
 import { isMailPreview } from "@/lib/mail";
 import { adminCookieName } from "@/lib/store";
-import { adminNavigation, assessmentCreation } from "../../admin-navigation";
+import { adminNavigation, documentAssessmentCreation } from "../../admin-navigation";
 import AdminWorkspace from "../../admin-workspace";
 import { adminModuleLinks, AssessmentCreationForm, moduleTitles } from "../../panels";
 
-export const metadata = { title: assessmentCreation.label };
+export const metadata = { title: documentAssessmentCreation.label };
 
 const listPath = `${adminPath}?m=tests`;
 
@@ -26,7 +26,7 @@ export default async function AssessmentCreationPage() {
         <Link className="ops-program-back" href={listPath}>
           <ArrowLeft size={17} aria-hidden="true" /> Danh sách bài đánh giá
         </Link>
-        <h1>{assessmentCreation.label}</h1>
+        <h1>{documentAssessmentCreation.label}</h1>
       </div>
       <AssessmentCreationForm />
     </div>

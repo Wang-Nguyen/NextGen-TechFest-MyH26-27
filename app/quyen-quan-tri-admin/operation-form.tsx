@@ -23,10 +23,10 @@ const operationIcons: Partial<Record<string, LucideIcon>> = {
   school: School,
 };
 
-export default function OperationForm({ module, operation, label, children, record, version, editorial = false, confirmation, buttonTone, buttonIcon, iconOnly = false, onSuccess, cancelHref, cancelLabel = "Quay lại", successHref, showCancel = Boolean(children), submitDisabled = false, extraAction, actionHeading }: {
+export default function OperationForm({ module, operation, label, children, record, version, editorial = false, confirmation, buttonTone, buttonIcon, iconOnly = false, onSuccess, onCancel, cancelHref, cancelLabel = "Quay lại", successHref, showCancel = Boolean(children), submitDisabled = false, extraAction, actionHeading }: {
   module: Module; operation: string; label: string; children?: ReactNode; record?: string; version?: number; editorial?: boolean;
   confirmation?: { message: string; actionLabel: string }; buttonTone?: "success" | "danger"; buttonIcon?: ReactNode; iconOnly?: boolean; onSuccess?: () => void;
-  cancelHref?: string; cancelLabel?: string; successHref?: string; showCancel?: boolean; submitDisabled?: boolean;
+  onCancel?: () => void; cancelHref?: string; cancelLabel?: string; successHref?: string; showCancel?: boolean; submitDisabled?: boolean;
   extraAction?: ReactNode; actionHeading?: ReactNode;
 }) {
   const router = useRouter();
@@ -70,6 +70,7 @@ export default function OperationForm({ module, operation, label, children, reco
     setRevision(value => value + 1);
     setShowFieldError(false);
     setShowResult(false);
+    onCancel?.();
     if (cancelContainer) {
       cancelContainer();
       return;

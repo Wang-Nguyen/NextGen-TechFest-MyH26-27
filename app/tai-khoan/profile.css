@@ -156,3 +156,5 @@ img.profile-avatar { object-fit: cover; }
   .profile-assessments dt { line-height: 1.3; }
   .profile-assessments .profile-status { max-width: 8rem; }
 }
+.profile-assessment-result + .profile-assessment-result { margin-block-start: 8px; }
+.profile-assessment-result > summary { cursor: pointer; padding-block: 4px; }

@@ -1,0 +1,17 @@
+.assessment-admin { display: grid; gap: 16px; min-width: 0; }
+.assessment-admin-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.assessment-admin-links a { text-underline-offset: 3px; }
+.assessment-admin-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.assessment-admin-list > li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 14px; border-bottom: 1px solid var(--admin-line); padding: 9px 0; overflow-wrap: anywhere; }
+.assessment-admin-list details { flex: 1 1 20rem; }
+.assessment-code { font-family: monospace; }
+.assessment-admin-bank { border: 1px solid var(--admin-line); border-radius: 10px; }
+.assessment-admin-bank label { display: flex; gap: 6px; padding-block: 3px; }
+.assessment-admin-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.assessment-admin-metrics div { border: 1px solid var(--admin-line); padding: 8px 10px; border-radius: 8px; }
+.assessment-admin-metrics dd { margin: 2px 0 0; font-weight: 750; }
+.assessment-admin .form-error { white-space: pre-wrap; }
+.assessment-editor-options { padding: 12px; }
+.assessment-editor-options .assessment-editor-option { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 8px; padding-block: 8px; }
+.assessment-editor-option + .assessment-editor-option { border-top: 1px solid var(--admin-line); }
+.assessment-editor-options .ops-field { display: grid; }

@@ -7,6 +7,9 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { assessmentDocumentResponse, participantProgramRegistrations, perform, programRegistrationResponseCount, programRegistrationResponses, recordSharedProgramAttendance, revealProgramQr, rows, submitProgramRegistration, type Viewer } from "../../lib/admin-operations";
 import { countVerified, db, listVerified } from "../../lib/store";
+import { assessmentDemos } from "../../lib/assessment-demo";
+import { assessmentAttempts, grantOnlineAttempt, latestReleasedAssessments, onlineAssessmentAttempt, onlineAssessmentCatalog,
+  onlineAssessmentDashboard, persistOnlineAssessment, releaseOnlineAttempts, saveOnlineDefinition, setOnlineState, startOnlineAssessment } from "../../lib/assessment-store";
 
 const globals = globalThis as typeof globalThis & { techfestDb?: ReturnType<typeof db> };
 const require = createRequire(import.meta.url);
@@ -62,6 +65,75 @@ function seedPrograms(database: DatabaseSync) {
       (NULL,'track','an@example.com','Lê An','[]',2,NULL);
   `);
 }
+
+function exerciseOnlineAssessment() {
+  const admin = { id: "administrator", role: "administrator" };
+  const email = "an@example.com";
+  const definition = assessmentDemos[0];
+  const version = saveOnlineDefinition(admin, definition, undefined, undefined, [], true);
+  expect(saveOnlineDefinition(admin, definition, undefined, undefined, [], true)).toBe(version);
+  expect(onlineAssessmentCatalog()).toEqual([]);
+  setOnlineState(admin, version, "published");
+  const id = startOnlineAssessment(version, email);
+  expect(startOnlineAssessment(version, email)).toBe(id);
+  const active = onlineAssessmentAttempt(id, email);
+  expect(active?.status).toBe("active");
+  expect(active?.questions?.[0]).not.toHaveProperty("answer");
+  expect(onlineAssessmentAttempt(id, "someone-else@example.com")).toBeUndefined();
+  expect(() => persistOnlineAssessment(id, "someone-else@example.com", 0, { answers: {}, flags: [], position: 0 })).toThrow();
+  const question = definition.questions[0];
+  const correctLabel = question.options.find(option => question.answer.includes(option.id))!.label;
+  const opaqueOption = active!.questions![0].options.find(option => option.label === correctLabel)!.id;
+  expect(opaqueOption).not.toBe(question.answer[0]);
+  const draft = { answers: { [question.id]: [opaqueOption] }, flags: [question.id], position: 1 };
+  const draftWithClientScore = { ...draft, total: 100 };
+  expect(persistOnlineAssessment(id, email, 0, draftWithClientScore)).toEqual({ revision: 1 });
+  expect(onlineAssessmentAttempt(id, email)?.draft).toEqual(draft);
+  expect(persistOnlineAssessment(id, email, 0, { ...draft, position: 0 })).toEqual({ conflict: true, revision: 1 });
+  expect(persistOnlineAssessment(id, email, 1, draft, true)).toEqual({ submitted: true, revision: 2 });
+  expect(persistOnlineAssessment(id, email, 1, draft, true)).toEqual({ submitted: true, revision: 2 });
+  expect(onlineAssessmentAttempt(id, email)?.result).toBeUndefined();
+  expect(latestReleasedAssessments(email)).toEqual([]);
+  expect(() => startOnlineAssessment(version, email)).toThrow();
+  expect(assessmentAttempts(version, "@example.com", "submitted").rows).toHaveLength(1);
+  expect(onlineAssessmentDashboard(version, "smtp")).toMatchObject({ people: 1, completed: 1, unstarted: 0, released: 0 });
+  expect(releaseOnlineAttempts(admin, version, id)).toBe(1);
+  expect(releaseOnlineAttempts(admin, version)).toBe(0);
+  expect(onlineAssessmentAttempt(id, email)?.result).toMatchObject({ track: "digital" });
+  expect(onlineAssessmentAttempt(id, email)?.result).not.toMatchObject({ total: 100 });
+  expect(onlineAssessmentDashboard(version, "smtp")).toMatchObject({ released: 1, digitalAverage: expect.any(Number), levels: { "Nền tảng": 1 } });
+  expect(latestReleasedAssessments(email)).toMatchObject([{ id }]);
+  grantOnlineAttempt(admin, version, id);
+  const fresh = startOnlineAssessment(version, email);
+  expect(fresh).not.toBe(id);
+  const deadline = Number(onlineAssessmentAttempt(fresh, email)?.deadline);
+  vi.spyOn(Date, "now").mockReturnValue(deadline + 1);
+  try {
+    expect(onlineAssessmentAttempt(fresh, email)).toMatchObject({ status: "submitted", submittedAt: deadline, answered: 0 });
+  } finally {
+    vi.restoreAllMocks();
+  }
+  const next = saveOnlineDefinition(admin, { ...definition, title: "Phiên bản mới" }, version);
+  setOnlineState(admin, next, "published");
+  expect(onlineAssessmentCatalog().map(item => item.id)).toEqual([next]);
+  expect(onlineAssessmentAttempt(id, email)?.result).toMatchObject({ track: "digital" });
+  const career = saveOnlineDefinition(admin, assessmentDemos[1]);
+  setOnlineState(admin, career, "published");
+  const careerAttempt = startOnlineAssessment(career, email);
+  const likert = assessmentDemos[1].questions[0];
+  const careerDraft = { answers: { [likert.id]: ["5"] }, flags: [], position: 0 };
+  expect(persistOnlineAssessment(careerAttempt, email, 0, careerDraft)).toEqual({ revision: 1 });
+  expect(onlineAssessmentAttempt(careerAttempt, email)?.draft).toEqual(careerDraft);
+  expect(persistOnlineAssessment(careerAttempt, email, 1, careerDraft, true)).toEqual({ submitted: true, revision: 2 });
+  expect(releaseOnlineAttempts(admin, career, careerAttempt)).toBe(1);
+  expect(onlineAssessmentAttempt(careerAttempt, email)?.result).toMatchObject({ track: "career", holland: "R" });
+  expect(latestReleasedAssessments(email)).toHaveLength(2);
+}
+
+it("stores versioned online attempts and releases results privately in SQLite", () => {
+  seedPrograms(initializeSqlite());
+  exerciseOnlineAssessment();
+});
 
 it("completes a partial SQLite consent and registration-code schema on restart", () => {
   const legacy = initializeSqlite();
@@ -144,12 +216,16 @@ it.skipIf(!postgresTestUrl)("imports SQLite and restores missing PostgreSQL admi
         delete globals.techfestDb;
         expect(rows("SELECT id FROM ops_article_categories ORDER BY rowid DESC")).toEqual([]);
         delete globals.techfestDb;
-        expect(rows("SELECT version FROM techfest_schema")).toEqual([{ version: 18 }]);
+        expect(rows("SELECT version FROM techfest_schema")).toEqual([{ version: 19 }]);
         await connection.query(`CREATE UNIQUE INDEX ops_banks_published_track ON ops_banks(track) WHERE published_at IS NOT NULL;
+          DROP TABLE ops_assessment_question_use,ops_assessment_attempts,ops_assessment_grants,
+            ops_assessment_questions,ops_assessment_media,ops_assessment_versions;
           UPDATE techfest_schema SET version=17`);
         await migratePostgres(connection, sqlitePath);
         expect((await connection.query("SELECT to_regclass('ops_banks_published_track') AS old_index")).rows)
           .toEqual([{ old_index: null }]);
+        expect((await connection.query("SELECT to_regclass('ops_assessment_attempts') AS assessment_table")).rows)
+          .toEqual([{ assessment_table: "ops_assessment_attempts" }]);
         expect(rows("SELECT form_version FROM ops_program_registrations")).toEqual([{ form_version: null }, { form_version: null }]);
         expect((await connection.query("SELECT id,rowid FROM ops_sites ORDER BY rowid")).rows).toEqual(before.rows);
         expect(countVerified("smtp", "LE AN")).toBe(1);
@@ -161,6 +237,7 @@ it.skipIf(!postgresTestUrl)("imports SQLite and restores missing PostgreSQL admi
           { form_version: expect.stringMatching(/^[a-f0-9]{64}$/) },
         ]);
         const admin: Viewer = { id: "administrator", role: "administrator", name: "Admin", scope: null };
+        exerciseOnlineAssessment();
         const pdf = "%PDF-1.4\n%%EOF";
         const draft = new FormData();
         draft.set("operation", "bank");

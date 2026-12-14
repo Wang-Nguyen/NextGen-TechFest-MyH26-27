@@ -805,11 +805,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
   const assessmentFile = savingAssessment ? await readAssessmentFile(form.get("assessmentFile")) : undefined;
   const rosterFile = module === "schools" && operation === "enrol" ? form.get("studentsFile") : null;
   const importedStudents = rosterFile instanceof File && rosterFile.name
-    ? (await importRows(rosterFile, enrolmentImportColumns, 100, "studentsFile")).map(({ cells, line }) => {
-      const value = typeof cells[0] === "string" ? cells[0].trim() : "";
-      requireRule(value && cells.slice(1).every(cell => cell == null), `Dòng ${line}: nhập một mã học sinh hoặc email dạng văn bản.`, "studentsFile");
-      return value;
-    })
+    ? await readEnrolmentWorkbook(rosterFile)
     : undefined;
   const connection = storage();
   connection.exec("BEGIN IMMEDIATE");
@@ -1038,10 +1034,10 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         requireRule(group.closed_at === null, "Đoàn đã đóng cấp suất.");
         const entered = text("students", 26_000, false);
         requireRule(!importedStudents || !entered, "Chỉ dùng một cách nhập danh sách.", "students");
-        const identities = (importedStudents ?? entered.split(/[\s,;]+/).filter(Boolean))
+        const identities = (importedStudents?.map(student => student.studentId) ?? entered.split(/[\s,;]+/).filter(Boolean))
           .map(value => value.includes("@") ? value.toLowerCase() : value.toUpperCase());
         requireRule(identities.length > 0 && identities.length <= 100 &&
-          identities.every(value => value.includes("@") ? isValidEmail(value) : /^[A-Z0-9][A-Z0-9._/-]{0,31}$/.test(value)),
+          identities.every(value => value.includes("@") ? isValidEmail(value) : enrolmentIdPattern.test(value)),
           "Nhập tối đa 100 mã số học sinh hoặc email hợp lệ.", importedStudents ? "studentsFile" : "students");
         requireRule(new Set(identities).size === identities.length, "Danh sách có mã số học sinh hoặc email bị trùng.");
         const existing = one("SELECT COUNT(*) AS n FROM ops_roster WHERE site_id=?", group.site_id);
@@ -1706,6 +1702,36 @@ export function operationError(error: unknown) {
 async function importRows(file: File, columns: readonly string[], limit: number, field: string) {
   try { return await readAdminWorkbook(file, columns, limit); }
   catch (error) { throw new RuleError(error instanceof Error ? error.message : "Không đọc được tệp XLSX.", field); }
+}
+
+const enrolmentIdPattern = /^[A-Z0-9][A-Z0-9._/-]{0,31}$/;
+
+export async function readEnrolmentWorkbook(file: File) {
+  const rows = await importRows(file, enrolmentImportColumns, 100, "studentsFile");
+  const seen = new Set<string>();
+  return rows.map(({ cells, line }) => {
+    const code = cells[2];
+    const value = typeof code === "string" ? code.trim().toUpperCase()
+      : typeof code === "number" && Number.isSafeInteger(code) ? String(code) : "";
+    requireRule(enrolmentIdPattern.test(value) && cells.slice(enrolmentImportColumns.length).every(cell => cell == null),
+      `Dòng ${line}: điền mã số học sinh/sinh viên và giữ đúng các cột của file mẫu.`, "studentsFile");
+    requireRule(!seen.has(value), `Dòng ${line}: mã số học sinh/sinh viên bị trùng.`, "studentsFile");
+    seen.add(value);
+    const text = (cell: unknown) => {
+      if (cell == null) return "";
+      if (cell instanceof Date && Number.isFinite(cell.getTime())) {
+        return `${String(cell.getDate()).padStart(2, "0")}/${String(cell.getMonth() + 1).padStart(2, "0")}/${cell.getFullYear()}`;
+      }
+      return String(cell).trim();
+    };
+    return {
+      number: text(cells[0]) || String(line - 1),
+      name: text(cells[1]),
+      studentId: value,
+      birthDate: text(cells[3]),
+      note: text(cells[4]),
+    };
+  });
 }
 
 function validatedAssessmentQuestion(cells: unknown[], location: string, field: string) {
