@@ -8,7 +8,8 @@ test("puts Trường học first under news on desktop and mobile", async ({ pag
     await page.setViewportSize({ width, height: 850 });
     await page.goto("/tin-tuc");
     const sections = page.getByRole("navigation", { name: "Chuyên mục tin tức" });
-    await expect(sections.getByRole("link").first()).toHaveText("Trường học");
+    await expect(sections.getByRole("link", { name: "Trường học", exact: true })).toHaveCount(0);
+    await expect(sections.getByRole("link").first()).toHaveText("Tất cả tin");
     if (width === 375) await page.getByRole("button", { name: "Mở điều hướng" }).click();
 
     const navigation = page.getByRole("navigation", { name: "Điều hướng chính" });
@@ -44,7 +45,10 @@ test("lists published news by date and keeps portrait covers in proportion", asy
 
     await page.setViewportSize({ width: 375, height: 850 });
     await page.goto("/tin-tuc");
-    await page.getByRole("navigation", { name: "Chuyên mục tin tức" }).getByRole("link", { name: "Thông báo thử nghiệm" }).click();
+    const sections = page.getByRole("navigation", { name: "Chuyên mục tin tức" });
+    await sections.getByRole("link", { name: "Thông báo thử nghiệm" }).click();
+    await expect(page).toHaveURL(`/tin-tuc/chuyen-muc/${ids.category}`);
+    await expect(sections.getByRole("link", { name: "Trường học", exact: true })).toHaveCount(0);
     const entries = page.locator(".news-list-item");
     await expect(entries.getByRole("heading")).toHaveText([titles.newest, titles.older]);
     const thumbnail = entries.first().locator("img");
