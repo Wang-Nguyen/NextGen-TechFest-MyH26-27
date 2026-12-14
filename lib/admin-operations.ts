@@ -1605,7 +1605,7 @@ export function canExportSupport(viewer: Viewer) {
 export function rosterFor(viewer: Viewer, supportOnly = false, siteId?: string) {
   if (!can(viewer,"attendance") || viewer.role === "checkin" || (supportOnly && !canExportSupport(viewer))) return [];
   const site = siteScope(viewer); const school = schoolScope(viewer);
-  return rows(`SELECT r.id,r.code,r.checked_at,s.label AS site,h.label AS school,g.id AS group_id,
+  return rows(`SELECT r.id,r.code,r.checked_at,s.label AS site,s.day,h.label AS school,g.id AS group_id,
     d.status AS digital,c.status AS career, a.student_id, p.member_id AS profile
     FROM ops_roster r JOIN ops_groups g ON r.group_id=g.id JOIN ops_sites s ON r.site_id=s.id
     JOIN ops_schools h ON g.school_id=h.id JOIN registrations a ON a.email=r.email

@@ -1020,11 +1020,28 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 }
 .admin-report-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   padding: 6px 12px;
 }
+.admin-report-filters, .admin-report-filter-actions, .admin-report-selection {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+.admin-report-filters > label { width: min(100%, 11rem); }
+.admin-content .admin-report-filters input { min-height: 44px; }
+.admin-report-filter-actions > .festival-button { min-height: 44px; }
+.admin-report-selection { align-items: center; margin-bottom: 10px; }
+.admin-report-selection label, .admin-report-checkbox { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.admin-report-selection label { min-height: 44px; font-weight: 650; }
+.admin-report-selection span { color: var(--admin-muted); font-size: .85rem; }
+.admin-report-selection > button { margin-inline-start: auto; }
+.admin-report-selection > button:disabled { opacity: .5; cursor: default; background: transparent; }
+.admin-report-selection input, .admin-report-checkbox input { width: 17px; height: 17px; margin: 0; accent-color: var(--admin-primary); }
+.admin-report-checkbox { justify-content: center; min-height: 44px; }
 .admin-report-row:first-child { border-radius: 11px 11px 0 0; }
 .admin-report-row:last-child { border-radius: 0 0 11px 11px; }
 .admin-report-row + .admin-report-row { border-top: 1px solid var(--admin-line); }
@@ -1059,6 +1076,8 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 }
 .admin-report-name[aria-current="page"] .admin-report-icon { color: inherit; border-color: currentColor; }
 @media (max-width: 480px) {
+  .admin-report-filters > label { flex: 1 1 8rem; min-width: 0; }
+  .admin-report-filter-actions { flex-basis: 100%; }
   .admin-report-row { gap: 8px; padding-inline: 8px; }
   .admin-report-name { gap: 6px; font-size: .86rem; }
   .admin-report-icon { width: 26px; height: 26px; }

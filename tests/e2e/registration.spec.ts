@@ -338,6 +338,74 @@ test("grants admin only to the configured Microsoft object and rejects invalid t
   expect((await download).suggestedFilename()).toBe("techfest-ho-tro.csv");
 });
 
+test("filters report previews and downloads selected CSVs as a ZIP", async ({ page }) => {
+  const { strFromU8, unzipSync } = await import("fflate");
+  const admin = "/quyen-quan-tri-admin";
+  await page.goto(admin);
+  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
+  await page.getByRole("button", { name: microsoftButton }).click();
+  await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
+
+  const school = randomUUID();
+  const sites = [randomUUID(), randomUUID()];
+  const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  try {
+    database.prepare("INSERT INTO ops_schools VALUES(?,?)").run(school, "Trường kiểm thử báo cáo");
+    for (const [index, site] of sites.entries()) {
+      database.prepare("INSERT INTO ops_sites VALUES(?,?,'Hội trường',?,3,'draft')")
+        .run(site, index ? "Ngày hội ngoài khoảng" : "Ngày hội trong khoảng", index ? "2099-06-04" : "2099-06-03");
+      database.prepare("INSERT INTO ops_groups(id,site_id,school_id,expected,status) VALUES(?,?,?,1,'approved')").run(site, site, school);
+    }
+    await page.setViewportSize({ width: 375, height: 850 });
+    await page.goto(`${admin}?m=reports`);
+    await page.getByLabel("Từ ngày", { exact: true }).fill("2099-06-03");
+    await page.getByLabel("Đến ngày", { exact: true }).fill("2099-06-03");
+    await page.getByRole("button", { name: "Áp dụng" }).click();
+    await expect(page).toHaveURL(/tu=2099-06-03&den=2099-06-03/);
+    await expect(page.getByRole("cell", { name: "Ngày hội trong khoảng" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "Ngày hội ngoài khoảng" })).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+
+    const list = page.getByRole("list", { name: "Các báo cáo" });
+    const single = list.getByRole("link", { name: "Tải CSV Cấp suất tham gia" });
+    await expect(single).toHaveText("");
+    const singleResponse = await page.request.get((await single.getAttribute("href"))!);
+    expect(await singleResponse.text()).toContain("Ngày hội trong khoảng");
+    expect(await singleResponse.text()).not.toContain("Ngày hội ngoài khoảng");
+    const batch = page.getByRole("button", { name: "Tải các báo cáo đã chọn" });
+    await expect(batch).toBeDisabled();
+    const all = page.getByRole("checkbox", { name: "Chọn tất cả" });
+    await all.check();
+    await expect(list.getByRole("checkbox", { checked: true })).toHaveCount(7);
+    await all.uncheck();
+    await list.getByRole("checkbox", { name: "Chọn Cấp suất tham gia", exact: true }).check();
+    await list.getByRole("checkbox", { name: "Chọn Check-in", exact: true }).check();
+    await expect(all).toHaveJSProperty("indeterminate", true);
+    const pendingDownload = page.waitForEvent("download");
+    await batch.click();
+    const archive = await pendingDownload;
+    expect(archive.suggestedFilename()).toBe("techfest-bao-cao.zip");
+    const stream = await archive.createReadStream();
+    const chunks: Buffer[] = [];
+    for await (const chunk of stream) chunks.push(chunk);
+    const files = unzipSync(Buffer.concat(chunks));
+    expect(Object.keys(files).sort()).toEqual(["techfest-cap-suat.csv", "techfest-check-in.csv"]);
+    for (const file of Object.values(files)) {
+      expect(strFromU8(file)).toContain("Ngày hội trong khoảng");
+      expect(strFromU8(file)).not.toContain("Ngày hội ngoài khoảng");
+    }
+    const invalid = await page.request.get(`${admin}/bao-cao/csv?loai=cap-suat&tu=2099-02-30`);
+    expect(invalid.status()).toBe(400);
+  } finally {
+    for (const site of sites) {
+      database.prepare("DELETE FROM ops_groups WHERE id=?").run(site);
+      database.prepare("DELETE FROM ops_sites WHERE id=?").run(site);
+    }
+    database.prepare("DELETE FROM ops_schools WHERE id=?").run(school);
+    database.close();
+  }
+});
+
 test("manages news categories separately from articles", async ({ page }, testInfo) => {
   const path = "/quyen-quan-tri-admin";
   await page.goto(path);

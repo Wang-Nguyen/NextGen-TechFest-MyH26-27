@@ -4,8 +4,9 @@ import Link from "next/link";
 import Form from "next/form";
 import { Activity, Archive, ArrowLeft, ArrowRightLeft, ArrowUpRight, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, ClipboardList, Download, Eye, FileText, FolderOpen, FolderTree, History, ImageIcon, Inbox, LockKeyhole, Pencil, QrCode, Save, Search, Send, Square, Ticket, Trash2, Trophy, Upload, UserMinus, UsersRound, X, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { articleCategoryIds, availableScopeTargets, can, canExportSupport, canManageProgramAttendance, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, profileMentors, programRegistrationResponseCount, programRegistrationResponses, publishedSites, reportFor, rosterFor, rows, roles, schoolsFor, schoolScope, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
-import { reportTable, reportTitles, type ReportKind } from "@/lib/admin-reports";
+import { articleCategoryIds, availableScopeTargets, can, canExportSupport, canManageProgramAttendance, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, profileMentors, programRegistrationResponseCount, programRegistrationResponses, publishedSites, rosterFor, rows, roles, schoolsFor, schoolScope, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
+import { parseReportDates, reportData, reportDateParams, reportTable, reportTitles, type ReportKind } from "@/lib/admin-reports";
+import ReportDownloadList from "./report-download-list";
 import { articleExcerpt } from "@/lib/article-document";
 import { allScope } from "@/lib/admin-scope";
 import { verificationMode } from "@/lib/mail";
@@ -1182,34 +1183,45 @@ function Staff({ v }: { v: Viewer }) {
   </StaffDirectory>;
 }
 
-function Reports({ v, chosen }: { v: Viewer; chosen?: string }) {
-  const data = reportFor(v);
+function Reports({ v, chosen, from = "", to = "" }: { v: Viewer; chosen?: string; from?: string; to?: string }) {
   const types = (Object.keys(reportTitles) as ReportKind[]).filter(kind => kind !== "ho-tro" || canExportSupport(v));
   const selected = types.find(kind => kind === chosen) ?? types[0];
-  const table = reportTable(v,selected,data)!;
+  const dates = parseReportDates(from, to);
+  const filter = <Block title="Khoảng ngày tổ chức" icon={CalendarDays}>
+    <Form key={JSON.stringify([from, to])} action={adminPath} className="admin-report-filters">
+      <input type="hidden" name="m" value="reports" />
+      <input type="hidden" name="loai" value={selected} />
+      <label className="ops-field">Từ ngày<input type="date" name="tu" defaultValue={from} /></label>
+      <label className="ops-field">Đến ngày<input type="date" name="den" defaultValue={to} /></label>
+      <div className="admin-report-filter-actions">
+        <button type="submit" className="festival-button filled admin-button-refined">Áp dụng</button>
+        {(from || to) && <Link className="festival-button outlined admin-button-refined"
+          href={`${adminPath}?m=reports&loai=${selected}`}>Xóa bộ lọc</Link>}
+      </div>
+    </Form>
+    {!dates && <p role="alert" className="form-error">Chọn ngày hợp lệ và đặt ngày kết thúc từ ngày bắt đầu trở đi.</p>}
+  </Block>;
+  if (!dates) return filter;
+  const data = reportData(v, dates);
+  const table = reportTable(v, selected, dates, data)!;
+  const items = types.map(kind => {
+    const params = reportDateParams(dates);
+    params.set("loai", kind);
+    return { kind, title: reportTitles[kind], preview: `${adminPath}?m=reports&${params}#chi-tiet-bao-cao`,
+      download: `${adminPath}/bao-cao/csv?${params}` };
+  });
   return <>
+    {filter}
     <Metrics items={[
       {label:"Đã cấp suất",value:data.reduce((total,row)=>total+Number(row.registered),0),icon:Ticket},
       {label:"Đã check-in",value:data.reduce((total,row)=>total+Number(row.checked),0),icon:ClipboardCheck},
       {label:"Đủ hai bài đánh giá",value:data.reduce((total,row)=>total+Number(row.complete),0),icon:Activity},
     ]} />
     <Block title="Các báo cáo" icon={Activity}>
-      <ul className="admin-report-list" role="list" aria-label="Các báo cáo">
-        {types.map(kind => <li key={kind} className="admin-report-row" data-active={kind === selected}>
-          <Link className="admin-report-name" href={`${adminPath}?m=reports&loai=${kind}#chi-tiet-bao-cao`}
-            aria-current={kind === selected ? "page" : undefined}>
-            <span className="admin-report-icon"><FileText size={18} aria-hidden="true" /></span>
-            <span>{reportTitles[kind]}</span>
-          </Link>
-          <a className="festival-button outlined admin-button-compact" href={`${adminPath}/bao-cao/csv?loai=${kind}`}
-            aria-label={`Tải CSV ${reportTitles[kind]}`}>
-            <Download size={16} aria-hidden="true" /> Tải CSV
-          </a>
-        </li>)}
-      </ul>
+      <ReportDownloadList key={JSON.stringify(dates)} items={items} active={selected} from={dates.from} to={dates.to} />
     </Block>
     <Block id="chi-tiet-bao-cao" title={reportTitles[selected]} icon={Activity}>
-      <Table key={selected} heads={table.headings} count={table.records.length}>{table.records.map((record,index) => <tr key={index}>
+      <Table key={JSON.stringify([selected, dates])} heads={table.headings} count={table.records.length}>{table.records.map((record,index) => <tr key={index}>
         {record.map((value,column) => <td key={column}>{value === "" || value === null ? "—" : value}</td>)}
       </tr>)}</Table>
     </Block>
@@ -1226,9 +1238,9 @@ function Audit({v}:{v:Viewer}) {
   </Table></Block>;
 }
 
-export default function Panel({ v, module, page, query, category, article, report, addingUnit, addingCategory }: {
+export default function Panel({ v, module, page, query, category, article, report, reportFrom, reportTo, addingUnit, addingCategory }: {
   v: Viewer; module: AdminModule; page: number; query?: string; category?: string; article?: string; report?: string;
-  addingUnit?: boolean; addingCategory?: boolean;
+  addingUnit?: boolean; addingCategory?: boolean; reportFrom?: string; reportTo?: string;
 }) {
   switch(module) {
     case "events": return <Events v={v}/>;
@@ -1237,7 +1249,7 @@ export default function Panel({ v, module, page, query, category, article, repor
     case "contests": return <Contests v={v}/>;
     case "news-categories": return <NewsCategories v={v} query={query} addingCategory={addingCategory} />;
     case "content": return <Content v={v} category={category} article={article} query={query} state={report} />;
-    case "reports": return <Reports v={v} chosen={report} />;
+    case "reports": return <Reports v={v} chosen={report} from={reportFrom} to={reportTo} />;
     case "staff": return <Staff v={v}/>;
     case "participants": {
       const mode = verificationMode();
