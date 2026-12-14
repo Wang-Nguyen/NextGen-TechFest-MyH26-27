@@ -217,12 +217,11 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
   await page.getByRole("button", { name: microsoftButton }).click();
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
   await page.goto("/quyen-quan-tri-admin?m=participants");
-  const account = page.getByRole("rowheader").filter({ hasText: email });
-  const googleMark = account.getByRole("img", { name: "Đã liên kết Google" });
+  const accountRow = page.getByRole("row").filter({ hasText: email });
+  const googleMark = accountRow.getByRole("cell", { name: new RegExp(email) }).getByRole("img", { name: "Đã liên kết Google" });
   await expect(googleMark).toBeVisible();
   await expect(googleMark).toHaveJSProperty("naturalWidth", 80);
 
-  const accountRow = page.getByRole("row").filter({ hasText: email });
   const viewAccount = accountRow.getByRole("button", { name: `Xem chi tiết tài khoản ${email}` });
   await expect(viewAccount).toHaveText("");
   await viewAccount.click();
@@ -272,6 +271,8 @@ test("searches participant accounts across pages from the admin toolbar", async 
       insert.run(`${prefix}-${index}@example.com`, index === 0 ? "Đỗ Ngọc" : "Nguyễn", `+8498765432${index}`, `${prefix}-${index}`, 100 + index);
     }
     await page.goto(`${admin}?m=participants`);
+    const directory = page.getByRole("table", { name: "Danh sách tài khoản người tham gia" });
+    await expect(directory.getByRole("columnheader")).toHaveText(["STT", "Tên tài khoản", "Email", "Ngày xác nhận", "Chi tiết"]);
     const row = page.getByRole("row").filter({ hasText: email });
     const search = page.getByRole("searchbox", { name: "Tìm tài khoản người tham gia" });
     await expect(row).toHaveCount(0);
@@ -287,6 +288,8 @@ test("searches participant accounts across pages from the admin toolbar", async 
     await expect(page.getByRole("status").filter({ hasText: "7 tài khoản phù hợp" })).toBeVisible();
     await page.getByRole("link", { name: "Trang sau" }).click();
     await expect(row).toBeVisible();
+    await expect(row.getByRole("cell").first()).toHaveText("7");
+    await expect(row.locator("time")).toHaveText("01/01/1970");
     await expect(search).toHaveValue(prefix);
     await search.fill("%_");
     await expect(page.getByText("Không tìm thấy tài khoản phù hợp.")).toBeVisible();
@@ -482,6 +485,8 @@ test("authors can upload inline images without exposing unpublished articles", a
   await page.getByRole("button", { name: microsoftButton }).click();
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
   await page.goto(`${content}&bai=tao`);
+  await expect(page.getByRole("heading", { name: "Tạo bài viết mới" })).toBeVisible();
+  await expect(page.locator(".article-compose-sidebar").getByRole("group", { name: "Ảnh bìa" })).toBeVisible();
   await page.getByLabel("Tiêu đề", { exact: true }).fill(title);
   await page.getByRole("textbox", { name: "Nội dung bài viết" }).fill("Nội dung bài viết có ảnh.");
   await page.getByRole("button", { name: "Chèn ảnh", exact: true }).click();
@@ -520,6 +525,7 @@ test("authors can upload inline images without exposing unpublished articles", a
   }
   await page.setViewportSize(desktop);
   await publish.click();
+  await expect(row.locator(".article-row-date time")).toHaveText(/^\d{2}\/\d{2}\/\d{4}$/);
   await expect(row.getByRole("button", { name: "Lưu trữ", exact: true })).toBeVisible();
   const archive = await row.getByRole("button", { name: "Lưu trữ", exact: true }).boundingBox();
   const remove = await row.getByRole("button", { name: "Xóa", exact: true }).boundingBox();

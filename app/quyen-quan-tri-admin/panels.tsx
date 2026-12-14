@@ -65,6 +65,9 @@ const statuses: Record<string,string> = {
 const status = (value: unknown) => statuses[s(value)] || "Chưa ghi nhận";
 const trackLabel = (t: unknown) => t === "digital" ? "Năng lực số" : "Nghề nghiệp";
 const dateTime = new Intl.DateTimeFormat("vi-VN",{dateStyle:"short",timeStyle:"short",timeZone:"Asia/Ho_Chi_Minh"});
+const articleDate = new Intl.DateTimeFormat("vi-VN", {
+  day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Ho_Chi_Minh",
+});
 const options = (data: DataRow[], label = "label"): Option[] => data.map(r => ({value:s(r.id),label:s(r[label])}));
 const fixed = (values: readonly (readonly [string,string])[]): Option[] => values.map(([value,label])=>({value,label}));
 const tests = fixed([["digital","Năng lực số"],["career","Nghề nghiệp"]]);
@@ -898,8 +901,9 @@ function Contests({v}:{v:Viewer}) {
 }
 
 function managedArticles(v: Viewer) {
-  return rows(`SELECT a.*,c.alt AS cover_alt FROM ops_content a LEFT JOIN ops_content_reviewers r ON r.content_id=a.id
+  return rows(`SELECT a.*,c.alt AS cover_alt,staff.label AS author_label FROM ops_content a LEFT JOIN ops_content_reviewers r ON r.content_id=a.id
     LEFT JOIN ops_article_covers c ON c.article_id=a.id
+    LEFT JOIN ops_staff staff ON staff.id=a.author
     WHERE (?=0 OR a.author=?) AND (?=0 OR r.reviewer_id=?)
     ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=a.id AND log.action LIKE 'content.%'),a.rowid) DESC,a.rowid DESC`,
     Number(v.role === "editor"),v.id,Number(v.role === "approver"),v.id);
@@ -994,6 +998,7 @@ function NewsCategories({ v, query = "", addingCategory }: { v: Viewer; query?: 
 }
 
 const articleStatuses = ["draft", "review", "approved", "published", "archived"] as const;
+const articleHeadings = ["STT", "Bài viết", "Danh mục", "Tác giả", "Trạng thái", "Ngày xuất bản", "Thao tác"];
 
 function Content({ v, category, article, query = "", state }: {
   v: Viewer; category?: string; article?: string; query?: string; state?: string;
@@ -1025,18 +1030,18 @@ function Content({ v, category, article, query = "", state }: {
   const selectedCover = selected?.cover_alt ? `${adminPath}/media-bai-viet/${s(selected.id)}` : "";
   const reviewers = mayWrite && !administrator ? options(rows("SELECT id,label FROM ops_staff WHERE active=1 AND role='approver' ORDER BY label")) : [];
   return <>
-    {(edit || selected) && <Block title={newPost ? "Soạn bài viết" : edit ? "Chỉnh sửa bài viết" : s(selected?.title)} icon={FileText}
+    {(edit || selected) && <Block title={newPost ? "Tạo bài viết mới" : edit ? "Chỉnh sửa bài viết" : s(selected?.title)} icon={FileText}
       action={<Link className="festival-button outlined admin-button-refined" href={articleAdminPath(filter, undefined, query, activeState)}><ArrowLeft size={16} aria-hidden="true" /> Về danh sách</Link>}>
       {edit ? <OperationForm key={article} module="content" operation={newPost ? "draft" : "edit"} record={newPost ? undefined : s(selected?.id)}
         label={newPost ? "Lưu bản nháp" : "Lưu bài viết"} editorial>
-        <Input name="title" label="Tiêu đề" value={s(selected?.title)} />
-        {categories.length > 0 && <fieldset className="article-category-picker"><legend>Chuyên mục</legend>
+        <ArticleEditor body={s(selected?.body)} cover={selectedCover} coverAlt={s(selected?.cover_alt)}
+          titleField={<Input name="title" label="Tiêu đề" value={s(selected?.title)} />}
+          categories={categories.length > 0 && <fieldset className="article-category-picker"><legend>Danh mục</legend>
           {categories.map(item => <label className="check-option" key={item.id}>
             <input type="checkbox" name="category" value={item.id} defaultChecked={selectedCategories.includes(item.id)} /> {item.name}
           </label>)}
           <OperationFieldError name="category" />
-        </fieldset>}
-        <ArticleEditor body={s(selected?.body)} cover={selectedCover} coverAlt={s(selected?.cover_alt)} />
+        </fieldset>} />
       </OperationForm> : <>
         {selected && wasPublic(selected) && <p className="supporting">Bài viết đã công khai; không thể chỉnh sửa. Nếu cần nội dung khác, hãy xóa bài viết và tạo bài viết mới.</p>}
         {selectedCover && <Image className="article-cover-preview" src={selectedCover} alt={s(selected?.cover_alt)} width={480} height={270} unoptimized />}
@@ -1075,19 +1080,25 @@ function Content({ v, category, article, query = "", state }: {
     </Form>
     <Block title={activeCategory ? `Bài viết trong ${activeCategory.name}` : "Danh sách bài viết"} icon={FileText}
       action={<p className="admin-result-count" role="status">{listed.length.toLocaleString("vi-VN")} bài viết</p>}>
-      {listed.length === 0 ? <div className="ops-empty"><FileText size={23} aria-hidden="true" />
-        <p>{query || filter || activeState ? "Không tìm thấy bài viết phù hợp." : "Chưa có bài viết."}</p></div> :
-      <Table key={JSON.stringify([query, filter, activeState])} tableClassName="admin-articles-table"
-        heads={["Bài viết","Danh mục","Trạng thái","Thao tác"]} count={listed.length}>
-        {listed.map(row => {
+      <PaginatedTable key={JSON.stringify([query, filter, activeState])} label="Danh sách bài viết" tableLabel="Danh sách bài viết"
+        tableClassName="admin-articles-table" tableRole="table"
+        headers={<tr>{articleHeadings.map(heading => <th key={heading} scope="col">{heading}</th>)}</tr>}>
+        {listed.length ? listed.map((row, index) => {
           const id = s(row.id);
           const ids = membership.get(id) ?? [];
           const articleHref = articleAdminPath(filter, id, query, activeState);
-          return <tr key={id}>
-            <td><Link className="article-title-link" href={articleHref}>{row.title}</Link>
-              <p className="supporting article-excerpt">{articleExcerpt(s(row.body),110)}</p></td>
-            <td>{categories.filter(item => ids.includes(item.id)).map(item => item.name).join(", ") || "—"}</td>
-            <td><span className="admin-status article-status" data-article-state={s(row.status)} data-active={row.status === "published"}>{status(row.status)}</span></td>
+          const publishedAt = row.published_at == null ? null : new Date(Number(row.published_at));
+          const author = row.author_label || (row.author === v.id ? v.name : row.author === "administrator"
+            ? configuredAdmin("administrator")?.label : row.author === "bootstrap" ? configuredAdmin("super")?.label : undefined);
+          return <tr key={id} role="row">
+            <td className="article-row-number" role="cell">{index + 1}</td>
+            <th className="article-row-title" scope="row" role="rowheader"><Link className="article-title-link" href={articleHref}>{row.title}</Link>
+              <p className="supporting article-excerpt">{articleExcerpt(s(row.body),110)}</p></th>
+            <td className="article-row-category" role="cell">{categories.filter(item => ids.includes(item.id)).map(item => item.name).join(", ") || "—"}</td>
+            <td className="article-row-author" role="cell">{author || "—"}</td>
+            <td className="article-row-status" role="cell"><span className="admin-status article-status" data-article-state={s(row.status)} data-active={row.status === "published"}>{status(row.status)}</span></td>
+            <td className="article-row-date" role="cell">{publishedAt ? <time dateTime={publishedAt.toISOString()}
+              title={dateTime.format(publishedAt)}>{articleDate.format(publishedAt)}</time> : "—"}</td>
             <td className="article-actions-cell"><div className="admin-row-actions article-list-actions">
               {mayEdit(row) && <Link className="festival-button outlined article-icon-action" href={articleHref}
                 aria-label="Sửa" title="Sửa bài viết"><Pencil size={17} aria-hidden="true" /></Link>}
@@ -1108,8 +1119,12 @@ function Content({ v, category, article, query = "", state }: {
                 confirmation={{ message: `Xóa vĩnh viễn bài viết “${s(row.title)}”?`, actionLabel: "Xóa bài viết" }} />}
             </div></td>
           </tr>;
-        })}
-      </Table>}
+        }) : <tr className="article-empty-row"><td colSpan={articleHeadings.length}>
+          <div className="ops-empty"><FileText size={25} aria-hidden="true" />
+            <p>{query || filter || activeState ? "Không tìm thấy bài viết phù hợp." : "Chưa có bài viết."}</p>
+          </div>
+        </td></tr>}
+      </PaginatedTable>
     </Block>
   </>;
 }

@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { adminPath } from "@/lib/admin-path";
+import { adminListPageSize } from "@/lib/admin-pagination";
 import { fields, type Registration } from "@/lib/registration";
 import OperationForm from "./operation-form";
 import RowDetailsDialog from "./row-details-dialog";
@@ -13,6 +14,9 @@ import RowDetailsDialog from "./row-details-dialog";
 type Participant = Registration & { verifiedAt: number; lockedAt: number | null; googleLinked: 0 | 1 };
 const dateTime = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short",
+});
+const confirmationDate = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric",
 });
 
 export default function ParticipantDirectory({ entries, today, canDelete, total, page, pages, query }: {
@@ -67,21 +71,27 @@ export default function ParticipantDirectory({ entries, today, canDelete, total,
     </div>
     <section className="admin-directory-panel participant-directory" aria-label="Tài khoản người tham gia">
       {entries.length ? <table className="admin-directory-table participant-table" role="table" aria-label="Danh sách tài khoản người tham gia">
-        <colgroup><col /><col className="participant-status-col" /><col className="participant-actions-col" /></colgroup>
-        <thead role="rowgroup"><tr role="row">{["Tài khoản", "Trạng thái", "Chi tiết"].map(label =>
+        <colgroup><col className="participant-number-col" /><col /><col className="participant-email-col" />
+          <col className="participant-date-col" /><col className="participant-actions-col" /></colgroup>
+        <thead role="rowgroup"><tr role="row">{["STT", "Tên tài khoản", "Email", "Ngày xác nhận", "Chi tiết"].map(label =>
           <th key={label} scope="col" role="columnheader">{label}</th>)}</tr></thead>
-        <tbody role="rowgroup">{entries.map(entry => {
+        <tbody role="rowgroup">{entries.map((entry, index) => {
           const verifiedAt = new Date(entry.verifiedAt);
           return <tr key={entry.email} role="row">
+            <td role="cell" className="participant-number">{(page - 1) * adminListPageSize + index + 1}</td>
             <th scope="row" role="rowheader" className="participant-account">
               <strong>{entry.lastName} {entry.firstName}</strong>
+            </th>
+            <td role="cell" className="participant-email">
               <span className="participant-account-email">
                 {entry.googleLinked === 1 && <Image src="/techfest/google-g.png" width={16} height={16} unoptimized
                   alt="Đã liên kết Google" title="Đã liên kết Google" />}
                 {entry.email}
               </span>
-            </th>
-            <td role="cell"><span className="admin-status" data-active={!entry.lockedAt}>{entry.lockedAt ? "Đã khóa" : "Đang hoạt động"}</span></td>
+            </td>
+            <td role="cell" className="participant-date">
+              <time dateTime={verifiedAt.toISOString()} title={dateTime.format(verifiedAt)}>{confirmationDate.format(verifiedAt)}</time>
+            </td>
             <td role="cell" className="admin-details-cell">
               <RowDetailsDialog title={`${entry.lastName} ${entry.firstName}`} label={`Xem chi tiết tài khoản ${entry.email}`}>
                 <dl className="admin-details-meta">
