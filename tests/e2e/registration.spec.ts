@@ -226,6 +226,12 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
   const remove = accountRow.getByRole("button", { name: "Xóa tài khoản", exact: true });
   await expect(edit).toHaveText("");
   await expect(remove).toHaveText("");
+  await expect(edit).toHaveCSS("border-radius", "11px");
+  await expect(remove).toHaveCSS("border-radius", "11px");
+  await expect(remove).toHaveCSS("background-color", "rgb(255, 241, 242)");
+  await expect(remove).toHaveCSS("color", "rgb(180, 35, 55)");
+  await remove.hover();
+  await expect(remove).toHaveCSS("background-color", "rgb(255, 227, 231)");
   await edit.click();
   const editor = page.getByRole("dialog", { name: "Sửa tài khoản" });
   const lastName = editor.getByRole("textbox", { name: "Họ", exact: true });

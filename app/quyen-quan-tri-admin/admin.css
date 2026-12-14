@@ -424,24 +424,46 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
   font-weight: 500;
 }
 .participant-account-email img { flex: none; border-radius: 3px; background: #fff; }
-.participant-row-actions { display: flex; justify-content: flex-end; align-items: start; gap: 6px; }
+.participant-row-actions { display: flex; justify-content: flex-end; align-items: start; gap: 8px; }
 .participant-row-actions > .ops-form { margin: 0; }
 .participant-row-actions .ops-submit { margin: 0; justify-content: flex-end; }
-.participant-row-actions .admin-icon-button,
-.participant-row-actions .ops-submit > .admin-icon-action {
+.admin-content .participant-row-actions :is(button.admin-icon-button, .ops-submit > button.festival-button.admin-icon-action) {
   display: inline-grid;
   place-items: center;
-  width: 44px;
-  min-height: 44px;
+  width: 40px;
+  min-height: 40px;
   padding: 0;
-  border: 0;
-  border-radius: 50%;
+  border: 1px solid var(--participant-action-line);
+  border-radius: 11px;
+  background: var(--participant-action-bg);
+  color: var(--participant-action-ink);
   box-shadow: none;
+  transition: background-color 150ms ease, border-color 150ms ease;
 }
-.participant-row-actions .admin-icon-button { color: var(--admin-blue); background: var(--admin-icon-bg); }
-.participant-row-actions .admin-icon-button:hover { background: var(--admin-hover); }
-.participant-row-actions .ops-submit > .admin-icon-action[data-tone="danger"] { background: var(--admin-danger-bg); color: var(--danger); }
-.participant-row-actions .ops-submit > .admin-icon-action[data-tone="danger"]:hover { background: light-dark(#ffe1e7, #603543); }
+.participant-row-actions > .admin-icon-button {
+  --participant-action-bg: light-dark(#eff5ff, #283750);
+  --participant-action-line: light-dark(#dbe7fb, #415578);
+  --participant-action-ink: light-dark(#2359b9, #bbd2ff);
+  --participant-action-hover: light-dark(#e2edff, #344970);
+}
+.participant-row-actions .admin-icon-action[data-tone="danger"] {
+  --participant-action-bg: var(--admin-danger-bg);
+  --participant-action-line: light-dark(#f9dce0, #6a3a4c);
+  --participant-action-ink: light-dark(#b42337, #ffb4be);
+  --participant-action-hover: light-dark(#ffe3e7, #613347);
+}
+.admin-content .participant-row-actions :is(button.admin-icon-button, .ops-submit > button.festival-button.admin-icon-action):hover:not(:disabled) {
+  background: var(--participant-action-hover);
+}
+@media (pointer: coarse) {
+  .admin-content .participant-row-actions :is(button.admin-icon-button, .ops-submit > button.festival-button.admin-icon-action) {
+    width: 44px;
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-content .participant-row-actions :is(button.admin-icon-button, .ops-submit > button.festival-button.admin-icon-action) { transition: none; }
+}
 .participant-access-actions { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--admin-line); }
 .admin-content :is(.participant-table, .ops-delegation-table) :is(th:last-child, .admin-details-cell) { text-align: end; }
 .admin-details-trigger { border: 1px solid var(--admin-line); color: var(--admin-blue); }
