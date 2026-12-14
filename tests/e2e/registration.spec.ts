@@ -715,6 +715,24 @@ test("keeps advanced article formatting in preview and on the public page", asyn
   await expect(page.getByRole("table").getByRole("row")).toHaveCount(3);
 });
 
+test("keeps focus on the rounded staff search and role filter frames", async ({ page }) => {
+  const path = "/quyen-quan-tri-admin";
+  await page.goto(path);
+  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
+  await page.getByRole("button", { name: microsoftButton }).click();
+  await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
+  await page.goto(path + "?m=staff");
+  const search = page.getByRole("searchbox", { name: "Tìm tài khoản" });
+  await search.click();
+  await expect(search).toHaveCSS("outline-style", "none");
+  await expect(search.locator("..")).toHaveCSS("outline-style", "solid");
+  await search.press("Tab");
+  const role = page.getByRole("combobox", { name: "Lọc vai trò" });
+  await expect(role).toBeFocused();
+  await expect(role).toHaveCSS("outline-style", "none");
+  await expect(role.locator("..")).toHaveCSS("outline-style", "solid");
+});
+
 test("reviews and publishes articles from the news review queue", async ({ page }, testInfo) => {
   const path = "/quyen-quan-tri-admin";
   const title = `Đợt duyệt tin ${randomUUID().slice(0, 8)}`;
@@ -743,7 +761,7 @@ test("reviews and publishes articles from the news review queue", async ({ page 
   }
   await page.setViewportSize(desktop);
   await page.getByRole("link", { name: title, exact: true }).click();
-  await expect(page.getByText("Bài này cần một người duyệt khác tác giả.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Duyệt bài" })).toBeVisible();
 
   const reviewUrl = new URL(page.url());
   const id = reviewUrl.searchParams.get("bai")!;
@@ -751,7 +769,6 @@ test("reviews and publishes articles from the news review queue", async ({ page 
   const reviewCategory = randomUUID();
   const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
   try {
-    database.prepare("UPDATE ops_content SET author=? WHERE id=?").run("e2e-editor", id);
     database.prepare("INSERT INTO ops_article_categories(id,name,name_key) VALUES (?,?,?)")
       .run(reviewCategory,"Tin hàng chờ " + reviewCategory,reviewCategory);
     database.prepare("INSERT INTO ops_article_category_links(article_id,category_id) VALUES (?,?)").run(id,reviewCategory);
@@ -770,9 +787,9 @@ test("reviews and publishes articles from the news review queue", async ({ page 
   const filters = page.getByRole("search", { name: "Tìm bài duyệt" });
   await filters.getByRole("searchbox").fill(title);
   await filters.getByRole("combobox", { name: "Danh mục bài duyệt" }).selectOption(reviewCategory);
-  await filters.getByRole("combobox", { name: "Tác giả bài duyệt" }).selectOption("e2e-editor");
+  await filters.getByRole("combobox", { name: "Tác giả bài duyệt" }).selectOption("administrator");
   await filters.getByRole("button", { name: "Lọc" }).click();
-  await expect.poll(() => new URL(page.url()).searchParams.get("tac-gia")).toBe("e2e-editor");
+  await expect.poll(() => new URL(page.url()).searchParams.get("tac-gia")).toBe("administrator");
   await expect(page.getByRole("table", { name: "Bài đã xuất bản" }).getByRole("link", { name: title, exact: true })).toBeVisible();
   await page.goto(path + "?m=news-review");
   const pendingRow = page.getByRole("row").filter({ hasText: returnId });

@@ -129,7 +129,7 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
         <Plus size={19} aria-hidden="true" />Thêm tài khoản
       </button>
     </section>
-    <div className="admin-directory-toolbar">
+    <div className="admin-directory-toolbar admin-staff-filters">
       <label className="admin-directory-input">
         <Search size={18} aria-hidden="true" />
         <input type="search" aria-label="Tìm tài khoản" placeholder="Tìm tên, tài khoản, phạm vi…" value={query} onChange={event => {

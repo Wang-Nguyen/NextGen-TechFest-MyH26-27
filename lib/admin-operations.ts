@@ -1402,7 +1402,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         const body = articleBody();
         const intent = text("articleIntent", 12, false);
         requireRule(!intent || ["draft", "review", "published"].includes(intent), "Trạng thái bài viết không hợp lệ.");
-        requireRule(intent !== "published" || isAdministrator(viewer), "Bạn chưa có quyền xuất bản trực tiếp.");
+        requireRule(intent !== "published" || hasAdminAccess(viewer), "Bạn chưa có quyền xuất bản trực tiếp.");
         run("INSERT INTO ops_content(id,title,body,author,status,published_at) VALUES(?,?,?,?,?,?)",
           id, text("title"), body, viewer.id, intent || "draft", intent === "published" ? Date.now() : null);
         saveArticleExtras(id, body);
@@ -1456,7 +1456,8 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       case "content/approve":
         target = text("id",64);
         requireContentReviewer(viewer,target);
-        requireRule(run("UPDATE ops_content SET status='approved' WHERE id=? AND status='review' AND author<>?",target,viewer.id).changes,"Cần người duyệt khác người soạn.");
+        requireRule(run("UPDATE ops_content SET status='approved' WHERE id=? AND status='review' AND (author<>? OR ?=1)",
+          target,viewer.id,Number(hasAdminAccess(viewer))).changes,"Bài phải đang chờ duyệt và cần người duyệt có quyền.");
         break;
       case "content/return":
         target = text("id",64);
@@ -1468,7 +1469,8 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         target = text("id",64);
         requireContentReviewer(viewer,target);
         requireRule(run(`UPDATE ops_content SET status='published',published_at=? WHERE id=?
-          AND (status='approved' OR (?=1 AND status IN ('draft','review')))`, Date.now(), target, Number(isAdministrator(viewer))).changes,
+          AND (status='approved' OR (?=1 AND author=? AND status IN ('draft','review')))`,
+          Date.now(), target, Number(hasAdminAccess(viewer)), viewer.id).changes,
         "Bài viết phải được duyệt hoặc đang chờ công bố.");
         break;
       case "content/archive":

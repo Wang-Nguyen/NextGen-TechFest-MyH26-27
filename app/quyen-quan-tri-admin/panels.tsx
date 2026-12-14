@@ -1123,7 +1123,7 @@ function NewsReview({ v, state, article, query = "", category, author }: ReviewF
             <OperationForm module="content" operation="return" record={id} label="Trả về bản nháp" buttonIcon={<ArrowLeft size={16} />}
               successHref={reviewPath("returned", undefined, filters)}
               confirmation={{ message: "Trả bài về bản nháp để tác giả chỉnh sửa?", actionLabel: "Trả về bản nháp" }} />
-            {selected.author !== v.id ? <OperationForm module="content" operation="approve" record={id} label="Duyệt bài"
+            {selected.author !== v.id || hasAdminAccess(v) ? <OperationForm module="content" operation="approve" record={id} label="Duyệt bài"
               buttonIcon={<Check size={16} />} successHref={reviewPath("approved", id, filters)} />
               : <p className="supporting">Bài này cần một người duyệt khác tác giả.</p>}
           </>}
@@ -1225,6 +1225,7 @@ function Content({ v, category, article, query = "", state }: {
   v: Viewer; category?: string; article?: string; query?: string; state?: string;
 }) {
   const administrator = isAdministrator(v);
+  const mayPublishOwn = hasAdminAccess(v);
   const mayWrite = ops(v) || v.role === "editor";
   const mayApprove = ops(v) || v.role === "approver";
   const data = managedArticles(v);
@@ -1271,7 +1272,7 @@ function Content({ v, category, article, query = "", state }: {
           publishedDate={articleDateValue(selected?.display_at)} initialFormat={articleFormat(selected?.format)} initialMediaUrl={s(selected?.media_url)}
           initialMediaFile={articleFileLink(selected?.media_id, selected?.media_name, true)}
           showOnHome={selected?.show_on_home == null || Number(selected.show_on_home) === 1}
-          creating={newPost} mayPublish={administrator} reviewers={reviewers}
+          creating={newPost} mayPublish={mayPublishOwn} reviewers={reviewers}
           categories={<div className="article-compose-card article-category-picker" role="group" aria-labelledby="article-category-heading">
             <h2 className="article-card-heading" id="article-category-heading"><FolderTree size={17} aria-hidden="true" /> Phân loại bài viết</h2>
             {categories.length > 0 ? categories.map(item => <label className="check-option" key={item.id}>
@@ -1345,14 +1346,14 @@ function Content({ v, category, article, query = "", state }: {
                 aria-label="Sửa" title="Sửa bài viết"><Pencil size={17} aria-hidden="true" /></Link>}
               {!mayEdit(row) && <Link className="festival-button outlined article-icon-action" href={articleHref}
                 aria-label="Xem bài viết" title="Xem bài viết"><Eye size={17} aria-hidden="true" /></Link>}
-              {!administrator && row.status === "draft" && row.author === v.id &&
+              {!mayPublishOwn && row.status === "draft" && row.author === v.id &&
                 <OperationForm module="content" operation="review" record={id} label="Gửi duyệt" showCancel={reviewers.length > 0} buttonIcon={<Send size={14} aria-hidden="true" />}>
                   {reviewers.length > 0 && <Select name="reviewer" label="Người duyệt" items={reviewers} required={false} emptyLabel="Ban điều hành" />}
                 </OperationForm>}
               {mayApprove && ["review","approved"].includes(s(row.status)) &&
                 <Link className="festival-button outlined article-icon-action" href={reviewPath(s(row.status), id)}
                   aria-label="Mở trong Duyệt Tin" title="Mở trong Duyệt Tin"><ClipboardCheck size={17} aria-hidden="true" /></Link>}
-              {administrator && row.status === "draft" &&
+              {mayPublishOwn && row.status === "draft" && row.author === v.id &&
                 <OperationForm module="content" operation="publish" record={id} label="Xuất bản" iconOnly buttonIcon={<Upload size={17} aria-hidden="true" />} />}
               {mayApprove && row.status === "published" &&
                 <OperationForm module="content" operation="archive" record={id} label="Lưu trữ" iconOnly buttonIcon={<Archive size={17} aria-hidden="true" />} />}

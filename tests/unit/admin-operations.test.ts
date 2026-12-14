@@ -40,6 +40,26 @@ function operate(module: Module, operation: string, values: Record<string, strin
   return perform(viewer, module, form, "smtp");
 }
 
+it("allows privileged authors to approve their own articles and requires review for other authors", async () => {
+  const superAdmin: Viewer = { ...admin, id: "super-a", role: "super" };
+  const operator: Viewer = { ...admin, id: "ops-a", role: "operations" };
+  const editor: Viewer = { ...admin, id: "editor-a", role: "editor" };
+  for (const viewer of [admin, superAdmin, operator, editor]) {
+    await operate("content", "draft", { title: viewer.id, body: "Tin nội bộ", articleIntent: "review" }, viewer);
+    const id = String(rows("SELECT id FROM ops_content WHERE author=?", viewer.id)[0].id);
+    if (viewer === operator || viewer === editor) {
+      await expect(operate("content", "draft", { title: "Đăng ngay", body: "Tin nội bộ", articleIntent: "published" }, viewer))
+        .rejects.toThrow("chưa có quyền");
+      await expect(operate("content", "publish", { id }, admin)).rejects.toThrow("phải được duyệt");
+      await expect(operate("content", "approve", { id }, viewer)).rejects.toThrow();
+    }
+    expect(publishedArticle(id)).toBeUndefined();
+    await operate("content", "approve", { id }, viewer === operator || viewer === editor ? admin : viewer);
+    await operate("content", "publish", { id }, viewer === editor ? admin : viewer);
+    expect(publishedArticle(id)?.title).toBe(viewer.id);
+  }
+});
+
 function addParticipant(email: string, studentId: string, locked = false) {
   database.prepare(`INSERT INTO registrations(email,first_name,last_name,birth_date,phone,student_id,verified_at,delivery_mode,locked_at)
     VALUES(?,'An','Lê','2000-01-01','+84901234567',?,1,'smtp',?)`).run(email, studentId, locked ? 1 : null);
