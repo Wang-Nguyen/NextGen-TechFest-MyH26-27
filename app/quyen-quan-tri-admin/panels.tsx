@@ -914,11 +914,16 @@ function managedArticleCategories() {
 const uncategorizedArticles = { id: "chua-phan-muc", name: "Chưa phân mục" };
 const newsCategoryPath = `${adminPath}?m=news-categories`;
 
-function articleAdminPath(categoryId?: string, articleId?: string) {
-  return `${adminPath}?m=content${categoryId ? `&muc=${encodeURIComponent(categoryId)}` : ""}${articleId ? `&bai=${encodeURIComponent(articleId)}` : ""}`;
+function articleAdminPath(categoryId?: string, articleId?: string, query?: string, state?: string) {
+  const params = new URLSearchParams({ m: "content" });
+  if (categoryId) params.set("muc", categoryId);
+  if (articleId) params.set("bai", articleId);
+  if (query) params.set("q", query);
+  if (state) params.set("loai", state);
+  return `${adminPath}?${params}`;
 }
 
-function categorySearchText(value: string) {
+function newsSearchText(value: string) {
   return value.toLocaleLowerCase("vi").normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d").replace(/\s+/g, " ").trim();
 }
 
@@ -933,8 +938,8 @@ function NewsCategories({ v, query = "", addingCategory }: { v: Viewer; query?: 
     for (const id of ids.length ? ids : [uncategorizedArticles.id]) counts.set(id, (counts.get(id) ?? 0) + 1);
   }
   const entries = counts.has(uncategorizedArticles.id) ? [...categories, uncategorizedArticles] : categories;
-  const term = categorySearchText(query);
-  const matches = entries.filter(item => categorySearchText(item.name).includes(term));
+  const term = newsSearchText(query);
+  const matches = entries.filter(item => newsSearchText(item.name).includes(term));
 
   return <>
     {addingCategory && mayManage && <Block title="Thêm danh mục" icon={FolderTree}
@@ -987,7 +992,11 @@ function NewsCategories({ v, query = "", addingCategory }: { v: Viewer; query?: 
   </>;
 }
 
-function Content({ v, category, article }: { v: Viewer; category?: string; article?: string }) {
+const articleStatuses = ["draft", "review", "approved", "published", "archived"] as const;
+
+function Content({ v, category, article, query = "", state }: {
+  v: Viewer; category?: string; article?: string; query?: string; state?: string;
+}) {
   const administrator = isAdministrator(v);
   const mayWrite = ops(v) || v.role === "editor";
   const mayApprove = ops(v) || v.role === "approver";
@@ -996,10 +1005,14 @@ function Content({ v, category, article }: { v: Viewer; category?: string; artic
   const membership = articleCategoryIds(data.map(row => s(row.id)));
   const activeCategory = category === uncategorizedArticles.id ? uncategorizedArticles : categories.find(item => item.id === category);
   const filter = activeCategory?.id;
-  const listed = filter ? data.filter(row => {
+  const activeState = articleStatuses.find(value => value === state);
+  const term = newsSearchText(query);
+  const listed = data.filter(row => {
+    if (activeState && row.status !== activeState) return false;
+    if (term && !newsSearchText(s(row.title)).includes(term)) return false;
     const ids = membership.get(s(row.id)) ?? [];
-    return filter === uncategorizedArticles.id ? !ids.length : ids.includes(filter);
-  }) : data;
+    return !filter || (filter === uncategorizedArticles.id ? !ids.length : ids.includes(filter));
+  });
   const selected = data.find(row => row.id === article);
   const wasPublic = (row: DataRow) => row.published_at !== null && row.published_at !== undefined ||
     row.status === "published" || row.status === "archived";
@@ -1012,7 +1025,7 @@ function Content({ v, category, article }: { v: Viewer; category?: string; artic
   const reviewers = mayWrite && !administrator ? options(rows("SELECT id,label FROM ops_staff WHERE active=1 AND role='approver' ORDER BY label")) : [];
   return <>
     {(edit || selected) && <Block title={newPost ? "Soạn bài viết" : edit ? "Chỉnh sửa bài viết" : s(selected?.title)} icon={FileText}
-      action={<Link className="festival-button outlined admin-button-refined" href={articleAdminPath(filter)}><ArrowLeft size={16} aria-hidden="true" /> Về danh sách</Link>}>
+      action={<Link className="festival-button outlined admin-button-refined" href={articleAdminPath(filter, undefined, query, activeState)}><ArrowLeft size={16} aria-hidden="true" /> Về danh sách</Link>}>
       {edit ? <OperationForm key={article} module="content" operation={newPost ? "draft" : "edit"} record={newPost ? undefined : s(selected?.id)}
         label={newPost ? "Lưu bản nháp" : "Lưu bài viết"} editorial>
         <Input name="title" label="Tiêu đề" value={s(selected?.title)} />
@@ -1029,38 +1042,73 @@ function Content({ v, category, article }: { v: Viewer; category?: string; artic
         <ArticleBody body={s(selected?.body)} previewImages />
       </>}
     </Block>}
+    <Form key={JSON.stringify([query, filter, activeState])} action={adminPath} className="admin-directory-toolbar article-filter-toolbar"
+      role="search" aria-label="Lọc bài viết">
+      <input type="hidden" name="m" value="content" />
+      <label className="admin-directory-input article-filter-field">
+        <Search size={17} aria-hidden="true" />
+        <input name="q" type="search" aria-label="Tìm theo tiêu đề" placeholder="Tìm theo tiêu đề…" defaultValue={query} maxLength={120} />
+      </label>
+      <label className="admin-directory-input admin-role-filter article-filter-field">
+        <FolderOpen size={17} aria-hidden="true" />
+        <select name="muc" aria-label="Danh mục bài viết" defaultValue={filter ?? ""}>
+          <option value="">Tất cả danh mục</option>
+          {categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          <option value={uncategorizedArticles.id}>{uncategorizedArticles.name}</option>
+        </select>
+        <ChevronDown className="admin-select-chevron" size={15} aria-hidden="true" />
+      </label>
+      <label className="admin-directory-input admin-role-filter article-filter-field">
+        <ClipboardCheck size={17} aria-hidden="true" />
+        <select name="loai" aria-label="Trạng thái bài viết" defaultValue={activeState ?? ""}>
+          <option value="">Tất cả trạng thái</option>
+          {articleStatuses.map(value => <option key={value} value={value}>{status(value)}</option>)}
+        </select>
+        <ChevronDown className="admin-select-chevron" size={15} aria-hidden="true" />
+      </label>
+      <div className="article-filter-actions">
+        <button className="festival-button outlined admin-button-refined" type="submit">Lọc bài viết</button>
+        {(query || filter || activeState) && <Link className="admin-icon-button admin-details-trigger" href={articleAdminPath()}
+          aria-label="Xóa bộ lọc bài viết" title="Xóa bộ lọc bài viết"><X size={17} aria-hidden="true" /></Link>}
+      </div>
+    </Form>
     <Block title={activeCategory ? `Bài viết trong ${activeCategory.name}` : "Danh sách bài viết"} icon={FileText}
-      action={filter && <Link className="festival-button outlined admin-button-refined" href={articleAdminPath()}>
-      <FileText size={16} aria-hidden="true" /> Tất cả bài viết
-    </Link>}>
-      <Table key={filter ?? "all"} heads={["Bài viết","Chuyên mục","Trạng thái","Thao tác"]} count={listed.length}>
+      action={<p className="admin-result-count" role="status">{listed.length.toLocaleString("vi-VN")} bài viết</p>}>
+      {listed.length === 0 ? <div className="ops-empty"><FileText size={23} aria-hidden="true" />
+        <p>{query || filter || activeState ? "Không tìm thấy bài viết phù hợp." : "Chưa có bài viết."}</p></div> :
+      <Table key={JSON.stringify([query, filter, activeState])} tableClassName="admin-articles-table"
+        heads={["Bài viết","Danh mục","Trạng thái","Thao tác"]} count={listed.length}>
         {listed.map(row => {
           const id = s(row.id);
           const ids = membership.get(id) ?? [];
+          const articleHref = articleAdminPath(filter, id, query, activeState);
           return <tr key={id}>
-            <td><Link className="article-title-link" href={articleAdminPath(filter,id)}>{row.title}</Link>
+            <td><Link className="article-title-link" href={articleHref}>{row.title}</Link>
               <p className="supporting article-excerpt">{articleExcerpt(s(row.body),110)}</p></td>
             <td>{categories.filter(item => ids.includes(item.id)).map(item => item.name).join(", ") || "—"}</td>
-            <td><span className="admin-status" data-active={row.status === "published"}>{status(row.status)}</span></td>
+            <td><span className="admin-status article-status" data-article-state={s(row.status)} data-active={row.status === "published"}>{status(row.status)}</span></td>
             <td className="article-actions-cell"><div className="admin-row-actions article-list-actions">
-              {mayEdit(row) && <Link className="festival-button outlined" href={articleAdminPath(filter,id)}><Pencil size={14} aria-hidden="true" /> Sửa</Link>}
+              {mayEdit(row) && <Link className="festival-button outlined article-icon-action" href={articleHref}
+                aria-label="Sửa" title="Sửa bài viết"><Pencil size={17} aria-hidden="true" /></Link>}
+              {!mayEdit(row) && <Link className="festival-button outlined article-icon-action" href={articleHref}
+                aria-label="Xem bài viết" title="Xem bài viết"><Eye size={17} aria-hidden="true" /></Link>}
               {!administrator && row.status === "draft" && row.author === v.id &&
                 <OperationForm module="content" operation="review" record={id} label="Gửi duyệt" buttonIcon={<Send size={14} aria-hidden="true" />}>
                   {reviewers.length > 0 && <Select name="reviewer" label="Người duyệt" items={reviewers} required={false} emptyLabel="Ban điều hành" />}
                 </OperationForm>}
               {mayApprove && row.author !== v.id && row.status === "review" &&
-                <OperationForm module="content" operation="approve" record={id} label="Duyệt" buttonIcon={<Check size={14} aria-hidden="true" />} />}
+                <OperationForm module="content" operation="approve" record={id} label="Duyệt" iconOnly buttonIcon={<Check size={17} aria-hidden="true" />} />}
               {mayApprove && (row.status === "approved" || (administrator && ["draft","review"].includes(s(row.status)))) &&
-                <OperationForm module="content" operation="publish" record={id} label="Xuất bản" buttonIcon={<Upload size={14} aria-hidden="true" />} />}
+                <OperationForm module="content" operation="publish" record={id} label="Xuất bản" iconOnly buttonIcon={<Upload size={17} aria-hidden="true" />} />}
               {mayApprove && row.status === "published" &&
-                <OperationForm module="content" operation="archive" record={id} label="Lưu trữ" buttonIcon={<Archive size={14} aria-hidden="true" />} />}
+                <OperationForm module="content" operation="archive" record={id} label="Lưu trữ" iconOnly buttonIcon={<Archive size={17} aria-hidden="true" />} />}
               {administrator && <OperationForm module="content" operation="delete" record={id} label="Xóa" buttonTone="danger"
-                buttonIcon={<Trash2 size={14} aria-hidden="true" />}
+                iconOnly buttonIcon={<Trash2 size={17} aria-hidden="true" />}
                 confirmation={{ message: `Xóa vĩnh viễn bài viết “${s(row.title)}”?`, actionLabel: "Xóa bài viết" }} />}
             </div></td>
           </tr>;
         })}
-      </Table>
+      </Table>}
     </Block>
   </>;
 }
@@ -1188,7 +1236,7 @@ export default function Panel({ v, module, page, query, category, article, repor
     case "tests": return <Tests v={v} />;
     case "contests": return <Contests v={v}/>;
     case "news-categories": return <NewsCategories v={v} query={query} addingCategory={addingCategory} />;
-    case "content": return <Content v={v} category={category} article={article} />;
+    case "content": return <Content v={v} category={category} article={article} query={query} state={report} />;
     case "reports": return <Reports v={v} chosen={report} />;
     case "staff": return <Staff v={v}/>;
     case "participants": {

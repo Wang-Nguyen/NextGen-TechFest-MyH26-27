@@ -19,7 +19,7 @@ const overviewDate = new Intl.DateTimeFormat("vi-VN", {
 });
 const numberFormat = new Intl.NumberFormat("vi-VN");
 const percentFormat = new Intl.NumberFormat("vi-VN", { style: "percent", maximumFractionDigits: 1 });
-const shortcutOrder: AdminModule[] = ["events", "contests", "participants", "reports"];
+const shortcutOrder: AdminModule[] = ["events", "contests", "participants", "reports", "news-categories", "content"];
 const moduleIntro: Partial<Record<AdminModule, { title?: string; text: string }>> = {
   events: { title:"Quản lý ngày hội", text:"Soạn, xem trước, duyệt và công bố thông tin ngày hội theo phiên bản." },
   schools: { text:"Quản lý người đại diện, xác nhận đoàn và cấp suất tham gia." },
@@ -83,7 +83,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     current === "tests" && globalOperator(viewer) ? assessmentCreation :
     current === "content" && (globalOperator(viewer) || viewer.role === "editor") && params.bai !== "tao"
       ? { label: "Tạo bài viết", href: `${adminPath}?m=content${params.muc ? `&muc=${encodeURIComponent(params.muc)}` : ""}&bai=tao` } : null;
-  const shortcuts = [...new Set([...shortcutOrder, ...modules])].filter(module => modules.includes(module)).slice(0, 4);
+  const shortcuts = [...new Set([...shortcutOrder, ...modules])].filter(module => modules.includes(module)).slice(0, 6);
   const createActions = globalOperator(viewer)
     ? (["events", "contests"] as const).filter(module => modules.includes(module)).map(module => programCreation[module])
     : [];

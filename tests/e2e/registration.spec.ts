@@ -446,7 +446,9 @@ test("authors can upload inline images without exposing unpublished articles", a
     expect(sizes).toHaveLength(3);
     expect(sizes.every(size => size.width === sizes[0].width && size.height === sizes[0].height)).toBe(true);
     if (width === desktop.width) expect(sizes.map(size => size.top)).toEqual(Array(3).fill(sizes[0].top));
-    await expect(publish).toHaveCSS("white-space", "nowrap");
+    await expect(publish).toHaveText("");
+    await expect(publish).toHaveAttribute("title", "Xuất bản");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
   await page.setViewportSize(desktop);
   await publish.click();
@@ -462,6 +464,15 @@ test("authors can upload inline images without exposing unpublished articles", a
   await expect(page.getByRole("img", { name: "Ảnh kiểm thử" })).toHaveAttribute("src", publicSrc);
 
   await page.goto(content);
+  const articleFilters = page.getByRole("search", { name: "Lọc bài viết" });
+  await articleFilters.getByRole("searchbox", { name: "Tìm theo tiêu đề" }).fill("kiem thu anh bai viet");
+  await articleFilters.getByRole("combobox", { name: "Trạng thái bài viết" }).selectOption("published");
+  await articleFilters.getByRole("button", { name: "Lọc bài viết" }).click();
+  await expect(page).toHaveURL(/loai=published/);
+  await expect(row).toBeVisible();
+  await expect(row.getByRole("link", { name: "Xem bài viết", exact: true })).toHaveText("");
+  await page.getByRole("link", { name: "Xóa bộ lọc bài viết" }).click();
+  await expect(page).toHaveURL(content);
   await row.getByRole("button", { name: "Lưu trữ", exact: true }).click();
   await expect(row.getByText("Đã lưu trữ", { exact: true })).toBeVisible();
   expect((await page.request.get(publicSrc)).status()).toBe(404);

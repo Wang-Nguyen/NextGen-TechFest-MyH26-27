@@ -20,9 +20,9 @@ const operationIcons: Partial<Record<string, LucideIcon>> = {
   school: School,
 };
 
-export default function OperationForm({ module, operation, label, children, record, version, editorial = false, confirmation, buttonTone, buttonIcon, onSuccess }: {
+export default function OperationForm({ module, operation, label, children, record, version, editorial = false, confirmation, buttonTone, buttonIcon, iconOnly = false, onSuccess }: {
   module: Module; operation: string; label: string; children?: ReactNode; record?: string; version?: number; editorial?: boolean;
-  confirmation?: { message: string; actionLabel: string }; buttonTone?: "success" | "danger"; buttonIcon?: ReactNode; onSuccess?: () => void;
+  confirmation?: { message: string; actionLabel: string }; buttonTone?: "success" | "danger"; buttonIcon?: ReactNode; iconOnly?: boolean; onSuccess?: () => void;
 }) {
   const manageValues = editorial || module === "sites" || (module === "contests" && Boolean(children));
   const dialog = useRef<HTMLDialogElement>(null);
@@ -72,9 +72,11 @@ export default function OperationForm({ module, operation, label, children, reco
       </OperationErrorContext.Provider>
     </fieldset>
     <div className="ops-submit">
-      <button className={`festival-button filled${buttonIcon ? "" : " admin-button-refined"}`} data-tone={buttonTone} type="submit" disabled={pending}>
+      <button className={`festival-button filled${iconOnly ? " article-icon-action" : buttonIcon ? "" : " admin-button-refined"}`}
+        aria-label={iconOnly ? label : undefined} title={iconOnly ? label : undefined} aria-busy={iconOnly && pending || undefined}
+        data-tone={buttonTone} type="submit" disabled={pending}>
         {icon}
-        {pending ? "Đang lưu…" : label}
+        {!iconOnly && (pending ? "Đang lưu…" : label)}
       </button>
       {state.message && (!editorial || !state.field) && <p className={state.ok ? "ops-success" : "form-error"}
         role={state.ok ? "status" : "alert"}>{state.message}</p>}
