@@ -473,14 +473,29 @@ test("manages news categories separately from articles", async ({ page }, testIn
   }
   await manage.click();
   const details = page.getByRole("dialog", { name: title, exact: true });
+  const viewArticles = details.getByRole("link", { name: "Xem bài viết" });
+  await expect(viewArticles).toHaveAttribute("href", /m=content&muc=/);
+  for (const width of [desktop.width, 375]) {
+    await page.setViewportSize({ ...desktop, width });
+    const actions = details.getByRole("button", { name: /^(Quay lại|Lưu tên|Xóa danh mục)$/ });
+    await expect(actions).toHaveCount(3);
+    const linkHeight = (await viewArticles.boundingBox())!.height;
+    expect(linkHeight).toBeGreaterThanOrEqual(44);
+    for (const button of await actions.all()) {
+      expect((await button.boundingBox())!.height).toBe(linkHeight);
+    }
+    await page.screenshot({ path: testInfo.outputPath(`news-category-dialog-${width}.png`), animations: "disabled" });
+  }
   await details.getByRole("textbox", { name: "Tên danh mục" }).fill(renamed);
   await details.getByRole("button", { name: "Lưu tên" }).click();
   const renamedLink = table.getByRole("link", { name: renamed, exact: true });
   await expect(renamedLink).toBeVisible();
   const renamedDetails = page.getByRole("dialog", { name: renamed, exact: true });
-  if (await renamedDetails.isVisible()) await renamedDetails.getByRole("button", { name: "Đóng chi tiết" }).click();
+  if (!await renamedDetails.isVisible()) {
+    await table.getByRole("button", { name: `Quản lý danh mục ${renamed}` }).click();
+  }
   await page.setViewportSize(desktop);
-  await renamedLink.click();
+  await renamedDetails.getByRole("link", { name: "Xem bài viết" }).click();
   await expect(page).toHaveURL(/m=content&muc=/);
   await expect(page.getByRole("heading", { name: `Bài viết trong ${renamed}` })).toBeVisible();
   await categoryNav.click();

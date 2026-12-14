@@ -1039,14 +1039,20 @@ function NewsCategories({ v, query = "", addingCategory }: { v: Viewer; query?: 
             <td className="admin-details-cell" role="cell">
               {mayManage && item.id !== uncategorizedArticles.id ? <RowDetailsDialog title={item.name} label={`Quản lý danh mục ${item.name}`}
                 icon={<FolderOpen size={19} aria-hidden="true" />}>
-                <Link className="news-category-articles" href={href}>Xem bài viết <ArrowUpRight size={15} aria-hidden="true" /></Link>
-                <OperationForm module="content" operation="category-edit" record={item.id} label="Lưu tên" buttonIcon={<Pencil size={14} aria-hidden="true" />}>
-                  <Input name="categoryName" label="Tên danh mục" maxLength={80} value={item.name} />
-                </OperationForm>
-                <div className="admin-row-actions">
-                  <OperationForm module="content" operation="category-delete" record={item.id} label="Xóa danh mục" buttonTone="danger"
-                    buttonIcon={<Trash2 size={14} aria-hidden="true" />}
-                    confirmation={{ message: `Xóa danh mục “${item.name}”? Các bài viết vẫn có trong danh sách bài viết.`, actionLabel: "Xóa danh mục" }} />
+                <div className="news-category-dialog-content">
+                  <Link className="festival-button outlined admin-button-refined news-category-articles" href={href}>
+                    <FileText size={17} aria-hidden="true" />
+                    <span>Xem bài viết</span>
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </Link>
+                  <OperationForm module="content" operation="category-edit" record={item.id} label="Lưu tên">
+                    <Input name="categoryName" label="Tên danh mục" maxLength={80} value={item.name} />
+                  </OperationForm>
+                  <div className="admin-row-actions news-category-delete">
+                    <OperationForm module="content" operation="category-delete" record={item.id} label="Xóa danh mục" buttonTone="danger"
+                      buttonIcon={<Trash2 size={16} aria-hidden="true" />}
+                      confirmation={{ message: `Xóa danh mục “${item.name}”? Các bài viết vẫn có trong danh sách bài viết.`, actionLabel: "Xóa danh mục" }} />
+                  </div>
                 </div>
               </RowDetailsDialog> : <Link className="admin-icon-button admin-details-trigger" href={href}
                 aria-label={`Xem bài viết trong ${item.name}`} title="Xem bài viết"><Eye size={19} aria-hidden="true" /></Link>}

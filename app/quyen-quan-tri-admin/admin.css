@@ -1031,7 +1031,32 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .news-category-table .news-category-title { background: transparent; color: var(--admin-ink); text-transform: none; letter-spacing: normal; text-align: start; font-size: .84rem; }
 .news-category-name { display: inline-flex; align-items: center; gap: 9px; font-weight: 700; color: var(--admin-ink); text-underline-offset: 3px; }
 .news-category-name svg { flex: none; color: var(--admin-blue); }
-.news-category-articles { display: inline-flex; align-items: center; gap: 6px; margin-block: 6px 14px; color: var(--admin-blue); }
+.news-category-dialog-content { display: grid; gap: 16px; margin-block-start: 12px; }
+.news-category-dialog-content > .ops-form { margin: 0; }
+.admin-content .news-category-dialog-content :is(.news-category-articles, .ops-form > .ops-submit > button.festival-button) {
+  min-height: 44px;
+  padding: 6px 12px;
+  gap: 8px;
+  border-radius: 8px;
+  font-size: .84rem;
+  line-height: 1.25;
+  box-shadow: none;
+}
+.admin-content .news-category-dialog-content .festival-button.news-category-articles {
+  justify-content: flex-start;
+  border-color: var(--admin-line);
+  background: var(--admin-field-bg);
+  color: var(--admin-blue);
+  text-decoration: none;
+}
+.admin-content .news-category-dialog-content .festival-button.news-category-articles:hover { background: var(--admin-hover); }
+.news-category-articles > svg:last-child { margin-inline-start: auto; }
+.news-category-dialog-content :is(.news-category-articles, .ops-submit > .festival-button):focus-visible {
+  outline: 2px solid var(--admin-blue);
+  outline-offset: 2px;
+}
+.news-category-dialog-content .ops-submit > :is(.form-error, .ops-success) { flex-basis: 100%; }
+.news-category-delete { border-top: 1px solid var(--admin-line); padding-top: 12px; }
 .news-category-empty { display: grid; gap: 10px; align-content: center; justify-items: center; min-height: 160px; padding: 26px 8px; color: var(--admin-muted); text-align: center; }
 .news-category-empty p { margin: 0; }
 .news-category-directory .admin-pagination { padding: 8px 12px 12px; }
