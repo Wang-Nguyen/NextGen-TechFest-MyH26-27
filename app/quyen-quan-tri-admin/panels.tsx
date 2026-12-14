@@ -1158,12 +1158,13 @@ function Content({ v, category, article, query = "", state }: {
           title={s(selected?.title)} slug={s(selected?.slug)} excerpt={s(selected?.excerpt)} featured={Boolean(selected?.featured)}
           author={selected ? articleAuthor(selected, v) : v.name} status={status(editorState)}
           creating={newPost} mayPublish={administrator} reviewers={reviewers}
-          categories={<fieldset className="article-category-picker"><legend>Phân loại bài viết</legend>
+          categories={<div className="article-compose-card article-category-picker" role="group" aria-labelledby="article-category-heading">
+            <h2 className="article-card-heading" id="article-category-heading"><FolderTree size={17} aria-hidden="true" /> Phân loại bài viết</h2>
             {categories.length > 0 ? categories.map(item => <label className="check-option" key={item.id}>
               <input type="checkbox" name="category" value={item.id} defaultChecked={newPost ? item.id === filter : selectedCategories.includes(item.id)} /> {item.name}
             </label>) : <p className="article-category-empty">Chưa có danh mục. {ops(v) && <Link href={`${newsCategoryPath}&them=danh-muc`}>Tạo danh mục</Link>}</p>}
             <OperationFieldError name="category" />
-          </fieldset>} />
+          </div>} />
       </OperationForm> : <Block title={s(selected?.title)} icon={FileText}
         action={<Link className="festival-button outlined admin-button-refined"
           href={articleAdminPath(filter, undefined, query, activeState)}><ArrowLeft size={16} aria-hidden="true" /> Về danh sách</Link>}>

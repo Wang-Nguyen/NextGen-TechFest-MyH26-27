@@ -37,7 +37,7 @@ export default function NewsSelectionTable({ label, className, columns, rows, em
       <label className="news-selection-mobile"><input ref={mobileHeader} type="checkbox" checked={allSelected}
         onChange={toggleAll} /> Chọn tất cả</label>
       <span aria-live="polite">Đã chọn {selected.length} / {allowed.length} {itemName}</span>
-      <OperationForm module="content" operation={operation} label="Xóa mục đã chọn" showCancel={false}
+      <OperationForm module="content" operation={operation} label="Xóa mục đã chọn" showCancel={false} iconOnly
         submitDisabled={selected.length === 0} onSuccess={() => setChecked([])}
         buttonTone="danger" buttonIcon={<Trash2 size={16} aria-hidden="true" />}
         confirmation={{

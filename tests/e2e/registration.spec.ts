@@ -487,10 +487,14 @@ test("manages news categories separately from articles", async ({ page }, testIn
   await search.press("Enter");
   await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe(renamed);
   const selectAllCategories = table.getByRole("checkbox", { name: "Chọn tất cả kết quả" });
+  const bulkDelete = page.getByRole("button", { name: "Xóa mục đã chọn" });
+  await expect(bulkDelete).toBeDisabled();
+  await expect(bulkDelete).toHaveText("");
   await selectAllCategories.check();
   await expect(selectAllCategories).toBeChecked();
   await expect(page.getByText("Đã chọn 1 / 1 danh mục")).toBeVisible();
-  await page.getByRole("button", { name: "Xóa mục đã chọn" }).click();
+  await expect(bulkDelete).toBeEnabled();
+  await bulkDelete.click();
   const confirmDelete = page.getByRole("dialog", { name: "Xóa mục đã chọn" });
   await expect(confirmDelete).toContainText(`Xóa 1 danh mục đã chọn`);
   await confirmDelete.getByRole("button", { name: "Xác nhận xóa" }).click();

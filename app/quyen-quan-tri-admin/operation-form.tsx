@@ -81,11 +81,48 @@ export default function OperationForm({ module, operation, label, children, reco
       container.querySelector("summary")?.focus();
     }
   }
+  const actions = <div className="ops-submit">
+    {actionHeading}
+    {extraAction}
+    {showCancel && (cancelHref && !pending
+      ? <Link className="festival-button outlined admin-button-refined ops-back-action" href={cancelHref}>
+        <ArrowLeft size={16} aria-hidden="true" /> {cancelLabel}
+      </Link>
+      : <button className="festival-button outlined admin-button-refined ops-back-action" type="button" disabled={pending}
+        onClick={event => cancel(event.currentTarget)}>
+        <ArrowLeft size={16} aria-hidden="true" /> {cancelLabel}
+      </button>)}
+    <button className={`festival-button filled${iconOnly ? " admin-icon-action" : buttonIcon ? "" : " admin-button-refined"}`}
+      aria-label={iconOnly ? label : undefined} title={iconOnly ? label : undefined} aria-busy={iconOnly && pending || undefined}
+      data-tone={buttonTone} type="submit" disabled={pending || submitDisabled}>
+      {icon}
+      {!iconOnly && (pending ? "Đang lưu…" : label)}
+    </button>
+    {showResult && state.message && (!editorial || !state.field) && <p className={state.ok ? "ops-success" : "form-error"}
+      role={state.ok ? "status" : "alert"}>{state.message}</p>}
+    {confirmation && <dialog className="ops-confirm-dialog" ref={dialog}
+      aria-labelledby={dialogId + "-title"} aria-describedby={dialogId + "-message"}>
+      <h2 id={dialogId + "-title"}>{label}</h2>
+      <p id={dialogId + "-message"}>{confirmation.message}</p>
+      <div className="ops-confirm-actions">
+        <button className="festival-button outlined admin-button-refined" type="button" onClick={() => dialog.current?.close()}>
+          <X size={16} aria-hidden="true" /> Hủy
+        </button>
+        <button className="festival-button filled admin-button-refined" data-tone={buttonTone} type="button"
+          onClick={event => {
+            const form = event.currentTarget.form;
+            dialog.current?.close();
+            if (form) submitForm(form);
+          }}>{icon}{confirmation.actionLabel}</button>
+      </div>
+    </dialog>}
+  </div>;
   return <form className={`ops-form${editorial ? " ops-editor-form" : children ? "" : " ops-quick-form"}`}
     action={action} onSubmit={manageValues || confirmation ? submit : undefined} aria-busy={pending}>
     <input type="hidden" name="operation" value={operation} />
     {record && <input type="hidden" name="id" value={record} />}
     {version !== undefined && <input type="hidden" name="version" value={version} />}
+    {actionHeading ? actions : null}
     <fieldset className="ops-form-controls" key={revision} disabled={pending} onChange={event => {
       const input = event.target;
       if (input instanceof HTMLElement && (input.closest(".ops-field")?.querySelector("[data-operation-field-error]") ||
@@ -97,41 +134,6 @@ export default function OperationForm({ module, operation, label, children, reco
         {children}
       </OperationErrorContext.Provider>
     </fieldset>
-    <div className="ops-submit">
-      {actionHeading}
-      {extraAction}
-      {showCancel && (cancelHref && !pending
-        ? <Link className="festival-button outlined admin-button-refined ops-back-action" href={cancelHref}>
-          <ArrowLeft size={16} aria-hidden="true" /> {cancelLabel}
-        </Link>
-        : <button className="festival-button outlined admin-button-refined ops-back-action" type="button" disabled={pending}
-          onClick={event => cancel(event.currentTarget)}>
-          <ArrowLeft size={16} aria-hidden="true" /> {cancelLabel}
-        </button>)}
-      <button className={`festival-button filled${iconOnly ? " admin-icon-action" : buttonIcon ? "" : " admin-button-refined"}`}
-        aria-label={iconOnly ? label : undefined} title={iconOnly ? label : undefined} aria-busy={iconOnly && pending || undefined}
-        data-tone={buttonTone} type="submit" disabled={pending || submitDisabled}>
-        {icon}
-        {!iconOnly && (pending ? "Đang lưu…" : label)}
-      </button>
-      {showResult && state.message && (!editorial || !state.field) && <p className={state.ok ? "ops-success" : "form-error"}
-        role={state.ok ? "status" : "alert"}>{state.message}</p>}
-      {confirmation && <dialog className="ops-confirm-dialog" ref={dialog}
-        aria-labelledby={dialogId + "-title"} aria-describedby={dialogId + "-message"}>
-        <h2 id={dialogId + "-title"}>{label}</h2>
-        <p id={dialogId + "-message"}>{confirmation.message}</p>
-        <div className="ops-confirm-actions">
-          <button className="festival-button outlined admin-button-refined" type="button" onClick={() => dialog.current?.close()}>
-            <X size={16} aria-hidden="true" /> Hủy
-          </button>
-          <button className="festival-button filled admin-button-refined" data-tone={buttonTone} type="button"
-            onClick={event => {
-              const form = event.currentTarget.form;
-              dialog.current?.close();
-              if (form) submitForm(form);
-            }}>{icon}{confirmation.actionLabel}</button>
-        </div>
-      </dialog>}
-    </div>
+    {actionHeading ? null : actions}
   </form>;
 }

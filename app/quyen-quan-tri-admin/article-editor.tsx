@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Image from "next/image";
-import { Bold, Eye, Heading2, ImagePlus, Italic, Link2, List, ListOrdered, Redo2, RefreshCw, Underline, Undo2, Upload, X } from "lucide-react";
+import { Bold, ClipboardCheck, Eye, FileText, Heading2, ImagePlus, Italic, Link2, List, ListOrdered, Redo2, RefreshCw, Underline, Undo2, Upload, X } from "lucide-react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import TiptapImage from "@tiptap/extension-image";
@@ -164,7 +164,7 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
         </div>
         <div className="article-compose-card ops-field">
           <div className="article-content-heading">
-            <strong id={id}>Nội dung bài viết</strong>
+            <h2 id={id} className="article-card-heading"><FileText size={17} aria-hidden="true" /> Nội dung bài viết</h2>
             <span className="article-format-label">Văn bản định dạng</span>
           </div>
           <button className="festival-button outlined admin-button-refined article-add-image" type="button"
@@ -219,15 +219,15 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
         </div>
       </div>
       <div className="article-compose-sidebar">
-        <fieldset className="ops-cover">
-          <legend>Ảnh đại diện (thumbnail)</legend>
+        <div className="article-compose-card article-cover-card" role="group" aria-label="Ảnh đại diện (thumbnail)">
+          <h2 className="article-card-heading"><ImagePlus size={17} aria-hidden="true" /> Ảnh đại diện</h2>
           {previewCover && <Image className="article-cover-preview" src={previewCover} alt={coverAlt || "Xem trước ảnh đại diện"} width={480} height={270} unoptimized />}
           {cover && <label className="check-option"><input type="checkbox" name="removeCover" checked={removeCover}
             onChange={event => { setRemoveCover(event.target.checked); setHasFile(false); setLocalCover(""); }} /> Bỏ ảnh bìa</label>}
           <OperationFieldError name="removeCover" />
           {!removeCover && <>
             <OperationField required={false} className="article-cover-file-field">
-              <span className="article-cover-dropzone"><ImagePlus size={21} aria-hidden="true" />
+              <span className="article-cover-dropzone"><span className="article-cover-icon"><ImagePlus size={21} aria-hidden="true" /></span>
                 <strong>Chọn ảnh đại diện</strong><small>JPG, PNG hoặc WebP · Tối đa 750 KB</small>
               </span>
               <input type="file" name={hasFile ? "coverFile" : undefined} accept="image/jpeg,image/png,image/webp" onChange={event => {
@@ -238,12 +238,13 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
                 setLocalCover(valid ? URL.createObjectURL(file) : "");
               }} /><OperationFieldError name="coverFile" />
             </OperationField>
-            <OperationField required={Boolean(cover || hasFile)}><span>Mô tả ảnh bìa</span>
-              <input name="coverAlt" defaultValue={coverAlt} maxLength={160} required={Boolean(cover || hasFile)} /><OperationFieldError name="coverAlt" />
-            </OperationField>
+            {(cover || hasFile) && <OperationField><span>Mô tả ảnh bìa</span>
+              <input name="coverAlt" defaultValue={coverAlt} maxLength={160} required /><OperationFieldError name="coverAlt" />
+            </OperationField>}
           </>}
-        </fieldset>
-        <fieldset className="article-publishing"><legend>Xuất bản và trạng thái</legend>
+        </div>
+        <div className="article-compose-card article-publishing" role="group" aria-labelledby={id + "-publishing"}>
+          <h2 id={id + "-publishing"} className="article-card-heading"><ClipboardCheck size={17} aria-hidden="true" /> Xuất bản và trạng thái</h2>
           {creating ? <fieldset className="article-intent"><legend>Trạng thái khi tạo</legend>
             {[["draft", "Bản nháp"], ["review", "Gửi duyệt"], ...(mayPublish ? [["published", "Xuất bản"]] : [])].map(([value, label]) =>
               <label className="article-intent-option" key={value}>
@@ -267,7 +268,7 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
             <div><dt>Ngày xuất bản</dt><dd>{intent === "published" ? "Ngay khi tạo bài" : "Chưa xuất bản"}</dd></div>
             <div><dt>Tác giả biên tập</dt><dd>{author}</dd></div>
           </dl>
-        </fieldset>
+        </div>
         {categories}
       </div>
     </div>
