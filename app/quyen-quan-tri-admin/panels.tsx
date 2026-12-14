@@ -10,6 +10,7 @@ import ReportDownloadList from "./report-download-list";
 import NewsSelectionTable from "./news-selection-table";
 import ReviewRefreshButton from "./review-refresh-button";
 import { articleExcerpt } from "@/lib/article-document";
+import { articleDateValue, articleFormat } from "@/lib/article-editorial";
 import { allScope } from "@/lib/admin-scope";
 import { verificationMode } from "@/lib/mail";
 import { staffPasswordMax, staffPasswordMin } from "@/lib/password";
@@ -38,7 +39,7 @@ import { adminListPageSize, pageWindow } from "@/lib/admin-pagination";
 import type { AdminModule } from "./admin-navigation";
 import ArticleBody from "../article-body";
 import RegistrationQrDialog from "../registration-qr-dialog";
-import ArticleEditor, { ArticlePreviewButton } from "./article-editor";
+import ArticleEditor, { ArticlePreviewButton, ArticlePublicationFields } from "./article-editor";
 import CreateBlock from "./create-block";
 import { PaginatedItems, PaginatedTable } from "./paginated-list";
 
@@ -920,10 +921,12 @@ function Contests({v}:{v:Viewer}) {
 }
 
 function managedArticles(v: Viewer) {
-  return rows(`SELECT a.*,c.alt AS cover_alt,staff.label AS author_label,e.slug,e.excerpt,e.featured
+  return rows(`SELECT a.*,c.alt AS cover_alt,staff.label AS author_label,e.slug,e.excerpt,e.featured,
+    p.display_at,p.byline,p.format,p.media_url,p.show_on_home
     FROM ops_content a LEFT JOIN ops_content_reviewers r ON r.content_id=a.id
     LEFT JOIN ops_article_covers c ON c.article_id=a.id
     LEFT JOIN ops_article_editorial e ON e.article_id=a.id
+    LEFT JOIN ops_article_presentation p ON p.article_id=a.id
     LEFT JOIN ops_staff staff ON staff.id=a.author
     WHERE (?=0 OR a.author=?) AND (?=0 OR r.reviewer_id=?)
     ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=a.id AND log.action LIKE 'content.%'),a.rowid) DESC,a.rowid DESC`,
@@ -931,13 +934,14 @@ function managedArticles(v: Viewer) {
 }
 
 function articlesForReview(v: Viewer) {
-  return rows(`SELECT a.*,c.alt AS cover_alt,staff.label AS author_label,e.excerpt,e.featured,
+  return rows(`SELECT a.*,c.alt AS cover_alt,staff.label AS author_label,e.excerpt,e.featured,p.byline,p.format,p.media_url,p.show_on_home,
     workflow.recorded AS workflow_at,
     CASE WHEN a.status='draft' THEN 'returned' ELSE a.status END AS review_status
     FROM ops_content a
     LEFT JOIN ops_content_reviewers r ON r.content_id=a.id
     LEFT JOIN ops_article_covers c ON c.article_id=a.id
     LEFT JOIN ops_article_editorial e ON e.article_id=a.id
+    LEFT JOIN ops_article_presentation p ON p.article_id=a.id
     LEFT JOIN ops_staff staff ON staff.id=a.author
     LEFT JOIN (
       SELECT target, MAX(recorded) AS recorded,
@@ -1087,7 +1091,7 @@ function NewsReview({ v, state, article, query = "", category, author }: ReviewF
     const matchesTab = tab === "all" || row.review_status === tab || (tab === "approved" && row.review_status === "published");
     if (!matchesTab || (activeAuthor && row.author !== activeAuthor)) return false;
     if (activeCategory && !membership.get(s(row.id))?.includes(activeCategory)) return false;
-    return !term || [s(row.title), articleAuthor(row, v)].some(value => newsSearchText(value).includes(term));
+    return !term || [s(row.title), s(row.byline), articleAuthor(row, v)].some(value => newsSearchText(value).includes(term));
   });
   const selected = data.find(row => row.id === article);
   const categoryNames = (id: string) => categories.filter(item => membership.get(id)?.includes(item.id)).map(item => item.name).join(", ") || "Chưa phân mục";
@@ -1101,13 +1105,14 @@ function NewsReview({ v, state, article, query = "", category, author }: ReviewF
       <div className="news-review-detail">
         <div className="news-review-byline">
           {reviewBadge(selected)}
-          <span>{articleAuthor(selected, v)}</span><span>{categoryNames(id)}</span>
+          <span>{s(selected.byline) || articleAuthor(selected, v)}</span><span>{categoryNames(id)}</span>
+          <span>{selected.show_on_home == null || Number(selected.show_on_home) === 1 ? "Tin tức và trang chủ" : "Chỉ mục Tin tức"}</span>
           {Boolean(selected.featured) && <span>Tin nổi bật</span>}
         </div>
         {Boolean(selected.excerpt) && <p className="supporting">{s(selected.excerpt)}</p>}
         {Boolean(selected.cover_alt) && <Image className="article-cover-preview" src={adminPath + "/media-bai-viet/" + id}
           alt={s(selected.cover_alt)} width={960} height={540} unoptimized />}
-        <ArticleBody body={s(selected.body)} previewImages />
+        <ArticleBody body={s(selected.body)} previewImages format={selected.format} mediaUrl={selected.media_url} />
         {(selected.status === "review" || selected.status === "approved") && <div className="admin-row-actions news-review-actions">
           {selected.status === "review" && <>
             <OperationForm module="content" operation="return" record={id} label="Trả về bản nháp" buttonIcon={<ArrowLeft size={16} />}
@@ -1190,7 +1195,7 @@ function NewsReview({ v, state, article, query = "", category, author }: ReviewF
               <Link className="article-title-link" href={href}>{row.title}</Link>
               <span className="news-review-category"><FolderOpen size={14} aria-hidden="true" />{categoryNames(id)}</span>
             </th>
-            <td role="cell" className="article-row-author">{articleAuthor(row, v)}
+            <td role="cell" className="article-row-author">{s(row.byline) || articleAuthor(row, v)}
               {timestamp != null && <time className="news-review-time" dateTime={new Date(Number(timestamp)).toISOString()}>
                 {dateTime.format(Number(timestamp))}
               </time>}
@@ -1257,7 +1262,9 @@ function Content({ v, category, article, query = "", state }: {
         </div>}>
         <ArticleEditor body={s(selected?.body)} cover={selectedCover} coverAlt={s(selected?.cover_alt)}
           title={s(selected?.title)} slug={s(selected?.slug)} excerpt={s(selected?.excerpt)} featured={Boolean(selected?.featured)}
-          author={selected ? articleAuthor(selected, v) : v.name} status={status(editorState)}
+          author={selected ? s(selected.byline) || articleAuthor(selected, v) : v.name} status={status(editorState)}
+          publishedDate={articleDateValue(selected?.display_at)} initialFormat={articleFormat(selected?.format)} initialMediaUrl={s(selected?.media_url)}
+          showOnHome={selected?.show_on_home == null || Number(selected.show_on_home) === 1}
           creating={newPost} mayPublish={administrator} reviewers={reviewers}
           categories={<div className="article-compose-card article-category-picker" role="group" aria-labelledby="article-category-heading">
             <h2 className="article-card-heading" id="article-category-heading"><FolderTree size={17} aria-hidden="true" /> Phân loại bài viết</h2>
@@ -1269,9 +1276,13 @@ function Content({ v, category, article, query = "", state }: {
       </OperationForm> : <Block title={s(selected?.title)} icon={FileText}
         action={<Link className="festival-button outlined admin-button-refined"
           href={articleAdminPath(filter, undefined, query, activeState)}><ArrowLeft size={16} aria-hidden="true" /> Về danh sách</Link>}>
-        {selected && wasPublic(selected) && <p className="supporting">Bài viết đã công khai; không thể chỉnh sửa. Nếu cần nội dung khác, hãy xóa bài viết và tạo bài viết mới.</p>}
+        {selected?.published_at != null && administrator &&
+          <OperationForm key={s(selected.id)} module="content" operation="edit-publication" record={s(selected.id)} editorial
+            label="Lưu thông tin xuất bản" cancelHref={articleAdminPath(filter, undefined, query, activeState)}>
+            <ArticlePublicationFields byline={s(selected.byline)} publishedDate={articleDateValue(selected.display_at ?? selected.published_at)} />
+          </OperationForm>}
         {selectedCover && <Image className="article-cover-preview" src={selectedCover} alt={s(selected?.cover_alt)} width={480} height={270} unoptimized />}
-        <ArticleBody body={s(selected?.body)} previewImages />
+        <ArticleBody body={s(selected?.body)} previewImages format={selected?.format} mediaUrl={selected?.media_url} />
       </Block>}
     </div>}
     {!editorOpen && <>
@@ -1313,12 +1324,12 @@ function Content({ v, category, article, query = "", state }: {
           const id = s(row.id);
           const ids = membership.get(id) ?? [];
           const articleHref = articleAdminPath(filter, id, query, activeState);
-          const publishedAt = row.published_at == null ? null : new Date(Number(row.published_at));
+          const publishedAt = row.published_at == null ? null : new Date(Number(row.display_at ?? row.published_at));
           return { id, label: s(row.title), cells: <>
             <th className="article-row-title" scope="row" role="rowheader"><Link className="article-title-link" href={articleHref}>{row.title}</Link>
               <p className="supporting article-excerpt">{s(row.excerpt) || articleExcerpt(s(row.body),110)}</p></th>
             <td className="article-row-category" role="cell">{categories.filter(item => ids.includes(item.id)).map(item => item.name).join(", ") || "—"}</td>
-            <td className="article-row-author" role="cell">{articleAuthor(row, v)}</td>
+            <td className="article-row-author" role="cell">{s(row.byline) || articleAuthor(row, v)}</td>
             <td className="article-row-status" role="cell"><span className="admin-status article-status" data-article-state={s(row.status)} data-active={row.status === "published"}>{status(row.status)}</span></td>
             <td className="article-row-date" role="cell">{publishedAt ? <time dateTime={publishedAt.toISOString()}
               title={dateTime.format(publishedAt)}>{articleDate.format(publishedAt)}</time> : "—"}</td>

@@ -44,7 +44,7 @@ export default async function Home() {
     [zones.length, "Cụm trải nghiệm"],
     [assessments.length, "Bài đánh giá năng lực"],
   ] as const;
-  const announcements = publishedContent().slice(0, 3);
+  const announcements = publishedContent({ home: true }).slice(0, 3);
   const resources = announcements.length ? announcements.map(notice => ({
     href: articlePublicPath(notice.id, notice.slug),
     label: announcementDate.format(Number(notice.published_at)),

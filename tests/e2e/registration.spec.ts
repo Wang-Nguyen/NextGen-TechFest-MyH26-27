@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { expect, test, type Page } from "@playwright/test";
@@ -531,10 +532,15 @@ test("authors can upload inline images without exposing unpublished articles", a
   await page.getByLabel("Tiêu đề", { exact: true }).fill(title);
   await page.getByRole("textbox", { name: "Nội dung bài viết" }).fill("Nội dung bài viết có ảnh.");
   await page.getByRole("button", { name: "Chèn ảnh", exact: true }).click();
-  await page.getByLabel("Tệp ảnh", { exact: true }).setInputFiles("public/techfest/google-g.png");
+  const imageBytes = await readFile("public/techfest/google-g.png");
+  await page.getByLabel("Tệp ảnh", { exact: true }).setInputFiles(["a.png", "b.png"].map(name => ({
+    name, mimeType: "image/png", buffer: imageBytes,
+  })));
   await page.getByLabel("Mô tả ảnh", { exact: true }).fill("Ảnh kiểm thử");
   await page.getByRole("button", { name: "Chèn vào bài" }).click();
-  const editorImage = page.locator(".article-editor-content").getByRole("img", { name: "Ảnh kiểm thử" });
+  const editorImages = page.locator(".article-editor-content").getByRole("img", { name: "Ảnh kiểm thử" });
+  await expect(editorImages).toHaveCount(2);
+  const editorImage = editorImages.first();
   await expect(editorImage).toHaveAttribute("src", /^blob:/);
   await expect(page.getByLabel("Đường dẫn tĩnh (slug)")).toHaveValue(/^kiem-thu-anh-bai-viet-/);
   await page.getByLabel("Mô tả ngắn").fill("Bản tóm tắt để xem trước.");
@@ -542,7 +548,8 @@ test("authors can upload inline images without exposing unpublished articles", a
   const preview = page.getByRole("dialog", { name: "Xem trước bài viết" });
   await expect(preview.getByRole("heading", { name: title })).toBeVisible();
   await expect(preview.getByText("Bản tóm tắt để xem trước.")).toBeVisible();
-  await expect(preview.getByRole("img", { name: "Ảnh kiểm thử" })).toHaveAttribute("src", /^blob:/);
+  await expect(preview.getByRole("img", { name: "Ảnh kiểm thử" })).toHaveCount(2);
+  await expect(preview.getByRole("img", { name: "Ảnh kiểm thử" }).first()).toHaveAttribute("src", /^blob:/);
   await preview.getByRole("button", { name: "Đóng xem trước" }).click();
   await page.getByRole("button", { name: "Tạo bài viết", exact: true }).click();
   await expect(page).toHaveURL(content);
@@ -591,7 +598,8 @@ test("authors can upload inline images without exposing unpublished articles", a
   expect(archive?.y).toBe(remove?.y);
   expect((await page.request.get(publicSrc)).headers()["content-type"]).toBe("image/webp");
   await page.goto(`/tin-tuc/${articleId}`);
-  await expect(page.getByRole("img", { name: "Ảnh kiểm thử" })).toHaveAttribute("src", publicSrc);
+  await expect(page.getByRole("img", { name: "Ảnh kiểm thử" })).toHaveCount(2);
+  await expect(page.getByRole("img", { name: "Ảnh kiểm thử" }).first()).toHaveAttribute("src", publicSrc);
 
   await page.goto(content);
   const articleFilters = page.getByRole("search", { name: "Lọc bài viết" });
@@ -724,6 +732,50 @@ test("reviews and publishes articles from the news review queue", async ({ page 
   await expect(publishedLink).toHaveAttribute("href", new RegExp(`^/tin-tuc/dot-duyet-tin-.+--${id}$`));
   await publishedLink.click();
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
+});
+
+test("publishes linked article formats and edits the display date and byline", async ({ page }, testInfo) => {
+  const path = "/quyen-quan-tri-admin";
+  await page.goto(path);
+  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
+  await page.getByRole("button", { name: microsoftButton }).click();
+  await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
+  for (const { type, field, action, url } of [
+    { type: "Tài liệu (PDF/Doc)", field: "Liên kết tài liệu", action: "Mở tài liệu", url: "https://example.com/tai-lieu.pdf" },
+    { type: "Video", field: "Liên kết video", action: "Mở video", url: "https://example.com/video" },
+  ]) {
+    const title = `Định dạng ${type} ${randomUUID().slice(0, 8)}`;
+    await page.goto(`${path}?m=content&bai=tao`);
+    await page.getByLabel("Tiêu đề", { exact: true }).fill(title);
+    await page.getByRole("radio", { name: type, exact: true }).check();
+    await page.getByLabel(field).fill(url);
+    await page.getByLabel("Ngày xuất bản", { exact: true }).fill("2026-11-19");
+    await page.getByLabel("Tác giả biên tập").fill("Ban biên tập TechFest");
+    await page.getByRole("radio", { name: type === "Video" ? /Tin tức và trang chủ/ : /Chỉ mục Tin tức/ }).check();
+    await page.getByRole("switch", { name: /Tin nổi bật/ }).check();
+    await page.getByRole("radio", { name: "Xuất bản", exact: true }).check();
+    await page.getByRole("button", { name: "Xem trước" }).click();
+    await expect(page.getByRole("dialog", { name: "Xem trước bài viết" }).getByRole("link", { name: action })).toHaveAttribute("href", url);
+    await page.getByRole("button", { name: "Đóng xem trước" }).click();
+    if (type === "Video") await page.locator(".article-editor-page").screenshot({ path: testInfo.outputPath("article-media-editor.png"), animations: "disabled" });
+    await page.getByRole("button", { name: "Tạo bài viết", exact: true }).click();
+    const articleLink = page.getByRole("table", { name: "Danh sách bài viết" }).getByRole("link", { name: title, exact: true });
+    await articleLink.click();
+    await expect(page.getByLabel("Ngày xuất bản", { exact: true })).toHaveValue("2026-11-19");
+    await page.getByLabel("Ngày xuất bản", { exact: true }).fill("2026-11-21");
+    await page.getByLabel("Tác giả biên tập").fill("Nhóm nội dung TechFest");
+    await page.getByRole("button", { name: "Lưu thông tin xuất bản" }).click();
+    await expect(page.getByRole("status")).toContainText("Đã");
+    await page.goto("/");
+    const homeArticle = page.locator(".home-resource-list").getByText(title, { exact: true });
+    if (type === "Video") await expect(homeArticle).toBeVisible();
+    else await expect(homeArticle).toHaveCount(0);
+    await page.goto("/tin-tuc");
+    await page.getByRole("link", { name: title, exact: true }).click();
+    await expect(page.getByRole("link", { name: action })).toHaveAttribute("href", url);
+    await expect(page.getByText("Nhóm nội dung TechFest", { exact: true })).toBeVisible();
+    await expect(page.locator(".news-article-heading time")).toHaveAttribute("datetime", /^2026-11-21T/);
+  }
 });
 
 test("admin can close and delete an unused delegation and rename and delete its school", async ({ page }, testInfo) => {

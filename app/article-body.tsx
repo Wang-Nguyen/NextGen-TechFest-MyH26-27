@@ -1,6 +1,8 @@
 import Image from "next/image";
 import { Fragment, type ReactNode } from "react";
-import { articleAttachmentId, readArticleDocument, readArticleDraft, type ArticleNode } from "@/lib/article-document";
+import { ArrowUpRight, FileText, Video } from "lucide-react";
+import { articleAttachmentId, articleImageUrl, readArticleDocument, readArticleDraft, type ArticleNode } from "@/lib/article-document";
+import { articleFormat } from "@/lib/article-editorial";
 import { adminPath } from "@/lib/admin-path";
 import "./article.css";
 
@@ -31,8 +33,31 @@ function articleNode(node: ArticleNode, previewImages: boolean, localImage?: (id
   }
 }
 
-export default function ArticleBody({ body, draft = false, previewImages = false, localImage }: {
+export function ArticleMedia({ format, mediaUrl }: { format: unknown; mediaUrl: unknown }) {
+  const type = articleFormat(format);
+  const href = articleImageUrl(mediaUrl);
+  if (type === "rich" || !href) return null;
+  const Icon = type === "video" ? Video : FileText;
+  const url = new URL(href);
+  const youtubeId = url.hostname === "youtu.be" ? url.pathname.split("/")[1] :
+    ["youtube.com", "www.youtube.com", "m.youtube.com"].includes(url.hostname) ?
+      url.searchParams.get("v") || url.pathname.match(/^\/(?:embed|shorts)\/([^/]+)/)?.[1] : undefined;
+  return <div className="article-media">
+    {type === "video" && youtubeId && /^[a-zA-Z0-9_-]{11}$/.test(youtubeId) &&
+      <iframe loading="lazy" src={`https://www.youtube-nocookie.com/embed/${youtubeId}`} title="Video bài viết"
+        referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />}
+    <a className="article-media-link" href={href} target="_blank" rel="noopener noreferrer">
+      <Icon size={18} aria-hidden="true" /> {type === "video" ? "Mở video" : "Mở tài liệu"} <ArrowUpRight size={15} aria-hidden="true" />
+    </a>
+  </div>;
+}
+
+export default function ArticleBody({ body, draft = false, previewImages = false, localImage, format, mediaUrl }: {
   body: string; draft?: boolean; previewImages?: boolean; localImage?: (id: string) => string | undefined;
+  format?: unknown; mediaUrl?: unknown;
 }) {
-  return <div className="article-body">{articleNode(draft ? readArticleDraft(body) : readArticleDocument(body), previewImages, localImage)}</div>;
+  return <div className="article-body">
+    <ArticleMedia format={format} mediaUrl={mediaUrl} />
+    {articleNode(draft ? readArticleDraft(body) : readArticleDocument(body), previewImages, localImage)}
+  </div>;
 }

@@ -36,13 +36,14 @@ export default async function NewsArticle({ params }: Props) {
       </NewsBreadcrumb>
       <header className="news-article-heading">
         <h1>{article.title}</h1>
-        <p className="news-meta"><CalendarDays size={16} aria-hidden="true" /><NewsDate value={article.published_at} /></p>
+        <p className="news-meta"><CalendarDays size={16} aria-hidden="true" /><NewsDate value={article.published_at} />
+          {article.byline ? <span>{String(article.byline)}</span> : null}</p>
       </header>
       {article.cover_alt && <figure className="news-cover-frame">
         <Image className="news-article-cover" src={`/media-bai-viet/${id}`} alt={String(article.cover_alt)}
           width={960} height={540} unoptimized priority />
       </figure>}
-      <ArticleBody body={String(article.body)} />
+      <ArticleBody body={String(article.body)} format={article.format} mediaUrl={article.media_url} />
     </article>
     {related.length > 0 && <section className="container news-article news-related" aria-labelledby="news-related-title">
       <h2 id="news-related-title" className="news-section-title">Cùng chuyên mục</h2>

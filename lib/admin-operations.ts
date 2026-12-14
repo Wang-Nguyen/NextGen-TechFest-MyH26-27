@@ -2,7 +2,8 @@ import { adminPath } from "./admin-path";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { SQLInputValue } from "node:sqlite";
 import sharp from "sharp";
-import { articleAttachmentId, articleAttachmentIds, articleAttachmentPath, articleImageMaxBytes, encodeArticleDocument, maxArticleUploads, readArticleDocument } from "./article-document";
+import { articleAttachmentId, articleAttachmentIds, articleAttachmentPath, articleImageMaxBytes, articleImageUrl, encodeArticleDocument, maxArticleUploads, readArticleDocument } from "./article-document";
+import { articleFormat, parseArticleDate } from "./article-editorial";
 import { adminCredentials, administratorEmail, adminSessionKind, clearParticipantAccountAccess, db, hash, newToken, participantSearch, revokeAdminSessions, sessionDuration, type AdminSessionKind } from "./store";
 import { isValidEmail, normalizePhone, readRegistration, type DeliveryMode } from "./registration";
 import { normalizeTotpSecret } from "./totp";
@@ -208,6 +209,13 @@ function storage() {
     CREATE TABLE IF NOT EXISTS ops_article_editorial(
       article_id TEXT PRIMARY KEY REFERENCES ops_content(id) ON DELETE CASCADE,
       slug TEXT NOT NULL, excerpt TEXT NOT NULL, featured INTEGER NOT NULL CHECK(featured IN (0,1))
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_article_presentation(
+      article_id TEXT PRIMARY KEY REFERENCES ops_content(id) ON DELETE CASCADE,
+      display_at INTEGER, byline TEXT NOT NULL DEFAULT '',
+      format TEXT NOT NULL DEFAULT 'rich' CHECK(format IN ('rich','document','video')),
+      media_url TEXT NOT NULL DEFAULT '',
+      show_on_home INTEGER NOT NULL DEFAULT 1 CHECK(show_on_home IN (0,1))
     ) STRICT;
     CREATE TABLE IF NOT EXISTS ops_content_reviewers(
       content_id TEXT PRIMARY KEY REFERENCES ops_content(id), reviewer_id TEXT NOT NULL
@@ -677,11 +685,21 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
     return info;
   }
   const richArticle = form.get("bodyFormat") === "rich";
+  const contentFormat = articleFormat(form.get("articleFormat"));
   function articleBody() {
     const value = text("body", richArticle ? 36_000 : 12_000);
     if (!richArticle) return value;
-    try { return encodeArticleDocument(value); }
+    try { return encodeArticleDocument(value, contentFormat !== "rich"); }
     catch { throw new RuleError("Nhập nội dung bài viết và kiểm tra định dạng hoặc mô tả ảnh đã chèn.", "body"); }
+  }
+  function saveArticlePublication(articleId: string) {
+    const day = text("publicationDate", 10, false);
+    const timestamp = day ? parseArticleDate(day) : undefined;
+    requireRule(!day || timestamp !== undefined, "Chọn ngày xuất bản hợp lệ.", "publicationDate");
+    const byline = text("editorByline", 120, false);
+    run(`INSERT INTO ops_article_presentation(article_id,display_at,byline) VALUES(?,?,?)
+      ON CONFLICT(article_id) DO UPDATE SET display_at=excluded.display_at,byline=excluded.byline`,
+    articleId, timestamp ?? null, byline);
   }
   function saveArticleExtras(articleId: string, body: string) {
     const references = new Set(articleAttachmentIds(readArticleDocument(body)));
@@ -697,6 +715,15 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       if (!references.has(id)) run("DELETE FROM ops_article_images WHERE article_id=? AND id=?", articleId, id);
     }
     if (!richArticle) return;
+    if (form.has("publicationDate") || form.has("editorByline")) saveArticlePublication(articleId);
+    if (form.has("articleFormat")) {
+      requireRule(form.get("articleFormat") === contentFormat, "Chọn định dạng nội dung hợp lệ.", "articleFormat");
+      const url = contentFormat === "rich" ? "" : articleImageUrl(text("mediaUrl",1000,false));
+      requireRule(url !== undefined, "Nhập liên kết HTTPS hợp lệ.", "mediaUrl");
+      run(`INSERT INTO ops_article_presentation(article_id,format,media_url,show_on_home) VALUES(?,?,?,?)
+        ON CONFLICT(article_id) DO UPDATE SET format=excluded.format,media_url=excluded.media_url,show_on_home=excluded.show_on_home`,
+      articleId, contentFormat, url, Number(form.get("articlePlacement") !== "news"));
+    }
     if (form.has("slug") || form.has("excerpt")) {
       const slug = text("slug", 42, false);
       requireRule(!slug || /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug), "Dùng chữ thường, số và dấu gạch ngang.", "slug");
@@ -1369,6 +1396,14 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         const body = articleBody();
         run("UPDATE ops_content SET title=?,body=? WHERE id=?", text("title"), body, target);
         saveArticleExtras(target, body);
+        break;
+      }
+      case "content/edit-publication": {
+        requireRule(isAdministrator(viewer));
+        target = text("id",64);
+        requireRule(one("SELECT id FROM ops_content WHERE id=? AND published_at IS NOT NULL",target),
+          "Bài viết từng được xuất bản mới có thể cập nhật thông tin công khai.");
+        saveArticlePublication(target);
         break;
       }
       case "content/delete":
@@ -2093,17 +2128,21 @@ export function publishedProgramImage(id: string) {
       AND json_extract(e.details,'$.coverUrl')=?)
     )`).get(id,now,url,now,now,url) as { mime:string; content:Uint8Array } | undefined;
 }
-export function publishedContent() {
-  return rows(`SELECT a.id,a.title,a.body,a.published_at,c.alt AS cover_alt,e.slug,e.excerpt
+export function publishedContent({ home = false } = {}) {
+  return rows(`SELECT a.id,a.title,a.body,COALESCE(p.display_at,a.published_at) AS published_at,c.alt AS cover_alt,e.slug,e.excerpt
     FROM ops_content a LEFT JOIN ops_article_covers c ON c.article_id=a.id
     LEFT JOIN ops_article_editorial e ON e.article_id=a.id
-    WHERE a.status='published' ORDER BY COALESCE(e.featured,0) DESC,a.published_at DESC,a.id LIMIT 30`);
+    LEFT JOIN ops_article_presentation p ON p.article_id=a.id
+    WHERE a.status='published' ${home ? "AND COALESCE(p.show_on_home,1)=1" : ""}
+    ORDER BY COALESCE(e.featured,0) DESC,COALESCE(p.display_at,a.published_at) DESC,a.id LIMIT 30`);
 }
 
 export function publishedArticle(id: string) {
-  return one(`SELECT a.id,a.title,a.body,a.published_at,c.alt AS cover_alt,e.slug,e.excerpt
+  return one(`SELECT a.id,a.title,a.body,COALESCE(p.display_at,a.published_at) AS published_at,
+    c.alt AS cover_alt,e.slug,e.excerpt,p.byline,p.format,p.media_url
     FROM ops_content a LEFT JOIN ops_article_covers c ON c.article_id=a.id
     LEFT JOIN ops_article_editorial e ON e.article_id=a.id
+    LEFT JOIN ops_article_presentation p ON p.article_id=a.id
     WHERE a.id=? AND a.status='published'`, id);
 }
 
@@ -2117,13 +2156,14 @@ export function articleCategory(id: string) {
 }
 
 export function publishedCategoryArticles(categoryId: string, limit?: number) {
-  return rows(`SELECT a.id,a.title,a.body,a.published_at,c.alt AS cover_alt,e.slug,e.excerpt
+  return rows(`SELECT a.id,a.title,a.body,COALESCE(p.display_at,a.published_at) AS published_at,c.alt AS cover_alt,e.slug,e.excerpt
     FROM ops_content a
     JOIN ops_article_category_links l ON l.article_id=a.id
     LEFT JOIN ops_article_covers c ON c.article_id=a.id
     LEFT JOIN ops_article_editorial e ON e.article_id=a.id
+    LEFT JOIN ops_article_presentation p ON p.article_id=a.id
     WHERE a.status='published' AND l.category_id=?
-    ORDER BY a.published_at DESC,a.id${limit === undefined ? "" : " LIMIT ?"}`,
+    ORDER BY COALESCE(p.display_at,a.published_at) DESC,a.id${limit === undefined ? "" : " LIMIT ?"}`,
   ...(limit === undefined ? [categoryId] : [categoryId, limit]));
 }
 

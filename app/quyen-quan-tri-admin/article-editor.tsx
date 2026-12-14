@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Image from "next/image";
-import { Bold, ClipboardCheck, Eye, FileText, Heading2, ImagePlus, Italic, Link2, List, ListOrdered, Redo2, RefreshCw, Underline, Undo2, Upload, X } from "lucide-react";
+import { Bold, CalendarDays, ClipboardCheck, Eye, File as DocumentIcon, FileText, Heading2, House, ImagePlus, Italic, Link2, List, ListOrdered, Redo2, RefreshCw, Strikethrough, Underline, Undo2, Upload, Video, X } from "lucide-react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import TiptapImage from "@tiptap/extension-image";
@@ -10,7 +10,7 @@ import { adminPath } from "@/lib/admin-path";
 import { articleAttachmentId, articleAttachmentIds, articleAttachmentPath, articleImageMaxBytes, articleImageUrl,
   maxArticleUploads, readArticleDocument } from "@/lib/article-document";
 import { OperationField, OperationFieldError } from "./operation-field-error";
-import { articleSlug } from "@/lib/article-editorial";
+import { articleSlug, type ArticleFormat } from "@/lib/article-editorial";
 import ArticleBody from "../article-body";
 
 const EditorImage = TiptapImage.extend({
@@ -34,12 +34,35 @@ export function ArticlePreviewButton() {
   </button>;
 }
 
+export function ArticlePublicationFields({ byline, publishedDate }: { byline: string; publishedDate: string }) {
+  return <div className="article-publication-fields">
+    <OperationField required={false}><span className="article-field-label"><CalendarDays size={16} aria-hidden="true" /> Ngày xuất bản</span>
+      <input name="publicationDate" type="date" lang="vi" defaultValue={publishedDate} aria-label="Ngày xuất bản" />
+      <small className="supporting">Ngày hiển thị trên bài sau khi xuất bản. Bỏ trống để dùng ngày công bố.</small>
+      <OperationFieldError name="publicationDate" />
+    </OperationField>
+    <OperationField required={false}><span>Tác giả biên tập</span>
+      <input name="editorByline" defaultValue={byline} maxLength={120} placeholder="Nhập tên tác giả hiển thị" />
+      <OperationFieldError name="editorByline" />
+    </OperationField>
+  </div>;
+}
+
+const contentFormats = [
+  { key: "rich", label: "Văn bản", icon: FileText },
+  { key: "document", label: "Tài liệu (PDF/Doc)", icon: DocumentIcon },
+  { key: "video", label: "Video", icon: Video },
+] as const;
+
 export default function ArticleEditor({ body = "", cover = "", coverAlt = "", title = "", slug = "", excerpt = "", featured = false,
-  author, status, creating, mayPublish, reviewers, categories }: {
+  author, status, creating, mayPublish, reviewers, categories, publishedDate = "", initialFormat = "rich", initialMediaUrl = "", showOnHome = true }: {
   body?: string; cover?: string; coverAlt?: string; title?: string; slug?: string; excerpt?: string; featured?: boolean;
   author: string; status: string; creating: boolean; mayPublish: boolean; reviewers: { value: string; label: string }[]; categories?: ReactNode;
+  publishedDate?: string; initialFormat?: ArticleFormat; initialMediaUrl?: string; showOnHome?: boolean;
 }) {
   const id = useId();
+  const [format, setFormat] = useState<ArticleFormat>(initialFormat);
+  const [mediaUrl, setMediaUrl] = useState(initialMediaUrl);
   const [headline, setHeadline] = useState(title);
   const [path, setPath] = useState(slug);
   const [autoSlug, setAutoSlug] = useState(!slug);
@@ -50,7 +73,7 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
   const [content, setContent] = useState(() => JSON.stringify(readArticleDocument(body)));
   const [imageOpen, setImageOpen] = useState(false);
   const [imageSource, setImageSource] = useState<"file" | "link">("file");
-  const [inlineFile, setInlineFile] = useState<File | undefined>();
+  const [inlineFiles, setInlineFiles] = useState<File[]>([]);
   const [imageUrl, setImageUrl] = useState("");
   const [imageAlt, setImageAlt] = useState("");
   const [imageError, setImageError] = useState("");
@@ -86,6 +109,7 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
   });
   const active = useEditorState({ editor, selector: ({ editor: instance }) => ({
     bold: instance?.isActive("bold"), italic: instance?.isActive("italic"), underline: instance?.isActive("underline"),
+    strike: instance?.isActive("strike"),
     heading: instance?.isActive("heading", { level: 2 }), bullets: instance?.isActive("bulletList"),
     numbers: instance?.isActive("orderedList"), undo: instance?.can().undo(), redo: instance?.can().redo(),
   }) });
@@ -95,27 +119,29 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
     const alt = imageAlt.trim();
     if (!alt) { setImageError("Nhập mô tả ảnh."); return; }
 
-    let attrs: { src: string; alt: string; previewSrc?: string };
     if (imageSource === "link") {
       const src = articleImageUrl(imageUrl.trim());
       if (!src) { setImageError("Nhập liên kết HTTPS hợp lệ."); return; }
-      attrs = { src, alt };
+      editor.chain().focus().setImage({ src, alt }).run();
     } else {
-      if (!inlineFile || !imageTypes.split(",").includes(inlineFile.type) || !inlineFile.size || inlineFile.size > articleImageMaxBytes) {
+      if (!inlineFiles.length || inlineFiles.some(file => !imageTypes.split(",").includes(file.type) ||
+        !file.size || file.size > articleImageMaxBytes)) {
         setImageError("Chọn tệp JPG, PNG hoặc WebP tối đa 750 KB.");
         return;
       }
-      if (new Set(articleAttachmentIds(editor.getJSON())).size >= maxArticleUploads) {
+      if (new Set(articleAttachmentIds(editor.getJSON())).size + inlineFiles.length > maxArticleUploads) {
         setImageError(`Mỗi bài viết tải tối đa ${maxArticleUploads} ảnh từ máy.`);
         return;
       }
-      const uploadId = crypto.randomUUID();
-      const previewSrc = URL.createObjectURL(inlineFile);
-      uploads.current.set(uploadId, { file: new File([inlineFile], uploadId, { type: inlineFile.type }), previewSrc });
-      attrs = { src: articleAttachmentPath + uploadId, alt, previewSrc };
+      const images = inlineFiles.map(file => {
+        const uploadId = crypto.randomUUID();
+        const previewSrc = URL.createObjectURL(file);
+        uploads.current.set(uploadId, { file: new File([file], uploadId, { type: file.type }), previewSrc });
+        return { type: "image", attrs: { src: articleAttachmentPath + uploadId, alt, previewSrc } };
+      });
+      editor.chain().focus().insertContent(images).run();
     }
-    editor.chain().focus().setImage(attrs).run();
-    setInlineFile(undefined);
+    setInlineFiles([]);
     setImageUrl(""); setImageAlt(""); setImageError(""); setImageOpen(false);
   }
 
@@ -165,8 +191,22 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
         <div className="article-compose-card ops-field">
           <div className="article-content-heading">
             <h2 id={id} className="article-card-heading"><FileText size={17} aria-hidden="true" /> Nội dung bài viết</h2>
-            <span className="article-format-label">Văn bản định dạng</span>
+            <fieldset className="article-format-options" aria-label="Định dạng nội dung">
+              {contentFormats.map(({ key, label, icon: Icon }) => <label className="article-intent-option" key={key}>
+                <input type="radio" name="articleFormat" value={key} checked={format === key} onChange={() => setFormat(key)} />
+                <span><Icon size={16} aria-hidden="true" /> {label}</span>
+              </label>)}
+            </fieldset>
           </div>
+          <OperationFieldError name="articleFormat" />
+          {format !== "rich" && <OperationField><span>{format === "document" ? "Liên kết tài liệu" : "Liên kết video"}</span>
+            <input name="mediaUrl" type="url" required maxLength={1000} value={mediaUrl} placeholder="https://…"
+              onChange={event => setMediaUrl(event.target.value)} />
+            <small className="supporting">{format === "document" ? "Dán liên kết HTTPS tới tệp PDF hoặc Word mà người đọc có thể mở."
+              : "Dán liên kết HTTPS. Video YouTube sẽ phát được ngay trong bài."}</small>
+            <OperationFieldError name="mediaUrl" />
+          </OperationField>}
+          {format !== "rich" && <span className="supporting article-editor-caption">Nội dung bổ sung (không bắt buộc)</span>}
           <button className="festival-button outlined admin-button-refined article-add-image" type="button"
             aria-expanded={imageOpen} aria-controls={imageOpen ? id + "-image" : undefined}
             disabled={!editor} onClick={() => setImageOpen(value => !value)}>
@@ -177,6 +217,7 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
               <button type="button" aria-label="In đậm" title="In đậm" aria-pressed={Boolean(active?.bold)} disabled={!editor} onClick={() => editor?.chain().focus().toggleBold().run()}><Bold size={17} /></button>
               <button type="button" aria-label="In nghiêng" title="In nghiêng" aria-pressed={Boolean(active?.italic)} disabled={!editor} onClick={() => editor?.chain().focus().toggleItalic().run()}><Italic size={17} /></button>
               <button type="button" aria-label="Gạch chân" title="Gạch chân" aria-pressed={Boolean(active?.underline)} disabled={!editor} onClick={() => editor?.chain().focus().toggleUnderline().run()}><Underline size={17} /></button>
+              <button type="button" aria-label="Gạch ngang" title="Gạch ngang" aria-pressed={Boolean(active?.strike)} disabled={!editor} onClick={() => editor?.chain().focus().toggleStrike().run()}><Strikethrough size={17} /></button>
               <button type="button" aria-label="Tiêu đề mục" title="Tiêu đề mục" aria-pressed={Boolean(active?.heading)} disabled={!editor} onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}><Heading2 size={17} /></button>
               <button type="button" aria-label="Danh sách dấu đầu dòng" title="Danh sách dấu đầu dòng" aria-pressed={Boolean(active?.bullets)} disabled={!editor} onClick={() => editor?.chain().focus().toggleBulletList().run()}><List size={17} /></button>
               <button type="button" aria-label="Danh sách đánh số" title="Danh sách đánh số" aria-pressed={Boolean(active?.numbers)} disabled={!editor} onClick={() => editor?.chain().focus().toggleOrderedList().run()}><ListOrdered size={17} /></button>
@@ -188,16 +229,16 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
                 <button type="button" aria-pressed={imageSource === "file"} onClick={() => { setImageSource("file"); setImageError(""); }}>
                   <Upload size={15} aria-hidden="true" /> Từ máy
                 </button>
-                <button type="button" aria-pressed={imageSource === "link"} onClick={() => { setImageSource("link"); setInlineFile(undefined); setImageError(""); }}>
+                <button type="button" aria-pressed={imageSource === "link"} onClick={() => { setImageSource("link"); setInlineFiles([]); setImageError(""); }}>
                   <Link2 size={15} aria-hidden="true" /> Liên kết HTTPS
                 </button>
               </div>
               <div className="article-image-fields">
                 {imageSource === "file" ? <div className="ops-field">
                   <label htmlFor={id + "-image-file"}>Tệp ảnh</label>
-                  <input id={id + "-image-file"} type="file" accept={imageTypes} aria-describedby={id + "-image-hint"}
+                  <input id={id + "-image-file"} type="file" accept={imageTypes} multiple aria-describedby={id + "-image-hint"}
                     onChange={event => {
-                      setInlineFile(event.target.files?.[0]);
+                      setInlineFiles(Array.from(event.target.files ?? []));
                       setImageError("");
                     }} />
                   <small id={id + "-image-hint"}>JPG, PNG hoặc WebP. Tối đa 750 KB mỗi ảnh, {maxArticleUploads} ảnh tải lên mỗi bài.</small>
@@ -245,6 +286,13 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
         </div>
         <div className="article-compose-card article-publishing" role="group" aria-labelledby={id + "-publishing"}>
           <h2 id={id + "-publishing"} className="article-card-heading"><ClipboardCheck size={17} aria-hidden="true" /> Xuất bản và trạng thái</h2>
+          <fieldset className="article-placement">
+            <legend>Nơi hiển thị bài viết</legend>
+            <label><input type="radio" name="articlePlacement" value="news" defaultChecked={!showOnHome} />
+              <FileText size={16} aria-hidden="true" /><span><strong>Chỉ mục Tin tức</strong><small>Hiển thị trong danh sách tin và chuyên mục.</small></span></label>
+            <label><input type="radio" name="articlePlacement" value="home" defaultChecked={showOnHome} />
+              <House size={16} aria-hidden="true" /><span><strong>Tin tức và trang chủ</strong><small>Có thể xuất hiện trong mục Thông báo trên trang chủ.</small></span></label>
+          </fieldset>
           {creating ? <fieldset className="article-intent"><legend>Trạng thái khi tạo</legend>
             {[["draft", "Bản nháp"], ["review", "Gửi duyệt"], ...(mayPublish ? [["published", "Xuất bản"]] : [])].map(([value, label]) =>
               <label className="article-intent-option" key={value}>
@@ -261,13 +309,10 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
             <OperationFieldError name="reviewer" />
           </OperationField>}
           <label className="article-featured">
-            <span><strong>Tin nổi bật</strong><small>Ưu tiên hiển thị trong mục Tin tức và trên trang chủ.</small></span>
+            <span><strong>Tin nổi bật</strong><small>Ưu tiên hiển thị ở các vị trí đã chọn.</small></span>
             <input name="featured" type="checkbox" role="switch" defaultChecked={featured} />
           </label>
-          <dl className="article-publishing-meta">
-            <div><dt>Ngày xuất bản</dt><dd>{intent === "published" ? "Ngay khi tạo bài" : "Chưa xuất bản"}</dd></div>
-            <div><dt>Tác giả biên tập</dt><dd>{author}</dd></div>
-          </dl>
+          <ArticlePublicationFields byline={author} publishedDate={publishedDate} />
         </div>
         {categories}
       </div>
@@ -281,7 +326,8 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
         <h3>{headline.trim() || "Bài viết chưa có tiêu đề"}</h3>
         {summary.trim() && <p>{summary}</p>}
         {previewCover && <Image className="article-cover-preview" src={previewCover} alt="" width={960} height={540} unoptimized />}
-        <ArticleBody body={content} draft previewImages localImage={uploadId => uploads.current.get(uploadId)?.previewSrc} />
+        <ArticleBody body={content} draft previewImages format={format} mediaUrl={mediaUrl}
+          localImage={uploadId => uploads.current.get(uploadId)?.previewSrc} />
       </article>
     </dialog>
   </>;

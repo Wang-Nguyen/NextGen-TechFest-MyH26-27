@@ -5,6 +5,9 @@
 .article-body li > p { margin-block: .2em; }
 .article-body blockquote { margin-inline: 0; padding-inline-start: 1em; border-inline-start: 3px solid var(--border); }
 .article-body img { display: block; max-width: 100%; height: auto; border-radius: 12px; margin-block: 1em; }
+.article-media { display: grid; justify-items: start; gap: 9px; margin-block: 12px; }
+.article-media iframe { width: 100%; max-width: 768px; aspect-ratio: 16 / 9; border: 0; border-radius: 10px; }
+.article-media-link { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--admin-line, var(--page-edge)); border-radius: 8px; color: var(--admin-blue, var(--page-accent)); text-underline-offset: 3px; }
 
 .news-wrap { max-width: 1000px; }
 .news-masthead {

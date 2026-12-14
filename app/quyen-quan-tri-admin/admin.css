@@ -1323,7 +1323,13 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 }
 .article-field-heading, .article-content-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; }
 .article-field-heading .supporting { margin: 0; color: var(--admin-muted); font-size: .76rem; font-variant-numeric: tabular-nums; }
-.article-format-label { padding: 4px 8px; border-radius: 7px; background: var(--admin-field-bg); color: var(--admin-muted); font-size: .75rem; }
+.article-format-options {
+  display: flex; flex-wrap: wrap; gap: 4px; margin: 0; min-inline-size: 0; padding: 4px;
+  border: 1px solid var(--admin-line); border-radius: 10px; background: var(--admin-field-bg);
+}
+.article-format-options .article-intent-option span { display: flex; justify-content: center; gap: 5px; border-color: transparent; }
+.article-format-options .article-intent-option input:checked + span { background: var(--admin-surface); border-color: var(--admin-line); }
+.article-editor-caption { margin: 4px 0 0; font-size: .8rem; }
 .article-sync-slug { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 3px; border: 0; background: transparent; color: var(--admin-blue); font: inherit; font-size: .78rem; cursor: pointer; }
 .article-sync-slug:hover { text-decoration: underline; }
 .article-slug-field { display: flex; align-items: center; min-width: 0; }
@@ -1403,10 +1409,21 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .article-featured input::before { display: block; width: 14px; height: 14px; border-radius: 50%; background: var(--admin-muted); content: ""; }
 .article-featured input:checked { justify-content: flex-end; border-color: var(--admin-blue); background: var(--admin-blue); }
 .article-featured input:checked::before { background: light-dark(#fff, #111827); }
-.article-publishing-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; font-size: .8rem; overflow-wrap: anywhere; }
-.article-publishing-meta > div { padding: 8px; border: 1px solid var(--admin-line); border-radius: 8px; background: var(--admin-field-bg); }
-.article-publishing-meta dt { font-weight: 700; }
-.article-publishing-meta dd { margin: 2px 0 0; color: var(--admin-muted); }
+.article-publication-fields { display: grid; gap: 13px; width: 100%; max-width: 32rem; }
+.article-publication-fields .article-field-label { display: flex; align-items: center; gap: 6px; }
+.article-publication-fields input { min-height: 42px; }
+.article-publication-fields .supporting { margin: 0; color: var(--admin-muted); font-size: .76rem; }
+.article-placement { display: grid; gap: 7px; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.article-placement legend { padding: 0 0 7px; font-size: .82rem; font-weight: 700; }
+.article-placement label {
+  display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: start; gap: 7px;
+  padding: 8px; border: 1px solid var(--admin-line); border-radius: 8px; background: var(--admin-field-bg); cursor: pointer;
+}
+.article-placement label:has(input:checked) { border-color: var(--admin-blue); background: var(--admin-hover); }
+.article-placement input { margin: 2px 0 0; accent-color: var(--admin-blue); }
+.article-placement svg { margin-top: 2px; color: var(--admin-blue); }
+.article-placement span { display: grid; gap: 3px; font-size: .8rem; }
+.article-placement small { color: var(--admin-muted); font-size: .74rem; }
 .article-publishing-state { margin: 0; font-size: .85rem; }
 .ops-confirm-dialog.article-preview-dialog { width: min(48rem, calc(100% - 24px)); max-height: 85vh; overflow: auto; }
 .article-preview-dialog :is(h2,h3) { overflow-wrap: anywhere; }
@@ -1532,7 +1549,7 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
   .article-editor-page .ops-editor-form > .ops-submit > .festival-button[type="submit"] { margin-inline-start: auto; }
   .article-editor-page .ops-editor-form > .ops-submit > .ops-back-action svg { display: none; }
   .article-compose .ops-field :is(input, textarea, select) { font-size: 1rem; }
-  .article-editor-tools { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; }
+  .article-editor-tools { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; }
   .article-editor-tools button { width: 100%; }
 }
 @media (max-width: 350px) {

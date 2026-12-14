@@ -78,9 +78,9 @@ function articleText(node: ArticleNode): string {
   return node.text ?? node.content?.map(articleText).join(["paragraph", "heading"].includes(node.type) ? "" : " ") ?? "";
 }
 
-export function encodeArticleDocument(value: string) {
+export function encodeArticleDocument(value: string, allowEmptyText = false) {
   const doc = cleanNode(JSON.parse(value), ["doc"]);
-  if (!articleText(doc).trim()) throw new Error("Empty article text");
+  if (!allowEmptyText && !articleText(doc).trim()) throw new Error("Empty article text");
   return articlePrefix + JSON.stringify(doc);
 }
 
