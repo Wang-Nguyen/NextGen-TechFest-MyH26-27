@@ -1549,11 +1549,11 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
   .article-editor-page .ops-editor-form > .ops-submit > .festival-button[type="submit"] { margin-inline-start: auto; }
   .article-editor-page .ops-editor-form > .ops-submit > .ops-back-action svg { display: none; }
   .article-compose .ops-field :is(input, textarea, select) { font-size: 1rem; }
-  .article-editor-tools { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; }
+  .article-editor-tools { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
   .article-editor-tools button { width: 100%; }
 }
 @media (max-width: 350px) {
-  .article-editor-tools { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .article-editor-tools { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 #chi-tiet-bao-cao { min-inline-size: 0; scroll-margin-block-start: 78px; }
 .ops-editor { display: grid; gap: 13px; min-width: 0; }

@@ -15,8 +15,13 @@ function articleNode(node: ArticleNode, previewImages: boolean, localImage?: (id
       if (mark.type === "underline") return <u>{text}</u>;
       return <s>{text}</s>;
     }, node.text) ?? node.text;
-    case "paragraph": return <p>{children?.length ? children : <br />}</p>;
-    case "heading": return node.attrs?.level === 3 ? <h3>{children}</h3> : <h2>{children}</h2>;
+    case "paragraph": return <p style={node.attrs?.textAlign ? { textAlign: node.attrs.textAlign } : undefined}>
+      {children?.length ? children : <br />}
+    </p>;
+    case "heading": {
+      const Heading = node.attrs?.level === 3 ? "h3" : "h2";
+      return <Heading style={node.attrs?.textAlign ? { textAlign: node.attrs.textAlign } : undefined}>{children}</Heading>;
+    }
     case "bulletList": return <ul>{children}</ul>;
     case "orderedList": return <ol>{children}</ol>;
     case "listItem": return <li>{children}</li>;

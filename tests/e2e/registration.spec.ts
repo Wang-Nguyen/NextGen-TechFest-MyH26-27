@@ -531,6 +531,13 @@ test("authors can upload inline images without exposing unpublished articles", a
   await page.setViewportSize(desktop);
   await page.getByLabel("Tiêu đề", { exact: true }).fill(title);
   await page.getByRole("textbox", { name: "Nội dung bài viết" }).fill("Nội dung bài viết có ảnh.");
+  const paragraph = page.locator(".article-editor-content p").filter({ hasText: "Nội dung bài viết có ảnh." });
+  for (const [label, alignment] of [["Căn giữa", "center"], ["Căn phải", "right"], ["Căn đều hai bên", "justify"], ["Căn trái", "left"], ["Căn giữa", "center"]]) {
+    const control = page.getByRole("button", { name: label, exact: true });
+    await control.click();
+    await expect(control).toHaveAttribute("aria-pressed", "true");
+    await expect(paragraph).toHaveCSS("text-align", alignment === "left" ? /^(left|start)$/ : alignment);
+  }
   await page.getByRole("button", { name: "Chèn ảnh", exact: true }).click();
   const imageBytes = await readFile("public/techfest/google-g.png");
   await page.getByLabel("Tệp ảnh", { exact: true }).setInputFiles(["a.png", "b.png"].map(name => ({
@@ -548,6 +555,7 @@ test("authors can upload inline images without exposing unpublished articles", a
   const preview = page.getByRole("dialog", { name: "Xem trước bài viết" });
   await expect(preview.getByRole("heading", { name: title })).toBeVisible();
   await expect(preview.getByText("Bản tóm tắt để xem trước.")).toBeVisible();
+  await expect(preview.getByText("Nội dung bài viết có ảnh.", { exact: true })).toHaveCSS("text-align", "center");
   await expect(preview.getByRole("img", { name: "Ảnh kiểm thử" })).toHaveCount(2);
   await expect(preview.getByRole("img", { name: "Ảnh kiểm thử" }).first()).toHaveAttribute("src", /^blob:/);
   await preview.getByRole("button", { name: "Đóng xem trước" }).click();
@@ -598,6 +606,7 @@ test("authors can upload inline images without exposing unpublished articles", a
   expect(archive?.y).toBe(remove?.y);
   expect((await page.request.get(publicSrc)).headers()["content-type"]).toBe("image/webp");
   await page.goto(`/tin-tuc/${articleId}`);
+  await expect(page.getByText("Nội dung bài viết có ảnh.", { exact: true })).toHaveCSS("text-align", "center");
   await expect(page.getByRole("img", { name: "Ảnh kiểm thử" })).toHaveCount(2);
   await expect(page.getByRole("img", { name: "Ảnh kiểm thử" }).first()).toHaveAttribute("src", publicSrc);
 

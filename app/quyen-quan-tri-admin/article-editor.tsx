@@ -2,13 +2,13 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Image from "next/image";
-import { Bold, CalendarDays, ClipboardCheck, Eye, File as DocumentIcon, FileText, Heading2, House, ImagePlus, Italic, Link2, List, ListOrdered, Redo2, RefreshCw, Strikethrough, Underline, Undo2, Upload, Video, X } from "lucide-react";
-import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
+import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, CalendarDays, ClipboardCheck, Eye, File as DocumentIcon, FileText, Heading2, House, ImagePlus, Italic, Link2, List, ListOrdered, Redo2, RefreshCw, Strikethrough, Underline, Undo2, Upload, Video, X } from "lucide-react";
+import { EditorContent, Extension, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import TiptapImage from "@tiptap/extension-image";
 import { adminPath } from "@/lib/admin-path";
 import { articleAttachmentId, articleAttachmentIds, articleAttachmentPath, articleImageMaxBytes, articleImageUrl,
-  maxArticleUploads, readArticleDocument } from "@/lib/article-document";
+  isArticleTextAlignment, maxArticleUploads, readArticleDocument } from "@/lib/article-document";
 import { OperationField, OperationFieldError } from "./operation-field-error";
 import { articleSlug, type ArticleFormat } from "@/lib/article-editorial";
 import ArticleBody from "../article-body";
@@ -23,8 +23,30 @@ const EditorImage = TiptapImage.extend({
   },
 });
 
+const textAlignments = [
+  { value: "left", label: "Căn trái", icon: AlignLeft },
+  { value: "center", label: "Căn giữa", icon: AlignCenter },
+  { value: "right", label: "Căn phải", icon: AlignRight },
+  { value: "justify", label: "Căn đều hai bên", icon: AlignJustify },
+] as const;
+const alignableBlocks = ["paragraph", "heading"];
+const TextAlignment = Extension.create({
+  name: "articleTextAlignment",
+  addGlobalAttributes() {
+    return [{
+      types: alignableBlocks,
+      attributes: {
+        textAlign: {
+          default: "left",
+          parseHTML: element => isArticleTextAlignment(element.style.textAlign) ? element.style.textAlign : "left",
+          renderHTML: ({ textAlign }) => isArticleTextAlignment(textAlign) && textAlign !== "left" ? { style: `text-align: ${textAlign}` } : {},
+        },
+      },
+    }];
+  },
+});
 const extensions = [StarterKit.configure({ code: false, codeBlock: false, dropcursor: false,
-  horizontalRule: false, link: false, heading: { levels: [2, 3] } }), EditorImage];
+  horizontalRule: false, link: false, heading: { levels: [2, 3] } }), EditorImage, TextAlignment];
 const imageTypes = "image/jpeg,image/png,image/webp";
 
 export function ArticlePreviewButton() {
@@ -112,6 +134,8 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
     strike: instance?.isActive("strike"),
     heading: instance?.isActive("heading", { level: 2 }), bullets: instance?.isActive("bulletList"),
     numbers: instance?.isActive("orderedList"), undo: instance?.can().undo(), redo: instance?.can().redo(),
+    alignment: textAlignments.find(({ value }) => instance?.isActive({ textAlign: value }))?.value,
+    canAlign: !!instance && alignableBlocks.some(type => instance.can().updateAttributes(type, {})),
   }) });
 
   function addImage() {
@@ -219,6 +243,13 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
               <button type="button" aria-label="Gạch chân" title="Gạch chân" aria-pressed={Boolean(active?.underline)} disabled={!editor} onClick={() => editor?.chain().focus().toggleUnderline().run()}><Underline size={17} /></button>
               <button type="button" aria-label="Gạch ngang" title="Gạch ngang" aria-pressed={Boolean(active?.strike)} disabled={!editor} onClick={() => editor?.chain().focus().toggleStrike().run()}><Strikethrough size={17} /></button>
               <button type="button" aria-label="Tiêu đề mục" title="Tiêu đề mục" aria-pressed={Boolean(active?.heading)} disabled={!editor} onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}><Heading2 size={17} /></button>
+              {textAlignments.map(({ value, label, icon: Icon }) =>
+                <button key={value} type="button" aria-label={label} title={label} aria-pressed={active?.alignment === value} disabled={!active?.canAlign}
+                  onClick={() => editor?.chain().focus().updateAttributes("paragraph", { textAlign: value })
+                    .updateAttributes("heading", { textAlign: value }).run()}>
+                  <Icon size={17} aria-hidden="true" />
+                </button>
+              )}
               <button type="button" aria-label="Danh sách dấu đầu dòng" title="Danh sách dấu đầu dòng" aria-pressed={Boolean(active?.bullets)} disabled={!editor} onClick={() => editor?.chain().focus().toggleBulletList().run()}><List size={17} /></button>
               <button type="button" aria-label="Danh sách đánh số" title="Danh sách đánh số" aria-pressed={Boolean(active?.numbers)} disabled={!editor} onClick={() => editor?.chain().focus().toggleOrderedList().run()}><ListOrdered size={17} /></button>
               <button type="button" aria-label="Hoàn tác" title="Hoàn tác" disabled={!active?.undo} onClick={() => editor?.chain().focus().undo().run()}><Undo2 size={17} /></button>

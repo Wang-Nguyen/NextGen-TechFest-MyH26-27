@@ -6,6 +6,10 @@ const childrenByType = new Map([
   ["paragraph", inline], ["heading", inline], ["bulletList", ["listItem"]], ["orderedList", ["listItem"]],
 ]);
 const marks = new Set(["bold", "italic", "underline", "strike"]);
+export type ArticleTextAlignment = "left" | "center" | "right" | "justify";
+export function isArticleTextAlignment(value: unknown): value is ArticleTextAlignment {
+  return value === "left" || value === "center" || value === "right" || value === "justify";
+}
 export const maxArticleUploads = 4;
 export const articleImageMaxBytes = 750_000;
 export const articleAttachmentPath = "/media-bai-viet/noi-dung/";
@@ -14,7 +18,7 @@ const attachmentPattern = /^\/media-bai-viet\/noi-dung\/([a-f0-9]{8}-[a-f0-9]{4}
 export type ArticleNode = {
   type: string;
   text?: string;
-  attrs?: { level?: number; src?: string; alt?: string };
+  attrs?: { level?: number; src?: string; alt?: string; textAlign?: ArticleTextAlignment };
   marks?: { type: string }[];
   content?: ArticleNode[];
 };
@@ -55,6 +59,10 @@ function cleanNode(input: unknown, allowed: string[], depth = 0): ArticleNode {
     const level = node.attrs?.level;
     if (level !== 2 && level !== 3) throw new Error("Invalid article heading");
     clean.attrs = { level };
+  }
+  if (node.type === "paragraph" || node.type === "heading") {
+    const textAlign = node.attrs?.textAlign;
+    if (isArticleTextAlignment(textAlign) && textAlign !== "left") clean.attrs = { ...clean.attrs, textAlign };
   }
   if (node.type === "image") {
     const src = articleAttachmentId(node.attrs?.src) ? node.attrs?.src : articleImageUrl(node.attrs?.src);
