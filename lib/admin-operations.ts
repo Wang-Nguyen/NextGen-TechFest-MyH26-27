@@ -606,6 +606,16 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
     requireRule(/^[0-9]+$/.test(raw) && Number.isInteger(value) && value >= min && value <= max, `Chỉ nhập số nguyên từ ${min} đến ${max}.`, key);
     return value;
   };
+  function selectedContentIds() {
+    const values = form.getAll("selectedId");
+    requireRule(values.length > 0, "Chọn ít nhất một mục để xóa.");
+    const ids = values.map(value => {
+      requireRule(typeof value === "string" && value.length > 0 && value.length <= 64 && value.trim() === value &&
+        !value.includes("\0"), "Mã mục đã chọn không hợp lệ.");
+      return value;
+    });
+    return [...new Set(ids)].sort();
+  }
   function editorial(fields: readonly (readonly [string, number])[], existing?: unknown) {
     const values = Object.fromEntries(fields.map(([key, limit]) => [key, text(key,limit,false)]));
     values.registrationMode = text("registrationMode", 8, false);
@@ -1303,10 +1313,17 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         break;
       }
       case "content/category-delete":
+      case "content/category-delete-many": {
         requireRule(globalOperator(viewer));
-        target = text("id",64);
-        requireRule(run("DELETE FROM ops_article_categories WHERE id=?",target).changes,"Chuyên mục không còn tồn tại.");
+        const bulk = operation === "category-delete-many";
+        const ids = bulk ? selectedContentIds() : [text("id",64)];
+        for (const id of ids) {
+          requireRule(run("DELETE FROM ops_article_categories WHERE id=?", id).changes,"Có danh mục không còn tồn tại. Hãy tải lại danh sách.");
+          if (bulk) audit(viewer, "content.category-delete", id);
+        }
+        target = bulk ? String(ids.length) : ids[0];
         break;
+      }
       case "content/draft": {
         requireRule(globalOperator(viewer) || viewer.role === "editor");
         const body = articleBody();
@@ -1328,11 +1345,18 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         break;
       }
       case "content/delete":
+      case "content/delete-many": {
         requireRule(isAdministrator(viewer));
-        target = text("id",64);
-        run("DELETE FROM ops_content_reviewers WHERE content_id=?", target);
-        requireRule(run("DELETE FROM ops_content WHERE id=?", target).changes, "Bài viết không còn tồn tại.");
+        const bulk = operation === "delete-many";
+        const ids = bulk ? selectedContentIds() : [text("id",64)];
+        for (const id of ids) {
+          run("DELETE FROM ops_content_reviewers WHERE content_id=?", id);
+          requireRule(run("DELETE FROM ops_content WHERE id=?", id).changes, "Có bài viết không còn tồn tại. Hãy tải lại danh sách.");
+          if (bulk) audit(viewer, "content.delete", id);
+        }
+        target = bulk ? String(ids.length) : ids[0];
         break;
+      }
       case "content/review": {
         target = text("id",64);
         requireRule(run("UPDATE ops_content SET status='review' WHERE id=? AND status='draft' AND author=?",target,viewer.id).changes,"Chỉ người soạn được gửi duyệt.");
@@ -1523,6 +1547,8 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
     if ((image && !articleSave) || replacedContestCover) pruneUnusedProgramImages();
     audit(viewer, `${module}.${operation}`, auditTarget ?? target);
     connection.exec("COMMIT");
+    if (module === "content" && operation === "category-delete-many") return `Đã xóa ${target} danh mục.`;
+    if (module === "content" && operation === "delete-many") return `Đã xóa ${target} bài viết.`;
     if (module === "participants" && operation === "delete") return "Đã xóa tài khoản người tham gia.";
     if (module === "attendance" && operation === "program-clear") return "Đã xóa bản ghi điểm danh.";
     if (module === "tests" && operation === "bank-publish") return "Đã công bố bài đánh giá.";

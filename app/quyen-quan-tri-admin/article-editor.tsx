@@ -109,9 +109,12 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
     <input ref={fileInput} type="file" name="bodyImages" hidden multiple />
     <div className="article-compose">
       <div className="article-compose-main">
-        <div className="article-compose-card">{titleField}</div>
+        <div className="article-compose-card article-title-card">{titleField}</div>
         <div className="article-compose-card ops-field">
-          <strong id={id}>Nội dung bài viết</strong>
+          <div className="article-content-heading">
+            <strong id={id}>Nội dung bài viết</strong>
+            <p className="supporting">Soạn nội dung và định dạng bài viết.</p>
+          </div>
           <div className="article-editor-shell">
             <div className="article-editor-tools" role="group" aria-label="Định dạng văn bản">
               <button type="button" aria-label="In đậm" title="In đậm" aria-pressed={Boolean(active?.bold)} disabled={!editor} onClick={() => editor?.chain().focus().toggleBold().run()}><Bold size={17} /></button>
@@ -162,13 +165,16 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
       </div>
       <div className="article-compose-sidebar">
         <fieldset className="ops-cover">
-          <legend>Ảnh bìa</legend>
+          <legend>Ảnh đại diện (thumbnail)</legend>
           {cover && !removeCover && <Image className="article-cover-preview" src={cover} alt={coverAlt} width={240} height={135} unoptimized />}
           {cover && <label className="check-option"><input type="checkbox" name="removeCover" checked={removeCover}
             onChange={event => { setRemoveCover(event.target.checked); setHasFile(false); }} /> Bỏ ảnh bìa</label>}
           <OperationFieldError name="removeCover" />
           {!removeCover && <>
-            <OperationField required={false}><span>Tải ảnh JPG, PNG hoặc WebP (tối đa 750 KB)</span>
+            <OperationField required={false} className="article-cover-file-field">
+              <span className="article-cover-dropzone"><ImagePlus size={21} aria-hidden="true" />
+                <strong>Chọn ảnh đại diện</strong><small>JPG, PNG hoặc WebP · Tối đa 750 KB</small>
+              </span>
               <input type="file" name={hasFile ? "coverFile" : undefined} accept="image/jpeg,image/png,image/webp" onChange={event => {
                 const file = event.target.files?.[0];
                 event.target.setCustomValidity(file && (file.size === 0 || file.size > 750_000) ? "Chọn tệp ảnh từ 1 byte đến 750 KB." : "");

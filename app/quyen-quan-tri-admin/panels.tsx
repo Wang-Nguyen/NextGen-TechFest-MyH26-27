@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { articleCategoryIds, availableScopeTargets, can, canExportSupport, canManageProgramAttendance, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, profileMentors, programRegistrationResponseCount, programRegistrationResponses, publishedSites, rosterFor, rows, roles, schoolsFor, schoolScope, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
 import { parseReportDates, reportData, reportDateParams, reportTable, reportTitles, type ReportKind } from "@/lib/admin-reports";
 import ReportDownloadList from "./report-download-list";
+import NewsSelectionTable from "./news-selection-table";
 import { articleExcerpt } from "@/lib/article-document";
 import { allScope } from "@/lib/admin-scope";
 import { verificationMode } from "@/lib/mail";
@@ -979,16 +980,15 @@ function NewsCategories({ v, query = "", addingCategory }: { v: Viewer; query?: 
       </Form>
     </div>
     <div className="admin-directory-panel news-category-directory">
-      <PaginatedTable key={query} label="Danh mục tin tức" tableLabel="Danh sách danh mục tin tức"
-        tableClassName="admin-directory-table news-category-table" headers={<tr>
-          <th scope="col">Tên danh mục</th><th scope="col">Số bài</th><th scope="col">Thao tác</th>
-        </tr>}>
-        {matches.length ? matches.map(item => {
+      <NewsSelectionTable key={query} label="Danh sách danh mục tin tức" className="admin-directory-table news-category-table"
+        operation={mayManage ? "category-delete-many" : undefined} columns={["Tên danh mục", "Số bài", "Thao tác"]}
+        rows={matches.map(item => {
           const href = articleAdminPath(item.id);
-          return <tr key={item.id}>
-            <td><Link className="news-category-name" href={href}><FolderOpen size={17} aria-hidden="true" /><span>{item.name}</span></Link></td>
-            <td>{(counts.get(item.id) ?? 0).toLocaleString("vi-VN")}</td>
-            <td className="admin-details-cell">
+          return { id: item.id, label: item.name, selectable: item.id !== uncategorizedArticles.id, cells: <>
+            <th className="news-category-title" scope="row" role="rowheader"><Link className="news-category-name" href={href}>
+              <FolderOpen size={17} aria-hidden="true" /><span>{item.name}</span></Link></th>
+            <td className="news-category-count" role="cell">{(counts.get(item.id) ?? 0).toLocaleString("vi-VN")}</td>
+            <td className="admin-details-cell" role="cell">
               {mayManage && item.id !== uncategorizedArticles.id ? <RowDetailsDialog title={item.name} label={`Quản lý danh mục ${item.name}`}
                 icon={<FolderOpen size={19} aria-hidden="true" />}>
                 <Link className="news-category-articles" href={href}>Xem bài viết <ArrowUpRight size={15} aria-hidden="true" /></Link>
@@ -1003,18 +1003,17 @@ function NewsCategories({ v, query = "", addingCategory }: { v: Viewer; query?: 
               </RowDetailsDialog> : <Link className="admin-icon-button admin-details-trigger" href={href}
                 aria-label={`Xem bài viết trong ${item.name}`} title="Xem bài viết"><Eye size={19} aria-hidden="true" /></Link>}
             </td>
-          </tr>;
-        }) : <tr><td colSpan={3}><div className="news-category-empty">
+          </> };
+        })} empty={<div className="news-category-empty">
           <FolderTree size={32} aria-hidden="true" />
           <p>{query ? "Không tìm thấy danh mục phù hợp." : "Chưa có danh mục tin tức."}</p>
-        </div></td></tr>}
-      </PaginatedTable>
+        </div>} />
     </div>
   </>;
 }
 
 const articleStatuses = ["draft", "review", "approved", "published", "archived"] as const;
-const articleHeadings = ["STT", "Bài viết", "Danh mục", "Tác giả", "Trạng thái", "Ngày xuất bản", "Thao tác"];
+const articleHeadings = ["Bài viết", "Danh mục", "Tác giả", "Trạng thái", "Ngày xuất bản", "Thao tác"];
 
 function Content({ v, category, article, query = "", state }: {
   v: Viewer; category?: string; article?: string; query?: string; state?: string;
@@ -1042,28 +1041,43 @@ function Content({ v, category, article, query = "", state }: {
     (administrator || (mayWrite && row.status === "draft" && row.author === v.id));
   const newPost = article === "tao" && mayWrite;
   const edit = newPost || (selected && mayEdit(selected));
+  const editorOpen = Boolean(edit || selected);
   const selectedCategories = selected ? membership.get(s(selected.id)) ?? [] : [];
   const selectedCover = selected?.cover_alt ? `${adminPath}/media-bai-viet/${s(selected.id)}` : "";
+  const editorState = newPost ? "draft" : s(selected?.status);
   const reviewers = mayWrite && !administrator ? options(rows("SELECT id,label FROM ops_staff WHERE active=1 AND role='approver' ORDER BY label")) : [];
   return <>
-    {(edit || selected) && <Block title={newPost ? "Tạo bài viết mới" : edit ? "Chỉnh sửa bài viết" : s(selected?.title)} icon={FileText}
-      action={<Link className="festival-button outlined admin-button-refined" href={articleAdminPath(filter, undefined, query, activeState)}><ArrowLeft size={16} aria-hidden="true" /> Về danh sách</Link>}>
+    {editorOpen && <div className="article-editor-page">
+      <p className="article-editor-breadcrumb">
+        <Link href={articleAdminPath(filter, undefined, query, activeState)}>Bài viết</Link>
+        <span aria-hidden="true">/</span>
+        {newPost ? "Tạo bài viết mới" : "Chỉnh sửa bài viết"}
+      </p>
+      <Block title={newPost ? "Tạo bài viết mới" : edit ? "Chỉnh sửa bài viết" : s(selected?.title)} icon={FileText}
+        action={<div className="article-editor-block-actions">
+          <span className="article-editor-status" data-status={editorState}>{newPost ? "Bản nháp" : status(editorState)}</span>
+          {!edit && <Link className="festival-button outlined admin-button-refined"
+            href={articleAdminPath(filter, undefined, query, activeState)}><ArrowLeft size={16} aria-hidden="true" /> Về danh sách</Link>}
+        </div>}>
       {edit ? <OperationForm key={article} module="content" operation={newPost ? "draft" : "edit"} record={newPost ? undefined : s(selected?.id)}
-        label={newPost ? "Lưu bản nháp" : "Lưu bài viết"} editorial cancelHref={articleAdminPath(filter, undefined, query, activeState)}>
+        label={newPost ? "Tạo bài viết" : "Lưu thay đổi"} editorial cancelHref={articleAdminPath(filter, undefined, query, activeState)}
+        cancelLabel="Hủy" successHref={newPost ? articleAdminPath() : undefined}>
         <ArticleEditor body={s(selected?.body)} cover={selectedCover} coverAlt={s(selected?.cover_alt)}
           titleField={<Input name="title" label="Tiêu đề" value={s(selected?.title)} />}
-          categories={categories.length > 0 && <fieldset className="article-category-picker"><legend>Danh mục</legend>
-          {categories.map(item => <label className="check-option" key={item.id}>
-            <input type="checkbox" name="category" value={item.id} defaultChecked={selectedCategories.includes(item.id)} /> {item.name}
-          </label>)}
-          <OperationFieldError name="category" />
-        </fieldset>} />
+          categories={<fieldset className="article-category-picker"><legend>Danh mục bài viết</legend>
+            {categories.length > 0 ? categories.map(item => <label className="check-option" key={item.id}>
+              <input type="checkbox" name="category" value={item.id} defaultChecked={selectedCategories.includes(item.id)} /> {item.name}
+            </label>) : <p className="article-category-empty">Chưa có danh mục. <Link href={`${newsCategoryPath}&them=danh-muc`}>Tạo danh mục</Link></p>}
+            <OperationFieldError name="category" />
+          </fieldset>} />
       </OperationForm> : <>
         {selected && wasPublic(selected) && <p className="supporting">Bài viết đã công khai; không thể chỉnh sửa. Nếu cần nội dung khác, hãy xóa bài viết và tạo bài viết mới.</p>}
         {selectedCover && <Image className="article-cover-preview" src={selectedCover} alt={s(selected?.cover_alt)} width={480} height={270} unoptimized />}
         <ArticleBody body={s(selected?.body)} previewImages />
       </>}
-    </Block>}
+      </Block>
+    </div>}
+    {!editorOpen && <>
     <Form key={JSON.stringify([query, filter, activeState])} action={adminPath} className="admin-directory-toolbar article-filter-toolbar"
       role="search" aria-label="Lọc bài viết">
       <input type="hidden" name="m" value="content" />
@@ -1089,25 +1103,23 @@ function Content({ v, category, article, query = "", state }: {
         <ChevronDown className="admin-select-chevron" size={15} aria-hidden="true" />
       </label>
       <div className="article-filter-actions">
-        <button className="festival-button outlined admin-button-refined" type="submit">Lọc bài viết</button>
+        <button className="festival-button outlined admin-button-refined" type="submit">Lọc</button>
         {(query || filter || activeState) && <Link className="admin-icon-button admin-details-trigger" href={articleAdminPath()}
           aria-label="Xóa bộ lọc bài viết" title="Xóa bộ lọc bài viết"><X size={17} aria-hidden="true" /></Link>}
       </div>
     </Form>
     <Block title={activeCategory ? `Bài viết trong ${activeCategory.name}` : "Danh sách bài viết"} icon={FileText}
       action={<p className="admin-result-count" role="status">{listed.length.toLocaleString("vi-VN")} bài viết</p>}>
-      <PaginatedTable key={JSON.stringify([query, filter, activeState])} label="Danh sách bài viết" tableLabel="Danh sách bài viết"
-        tableClassName="admin-articles-table" tableRole="table"
-        headers={<tr>{articleHeadings.map(heading => <th key={heading} scope="col">{heading}</th>)}</tr>}>
-        {listed.length ? listed.map((row, index) => {
+      <NewsSelectionTable key={JSON.stringify([query, filter, activeState])} label="Danh sách bài viết"
+        className="admin-directory-table admin-articles-table" operation={administrator ? "delete-many" : undefined}
+        columns={articleHeadings} rows={listed.map(row => {
           const id = s(row.id);
           const ids = membership.get(id) ?? [];
           const articleHref = articleAdminPath(filter, id, query, activeState);
           const publishedAt = row.published_at == null ? null : new Date(Number(row.published_at));
           const author = row.author_label || (row.author === v.id ? v.name : row.author === "administrator"
             ? configuredAdmin("administrator")?.label : row.author === "bootstrap" ? configuredAdmin("super")?.label : undefined);
-          return <tr key={id} role="row">
-            <td className="article-row-number" role="cell">{index + 1}</td>
+          return { id, label: s(row.title), cells: <>
             <th className="article-row-title" scope="row" role="rowheader"><Link className="article-title-link" href={articleHref}>{row.title}</Link>
               <p className="supporting article-excerpt">{articleExcerpt(s(row.body),110)}</p></th>
             <td className="article-row-category" role="cell">{categories.filter(item => ids.includes(item.id)).map(item => item.name).join(", ") || "—"}</td>
@@ -1115,7 +1127,7 @@ function Content({ v, category, article, query = "", state }: {
             <td className="article-row-status" role="cell"><span className="admin-status article-status" data-article-state={s(row.status)} data-active={row.status === "published"}>{status(row.status)}</span></td>
             <td className="article-row-date" role="cell">{publishedAt ? <time dateTime={publishedAt.toISOString()}
               title={dateTime.format(publishedAt)}>{articleDate.format(publishedAt)}</time> : "—"}</td>
-            <td className="article-actions-cell"><div className="admin-row-actions article-list-actions">
+            <td className="article-actions-cell" role="cell"><div className="admin-row-actions article-list-actions">
               {mayEdit(row) && <Link className="festival-button outlined article-icon-action" href={articleHref}
                 aria-label="Sửa" title="Sửa bài viết"><Pencil size={17} aria-hidden="true" /></Link>}
               {!mayEdit(row) && <Link className="festival-button outlined article-icon-action" href={articleHref}
@@ -1134,14 +1146,12 @@ function Content({ v, category, article, query = "", state }: {
                 iconOnly buttonIcon={<Trash2 size={17} aria-hidden="true" />}
                 confirmation={{ message: `Xóa vĩnh viễn bài viết “${s(row.title)}”?`, actionLabel: "Xóa bài viết" }} />}
             </div></td>
-          </tr>;
-        }) : <tr className="article-empty-row"><td colSpan={articleHeadings.length}>
-          <div className="ops-empty"><FileText size={25} aria-hidden="true" />
+          </> };
+        })} empty={<div className="news-category-empty"><FileText size={32} aria-hidden="true" />
             <p>{query || filter || activeState ? "Không tìm thấy bài viết phù hợp." : "Chưa có bài viết."}</p>
-          </div>
-        </td></tr>}
-      </PaginatedTable>
+          </div>} />
     </Block>
+    </>}
   </>;
 }
 

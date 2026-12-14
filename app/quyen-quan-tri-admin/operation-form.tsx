@@ -2,6 +2,7 @@
 
 import { createContext, startTransition, useActionState, useContext, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRightLeft, ClipboardCheck, FolderPlus, MailPlus, Save, School, Send, Ticket, UserCheck, UserPlus, X, type LucideIcon } from "lucide-react";
 import { operate } from "./operations-actions";
 import type { Module } from "@/lib/admin-operations";
@@ -22,11 +23,12 @@ const operationIcons: Partial<Record<string, LucideIcon>> = {
   school: School,
 };
 
-export default function OperationForm({ module, operation, label, children, record, version, editorial = false, confirmation, buttonTone, buttonIcon, iconOnly = false, onSuccess, cancelHref, showCancel = Boolean(children) }: {
+export default function OperationForm({ module, operation, label, children, record, version, editorial = false, confirmation, buttonTone, buttonIcon, iconOnly = false, onSuccess, cancelHref, cancelLabel = "Quay lại", successHref, showCancel = Boolean(children), submitDisabled = false }: {
   module: Module; operation: string; label: string; children?: ReactNode; record?: string; version?: number; editorial?: boolean;
   confirmation?: { message: string; actionLabel: string }; buttonTone?: "success" | "danger"; buttonIcon?: ReactNode; iconOnly?: boolean; onSuccess?: () => void;
-  cancelHref?: string; showCancel?: boolean;
+  cancelHref?: string; cancelLabel?: string; successHref?: string; showCancel?: boolean; submitDisabled?: boolean;
 }) {
+  const router = useRouter();
   const manageValues = editorial || module === "sites" || (module === "contests" && Boolean(children));
   const cancelContainer = useContext(CancelOperationContext);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -41,20 +43,21 @@ export default function OperationForm({ module, operation, label, children, reco
     if (result.ok) {
       if (manageValues) setRevision(value => value + 1);
       onSuccess?.();
+      if (successHref) router.replace(successHref);
     }
     setShowFieldError(true);
     setShowResult(true);
     return result;
   }, { ok: false, message: "" });
   function submitForm(element: HTMLFormElement) {
-    if (pending) return;
+    if (pending || submitDisabled) return;
     const form = new FormData(element);
     startTransition(() => action(form));
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || submitDisabled) return;
     if (confirmation) {
       dialog.current?.showModal();
       return;
@@ -96,15 +99,15 @@ export default function OperationForm({ module, operation, label, children, reco
     <div className="ops-submit">
       {showCancel && (cancelHref && !pending
         ? <Link className="festival-button outlined admin-button-refined ops-back-action" href={cancelHref}>
-          <ArrowLeft size={16} aria-hidden="true" /> Quay lại
+          <ArrowLeft size={16} aria-hidden="true" /> {cancelLabel}
         </Link>
         : <button className="festival-button outlined admin-button-refined ops-back-action" type="button" disabled={pending}
           onClick={event => cancel(event.currentTarget)}>
-          <ArrowLeft size={16} aria-hidden="true" /> Quay lại
+          <ArrowLeft size={16} aria-hidden="true" /> {cancelLabel}
         </button>)}
       <button className={`festival-button filled${iconOnly ? " admin-icon-action" : buttonIcon ? "" : " admin-button-refined"}`}
         aria-label={iconOnly ? label : undefined} title={iconOnly ? label : undefined} aria-busy={iconOnly && pending || undefined}
-        data-tone={buttonTone} type="submit" disabled={pending}>
+        data-tone={buttonTone} type="submit" disabled={pending || submitDisabled}>
         {icon}
         {!iconOnly && (pending ? "Đang lưu…" : label)}
       </button>

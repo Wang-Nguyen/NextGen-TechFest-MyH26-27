@@ -449,6 +449,9 @@ test("manages news categories separately from articles", async ({ page }, testIn
   await page.getByRole("button", { name: "Lưu danh mục" }).click();
   const table = page.getByRole("table", { name: "Danh sách danh mục tin tức" });
   const row = table.getByRole("row").filter({ has: page.getByRole("link", { name: title, exact: true }) });
+  await expect(table.getByRole("columnheader")).toHaveText(["", "STT", "Tên danh mục", "Số bài", "Thao tác"]);
+  await expect(row.getByRole("cell").nth(1)).toHaveText("1");
+  await expect(row.getByRole("checkbox", { name: `Chọn ${title}` })).toBeVisible();
   await expect(row).toBeVisible();
   await expect(row.getByRole("cell", { name: "0", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Đóng biểu mẫu" }).click();
@@ -480,12 +483,17 @@ test("manages news categories separately from articles", async ({ page }, testIn
   await expect(page).toHaveURL(/m=content&muc=/);
   await expect(page.getByRole("heading", { name: `Bài viết trong ${renamed}` })).toBeVisible();
   await categoryNav.click();
-  await table.getByRole("button", { name: `Quản lý danh mục ${renamed}` }).click();
-  await renamedDetails.getByRole("button", { name: "Xóa danh mục", exact: true }).click();
-  const confirmDelete = page.getByRole("dialog", { name: "Xóa danh mục", exact: true });
-  await confirmDelete.getByRole("button", { name: "Hủy", exact: true }).click();
-  await renamedDetails.getByRole("button", { name: "Xóa danh mục", exact: true }).click();
-  await confirmDelete.getByRole("button", { name: "Xóa danh mục", exact: true }).click();
+  await search.fill(renamed);
+  await search.press("Enter");
+  await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe(renamed);
+  const selectAllCategories = table.getByRole("checkbox", { name: "Chọn tất cả kết quả" });
+  await selectAllCategories.check();
+  await expect(selectAllCategories).toBeChecked();
+  await expect(page.getByText("Đã chọn 1 / 1 danh mục")).toBeVisible();
+  await page.getByRole("button", { name: "Xóa mục đã chọn" }).click();
+  const confirmDelete = page.getByRole("dialog", { name: "Xóa mục đã chọn" });
+  await expect(confirmDelete).toContainText(`Xóa 1 danh mục đã chọn`);
+  await confirmDelete.getByRole("button", { name: "Xác nhận xóa" }).click();
   await expect(renamedLink).toHaveCount(0);
 });
 
@@ -500,7 +508,22 @@ test("authors can upload inline images without exposing unpublished articles", a
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
   await page.goto(`${content}&bai=tao`);
   await expect(page.getByRole("heading", { name: "Tạo bài viết mới" })).toBeVisible();
-  await expect(page.locator(".article-compose-sidebar").getByRole("group", { name: "Ảnh bìa" })).toBeVisible();
+  await expect(page.locator(".article-editor-breadcrumb").getByRole("link", { name: "Bài viết", exact: true })).toBeVisible();
+  await expect(page.getByText("Bản nháp", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tạo bài viết", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Hủy", exact: true })).toBeVisible();
+  await expect(page.locator(".article-compose-sidebar").getByRole("group", { name: "Ảnh đại diện (thumbnail)" })).toBeVisible();
+  const actionBox = await page.locator(".article-editor-page .ops-submit").boundingBox();
+  const composeBox = await page.locator(".article-compose").boundingBox();
+  if (!actionBox || !composeBox) throw new Error("Article editor action bar and form must be visible.");
+  expect(actionBox.y).toBeLessThan(composeBox.y);
+  for (const width of [desktop.width, 375]) {
+    await page.setViewportSize({ ...desktop, width });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    const columns = await page.locator(".article-compose").evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length);
+    expect(columns).toBe(width >= 760 ? 2 : 1);
+  }
+  await page.setViewportSize(desktop);
   await page.getByLabel("Tiêu đề", { exact: true }).fill(title);
   await page.getByRole("textbox", { name: "Nội dung bài viết" }).fill("Nội dung bài viết có ảnh.");
   await page.getByRole("button", { name: "Chèn ảnh", exact: true }).click();
@@ -509,10 +532,17 @@ test("authors can upload inline images without exposing unpublished articles", a
   await page.getByRole("button", { name: "Chèn vào bài" }).click();
   const editorImage = page.locator(".article-editor-content").getByRole("img", { name: "Ảnh kiểm thử" });
   await expect(editorImage).toHaveAttribute("src", /^blob:/);
-  await page.getByRole("button", { name: "Lưu bản nháp" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Đã lưu thay đổi." })).toBeVisible();
+  await page.getByRole("button", { name: "Tạo bài viết", exact: true }).click();
+  await expect(page).toHaveURL(content);
   const row = page.getByRole("row").filter({ hasText: title });
-  await row.getByRole("link", { name: title, exact: true }).click();
+  await expect(row).toBeVisible();
+  const articleLink = row.getByRole("link", { name: title, exact: true });
+  const articleHref = await articleLink.getAttribute("href");
+  if (!articleHref) throw new Error("Created article must have an editor link.");
+  const articleId = new URL(articleHref, page.url()).searchParams.get("bai");
+  if (!articleId) throw new Error("Created article editor link must include its article ID.");
+  await articleLink.click();
+  await expect(page.locator(".article-editor-page")).toBeVisible();
   const privateSrc = (await editorImage.getAttribute("src"))!;
   expect(privateSrc).toMatch(/^\/quyen-quan-tri-admin\/media-bai-viet\/noi-dung\//);
   const publicSrc = privateSrc.slice(path.length);
@@ -520,6 +550,7 @@ test("authors can upload inline images without exposing unpublished articles", a
   expect((await page.request.get(publicSrc)).status()).toBe(404);
   expect((await page.request.get(privateSrc, { headers: { "x-real-ip": "192.0.2.11" } })).status()).toBeGreaterThanOrEqual(400);
 
+  await page.goto(content);
   const publish = row.getByRole("button", { name: "Xuất bản", exact: true });
   const draftActions = row.locator(".article-list-actions");
   for (const width of [desktop.width, 375]) {
@@ -547,12 +578,25 @@ test("authors can upload inline images without exposing unpublished articles", a
   expect(archive?.height).toBe(remove?.height);
   expect(archive?.y).toBe(remove?.y);
   expect((await page.request.get(publicSrc)).headers()["content-type"]).toBe("image/webp");
-  const id = new URL(page.url()).searchParams.get("bai");
-  await page.goto(`/tin-tuc/${id}`);
+  await page.goto(`/tin-tuc/${articleId}`);
   await expect(page.getByRole("img", { name: "Ảnh kiểm thử" })).toHaveAttribute("src", publicSrc);
 
   await page.goto(content);
   const articleFilters = page.getByRole("search", { name: "Lọc bài viết" });
+  const filterButton = articleFilters.getByRole("button", { name: "Lọc", exact: true });
+  const filterControls = articleFilters.locator("label").or(filterButton);
+  for (const width of [desktop.width, 375]) {
+    await page.setViewportSize({ ...desktop, width });
+    const boxes = await filterControls.evaluateAll(controls => controls.map(control => {
+      const { height, top } = control.getBoundingClientRect();
+      return { height, top };
+    }));
+    expect(boxes).toHaveLength(4);
+    expect(boxes.every(box => box.height === boxes[0].height)).toBe(true);
+    expect(new Set(boxes.map(box => box.top)).size).toBe(width === desktop.width ? 1 : 4);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+  await page.setViewportSize(desktop);
   await articleFilters.getByRole("searchbox", { name: "Tìm theo tiêu đề" }).fill("kiem thu anh bai viet");
   const statusFilter = articleFilters.getByRole("combobox", { name: "Trạng thái bài viết" });
   const statusFrame = articleFilters.locator("label").filter({ has: page.getByRole("combobox", { name: "Trạng thái bài viết" }) });
@@ -565,7 +609,7 @@ test("authors can upload inline images without exposing unpublished articles", a
   await statusFilter.press("Escape");
   await expect.poll(() => statusFilter.evaluate(select => select.matches(":open"))).toBe(false);
   await statusFilter.selectOption("published");
-  await articleFilters.getByRole("button", { name: "Lọc bài viết" }).click();
+  await filterButton.click();
   await expect(page).toHaveURL(/loai=published/);
   await expect(row).toBeVisible();
   await expect(row.getByRole("link", { name: "Xem bài viết", exact: true })).toHaveText("");
@@ -574,6 +618,27 @@ test("authors can upload inline images without exposing unpublished articles", a
   await row.getByRole("button", { name: "Lưu trữ", exact: true }).click();
   await expect(row.getByText("Đã lưu trữ", { exact: true })).toBeVisible();
   expect((await page.request.get(publicSrc)).status()).toBe(404);
+
+  await page.goto(content);
+  const filters = page.getByRole("search", { name: "Lọc bài viết" });
+  await filters.getByRole("searchbox", { name: "Tìm theo tiêu đề" }).fill(title);
+  await filters.getByRole("button", { name: "Lọc", exact: true }).click();
+  await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe(title);
+  const table = page.getByRole("table", { name: "Danh sách bài viết" });
+  const articleRow = table.getByRole("row").filter({ hasText: title });
+  await expect(table.getByRole("columnheader")).toHaveText([
+    "", "STT", ...["Bài viết", "Danh mục", "Tác giả", "Trạng thái", "Ngày xuất bản", "Thao tác"],
+  ]);
+  await expect(articleRow.getByRole("cell").nth(1)).toHaveText("1");
+  const selectAllArticles = table.getByRole("checkbox", { name: "Chọn tất cả kết quả" });
+  await selectAllArticles.check();
+  await expect(selectAllArticles).toBeChecked();
+  await expect(page.getByText("Đã chọn 1 / 1 bài viết")).toBeVisible();
+  await page.getByRole("button", { name: "Xóa mục đã chọn" }).click();
+  const deleteDialog = page.getByRole("dialog", { name: "Xóa mục đã chọn" });
+  await expect(deleteDialog).toContainText("Xóa vĩnh viễn 1 bài viết");
+  await deleteDialog.getByRole("button", { name: "Xác nhận xóa" }).click();
+  await expect(articleRow).toHaveCount(0);
 });
 
 test("admin can close and delete an unused delegation and rename and delete its school", async ({ page }, testInfo) => {
