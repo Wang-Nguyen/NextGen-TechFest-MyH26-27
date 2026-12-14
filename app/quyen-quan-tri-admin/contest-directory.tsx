@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, CalendarDays, Filter, Search, Trophy } from "lucide-react";
+import { ArrowUpRight, CalendarDays, ChevronDown, Filter, Search, Trophy } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { paginate } from "@/lib/admin-pagination";
@@ -39,7 +39,7 @@ export default function ContestDirectory({ items }: { items: ContestDirectoryIte
             setRequestedPage(1);
           }} />
       </label>
-      <label className="admin-directory-input">
+      <label className="admin-directory-input admin-role-filter">
         <Filter size={17} aria-hidden="true" />
         <select aria-label="Lọc trạng thái" value={status} onChange={event => {
           setStatus(event.target.value);
@@ -48,6 +48,7 @@ export default function ContestDirectory({ items }: { items: ContestDirectoryIte
           <option value="">Tất cả trạng thái</option>
           {statuses.map(label => <option key={label} value={label}>{label}</option>)}
         </select>
+        <ChevronDown className="admin-select-chevron" size={16} aria-hidden="true" />
       </label>
     </div>
     {visible.length > 0 ? <div className="ops-contest-grid">{page.items.map(item => <article key={item.id}>

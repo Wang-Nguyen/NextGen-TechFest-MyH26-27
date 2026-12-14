@@ -466,7 +466,17 @@ test("authors can upload inline images without exposing unpublished articles", a
   await page.goto(content);
   const articleFilters = page.getByRole("search", { name: "Lọc bài viết" });
   await articleFilters.getByRole("searchbox", { name: "Tìm theo tiêu đề" }).fill("kiem thu anh bai viet");
-  await articleFilters.getByRole("combobox", { name: "Trạng thái bài viết" }).selectOption("published");
+  const statusFilter = articleFilters.getByRole("combobox", { name: "Trạng thái bài viết" });
+  const statusFrame = articleFilters.locator("label").filter({ has: page.getByRole("combobox", { name: "Trạng thái bài viết" }) });
+  const restingBackground = await statusFrame.evaluate(label => getComputedStyle(label).backgroundColor);
+  await statusFrame.hover({ position: { x: 12, y: 20 } });
+  await expect(statusFrame).not.toHaveCSS("background-color", restingBackground);
+  await statusFilter.click({ position: { x: 12, y: 20 } });
+  await expect(statusFilter).toHaveCSS("appearance", "base-select");
+  await expect.poll(() => statusFilter.evaluate(select => select.matches(":open"))).toBe(true);
+  await statusFilter.press("Escape");
+  await expect.poll(() => statusFilter.evaluate(select => select.matches(":open"))).toBe(false);
+  await statusFilter.selectOption("published");
   await articleFilters.getByRole("button", { name: "Lọc bài viết" }).click();
   await expect(page).toHaveURL(/loai=published/);
   await expect(row).toBeVisible();

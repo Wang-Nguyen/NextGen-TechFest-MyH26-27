@@ -289,10 +289,85 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .admin-directory-input:focus-within { border-color: var(--admin-blue); }
 .admin-directory-input > svg { display: block; flex: none; color: light-dark(#345fbb, #b6c6ff); }
 .admin-directory-input :is(input, select) { min-width: 0; width: 100%; min-height: 42px; border: 0; padding: 0; color: var(--admin-ink); background: transparent; font: inherit; font-size: .83rem; }
-.admin-role-filter { position: relative; width: max-content; max-width: 100%; background: light-dark(#f6f2ff, #302746); border-color: light-dark(#e8dffd, #8567b433); }
-.admin-role-filter > svg { color: light-dark(#6946b5, #d6c2ff); }
-.admin-role-filter select { appearance: none; padding-right: 26px; cursor: pointer; }
-.admin-role-filter .admin-select-chevron { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.admin-directory-input.admin-role-filter {
+  position: relative;
+  width: max-content;
+  max-width: 100%;
+  padding: 0;
+  background: var(--admin-field-bg);
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+.admin-role-filter:hover, .admin-role-filter:focus-within {
+  border-color: var(--admin-blue);
+  background: var(--admin-hover);
+}
+.admin-role-filter > svg {
+  position: absolute;
+  inset-inline-start: 12px;
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  color: var(--admin-violet-ink);
+  pointer-events: none;
+}
+.admin-role-filter .admin-select-chevron {
+  inset-inline: auto 14px;
+  transition: rotate 150ms ease;
+}
+.admin-role-filter > select {
+  appearance: none;
+  flex: 1;
+  border-radius: inherit;
+  padding-inline: 38px;
+  cursor: pointer;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.admin-role-filter:has(> select:open) .admin-select-chevron { rotate: 180deg; }
+.admin-role-filter:has(> select:focus-visible) {
+  outline: 2px solid var(--admin-blue);
+  outline-offset: 2px;
+}
+
+@supports (appearance: base-select) {
+  :is(.admin-role-filter, .ops-select-control) > select,
+  :is(.admin-role-filter, .ops-select-control) > select::picker(select) { appearance: base-select; }
+  :is(.admin-role-filter, .ops-select-control) > select::picker-icon { display: none; }
+  :is(.admin-role-filter, .ops-select-control) > select::picker(select) {
+    min-inline-size: anchor-size(width);
+    max-inline-size: calc(100vw - 24px);
+    max-block-size: min(320px, 55vh);
+    margin-block: 5px;
+    padding: 4px;
+    border: 1px solid var(--admin-line);
+    border-radius: 12px;
+    background: var(--admin-surface);
+    color: var(--admin-ink);
+    box-shadow: 0 10px 24px light-dark(#1a264026, #0006);
+  }
+  :is(.admin-role-filter, .ops-select-control) > select option {
+    min-block-size: 36px;
+    padding: 7px 10px;
+    border-radius: 7px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  :is(.admin-role-filter, .ops-select-control) > select option:checked {
+    color: var(--admin-blue);
+    background: var(--admin-hover);
+    font-weight: 700;
+  }
+  :is(.admin-role-filter, .ops-select-control) > select option:is(:hover, :focus-visible) {
+    background: color-mix(in srgb, var(--admin-blue) 14%, var(--admin-surface));
+  }
+  :is(.admin-role-filter, .ops-select-control) > select option::checkmark {
+    order: 1;
+    margin-inline-start: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-role-filter, .admin-role-filter .admin-select-chevron { transition: none; }
+}
 .admin-result-count { margin: 0 0 0 auto; color: var(--admin-muted); font-size: .8rem; }
 .admin-directory-panel { overflow: hidden; }
 .admin-directory-table th { height: 42px; text-transform: uppercase; font-size: .69rem; letter-spacing: .055em; }
@@ -641,6 +716,7 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .admin-login :is(a, button, input):focus-visible { outline: 2px solid var(--admin-blue); outline-offset: 2px; }
 .admin-workspace .admin-directory-input[role="search"]:has(input:focus-visible) { outline: 2px solid var(--admin-blue); outline-offset: 2px; }
 .admin-workspace .admin-directory-input[role="search"] input:focus-visible { outline: none; }
+.admin-workspace .admin-role-filter > select:focus-visible { outline: none; }
 .admin-sidebar :is(a, button):focus-visible { outline-offset: -2px; }
 .ops-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
 .ops-metrics > div { display: flex; align-items: center; gap: 10px; padding: 10px 12px; min-width: 0; border: 1px solid var(--admin-line); border-radius: 12px; background: var(--admin-surface); box-shadow: var(--admin-shadow); }
@@ -991,7 +1067,7 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .article-excerpt { margin: 4px 0 0; font-size: .87rem; }
 .article-filter-toolbar { display: grid; grid-template-columns: minmax(12rem, 2fr) repeat(2, minmax(8rem, 1fr)) auto; }
 .article-filter-toolbar .article-filter-field { width: 100%; }
-.article-filter-toolbar .admin-role-filter { background: var(--admin-field-bg); border-color: var(--admin-line); }
+.article-filter-toolbar .admin-role-filter { width: 100%; }
 .article-filter-actions { display: flex; align-items: center; gap: 6px; }
 .admin-articles-table :is(th, td) { white-space: normal; overflow-wrap: anywhere; vertical-align: middle; }
 .admin-articles-table :is(th, td):last-child { text-align: end; }
