@@ -5,7 +5,7 @@ import Form from "next/form";
 import { Activity, Archive, ArrowLeft, ArrowRightLeft, ArrowUpRight, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardCheck, ClipboardList, Download, Eye, FileText, FolderOpen, FolderTree, History, ImageIcon, Inbox, LockKeyhole, Pencil, QrCode, Save, Search, Send, Square, Ticket, Trash2, Trophy, Upload, UserMinus, UsersRound, X, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { articleCategoryIds, availableScopeTargets, can, canExportSupport, canManageProgramAttendance, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, profileMentors, programRegistrationResponseCount, programRegistrationResponses, publishedSites, rosterFor, rows, roles, schoolsFor, schoolScope, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
-import { parseReportDates, reportData, reportDateParams, reportTable, reportTitles, type ReportKind } from "@/lib/admin-reports";
+import { parseReportDates, reportDateParams, reportTable, reportTitles, type ReportKind } from "@/lib/admin-reports";
 import ReportDownloadList from "./report-download-list";
 import NewsSelectionTable from "./news-selection-table";
 import { articleExcerpt } from "@/lib/article-document";
@@ -1337,8 +1337,7 @@ function Reports({ v, chosen, from = "", to = "" }: { v: Viewer; chosen?: string
     {!dates && <p role="alert" className="form-error">Chọn ngày hợp lệ và đặt ngày kết thúc từ ngày bắt đầu trở đi.</p>}
   </Block>;
   if (!dates) return filter;
-  const data = reportData(v, dates);
-  const table = reportTable(v, selected, dates, data)!;
+  const table = reportTable(v, selected, dates)!;
   const items = types.map(kind => {
     const params = reportDateParams(dates);
     params.set("loai", kind);
@@ -1347,11 +1346,6 @@ function Reports({ v, chosen, from = "", to = "" }: { v: Viewer; chosen?: string
   });
   return <>
     {filter}
-    <Metrics items={[
-      {label:"Đã cấp suất",value:data.reduce((total,row)=>total+Number(row.registered),0),icon:Ticket},
-      {label:"Đã check-in",value:data.reduce((total,row)=>total+Number(row.checked),0),icon:ClipboardCheck},
-      {label:"Đủ hai bài đánh giá",value:data.reduce((total,row)=>total+Number(row.complete),0),icon:Activity},
-    ]} />
     <Block title="Các báo cáo" icon={Activity}>
       <ReportDownloadList key={JSON.stringify(dates)} items={items} active={selected} from={dates.from} to={dates.to} />
     </Block>
