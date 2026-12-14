@@ -2,6 +2,7 @@ import { ArrowDown, ArrowRight, ArrowUpRight, CalendarDays, Check, Compass, Scho
 import Link from "next/link";
 import { publishedAssessments, publishedContent, publishedSites, publishedTracks, registeredProgramIds } from "@/lib/admin-operations";
 import { articleExcerpt } from "@/lib/article-document";
+import { articlePublicPath } from "@/lib/article-editorial";
 import { guides, schoolSection, zones } from "@/lib/festival";
 import { currentParticipant } from "@/lib/participant-access";
 import { AssessmentCards, FaqList, SectionTitle } from "./festival-ui";
@@ -45,10 +46,10 @@ export default async function Home() {
   ] as const;
   const announcements = publishedContent().slice(0, 3);
   const resources = announcements.length ? announcements.map(notice => ({
-    href: `/tin-tuc/${notice.id}`,
+    href: articlePublicPath(notice.id, notice.slug),
     label: announcementDate.format(Number(notice.published_at)),
     title: notice.title,
-    description: articleExcerpt(String(notice.body ?? "")),
+    description: String(notice.excerpt || articleExcerpt(String(notice.body ?? ""))),
   })) : guides.map(guide => ({
     href: guide.href, label: guide.category, title: guide.title, description: guide.description,
   }));

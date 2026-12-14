@@ -6,6 +6,8 @@ import { ArrowUpRight, CalendarDays } from "lucide-react";
 import { articleCategories, articleCategoryIds, publishedArticle, publishedCategoryArticles } from "@/lib/admin-operations";
 import { programId } from "@/lib/access-context";
 import { articleExcerpt } from "@/lib/article-document";
+import { articlePublicPath, articleRouteId } from "@/lib/article-editorial";
+import { appUrl } from "@/lib/mail";
 import ArticleBody from "../../article-body";
 import { NewsBreadcrumb, NewsDate } from "../news-ui";
 import "../../article.css";
@@ -13,15 +15,17 @@ import "../../article.css";
 type Props = { params: Promise<{ id: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const id = programId((await params).id);
-  const article = id && publishedArticle(id);
-  return article ? { title: String(article.title), description: articleExcerpt(String(article.body), 160) || undefined }
+  const article = id && publishedArticle(articleRouteId(id));
+  return article ? { title: String(article.title), description: String(article.excerpt || articleExcerpt(String(article.body), 160)) || undefined,
+    alternates: { canonical: new URL(articlePublicPath(article.id, article.slug), appUrl()) } }
     : { title: "Tin tức" };
 }
 
 export default async function NewsArticle({ params }: Props) {
-  const id = programId((await params).id);
-  const article = id && publishedArticle(id);
-  if (!id || !article) notFound();
+  const segment = programId((await params).id);
+  const article = segment && publishedArticle(articleRouteId(segment));
+  if (!article) notFound();
+  const id = String(article.id);
   const ids = articleCategoryIds([id]).get(id) ?? [];
   const primary = ids.length ? articleCategories().find(category => ids.includes(category.id)) : undefined;
   const related = primary ? publishedCategoryArticles(primary.id, 4).filter(item => item.id !== id).slice(0, 3) : [];
@@ -44,7 +48,7 @@ export default async function NewsArticle({ params }: Props) {
       <h2 id="news-related-title" className="news-section-title">Cùng chuyên mục</h2>
       <ul>
         {related.map(item => <li key={String(item.id)}>
-          <Link href={`/tin-tuc/${item.id}`}>{item.title}<ArrowUpRight size={16} aria-hidden="true" /></Link>
+          <Link href={articlePublicPath(item.id, item.slug)}>{item.title}<ArrowUpRight size={16} aria-hidden="true" /></Link>
           <NewsDate value={item.published_at} />
         </li>)}
       </ul>

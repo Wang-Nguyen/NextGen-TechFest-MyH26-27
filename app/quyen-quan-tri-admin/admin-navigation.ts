@@ -5,7 +5,7 @@ import {
 import type { Module } from "@/lib/admin-operations";
 import { adminPath } from "@/lib/admin-path";
 
-export type AdminModule = Exclude<Module, "sites" | "attendance"> | "news-categories";
+export type AdminModule = Exclude<Module, "sites" | "attendance"> | "news-categories" | "news-review";
 
 export const programCreation = {
   events: { label: "Tạo ngày hội", href: `${adminPath}/chuong-trinh/tao/ngay-hoi` },
@@ -20,8 +20,9 @@ export const adminNavigation = {
   schools: { icon: School, color: "mint" },
   tests: { icon: BookOpenCheck, color: "violet" },
   contests: { icon: Trophy, color: "amber" },
-  content: { icon: FileText, color: "sky" },
   "news-categories": { icon: FolderTree, color: "sky" },
+  content: { icon: FileText, color: "sky" },
+  "news-review": { icon: BookOpenCheck, color: "mint" },
   reports: { icon: FileChartColumn, color: "violet" },
   staff: { icon: ShieldCheck, color: "violet" },
   participants: { icon: UsersRound, color: "sky" },

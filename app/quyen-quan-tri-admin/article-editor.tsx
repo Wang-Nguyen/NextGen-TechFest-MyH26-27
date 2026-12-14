@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Image from "next/image";
-import { Bold, Heading2, ImagePlus, Italic, Link2, List, ListOrdered, Redo2, Underline, Undo2, Upload } from "lucide-react";
+import { Bold, Eye, Heading2, ImagePlus, Italic, Link2, List, ListOrdered, Redo2, RefreshCw, Underline, Undo2, Upload, X } from "lucide-react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import TiptapImage from "@tiptap/extension-image";
@@ -10,6 +10,8 @@ import { adminPath } from "@/lib/admin-path";
 import { articleAttachmentId, articleAttachmentIds, articleAttachmentPath, articleImageMaxBytes, articleImageUrl,
   maxArticleUploads, readArticleDocument } from "@/lib/article-document";
 import { OperationField, OperationFieldError } from "./operation-field-error";
+import { articleSlug } from "@/lib/article-editorial";
+import ArticleBody from "../article-body";
 
 const EditorImage = TiptapImage.extend({
   addAttributes() {
@@ -25,10 +27,26 @@ const extensions = [StarterKit.configure({ code: false, codeBlock: false, dropcu
   horizontalRule: false, link: false, heading: { levels: [2, 3] } }), EditorImage];
 const imageTypes = "image/jpeg,image/png,image/webp";
 
-export default function ArticleEditor({ body = "", cover = "", coverAlt = "", titleField, categories }: {
-  body?: string; cover?: string; coverAlt?: string; titleField: ReactNode; categories?: ReactNode;
+export function ArticlePreviewButton() {
+  return <button type="button" className="festival-button outlined admin-button-refined"
+    onClick={event => event.currentTarget.form?.querySelector<HTMLDialogElement>(".article-preview-dialog")?.showModal()}>
+    <Eye size={17} aria-hidden="true" /> Xem trước
+  </button>;
+}
+
+export default function ArticleEditor({ body = "", cover = "", coverAlt = "", title = "", slug = "", excerpt = "", featured = false,
+  author, status, creating, mayPublish, reviewers, categories }: {
+  body?: string; cover?: string; coverAlt?: string; title?: string; slug?: string; excerpt?: string; featured?: boolean;
+  author: string; status: string; creating: boolean; mayPublish: boolean; reviewers: { value: string; label: string }[]; categories?: ReactNode;
 }) {
   const id = useId();
+  const [headline, setHeadline] = useState(title);
+  const [path, setPath] = useState(slug);
+  const [autoSlug, setAutoSlug] = useState(!slug);
+  const [summary, setSummary] = useState(excerpt);
+  const [intent, setIntent] = useState("draft");
+  const [localCover, setLocalCover] = useState("");
+  const preview = useRef<HTMLDialogElement>(null);
   const [content, setContent] = useState(() => JSON.stringify(readArticleDocument(body)));
   const [imageOpen, setImageOpen] = useState(false);
   const [imageSource, setImageSource] = useState<"file" | "link">("file");
@@ -38,8 +56,11 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
   const [imageError, setImageError] = useState("");
   const [removeCover, setRemoveCover] = useState(false);
   const [hasFile, setHasFile] = useState(false);
+  const [hasInlineUploads, setHasInlineUploads] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const uploads = useRef(new Map<string, { file: File; previewSrc: string }>());
+  useEffect(() => () => { if (localCover) URL.revokeObjectURL(localCover); }, [localCover]);
+  const previewCover = removeCover ? "" : localCover || cover;
   useEffect(() => {
     const pending = uploads.current;
     return () => {
@@ -60,6 +81,7 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
         if (upload) transfer.items.add(upload.file);
       }
       fileInput.current.files = transfer.files;
+      setHasInlineUploads(transfer.files.length > 0);
     },
   });
   const active = useEditorState({ editor, selector: ({ editor: instance }) => ({
@@ -106,15 +128,50 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
   return <>
     <input type="hidden" name="bodyFormat" value="rich" />
     <input type="hidden" name="body" value={content} />
-    <input ref={fileInput} type="file" name="bodyImages" hidden multiple />
+    <input ref={fileInput} type="file" name={hasInlineUploads ? "bodyImages" : undefined} hidden multiple />
     <div className="article-compose">
       <div className="article-compose-main">
-        <div className="article-compose-card article-title-card">{titleField}</div>
+        <div className="article-compose-card article-title-card">
+          <OperationField><span>Tiêu đề bài viết</span>
+            <input name="title" aria-label="Tiêu đề" required maxLength={160} placeholder="Nhập tiêu đề bài viết"
+              value={headline} onChange={event => {
+                setHeadline(event.target.value);
+                if (autoSlug) setPath(articleSlug(event.target.value));
+              }} />
+            <OperationFieldError name="title" />
+          </OperationField>
+          <div className="ops-field">
+            <div className="article-field-heading">
+              <label htmlFor={id + "-slug"}>Đường dẫn tĩnh (slug)</label>
+              <button type="button" className="article-sync-slug" onClick={() => { setPath(articleSlug(headline)); setAutoSlug(true); }}>
+                <RefreshCw size={14} aria-hidden="true" /> Đồng bộ từ tiêu đề
+              </button>
+            </div>
+            <div className="article-slug-field"><span aria-hidden="true">/tin-tuc/</span>
+              <input id={id + "-slug"} name="slug" value={path} maxLength={42} placeholder="ten-bai-viet"
+                pattern="[a-z0-9]+(?:-[a-z0-9]+)*" onChange={event => { setPath(event.target.value); setAutoSlug(false); }} />
+            </div>
+            <OperationFieldError name="slug" />
+          </div>
+          <div className="ops-field">
+            <div className="article-field-heading"><label htmlFor={id + "-excerpt"}>Mô tả ngắn</label>
+              <span className="supporting">{summary.length}/160 ký tự</span>
+            </div>
+            <textarea id={id + "-excerpt"} name="excerpt" rows={3} maxLength={160} value={summary}
+              placeholder="Tóm tắt hiển thị trong danh sách tin và kết quả tìm kiếm" onChange={event => setSummary(event.target.value)} />
+            <OperationFieldError name="excerpt" />
+          </div>
+        </div>
         <div className="article-compose-card ops-field">
           <div className="article-content-heading">
             <strong id={id}>Nội dung bài viết</strong>
-            <p className="supporting">Soạn nội dung và định dạng bài viết.</p>
+            <span className="article-format-label">Văn bản định dạng</span>
           </div>
+          <button className="festival-button outlined admin-button-refined article-add-image" type="button"
+            aria-expanded={imageOpen} aria-controls={imageOpen ? id + "-image" : undefined}
+            disabled={!editor} onClick={() => setImageOpen(value => !value)}>
+            <ImagePlus size={16} aria-hidden="true" /> Chèn ảnh
+          </button>
           <div className="article-editor-shell">
             <div className="article-editor-tools" role="group" aria-label="Định dạng văn bản">
               <button type="button" aria-label="In đậm" title="In đậm" aria-pressed={Boolean(active?.bold)} disabled={!editor} onClick={() => editor?.chain().focus().toggleBold().run()}><Bold size={17} /></button>
@@ -123,8 +180,6 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
               <button type="button" aria-label="Tiêu đề mục" title="Tiêu đề mục" aria-pressed={Boolean(active?.heading)} disabled={!editor} onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}><Heading2 size={17} /></button>
               <button type="button" aria-label="Danh sách dấu đầu dòng" title="Danh sách dấu đầu dòng" aria-pressed={Boolean(active?.bullets)} disabled={!editor} onClick={() => editor?.chain().focus().toggleBulletList().run()}><List size={17} /></button>
               <button type="button" aria-label="Danh sách đánh số" title="Danh sách đánh số" aria-pressed={Boolean(active?.numbers)} disabled={!editor} onClick={() => editor?.chain().focus().toggleOrderedList().run()}><ListOrdered size={17} /></button>
-              <button type="button" aria-label="Chèn ảnh" title="Chèn ảnh" aria-expanded={imageOpen} aria-controls={id + "-image"}
-                disabled={!editor} onClick={() => setImageOpen(value => !value)}><ImagePlus size={17} /></button>
               <button type="button" aria-label="Hoàn tác" title="Hoàn tác" disabled={!active?.undo} onClick={() => editor?.chain().focus().undo().run()}><Undo2 size={17} /></button>
               <button type="button" aria-label="Làm lại" title="Làm lại" disabled={!active?.redo} onClick={() => editor?.chain().focus().redo().run()}><Redo2 size={17} /></button>
             </div>
@@ -166,9 +221,9 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
       <div className="article-compose-sidebar">
         <fieldset className="ops-cover">
           <legend>Ảnh đại diện (thumbnail)</legend>
-          {cover && !removeCover && <Image className="article-cover-preview" src={cover} alt={coverAlt} width={240} height={135} unoptimized />}
+          {previewCover && <Image className="article-cover-preview" src={previewCover} alt={coverAlt || "Xem trước ảnh đại diện"} width={480} height={270} unoptimized />}
           {cover && <label className="check-option"><input type="checkbox" name="removeCover" checked={removeCover}
-            onChange={event => { setRemoveCover(event.target.checked); setHasFile(false); }} /> Bỏ ảnh bìa</label>}
+            onChange={event => { setRemoveCover(event.target.checked); setHasFile(false); setLocalCover(""); }} /> Bỏ ảnh bìa</label>}
           <OperationFieldError name="removeCover" />
           {!removeCover && <>
             <OperationField required={false} className="article-cover-file-field">
@@ -177,8 +232,10 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
               </span>
               <input type="file" name={hasFile ? "coverFile" : undefined} accept="image/jpeg,image/png,image/webp" onChange={event => {
                 const file = event.target.files?.[0];
-                event.target.setCustomValidity(file && (file.size === 0 || file.size > 750_000) ? "Chọn tệp ảnh từ 1 byte đến 750 KB." : "");
-                setHasFile(Boolean(file));
+                const valid = file && imageTypes.split(",").includes(file.type) && file.size > 0 && file.size <= articleImageMaxBytes;
+                event.target.setCustomValidity(file && !valid ? "Chọn ảnh JPG, PNG hoặc WebP tối đa 750 KB." : "");
+                setHasFile(Boolean(valid));
+                setLocalCover(valid ? URL.createObjectURL(file) : "");
               }} /><OperationFieldError name="coverFile" />
             </OperationField>
             <OperationField required={Boolean(cover || hasFile)}><span>Mô tả ảnh bìa</span>
@@ -186,8 +243,45 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
             </OperationField>
           </>}
         </fieldset>
+        <fieldset className="article-publishing"><legend>Xuất bản và trạng thái</legend>
+          {creating ? <fieldset className="article-intent"><legend>Trạng thái khi tạo</legend>
+            {[["draft", "Bản nháp"], ["review", "Gửi duyệt"], ...(mayPublish ? [["published", "Xuất bản"]] : [])].map(([value, label]) =>
+              <label className="article-intent-option" key={value}>
+                <input type="radio" name="articleIntent" value={value} checked={intent === value} onChange={() => setIntent(value)} />
+                <span>{label}</span>
+              </label>)}
+            <p className="supporting">{intent === "review" ? "Bài sẽ vào hàng chờ Duyệt Tin." :
+              intent === "published" ? "Bài sẽ hiển thị công khai trong mục Tin tức." : "Lưu bài để tiếp tục chỉnh sửa."}</p>
+          </fieldset> : <p className="article-publishing-state">Trạng thái <strong>{status}</strong></p>}
+          {creating && intent === "review" && reviewers.length > 0 && <OperationField required={false}><span>Người duyệt</span>
+            <select name="reviewer" defaultValue=""><option value="">Ban điều hành</option>
+              {reviewers.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+            </select>
+            <OperationFieldError name="reviewer" />
+          </OperationField>}
+          <label className="article-featured">
+            <span><strong>Tin nổi bật</strong><small>Ưu tiên hiển thị trong mục Tin tức và trên trang chủ.</small></span>
+            <input name="featured" type="checkbox" role="switch" defaultChecked={featured} />
+          </label>
+          <dl className="article-publishing-meta">
+            <div><dt>Ngày xuất bản</dt><dd>{intent === "published" ? "Ngay khi tạo bài" : "Chưa xuất bản"}</dd></div>
+            <div><dt>Tác giả biên tập</dt><dd>{author}</dd></div>
+          </dl>
+        </fieldset>
         {categories}
       </div>
     </div>
+    <dialog className="ops-confirm-dialog article-preview-dialog" aria-labelledby={id + "-preview"} ref={preview}>
+      <div className="article-field-heading">
+        <h2 id={id + "-preview"}>Xem trước bài viết</h2>
+        <button type="button" className="admin-icon-button" aria-label="Đóng xem trước" onClick={() => preview.current?.close()}><X size={19} /></button>
+      </div>
+      <article>
+        <h3>{headline.trim() || "Bài viết chưa có tiêu đề"}</h3>
+        {summary.trim() && <p>{summary}</p>}
+        {previewCover && <Image className="article-cover-preview" src={previewCover} alt="" width={960} height={540} unoptimized />}
+        <ArticleBody body={content} draft previewImages localImage={uploadId => uploads.current.get(uploadId)?.previewSrc} />
+      </article>
+    </dialog>
   </>;
 }

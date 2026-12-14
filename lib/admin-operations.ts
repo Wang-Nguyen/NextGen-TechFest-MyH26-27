@@ -205,6 +205,10 @@ function storage() {
       status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','review','approved','published','archived')),
       published_at INTEGER
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_article_editorial(
+      article_id TEXT PRIMARY KEY REFERENCES ops_content(id) ON DELETE CASCADE,
+      slug TEXT NOT NULL, excerpt TEXT NOT NULL, featured INTEGER NOT NULL CHECK(featured IN (0,1))
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS ops_content_reviewers(
       content_id TEXT PRIMARY KEY REFERENCES ops_content(id), reviewer_id TEXT NOT NULL
     ) STRICT;
@@ -616,6 +620,13 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
     });
     return [...new Set(ids)].sort();
   }
+  function assignArticleReviewer(articleId: string) {
+    const reviewer = text("reviewer",64,false);
+    if (!reviewer) return;
+    requireRule(one("SELECT id FROM ops_staff WHERE id=? AND active=1 AND role='approver'",reviewer),
+      "Người duyệt nội dung chưa khả dụng.", "reviewer");
+    run("INSERT INTO ops_content_reviewers VALUES(?,?)",articleId,reviewer);
+  }
   function editorial(fields: readonly (readonly [string, number])[], existing?: unknown) {
     const values = Object.fromEntries(fields.map(([key, limit]) => [key, text(key,limit,false)]));
     values.registrationMode = text("registrationMode", 8, false);
@@ -686,6 +697,13 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       if (!references.has(id)) run("DELETE FROM ops_article_images WHERE article_id=? AND id=?", articleId, id);
     }
     if (!richArticle) return;
+    if (form.has("slug") || form.has("excerpt")) {
+      const slug = text("slug", 42, false);
+      requireRule(!slug || /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug), "Dùng chữ thường, số và dấu gạch ngang.", "slug");
+      run(`INSERT INTO ops_article_editorial(article_id,slug,excerpt,featured) VALUES(?,?,?,?)
+        ON CONFLICT(article_id) DO UPDATE SET slug=excluded.slug,excerpt=excluded.excerpt,featured=excluded.featured`,
+      articleId, slug, text("excerpt", 160, false), Number(form.get("featured") === "on"));
+    }
     const categoryIds = [...new Set(form.getAll("category"))];
     requireRule(categoryIds.length <= 20 && categoryIds.every(category => typeof category === "string" &&
       /^[a-f0-9-]{36}$/.test(category) && one("SELECT 1 FROM ops_article_categories WHERE id=?", category)),
@@ -1327,8 +1345,17 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       case "content/draft": {
         requireRule(globalOperator(viewer) || viewer.role === "editor");
         const body = articleBody();
-        run("INSERT INTO ops_content(id,title,body,author) VALUES(?,?,?,?)", id, text("title"), body, viewer.id);
+        const intent = text("articleIntent", 12, false);
+        requireRule(!intent || ["draft", "review", "published"].includes(intent), "Trạng thái bài viết không hợp lệ.");
+        requireRule(intent !== "published" || isAdministrator(viewer), "Bạn chưa có quyền xuất bản trực tiếp.");
+        run("INSERT INTO ops_content(id,title,body,author,status,published_at) VALUES(?,?,?,?,?,?)",
+          id, text("title"), body, viewer.id, intent || "draft", intent === "published" ? Date.now() : null);
         saveArticleExtras(id, body);
+        if (intent === "review") {
+          assignArticleReviewer(id);
+          audit(viewer, "content.review", id);
+        }
+        if (intent === "published") audit(viewer, "content.publish", id);
         break;
       }
       case "content/edit": {
@@ -1360,17 +1387,19 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       case "content/review": {
         target = text("id",64);
         requireRule(run("UPDATE ops_content SET status='review' WHERE id=? AND status='draft' AND author=?",target,viewer.id).changes,"Chỉ người soạn được gửi duyệt.");
-        const reviewer = text("reviewer",64,false);
-        if (reviewer) {
-          requireRule(one("SELECT id FROM ops_staff WHERE id=? AND active=1 AND role='approver'",reviewer),"Người duyệt nội dung chưa khả dụng.");
-          run("INSERT INTO ops_content_reviewers VALUES(?,?)",target,reviewer);
-        }
+        assignArticleReviewer(target);
         break;
       }
       case "content/approve":
         target = text("id",64);
         requireContentReviewer(viewer,target);
         requireRule(run("UPDATE ops_content SET status='approved' WHERE id=? AND status='review' AND author<>?",target,viewer.id).changes,"Cần người duyệt khác người soạn.");
+        break;
+      case "content/return":
+        target = text("id",64);
+        requireContentReviewer(viewer,target);
+        requireRule(run("UPDATE ops_content SET status='draft' WHERE id=? AND status='review'",target).changes,"Bài viết không còn chờ duyệt.");
+        run("DELETE FROM ops_content_reviewers WHERE content_id=?", target);
         break;
       case "content/publish":
         target = text("id",64);
@@ -2065,14 +2094,16 @@ export function publishedProgramImage(id: string) {
     )`).get(id,now,url,now,now,url) as { mime:string; content:Uint8Array } | undefined;
 }
 export function publishedContent() {
-  return rows(`SELECT a.id,a.title,a.body,a.published_at,c.alt AS cover_alt
+  return rows(`SELECT a.id,a.title,a.body,a.published_at,c.alt AS cover_alt,e.slug,e.excerpt
     FROM ops_content a LEFT JOIN ops_article_covers c ON c.article_id=a.id
-    WHERE a.status='published' ORDER BY a.published_at DESC,a.id LIMIT 30`);
+    LEFT JOIN ops_article_editorial e ON e.article_id=a.id
+    WHERE a.status='published' ORDER BY COALESCE(e.featured,0) DESC,a.published_at DESC,a.id LIMIT 30`);
 }
 
 export function publishedArticle(id: string) {
-  return one(`SELECT a.id,a.title,a.body,a.published_at,c.alt AS cover_alt
+  return one(`SELECT a.id,a.title,a.body,a.published_at,c.alt AS cover_alt,e.slug,e.excerpt
     FROM ops_content a LEFT JOIN ops_article_covers c ON c.article_id=a.id
+    LEFT JOIN ops_article_editorial e ON e.article_id=a.id
     WHERE a.id=? AND a.status='published'`, id);
 }
 
@@ -2086,10 +2117,11 @@ export function articleCategory(id: string) {
 }
 
 export function publishedCategoryArticles(categoryId: string, limit?: number) {
-  return rows(`SELECT a.id,a.title,a.body,a.published_at,c.alt AS cover_alt
+  return rows(`SELECT a.id,a.title,a.body,a.published_at,c.alt AS cover_alt,e.slug,e.excerpt
     FROM ops_content a
     JOIN ops_article_category_links l ON l.article_id=a.id
     LEFT JOIN ops_article_covers c ON c.article_id=a.id
+    LEFT JOIN ops_article_editorial e ON e.article_id=a.id
     WHERE a.status='published' AND l.category_id=?
     ORDER BY a.published_at DESC,a.id${limit === undefined ? "" : " LIMIT ?"}`,
   ...(limit === undefined ? [categoryId] : [categoryId, limit]));

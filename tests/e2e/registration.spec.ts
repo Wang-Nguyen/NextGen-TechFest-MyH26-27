@@ -509,7 +509,7 @@ test("authors can upload inline images without exposing unpublished articles", a
   await page.goto(`${content}&bai=tao`);
   await expect(page.getByRole("heading", { name: "Tạo bài viết mới" })).toBeVisible();
   await expect(page.locator(".article-editor-breadcrumb").getByRole("link", { name: "Bài viết", exact: true })).toBeVisible();
-  await expect(page.getByText("Bản nháp", { exact: true })).toBeVisible();
+  await expect(page.locator(".article-editor-status")).toHaveText("Bản nháp");
   await expect(page.getByRole("button", { name: "Tạo bài viết", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Hủy", exact: true })).toBeVisible();
   await expect(page.locator(".article-compose-sidebar").getByRole("group", { name: "Ảnh đại diện (thumbnail)" })).toBeVisible();
@@ -532,6 +532,14 @@ test("authors can upload inline images without exposing unpublished articles", a
   await page.getByRole("button", { name: "Chèn vào bài" }).click();
   const editorImage = page.locator(".article-editor-content").getByRole("img", { name: "Ảnh kiểm thử" });
   await expect(editorImage).toHaveAttribute("src", /^blob:/);
+  await expect(page.getByLabel("Đường dẫn tĩnh (slug)")).toHaveValue(/^kiem-thu-anh-bai-viet-/);
+  await page.getByLabel("Mô tả ngắn").fill("Bản tóm tắt để xem trước.");
+  await page.getByRole("button", { name: "Xem trước" }).click();
+  const preview = page.getByRole("dialog", { name: "Xem trước bài viết" });
+  await expect(preview.getByRole("heading", { name: title })).toBeVisible();
+  await expect(preview.getByText("Bản tóm tắt để xem trước.")).toBeVisible();
+  await expect(preview.getByRole("img", { name: "Ảnh kiểm thử" })).toHaveAttribute("src", /^blob:/);
+  await preview.getByRole("button", { name: "Đóng xem trước" }).click();
   await page.getByRole("button", { name: "Tạo bài viết", exact: true }).click();
   await expect(page).toHaveURL(content);
   const row = page.getByRole("row").filter({ hasText: title });
@@ -639,6 +647,49 @@ test("authors can upload inline images without exposing unpublished articles", a
   await expect(deleteDialog).toContainText("Xóa vĩnh viễn 1 bài viết");
   await deleteDialog.getByRole("button", { name: "Xác nhận xóa" }).click();
   await expect(articleRow).toHaveCount(0);
+});
+
+test("reviews and publishes articles from the news review queue", async ({ page }, testInfo) => {
+  const path = "/quyen-quan-tri-admin";
+  const title = `Đợt duyệt tin ${randomUUID().slice(0, 8)}`;
+  await page.goto(path);
+  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
+  await page.getByRole("button", { name: microsoftButton }).click();
+  await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
+  await page.goto(`${path}?m=content&bai=tao`);
+  await page.getByLabel("Tiêu đề", { exact: true }).fill(title);
+  await page.getByLabel("Mô tả ngắn").fill("Bài gửi duyệt từ trang soạn tin.");
+  await page.getByRole("textbox", { name: "Nội dung bài viết" }).fill("Nội dung sẽ được đọc trong trang Duyệt Tin.");
+  await page.getByRole("radio", { name: "Gửi duyệt" }).check();
+  await page.getByRole("switch", { name: /Tin nổi bật/ }).check();
+  await page.locator(".article-editor-page").screenshot({ path: testInfo.outputPath("article-compose.png"), animations: "disabled" });
+  await page.getByRole("button", { name: "Tạo bài viết" }).click();
+  await expect(page.getByRole("link", { name: title, exact: true })).toBeVisible();
+  await page.getByRole("navigation", { name: "Chức năng quản trị" }).getByRole("link", { name: "Duyệt Tin" }).click();
+  await expect(page.getByRole("heading", { name: "Hàng chờ duyệt" })).toBeVisible();
+  await page.getByRole("link", { name: title, exact: true }).click();
+  await expect(page.getByText("Bài này cần một người duyệt khác tác giả.")).toBeVisible();
+
+  const reviewUrl = new URL(page.url());
+  const id = reviewUrl.searchParams.get("bai")!;
+  const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  try {
+    database.prepare("UPDATE ops_content SET author=? WHERE id=?").run("e2e-editor", id);
+  } finally {
+    database.close();
+  }
+  await page.reload();
+  await expect(page.getByText("Nội dung sẽ được đọc trong trang Duyệt Tin.")).toBeVisible();
+  await page.getByRole("button", { name: "Duyệt bài" }).click();
+  await expect.poll(() => new URL(page.url()).searchParams.get("loai")).toBe("approved");
+  await page.getByRole("button", { name: "Xuất bản", exact: true }).click();
+  await page.getByRole("dialog", { name: "Xuất bản" }).getByRole("button", { name: "Xác nhận xuất bản" }).click();
+  await expect(page.getByRole("heading", { name: "Chờ xuất bản" })).toBeVisible();
+  await page.goto("/tin-tuc");
+  const publishedLink = page.getByRole("link", { name: title });
+  await expect(publishedLink).toHaveAttribute("href", new RegExp(`^/tin-tuc/dot-duyet-tin-.+--${id}$`));
+  await publishedLink.click();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
 });
 
 test("admin can close and delete an unused delegation and rename and delete its school", async ({ page }, testInfo) => {

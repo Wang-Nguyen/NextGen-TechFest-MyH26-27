@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { articleExcerpt } from "@/lib/article-document";
+import { articlePublicPath } from "@/lib/article-editorial";
 import type { publishedContent } from "@/lib/admin-operations";
 
 type NewsItem = ReturnType<typeof publishedContent>[number];
@@ -48,10 +49,10 @@ export function NewsList({ items, categoryLabels, empty }: {
   return <div className="news-list">
     {items.map((item, index) => {
       const id = String(item.id);
-      const excerpt = articleExcerpt(String(item.body), 170);
+      const excerpt = String(item.excerpt || articleExcerpt(String(item.body), 170));
       const category = categoryLabels?.get(id);
       return <article className="news-list-item" id={`thong-bao-${id}`} key={id}>
-        <Link className="news-list-link" href={`/tin-tuc/${id}`} aria-labelledby={`tin-${id}-title`}>
+        <Link className="news-list-link" href={articlePublicPath(id, item.slug)} aria-labelledby={`tin-${id}-title`}>
           <span className="news-thumbnail" aria-hidden="true">
             {item.cover_alt ? <Image src={`/media-bai-viet/${id}`} alt="" width={320} height={200}
               loading={index === 0 ? "eager" : "lazy"} unoptimized />

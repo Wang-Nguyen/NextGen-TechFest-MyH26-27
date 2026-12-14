@@ -23,10 +23,11 @@ const operationIcons: Partial<Record<string, LucideIcon>> = {
   school: School,
 };
 
-export default function OperationForm({ module, operation, label, children, record, version, editorial = false, confirmation, buttonTone, buttonIcon, iconOnly = false, onSuccess, cancelHref, cancelLabel = "Quay lại", successHref, showCancel = Boolean(children), submitDisabled = false }: {
+export default function OperationForm({ module, operation, label, children, record, version, editorial = false, confirmation, buttonTone, buttonIcon, iconOnly = false, onSuccess, cancelHref, cancelLabel = "Quay lại", successHref, showCancel = Boolean(children), submitDisabled = false, extraAction, actionHeading }: {
   module: Module; operation: string; label: string; children?: ReactNode; record?: string; version?: number; editorial?: boolean;
   confirmation?: { message: string; actionLabel: string }; buttonTone?: "success" | "danger"; buttonIcon?: ReactNode; iconOnly?: boolean; onSuccess?: () => void;
   cancelHref?: string; cancelLabel?: string; successHref?: string; showCancel?: boolean; submitDisabled?: boolean;
+  extraAction?: ReactNode; actionHeading?: ReactNode;
 }) {
   const router = useRouter();
   const manageValues = editorial || module === "sites" || (module === "contests" && Boolean(children));
@@ -97,6 +98,8 @@ export default function OperationForm({ module, operation, label, children, reco
       </OperationErrorContext.Provider>
     </fieldset>
     <div className="ops-submit">
+      {actionHeading}
+      {extraAction}
       {showCancel && (cancelHref && !pending
         ? <Link className="festival-button outlined admin-button-refined ops-back-action" href={cancelHref}>
           <ArrowLeft size={16} aria-hidden="true" /> {cancelLabel}

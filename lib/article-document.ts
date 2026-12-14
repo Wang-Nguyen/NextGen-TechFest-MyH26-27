@@ -84,11 +84,13 @@ export function encodeArticleDocument(value: string) {
   return articlePrefix + JSON.stringify(doc);
 }
 
+export function readArticleDraft(document: string): ArticleNode {
+  try { return cleanNode(JSON.parse(document), ["doc"]); }
+  catch { return { type: "doc", content: [{ type: "paragraph" }] }; }
+}
+
 export function readArticleDocument(body: string): ArticleNode {
-  if (body.startsWith(articlePrefix)) {
-    try { return cleanNode(JSON.parse(body.slice(articlePrefix.length)), ["doc"]); }
-    catch { return { type: "doc", content: [{ type: "paragraph" }] }; }
-  }
+  if (body.startsWith(articlePrefix)) return readArticleDraft(body.slice(articlePrefix.length));
   return { type: "doc", content: body.split(/\r?\n/).map(text => ({
     type: "paragraph", content: text ? [{ type: "text", text }] : undefined,
   })) };

@@ -1,11 +1,11 @@
 import Image from "next/image";
 import { Fragment, type ReactNode } from "react";
-import { articleAttachmentId, readArticleDocument, type ArticleNode } from "@/lib/article-document";
+import { articleAttachmentId, readArticleDocument, readArticleDraft, type ArticleNode } from "@/lib/article-document";
 import { adminPath } from "@/lib/admin-path";
 import "./article.css";
 
-function articleNode(node: ArticleNode, previewImages: boolean): ReactNode {
-  const children = node.content?.map((child, index) => <Fragment key={index}>{articleNode(child, previewImages)}</Fragment>);
+function articleNode(node: ArticleNode, previewImages: boolean, localImage?: (id: string) => string | undefined): ReactNode {
+  const children = node.content?.map((child, index) => <Fragment key={index}>{articleNode(child, previewImages, localImage)}</Fragment>);
   switch (node.type) {
     case "text": return node.marks?.reduce<ReactNode>((text, mark) => {
       if (mark.type === "bold") return <strong>{text}</strong>;
@@ -19,13 +19,20 @@ function articleNode(node: ArticleNode, previewImages: boolean): ReactNode {
     case "orderedList": return <ol>{children}</ol>;
     case "listItem": return <li>{children}</li>;
     case "blockquote": return <blockquote>{children}</blockquote>;
-    case "image": return node.attrs?.src && <Image src={previewImages && articleAttachmentId(node.attrs.src) ? adminPath + node.attrs.src : node.attrs.src} alt={node.attrs.alt ?? ""}
-      width={960} height={540} unoptimized />;
+    case "image": {
+      const src = node.attrs?.src;
+      if (!src) return null;
+      const id = articleAttachmentId(src);
+      return <Image src={id ? localImage?.(id) || (previewImages ? adminPath + src : src) : src} alt={node.attrs?.alt ?? ""}
+        width={960} height={540} unoptimized />;
+    }
     case "hardBreak": return <br />;
     default: return children;
   }
 }
 
-export default function ArticleBody({ body, previewImages = false }: { body: string; previewImages?: boolean }) {
-  return <div className="article-body">{articleNode(readArticleDocument(body), previewImages)}</div>;
+export default function ArticleBody({ body, draft = false, previewImages = false, localImage }: {
+  body: string; draft?: boolean; previewImages?: boolean; localImage?: (id: string) => string | undefined;
+}) {
+  return <div className="article-body">{articleNode(draft ? readArticleDraft(body) : readArticleDocument(body), previewImages, localImage)}</div>;
 }

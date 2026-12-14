@@ -27,6 +27,7 @@ const moduleIntro: Partial<Record<AdminModule, { title?: string; text: string }>
   contests: { title:"Quản lý cuộc thi", text:"Soạn thể lệ, công bố hạng mục, tiếp nhận hồ sơ và phân công chấm." },
   "news-categories": { text: "Tổ chức danh mục và xem các bài viết trong từng danh mục." },
   content: { text:"Soạn bài, phân chuyên mục và xuất bản tin TechFest." },
+  "news-review": { text: "Đọc bài gửi duyệt và quản lý các bài đã duyệt chờ xuất bản." },
   reports: { text:"Xem và tải từng báo cáo theo phạm vi được cấp." },
   staff: { text:"Cấp quyền và quản lý tài khoản nhân sự." },
   audit: { text:"Tra cứu các thay đổi và người thực hiện." },
@@ -83,6 +84,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     current === "tests" && globalOperator(viewer) ? assessmentCreation :
     current === "content" && (globalOperator(viewer) || viewer.role === "editor") && params.bai !== "tao"
       ? { label: "Tạo bài viết", href: `${adminPath}?m=content${params.muc ? `&muc=${encodeURIComponent(params.muc)}` : ""}&bai=tao` } : null;
+  const articleEditorRoute = current === "content" && Boolean(params.bai) &&
+    (params.bai !== "tao" || globalOperator(viewer) || viewer.role === "editor");
   const shortcuts = [...new Set([...shortcutOrder, ...modules])].filter(module => modules.includes(module)).slice(0, 6);
   const createActions = globalOperator(viewer)
     ? (["events", "contests"] as const).filter(module => modules.includes(module)).map(module => programCreation[module])
@@ -109,7 +112,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </Link>)}
         </div>}
       </section>}
-      {params.m && current !== "staff" && current !== "participants" && <div className="admin-page-intro ops-module-intro" data-color={color}>
+      {params.m && current !== "staff" && current !== "participants" && !articleEditorRoute && <div className="admin-page-intro ops-module-intro" data-color={color}>
         <div className="admin-intro-copy">
           <span className="admin-intro-icon"><IntroIcon size={22} aria-hidden="true" /></span>
           <div><h1>{intro?.title || title}</h1>
