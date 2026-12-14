@@ -25,6 +25,7 @@ const moduleIntro: Partial<Record<AdminModule, { title?: string; text: string }>
   schools: { text:"Quản lý người đại diện, xác nhận đoàn và cấp suất tham gia." },
   tests: { text:"Tạo và công bố bài đánh giá, ghi nhận tiến độ và phát hành hồ sơ năng lực." },
   contests: { title:"Quản lý cuộc thi", text:"Soạn thể lệ, công bố hạng mục, tiếp nhận hồ sơ và phân công chấm." },
+  "news-categories": { text: "Tổ chức danh mục và xem các bài viết trong từng danh mục." },
   content: { text:"Soạn bài, phân chuyên mục và xuất bản tin TechFest." },
   reports: { text:"Xem và tải từng báo cáo theo phạm vi được cấp." },
   staff: { text:"Cấp quyền và quản lý tài khoản nhân sự." },
@@ -73,9 +74,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const intro = current ? moduleIntro[current] : undefined;
   const { icon: IntroIcon, color } = adminNavigation[current ?? "overview"];
   const creatingUnit = current === "schools" && params.them === "don-vi" && globalOperator(viewer);
+  const creatingCategory = current === "news-categories" && params.them === "danh-muc" && globalOperator(viewer);
   if (current === "tests" && params.bai === "tao" && globalOperator(viewer)) redirect(assessmentCreation.href);
   const createAction = (current === "events" || current === "contests") && globalOperator(viewer) ? programCreation[current] :
     current === "schools" && globalOperator(viewer) && !creatingUnit ? { label: "Thêm đơn vị", href: `${adminPath}?m=schools&them=don-vi#them-don-vi` } :
+    current === "news-categories" && globalOperator(viewer) && !creatingCategory
+      ? { label: "Thêm danh mục", href: `${adminPath}?m=news-categories&them=danh-muc` } :
     current === "tests" && globalOperator(viewer) ? assessmentCreation :
     current === "content" && (globalOperator(viewer) || viewer.role === "editor") && params.bai !== "tao"
       ? { label: "Tạo bài viết", href: `${adminPath}?m=content${params.muc ? `&muc=${encodeURIComponent(params.muc)}` : ""}&bai=tao` } : null;
@@ -118,7 +122,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       </div>}
       {params.m && (current ? <div className="admin-panel-body" data-color={color}>
         <Panel v={viewer} module={current} page={Number(params.trang)} query={typeof params.q === "string" ? params.q.trim().slice(0, 254) : ""}
-          category={params.muc} article={params.bai} report={params.loai} addingUnit={creatingUnit} />
+          category={params.muc} article={params.bai} report={params.loai} addingUnit={creatingUnit} addingCategory={creatingCategory} />
       </div> :
         <p className="form-error" role="alert">Bạn không có quyền truy cập phần này.</p>)}
       {stats.length > 0 && <section className="admin-overview-metrics" aria-label="Số liệu vận hành">

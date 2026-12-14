@@ -1,11 +1,11 @@
 import {
-  BookOpenCheck, CalendarDays, FileChartColumn, FileText, History, Inbox,
+  BookOpenCheck, CalendarDays, FileChartColumn, FileText, FolderTree, History, Inbox,
   LayoutDashboard, School, ShieldCheck, Trophy, UsersRound,
 } from "lucide-react";
 import type { Module } from "@/lib/admin-operations";
 import { adminPath } from "@/lib/admin-path";
 
-export type AdminModule = Exclude<Module, "sites" | "attendance">;
+export type AdminModule = Exclude<Module, "sites" | "attendance"> | "news-categories";
 
 export const programCreation = {
   events: { label: "Tạo ngày hội", href: `${adminPath}/chuong-trinh/tao/ngay-hoi` },
@@ -21,6 +21,7 @@ export const adminNavigation = {
   tests: { icon: BookOpenCheck, color: "violet" },
   contests: { icon: Trophy, color: "amber" },
   content: { icon: FileText, color: "sky" },
+  "news-categories": { icon: FolderTree, color: "sky" },
   reports: { icon: FileChartColumn, color: "violet" },
   staff: { icon: ShieldCheck, color: "violet" },
   participants: { icon: UsersRound, color: "sky" },

@@ -3,9 +3,10 @@
 import { Eye, X } from "lucide-react";
 import { useId, useRef, useState, type ReactNode } from "react";
 
-export default function RowDetailsDialog({ title, label, children }: {
+export default function RowDetailsDialog({ title, label, icon, children }: {
   title: string;
   label: string;
+  icon?: ReactNode;
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -14,11 +15,11 @@ export default function RowDetailsDialog({ title, label, children }: {
 
   return <>
     <button type="button" className="admin-icon-button admin-details-trigger" aria-label={label}
-      aria-haspopup="dialog" title="Xem chi tiết" onClick={() => {
+      aria-haspopup="dialog" title={label} onClick={() => {
         dialog.current?.showModal();
         setOpen(true);
       }}>
-      <Eye size={19} aria-hidden="true" />
+      {icon ?? <Eye size={19} aria-hidden="true" />}
     </button>
     <dialog ref={dialog} className="admin-staff-dialog admin-details-dialog" aria-labelledby={titleId} onClose={event => {
       if (event.target === event.currentTarget) setOpen(false);

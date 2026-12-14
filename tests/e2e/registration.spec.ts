@@ -338,7 +338,74 @@ test("grants admin only to the configured Microsoft object and rejects invalid t
   expect((await download).suggestedFilename()).toBe("techfest-ho-tro.csv");
 });
 
+test("manages news categories separately from articles", async ({ page }, testInfo) => {
+  const path = "/quyen-quan-tri-admin";
+  await page.goto(path);
+  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
+  await page.getByRole("button", { name: microsoftButton }).click();
+  await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
+
+  const nav = page.getByRole("navigation", { name: "Chức năng quản trị" });
+  const categoryNav = nav.getByRole("link", { name: "Danh mục tin tức", exact: true });
+  const articlesNav = nav.getByRole("link", { name: "Bài viết", exact: true });
+  const labels = await nav.getByRole("link").allTextContents();
+  expect(labels.indexOf("Danh mục tin tức")).toBe(labels.indexOf("Bài viết") - 1);
+  await articlesNav.click();
+  await expect(page.getByRole("heading", { name: "Danh sách bài viết" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Thêm danh mục" })).toHaveCount(0);
+  await categoryNav.click();
+  await expect(categoryNav).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { level: 1, name: "Danh mục tin tức" })).toBeVisible();
+
+  const title = `Danh mục kiểm thử ${randomUUID().slice(0, 8)}`;
+  const renamed = `${title} mới`;
+  await page.getByRole("link", { name: "Thêm danh mục" }).click();
+  await page.getByRole("textbox", { name: "Tên danh mục" }).fill(title);
+  await page.getByRole("button", { name: "Lưu danh mục" }).click();
+  const table = page.getByRole("table", { name: "Danh sách danh mục tin tức" });
+  const row = table.getByRole("row").filter({ has: page.getByRole("link", { name: title, exact: true }) });
+  await expect(row).toBeVisible();
+  await expect(row.getByRole("cell", { name: "0", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Đóng biểu mẫu" }).click();
+
+  const search = page.getByRole("searchbox", { name: "Tìm danh mục tin tức" });
+  await search.fill("danh muc kiem thu");
+  await search.press("Enter");
+  await expect(page).toHaveURL(/q=danh\+muc\+kiem\+thu/);
+  await expect(table.getByRole("row")).toHaveCount(2);
+  const desktop = page.viewportSize()!;
+  const manage = row.getByRole("button", { name: `Quản lý danh mục ${title}` });
+  for (const width of [desktop.width, 375]) {
+    await page.setViewportSize({ ...desktop, width });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await expect(manage).toHaveText("");
+    await expect(row.getByRole("cell").last().getByRole("button")).toHaveCount(1);
+    await page.screenshot({ path: testInfo.outputPath(`news-categories-${width}.png`), animations: "disabled" });
+  }
+  await manage.click();
+  const details = page.getByRole("dialog", { name: title, exact: true });
+  await details.getByRole("textbox", { name: "Tên danh mục" }).fill(renamed);
+  await details.getByRole("button", { name: "Lưu tên" }).click();
+  const renamedLink = table.getByRole("link", { name: renamed, exact: true });
+  await expect(renamedLink).toBeVisible();
+  const renamedDetails = page.getByRole("dialog", { name: renamed, exact: true });
+  if (await renamedDetails.isVisible()) await renamedDetails.getByRole("button", { name: "Đóng chi tiết" }).click();
+  await page.setViewportSize(desktop);
+  await renamedLink.click();
+  await expect(page).toHaveURL(/m=content&muc=/);
+  await expect(page.getByRole("heading", { name: `Bài viết trong ${renamed}` })).toBeVisible();
+  await categoryNav.click();
+  await table.getByRole("button", { name: `Quản lý danh mục ${renamed}` }).click();
+  await renamedDetails.getByRole("button", { name: "Xóa danh mục", exact: true }).click();
+  const confirmDelete = page.getByRole("dialog", { name: "Xóa danh mục", exact: true });
+  await confirmDelete.getByRole("button", { name: "Hủy", exact: true }).click();
+  await renamedDetails.getByRole("button", { name: "Xóa danh mục", exact: true }).click();
+  await confirmDelete.getByRole("button", { name: "Xóa danh mục", exact: true }).click();
+  await expect(renamedLink).toHaveCount(0);
+});
+
 test("authors can upload inline images without exposing unpublished articles", async ({ page }) => {
+  const desktop = page.viewportSize()!;
   const title = `Kiểm thử ảnh bài viết ${randomUUID()}`;
   const path = "/quyen-quan-tri-admin";
   const content = `${path}?m=content`;
@@ -346,27 +413,6 @@ test("authors can upload inline images without exposing unpublished articles", a
   await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
   await page.getByRole("button", { name: microsoftButton }).click();
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
-  const categoryId = randomUUID();
-  const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
-  database.prepare("INSERT INTO ops_article_categories VALUES(?,?,?)").run(categoryId, "Chuyên mục kiểm thử", categoryId);
-  database.close();
-  await page.goto(content);
-  const category = page.locator(".article-category-card").filter({ hasText: "Chuyên mục kiểm thử" });
-  await category.getByText("Quản lý chuyên mục", { exact: true }).click();
-  const rename = category.getByRole("button", { name: "Đổi tên", exact: true });
-  const deleteCategory = category.getByRole("button", { name: "Xóa chuyên mục", exact: true });
-  const desktop = page.viewportSize()!;
-  for (const width of [desktop.width, 375]) {
-    await page.setViewportSize({ ...desktop, width });
-    const sizes = await rename.or(deleteCategory).evaluateAll(buttons => buttons.map(button => {
-      const { x, width, height } = button.getBoundingClientRect();
-      return { x, width, height };
-    }));
-    expect(sizes).toHaveLength(2);
-    expect(sizes[0]).toEqual(sizes[1]);
-    await expect(deleteCategory).toHaveCSS("white-space", "nowrap");
-  }
-  await page.setViewportSize(desktop);
   await page.goto(`${content}&bai=tao`);
   await page.getByLabel("Tiêu đề", { exact: true }).fill(title);
   await page.getByRole("textbox", { name: "Nội dung bài viết" }).fill("Nội dung bài viết có ảnh.");
