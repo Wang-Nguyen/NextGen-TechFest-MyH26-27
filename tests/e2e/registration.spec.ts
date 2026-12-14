@@ -253,7 +253,7 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
   await expect(phone).toHaveValue("987654321");
   await expect(editor.getByRole("status")).toHaveCount(0);
   await lastName.fill("Nội dung chưa lưu");
-  await lastName.press("Escape");
+  await editor.getByRole("button", { name: "Quay lại", exact: true }).click();
   await expect(editor).toBeHidden();
   await edit.click();
   await expect(lastName).toHaveValue("Trần Văn");
@@ -978,11 +978,39 @@ test("schedules a festival and uses its two shared QR codes through participant 
       summary: "Mô tả", description: "Giới thiệu ngày hội", organizer: "TechFest", audience: "Học sinh",
       agenda: "Lịch trình", participation: "Hướng dẫn tham gia",
     }));
-    await page.goto(`${admin}/chuong-trinh/ngay-hoi/${id}`);
+    database.prepare("INSERT INTO ops_tracks(id,title,rules,quota) VALUES(?,'Hạng mục kiểm thử','Thể lệ',12)").run(id);
+    try {
+      await page.goto(`${admin}?m=contests`);
+      const contests = page.getByRole("table", { name: "Danh sách hạng mục thi" });
+      await expect(contests.getByRole("columnheader")).toHaveText(["STT", "Hạng mục thi", "Hạn nộp", "Suất chung kết", "Trạng thái", "Chi tiết"]);
+      await expect(contests.getByRole("row").filter({ hasText: "Hạng mục kiểm thử" }).getByRole("cell").first()).toHaveText("1");
+      await expect(contests.getByRole("link", { name: "Xem chi tiết hạng mục Hạng mục kiểm thử" })).toHaveAttribute("href", `${admin}/chuong-trinh/cuoc-thi/${id}`);
+    } finally {
+      database.prepare("DELETE FROM ops_tracks WHERE id=?").run(id);
+    }
+    await page.goto(`${admin}/chuong-trinh/tao/ngay-hoi`);
+    await page.getByRole("link", { name: "Quay lại", exact: true }).click();
+    await expect(page).toHaveURL(`${admin}?m=events`);
+    const events = page.getByRole("table", { name: "Danh sách ngày hội" });
+    await expect(events.getByRole("columnheader")).toHaveText([
+      "STT", "Ngày hội", "Ngày tổ chức", "Địa điểm", "Đăng ký / Sức chứa", "Trạng thái", "Chi tiết",
+    ]);
+    const eventRow = events.getByRole("row").filter({ hasText: "Ngày hội QR chung" });
+    await expect(eventRow.getByRole("cell", { name: "03/06/2099" })).toBeVisible();
+    await page.setViewportSize({ width: 375, height: 850 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+    const detail = eventRow.getByRole("link", { name: "Xem chi tiết ngày hội Ngày hội QR chung" });
+    await expect(detail).toHaveText("");
+    await detail.click();
+    await expect(page).toHaveURL(`${admin}/chuong-trinh/ngay-hoi/${id}`);
+    await page.setViewportSize({ width: 1280, height: 850 });
     const programCard = page.locator(".ops-program-card").first();
     await expect(programCard.getByRole("heading", { name: "Mô tả" })).toHaveCSS("font-weight", "800");
     await expect(programCard.getByRole("group", { name: "0 người đã đăng ký trên sức chứa 3" })).toHaveText("0 / 3");
     await expect(page.getByRole("link", { name: "Danh sách ngày hội" })).toHaveCSS("text-decoration-line", "none");
+    await page.getByText("Hẹn giờ công bố", { exact: true }).click();
+    await page.getByRole("button", { name: "Quay lại", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Lưu lịch công bố" })).toBeHidden();
     await page.getByText("Hẹn giờ công bố", { exact: true }).click();
     await page.getByRole("button", { name: /Ngày giờ công bố/ }).click();
     const picker = page.getByRole("dialog", { name: "Ngày giờ công bố (giờ Việt Nam)" });

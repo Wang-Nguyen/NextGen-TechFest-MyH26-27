@@ -1,12 +1,14 @@
 "use client";
 
-import { startTransition, useActionState, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowRightLeft, ClipboardCheck, FolderPlus, MailPlus, Save, School, Send, Ticket, UserCheck, UserPlus, X, type LucideIcon } from "lucide-react";
+import { createContext, startTransition, useActionState, useContext, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import Link from "next/link";
+import { ArrowLeft, ArrowRightLeft, ClipboardCheck, FolderPlus, MailPlus, Save, School, Send, Ticket, UserCheck, UserPlus, X, type LucideIcon } from "lucide-react";
 import { operate } from "./operations-actions";
 import type { Module } from "@/lib/admin-operations";
 import { OperationErrorContext } from "./operation-field-error";
 
 type Result = { ok: boolean; message: string; field?: string };
+export const CancelOperationContext = createContext<(() => void) | null>(null);
 
 const operationIcons: Partial<Record<string, LucideIcon>> = {
   add: UserPlus,
@@ -20,15 +22,18 @@ const operationIcons: Partial<Record<string, LucideIcon>> = {
   school: School,
 };
 
-export default function OperationForm({ module, operation, label, children, record, version, editorial = false, confirmation, buttonTone, buttonIcon, iconOnly = false, onSuccess }: {
+export default function OperationForm({ module, operation, label, children, record, version, editorial = false, confirmation, buttonTone, buttonIcon, iconOnly = false, onSuccess, cancelHref, showCancel = Boolean(children) }: {
   module: Module; operation: string; label: string; children?: ReactNode; record?: string; version?: number; editorial?: boolean;
   confirmation?: { message: string; actionLabel: string }; buttonTone?: "success" | "danger"; buttonIcon?: ReactNode; iconOnly?: boolean; onSuccess?: () => void;
+  cancelHref?: string; showCancel?: boolean;
 }) {
   const manageValues = editorial || module === "sites" || (module === "contests" && Boolean(children));
+  const cancelContainer = useContext(CancelOperationContext);
   const dialog = useRef<HTMLDialogElement>(null);
   const dialogId = useId();
   const [revision, setRevision] = useState(0);
   const [showFieldError, setShowFieldError] = useState(false);
+  const [showResult, setShowResult] = useState(true);
   const ActionIcon = module === "participants" && operation === "add" ? MailPlus : operationIcons[operation] ?? Save;
   const icon = buttonIcon ?? <ActionIcon size={16} aria-hidden="true" />;
   const [state, action, pending] = useActionState(async (previous: Result, form: FormData): Promise<Result> => {
@@ -38,6 +43,7 @@ export default function OperationForm({ module, operation, label, children, reco
       onSuccess?.();
     }
     setShowFieldError(true);
+    setShowResult(true);
     return result;
   }, { ok: false, message: "" });
   function submitForm(element: HTMLFormElement) {
@@ -54,6 +60,22 @@ export default function OperationForm({ module, operation, label, children, reco
       return;
     }
     submitForm(event.currentTarget);
+  }
+
+  function cancel(button: HTMLButtonElement) {
+    setRevision(value => value + 1);
+    setShowFieldError(false);
+    setShowResult(false);
+    if (cancelContainer) {
+      cancelContainer();
+      return;
+    }
+    const container = button.closest("dialog[open], details[open]");
+    if (container instanceof HTMLDialogElement) container.close();
+    if (container instanceof HTMLDetailsElement) {
+      container.open = false;
+      container.querySelector("summary")?.focus();
+    }
   }
   return <form className={`ops-form${editorial ? " ops-editor-form" : children ? "" : " ops-quick-form"}`}
     action={action} onSubmit={manageValues || confirmation ? submit : undefined} aria-busy={pending}>
@@ -72,13 +94,21 @@ export default function OperationForm({ module, operation, label, children, reco
       </OperationErrorContext.Provider>
     </fieldset>
     <div className="ops-submit">
+      {showCancel && (cancelHref && !pending
+        ? <Link className="festival-button outlined admin-button-refined ops-back-action" href={cancelHref}>
+          <ArrowLeft size={16} aria-hidden="true" /> Quay lại
+        </Link>
+        : <button className="festival-button outlined admin-button-refined ops-back-action" type="button" disabled={pending}
+          onClick={event => cancel(event.currentTarget)}>
+          <ArrowLeft size={16} aria-hidden="true" /> Quay lại
+        </button>)}
       <button className={`festival-button filled${iconOnly ? " admin-icon-action" : buttonIcon ? "" : " admin-button-refined"}`}
         aria-label={iconOnly ? label : undefined} title={iconOnly ? label : undefined} aria-busy={iconOnly && pending || undefined}
         data-tone={buttonTone} type="submit" disabled={pending}>
         {icon}
         {!iconOnly && (pending ? "Đang lưu…" : label)}
       </button>
-      {state.message && (!editorial || !state.field) && <p className={state.ok ? "ops-success" : "form-error"}
+      {showResult && state.message && (!editorial || !state.field) && <p className={state.ok ? "ops-success" : "form-error"}
         role={state.ok ? "status" : "alert"}>{state.message}</p>}
       {confirmation && <dialog className="ops-confirm-dialog" ref={dialog}
         aria-labelledby={dialogId + "-title"} aria-describedby={dialogId + "-message"}>

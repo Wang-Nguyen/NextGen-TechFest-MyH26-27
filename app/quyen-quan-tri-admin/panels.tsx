@@ -384,7 +384,7 @@ export function ProgramCreationForm({ v, kind }: { v: Viewer; kind: "events" | "
   return <section className="ops-block ops-program-create-form" aria-label="Biểu mẫu tạo chương trình">
     <p className="supporting">{instructions}</p>
     <OperationForm editorial module={kind} operation={contest ? "track" : "save"}
-      label={contest ? "Lưu hạng mục nháp" : "Lưu ngày hội nháp"}>
+      label={contest ? "Lưu hạng mục nháp" : "Lưu ngày hội nháp"} cancelHref={`${adminPath}?m=${kind}`}>
       <ProgramFields contest={contest} />
     </OperationForm>
   </section>;
@@ -396,6 +396,7 @@ function Events({v}:{v:Viewer}) {
   const history=can(v,"events") ? rows(`SELECT v.* FROM ops_site_versions v JOIN ops_sites s ON s.id=v.site_id
     WHERE ${scopeFilter("s.id")} AND s.id NOT IN (SELECT site_id FROM ops_removed_sites)
     ORDER BY v.rowid DESC`,scope) : [];
+  const headings = ["STT", "Ngày hội", "Ngày tổ chức", "Địa điểm", "Đăng ký / Sức chứa", "Trạng thái", "Chi tiết"];
   return <>
     <Metrics items={[
       {label:"Ngày hội trong phạm vi",value:data.length,icon:CalendarDays},
@@ -404,21 +405,36 @@ function Events({v}:{v:Viewer}) {
     ]} />
     <Block title="Danh sách ngày hội" icon={CalendarDays}>
       {data.length===0 ? <div className="ops-empty"><CalendarDays size={24} aria-hidden="true" /><p>Chưa có ngày hội trong phạm vi của bạn.</p></div> :
-      <PaginatedItems className="ops-program-list" label="danh sách ngày hội">{data.map(r=>{
+      <PaginatedTable label="Danh sách ngày hội" tableLabel="Danh sách ngày hội" tableRole="table" tableClassName="ops-program-table"
+        headers={<tr>{headings.map(heading => <th key={heading} scope="col">{heading}</th>)}</tr>}>
+      {data.map((r, index) => {
         const { state, label } = eventStatus(r);
-        return <article className="ops-program-card" key={r.id}>
-        <div className="ops-program-head">
-          <div><h3>{r.label}</h3><p><CalendarDays size={16} aria-hidden="true" /> {r.day} <span>·</span> {r.venue}</p></div>
-          <span className="admin-status" data-program-state={state}>{label}</span>
-        </div>
-        <div className="ops-program-footer">
-          <ProgramCapacity registered={Number(r.registration_count)} capacity={Number(r.capacity)} />
-          <Link className="admin-icon-button" href={programManagementPath("events", s(r.id))} prefetch={false}
-            aria-label={`Xem chi tiết ngày hội ${s(r.label)}`} title="Xem chi tiết">
-            <Eye size={19} aria-hidden="true" />
-          </Link>
-        </div>
-      </article>})}</PaginatedItems>}
+        const id = s(r.id);
+        const day = s(r.day);
+        return <tr key={id} role="row">
+          <td className="ops-program-list-number" role="cell">{index + 1}</td>
+          <th className="ops-program-list-name" scope="row" role="rowheader">{r.label}</th>
+          <td className="ops-program-list-value" role="cell">
+            <span className="ops-program-list-label" aria-hidden="true">Ngày tổ chức</span>
+            <time dateTime={day}>{day.split("-").reverse().join("/")}</time>
+          </td>
+          <td className="ops-program-list-value" role="cell"><span className="ops-program-list-label" aria-hidden="true">Địa điểm</span>{r.venue}</td>
+          <td className="ops-program-list-value" role="cell">
+            <span className="ops-program-list-label" aria-hidden="true">Đăng ký / Sức chứa</span>
+            <ProgramCapacity registered={Number(r.registration_count)} capacity={Number(r.capacity)} />
+          </td>
+          <td className="ops-program-list-value" role="cell">
+            <span className="ops-program-list-label" aria-hidden="true">Trạng thái</span>
+            <span className="admin-status" data-program-state={state}>{label}</span>
+          </td>
+          <td className="ops-program-list-action" role="cell">
+            <Link className="admin-icon-button admin-details-trigger" href={programManagementPath("events", id)} prefetch={false}
+              aria-label={`Xem chi tiết ngày hội ${s(r.label)}`} title="Xem chi tiết">
+              <Eye size={19} aria-hidden="true" />
+            </Link>
+          </td>
+        </tr>;
+      })}</PaginatedTable>}
     </Block>
     {history.length>0 && <Block title="Lịch sử phiên bản ngày hội">
       <Table heads={["Điểm","Phiên bản","Ngày tổ chức","Địa chỉ","Sức chứa","Công bố"]} count={history.length}>
@@ -477,7 +493,7 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
   return <>
     {addingUnit && ops(v) && <Block title="Thêm trường hoặc đơn vị" id="them-don-vi"
       action={<Link className="festival-button outlined admin-button-refined" href={`${adminPath}?m=schools`}><ArrowLeft size={16} aria-hidden="true" /> Về danh sách</Link>}>
-      <OperationForm module="schools" operation="school" label="Lưu trường hoặc đơn vị">
+      <OperationForm module="schools" operation="school" label="Lưu trường hoặc đơn vị" cancelHref={`${adminPath}?m=schools`}>
         <Input name="label" label="Tên trường hoặc đơn vị" />
       </OperationForm>
     </Block>}
@@ -591,7 +607,7 @@ function EventAttendance({ v, site, published }: { v: Viewer; site: string; publ
 
 export function AssessmentCreationForm() {
   return <Block id="tao-bai-danh-gia" title="Thông tin bài đánh giá" icon={FileText}>
-    <OperationForm module="tests" operation="bank" label="Lưu và gửi duyệt" editorial>
+    <OperationForm module="tests" operation="bank" label="Lưu và gửi duyệt" editorial cancelHref={`${adminPath}?m=tests`}>
       <div className="ops-grid ops-grid-two">
         <Input name="title" label="Tên bài đánh giá" />
         <Select name="track" label="Loại bài đánh giá" items={tests} />
@@ -949,7 +965,7 @@ function NewsCategories({ v, query = "", addingCategory }: { v: Viewer; query?: 
   return <>
     {addingCategory && mayManage && <Block title="Thêm danh mục" icon={FolderTree}
       action={<Link className="festival-button outlined admin-button-refined" href={newsCategoryPath}>Đóng biểu mẫu</Link>}>
-      <OperationForm module="content" operation="category-add" label="Lưu danh mục" editorial>
+      <OperationForm module="content" operation="category-add" label="Lưu danh mục" editorial cancelHref={newsCategoryPath}>
         <Input name="categoryName" label="Tên danh mục" maxLength={80} />
       </OperationForm>
     </Block>}
@@ -1033,7 +1049,7 @@ function Content({ v, category, article, query = "", state }: {
     {(edit || selected) && <Block title={newPost ? "Tạo bài viết mới" : edit ? "Chỉnh sửa bài viết" : s(selected?.title)} icon={FileText}
       action={<Link className="festival-button outlined admin-button-refined" href={articleAdminPath(filter, undefined, query, activeState)}><ArrowLeft size={16} aria-hidden="true" /> Về danh sách</Link>}>
       {edit ? <OperationForm key={article} module="content" operation={newPost ? "draft" : "edit"} record={newPost ? undefined : s(selected?.id)}
-        label={newPost ? "Lưu bản nháp" : "Lưu bài viết"} editorial>
+        label={newPost ? "Lưu bản nháp" : "Lưu bài viết"} editorial cancelHref={articleAdminPath(filter, undefined, query, activeState)}>
         <ArticleEditor body={s(selected?.body)} cover={selectedCover} coverAlt={s(selected?.cover_alt)}
           titleField={<Input name="title" label="Tiêu đề" value={s(selected?.title)} />}
           categories={categories.length > 0 && <fieldset className="article-category-picker"><legend>Danh mục</legend>
@@ -1105,7 +1121,7 @@ function Content({ v, category, article, query = "", state }: {
               {!mayEdit(row) && <Link className="festival-button outlined article-icon-action" href={articleHref}
                 aria-label="Xem bài viết" title="Xem bài viết"><Eye size={17} aria-hidden="true" /></Link>}
               {!administrator && row.status === "draft" && row.author === v.id &&
-                <OperationForm module="content" operation="review" record={id} label="Gửi duyệt" buttonIcon={<Send size={14} aria-hidden="true" />}>
+                <OperationForm module="content" operation="review" record={id} label="Gửi duyệt" showCancel={reviewers.length > 0} buttonIcon={<Send size={14} aria-hidden="true" />}>
                   {reviewers.length > 0 && <Select name="reviewer" label="Người duyệt" items={reviewers} required={false} emptyLabel="Ban điều hành" />}
                 </OperationForm>}
               {mayApprove && row.author !== v.id && row.status === "review" &&
