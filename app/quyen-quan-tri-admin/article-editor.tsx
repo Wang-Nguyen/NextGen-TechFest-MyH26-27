@@ -96,7 +96,6 @@ export function ArticlePublicationFields({ byline, publishedDate }: { byline: st
   return <div className="article-publication-fields">
     <OperationField required={false}><span className="article-field-label"><CalendarDays size={16} aria-hidden="true" /> Ngày xuất bản</span>
       <input name="publicationDate" type="date" lang="vi" defaultValue={publishedDate} aria-label="Ngày xuất bản" />
-      <small className="supporting">Ngày hiển thị trên bài sau khi xuất bản. Bỏ trống để dùng ngày công bố.</small>
       <OperationFieldError name="publicationDate" />
     </OperationField>
     <OperationField required={false}><span>Tác giả biên tập</span>
