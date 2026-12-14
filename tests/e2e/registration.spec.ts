@@ -996,6 +996,27 @@ test("admin requires an allowed IP at both ends of Microsoft sign-in", async ({ 
   expect(new URL(result.headers().location).searchParams.get("loi-dang-nhap")).toBe("denied");
 });
 
+test("downloads import templates from assessment and enrolment screens", async ({ page }) => {
+  const path = "/quyen-quan-tri-admin";
+  await page.goto(path);
+  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
+  await page.getByRole("button", { name: microsoftButton }).click();
+  await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
+  const { readSheet } = await import("read-excel-file/node");
+  for (const [route, columns] of [
+    [path + "/bai-danh-gia/tao", ["Câu hỏi", "A", "B", "C", "D", "Đáp án đúng"]],
+    [path + "?m=schools", ["Mã học sinh hoặc email"]],
+  ] as const) {
+    await page.goto(route);
+    const link = page.getByRole("link", { name: "Tải file mẫu Excel" });
+    await expect(link).toBeVisible();
+    const response = await page.request.get((await link.getAttribute("href"))!);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-disposition"]).toMatch(/\.xlsx"/);
+    expect((await readSheet(await response.body(), 1))[0]).toEqual(columns);
+  }
+});
+
 test("admin uploads, reviews and publishes an assessment document", async ({ page, request }, testInfo) => {
   const admin = "/quyen-quan-tri-admin";
   await page.goto(admin);

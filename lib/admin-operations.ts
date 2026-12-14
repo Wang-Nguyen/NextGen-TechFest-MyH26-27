@@ -5,6 +5,9 @@ import sharp from "sharp";
 import { articleAttachmentId, articleAttachmentIds, articleAttachmentPath, articleImageMaxBytes, articleImageUrl, encodeArticleDocument, maxArticleUploads, readArticleDocument } from "./article-document";
 import { articleFormat, parseArticleDate } from "./article-editorial";
 import { articleFileError, readArticleFile } from "./article-file-server";
+import { assessmentChoices, assessmentImportColumns, enrolmentImportColumns } from "./admin-import-columns";
+import { readAdminWorkbook } from "./admin-workbook";
+import { encodeAssessmentMcq } from "./assessment-mcq";
 import { adminCredentials, administratorEmail, adminSessionKind, clearParticipantAccountAccess, db, hash, newToken, participantSearch, revokeAdminSessions, sessionDuration, type AdminSessionKind } from "./store";
 import { isValidEmail, normalizePhone, readRegistration, type DeliveryMode } from "./registration";
 import { normalizeTotpSecret } from "./totp";
@@ -143,6 +146,9 @@ function storage() {
       title TEXT NOT NULL, questions TEXT NOT NULL, author TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'review' CHECK(status IN ('review','approved')),
       document BLOB, published_at INTEGER, UNIQUE(track,version)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_bank_answer_keys(
+      bank_id TEXT PRIMARY KEY REFERENCES ops_banks(id) ON DELETE CASCADE, answers TEXT NOT NULL
     ) STRICT;
     CREATE TABLE IF NOT EXISTS ops_profiles(
       member_id TEXT PRIMARY KEY REFERENCES ops_roster(id), summary TEXT NOT NULL, author TEXT NOT NULL,
@@ -797,6 +803,14 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
   const savingAssessment = module === "tests" && operation === "bank";
   if (savingAssessment) requireRule(globalOperator(viewer));
   const assessmentFile = savingAssessment ? await readAssessmentFile(form.get("assessmentFile")) : undefined;
+  const rosterFile = module === "schools" && operation === "enrol" ? form.get("studentsFile") : null;
+  const importedStudents = rosterFile instanceof File && rosterFile.name
+    ? (await importRows(rosterFile, enrolmentImportColumns, 100, "studentsFile")).map(({ cells, line }) => {
+      const value = typeof cells[0] === "string" ? cells[0].trim() : "";
+      requireRule(value && cells.slice(1).every(cell => cell == null), `Dòng ${line}: nhập một mã học sinh hoặc email dạng văn bản.`, "studentsFile");
+      return value;
+    })
+    : undefined;
   const connection = storage();
   connection.exec("BEGIN IMMEDIATE");
   try {
@@ -1022,11 +1036,13 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         requireProgramActive("events", String(group.site_id));
         requireRule(group.status === "approved", "Đoàn cần được xác nhận trước khi cấp suất.");
         requireRule(group.closed_at === null, "Đoàn đã đóng cấp suất.");
-        const identities = text("students", 26_000).split(/[\s,;]+/).filter(Boolean)
+        const entered = text("students", 26_000, false);
+        requireRule(!importedStudents || !entered, "Chỉ dùng một cách nhập danh sách.", "students");
+        const identities = (importedStudents ?? entered.split(/[\s,;]+/).filter(Boolean))
           .map(value => value.includes("@") ? value.toLowerCase() : value.toUpperCase());
         requireRule(identities.length > 0 && identities.length <= 100 &&
           identities.every(value => value.includes("@") ? isValidEmail(value) : /^[A-Z0-9][A-Z0-9._/-]{0,31}$/.test(value)),
-          "Nhập tối đa 100 mã số học sinh hoặc email hợp lệ.");
+          "Nhập tối đa 100 mã số học sinh hoặc email hợp lệ.", importedStudents ? "studentsFile" : "students");
         requireRule(new Set(identities).size === identities.length, "Danh sách có mã số học sinh hoặc email bị trùng.");
         const existing = one("SELECT COUNT(*) AS n FROM ops_roster WHERE site_id=?", group.site_id);
         requireRule(Number(existing?.n) + identities.length <= Number(group.capacity), "Điểm tổ chức không còn đủ sức chứa.");
@@ -1114,15 +1130,18 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         const track = text("track", 10);
         requireRule(["digital","career"].includes(track), "Loại bài không hợp lệ.");
         const entered = text("questions", 18_000, false);
-        requireRule(assessmentFile?.questions === undefined || !entered, "Chọn tệp TXT hoặc nhập câu hỏi trực tiếp.", "questions");
+        requireRule(!assessmentFile?.questions && !assessmentFile?.mcq || !entered, "Chỉ dùng một cách nhập câu hỏi.", "questions");
         const questions = assessmentFile?.questions ?? entered;
         const lines = questions.split(/\r?\n/).map(v => v.trim()).filter(Boolean);
-        requireRule((!questions && assessmentFile?.document) ||
-          (lines.length === (track === "digital" ? 20 : 12) && lines.every(line => line.length <= 500)),
-        "Bài số cần 20 câu và bài nghề cần 12 câu, mỗi câu một dòng. Bạn cũng có thể tải tệp PDF.", assessmentFile?.questions === undefined ? "questions" : "assessmentFile");
+        const count = track === "digital" ? 20 : 12;
+        const mcq = assessmentFile?.mcq;
+        requireRule(mcq ? mcq.length === count : (!questions && assessmentFile?.document) ||
+          (lines.length === count && lines.every(line => line.length <= 500)),
+        "Bài số cần 20 câu và bài nghề cần 12 câu, mỗi câu một dòng. Bạn cũng có thể tải tệp PDF.", mcq || assessmentFile?.questions !== undefined ? "assessmentFile" : "questions");
         const version = Number(one("SELECT MAX(version) AS v FROM ops_banks WHERE track=?", track)?.v) + 1;
         run("INSERT INTO ops_banks(id,track,version,title,questions,author,document) VALUES(?,?,?,?,?,?,?)",
-          id, track, version, text("title"), lines.join("\n"), viewer.id, assessmentFile?.document ?? null);
+          id, track, version, text("title"), mcq ? encodeAssessmentMcq(mcq) : lines.join("\n"), viewer.id, assessmentFile?.document ?? null);
+        if (mcq) run("INSERT INTO ops_bank_answer_keys(bank_id,answers) VALUES(?,?)", id, JSON.stringify(mcq.map(item => item.answer)));
         break;
       }
       case "tests/approve": {
@@ -1672,18 +1691,37 @@ export function operationError(error: unknown) {
   return { message: "Chưa lưu được thay đổi. Hãy kiểm tra thông tin và thử lại." };
 }
 
+async function importRows(file: File, columns: readonly string[], limit: number, field: string) {
+  try { return await readAdminWorkbook(file, columns, limit); }
+  catch (error) { throw new RuleError(error instanceof Error ? error.message : "Không đọc được tệp XLSX.", field); }
+}
+
 async function readAssessmentFile(file: FormDataEntryValue | null) {
   if (file === null || (file instanceof File && !file.name)) return;
   requireRule(file instanceof File && file.size > 0 && file.size <= 4 * 1024 * 1024,
-    "Chọn tệp PDF hoặc TXT tối đa 4 MB.", "assessmentFile");
+    "Chọn tệp XLSX, PDF hoặc TXT hợp lệ.", "assessmentFile");
   const extension = file.name.split(".").at(-1)?.toLowerCase();
+  if (extension === "xlsx") {
+    const rows = await importRows(file, assessmentImportColumns, 20, "assessmentFile");
+    return { mcq: rows.map(({ cells, line }) => {
+      const values = assessmentImportColumns.map((_, i) => typeof cells[i] === "string" || typeof cells[i] === "number"
+        ? String(cells[i]).trim() : "");
+      const [prompt, ...rest] = values;
+      const options = rest.slice(0, 4);
+      const answer = rest[4].toUpperCase();
+      requireRule(prompt && [prompt, ...options].every(value => value && value.length <= 500 && !value.includes("\0")) &&
+        assessmentChoices.some(letter => letter === answer) && cells.slice(6).every(cell => cell == null),
+      `Dòng ${line}: điền câu hỏi, đủ bốn lựa chọn và đáp án đúng A, B, C hoặc D.`, "assessmentFile");
+      return { prompt, options, answer };
+    }) };
+  }
   const bytes = Buffer.from(await file.arrayBuffer());
   if (extension === "pdf") {
     requireRule(bytes.subarray(0, 5).toString("ascii") === "%PDF-" && bytes.subarray(-1024).includes("%%EOF"),
       "Tệp PDF không hợp lệ.", "assessmentFile");
     return { document: bytes };
   }
-  requireRule(extension === "txt" && file.size <= 72_000, "Chọn tệp TXT hoặc PDF hợp lệ.", "assessmentFile");
+  requireRule(extension === "txt" && file.size <= 72_000, "Chọn tệp XLSX, TXT hoặc PDF hợp lệ.", "assessmentFile");
   let questions: string;
   try {
     questions = new TextDecoder("utf-8", { fatal: true }).decode(bytes).trim();

@@ -39,6 +39,7 @@ import { programResponseTable } from "@/lib/program-response-table";
 import { adminListPageSize, pageWindow } from "@/lib/admin-pagination";
 import type { AdminModule } from "./admin-navigation";
 import ArticleBody from "../article-body";
+import AssessmentQuestionList from "../assessment-question-list";
 import RegistrationQrDialog from "../registration-qr-dialog";
 import ArticleEditor, { ArticlePreviewButton, ArticlePublicationFields } from "./article-editor";
 import CreateBlock from "./create-block";
@@ -584,10 +585,19 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
         </td></tr>;
       })}
     </Table></Block>
-    {approved.length>0 && <Block title="Cấp suất tham gia cho học sinh">
-      <p className="supporting">Chọn đoàn và điền mỗi học sinh trên một dòng. Dùng mã số học sinh hoặc email đăng ký nếu tài khoản chưa có mã số. Mỗi lần có thể cấp suất cho tối đa 100 học sinh có tài khoản đã xác nhận.</p>
-      <OperationForm module="schools" operation="enrol" label="Cấp suất"><Select name="group" label="Đoàn đã duyệt" items={approved} /><TextArea name="students" label="Danh sách mã số học sinh hoặc email" maxLength={26000} /></OperationForm>
-    </Block>}
+    <Block title="Cấp suất tham gia cho học sinh" action={<a className="festival-button outlined admin-button-refined"
+      href={`${adminPath}/mau-excel/cap-suat`}><Download size={16} aria-hidden="true" /> Tải file mẫu Excel</a>}>
+      <p className="supporting">Chọn đoàn rồi tải Excel hoặc nhập mỗi học sinh trên một dòng. Dùng mã học sinh, hoặc email đăng ký nếu tài khoản chưa có mã. Tối đa 100 tài khoản đã xác nhận mỗi lần.</p>
+      {approved.length > 0 ? <OperationForm module="schools" operation="enrol" label="Cấp suất">
+        <Select name="group" label="Đoàn đã duyệt" items={approved} />
+        <OperationField required={false}><span>Nhập danh sách từ Excel</span>
+          <input name="studentsFile" type="file" accept=".xlsx" />
+          <small>Thay dòng ví dụ trong file mẫu. Giữ cột ở dạng văn bản để giữ số 0 ở đầu mã.</small>
+          <OperationFieldError name="studentsFile" />
+        </OperationField>
+        <TextArea name="students" label="Danh sách mã số học sinh hoặc email" required={false} maxLength={26000} />
+      </OperationForm> : <p className="ops-empty">Chưa có đoàn đã duyệt và đang mở cấp suất.</p>}
+    </Block>
   </>;
 }
 
@@ -611,7 +621,9 @@ function EventAttendance({ v, site, published }: { v: Viewer; site: string; publ
 }
 
 export function AssessmentCreationForm() {
-  return <Block id="tao-bai-danh-gia" title="Thông tin bài đánh giá" icon={FileText}>
+  return <Block id="tao-bai-danh-gia" title="Thông tin bài đánh giá" icon={FileText}
+    action={<a className="festival-button outlined admin-button-refined" href={`${adminPath}/mau-excel/de-danh-gia`}>
+      <Download size={16} aria-hidden="true" /> Tải file mẫu Excel</a>}>
     <OperationForm module="tests" operation="bank" label="Lưu và gửi duyệt" editorial cancelHref={`${adminPath}?m=tests`}>
       <div className="ops-grid ops-grid-two">
         <Input name="title" label="Tên bài đánh giá" />
@@ -627,8 +639,8 @@ export function AssessmentCreationForm() {
 function Tests({ v }: { v: Viewer }) {
   const manage = ops(v);
   const data=rosterFor(v).filter(r=>r.checked_at);
-  const banks=manage?rows(`SELECT b.id,b.track,b.title,b.version,b.status,b.author,b.questions,b.published_at,
-    CASE WHEN b.document IS NULL THEN 0 ELSE 1 END as has_document FROM ops_banks b
+  const banks=manage?rows(`SELECT b.id,b.track,b.title,b.version,b.status,b.author,b.questions,b.published_at,k.answers,
+    CASE WHEN b.document IS NULL THEN 0 ELSE 1 END as has_document FROM ops_banks b LEFT JOIN ops_bank_answer_keys k ON k.bank_id=b.id
     ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=b.id AND log.action LIKE 'tests.%'),b.rowid) DESC,b.rowid DESC`):[];
   const marked = data.filter(r=>r.digital==="done" && r.career==="done" && !r.profile);
   const profiles = manage || v.role === "mentor" ? rows(`SELECT p.*,r.code,r.site_id,
@@ -652,7 +664,9 @@ function Tests({ v }: { v: Viewer }) {
         {banks.map(r => <tr key={r.id}><td>{r.title}</td><td>{trackLabel(r.track)}</td><td>{r.version}</td>
           <td>{r.published_at ? "Đang công bố" : r.status === "approved" ? "Đã duyệt" : "Chờ duyệt"}</td>
           <td><div className="admin-row-actions">
-            {r.questions && <RowDisclosure label="Đọc câu hỏi" icon={FileText}><p className="ops-wrap">{r.questions}</p></RowDisclosure>}
+            {r.questions && <RowDisclosure label="Đọc câu hỏi" icon={FileText}>
+              <AssessmentQuestionList questions={s(r.questions)} answers={r.answers ? JSON.parse(s(r.answers)) as string[] : undefined} />
+            </RowDisclosure>}
             {Number(r.has_document) === 1 && <a className="festival-button outlined" href={`${adminPath}/bai-danh-gia/${r.id}/tai-ve`}>
               <Download size={14} aria-hidden="true" /> Tải PDF
             </a>}

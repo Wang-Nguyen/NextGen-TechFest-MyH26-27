@@ -10,13 +10,14 @@ export default function AssessmentFileInput() {
   return <OperationField required={false}>
     <span>Tệp đề bài</span>
     <span className="ops-assessment-file">
-      <input aria-label="Tệp đề bài" type="file" name="assessmentFile" accept=".pdf,.txt,application/pdf,text/plain"
+      <input aria-label="Tệp đề bài" type="file" name="assessmentFile" accept=".xlsx,.pdf,.txt"
         aria-describedby="assessment-file-hint" onChange={event => {
           const file = event.currentTarget.files?.[0];
-          if (file && file.size > 4 * 1024 * 1024) {
+          const excel = file?.name.toLowerCase().endsWith(".xlsx");
+          if (file && file.size > (excel ? 1 : 4) * 1024 * 1024) {
             event.currentTarget.value = "";
             setName("");
-            setError("Tệp vượt quá 4 MB. Hãy chọn tệp nhỏ hơn.");
+            setError(`Tệp vượt quá ${excel ? 1 : 4} MB. Hãy chọn tệp nhỏ hơn.`);
             return;
           }
           setName(file?.name ?? "");
@@ -25,7 +26,7 @@ export default function AssessmentFileInput() {
       <span className="festival-button outlined admin-button-compact"><Upload size={15} aria-hidden="true" /> Chọn tệp</span>
       <span>{name || "Chưa chọn tệp"}</span>
     </span>
-    <small id="assessment-file-hint">PDF tối đa 4 MB hoặc TXT UTF-8, mỗi câu một dòng.</small>
+    <small id="assessment-file-hint">Tải mẫu XLSX, thay dòng ví dụ và điền đủ 20 câu cho bài số hoặc 12 câu cho bài nghề. Tệp Excel tối đa 1 MB. Có thể dùng PDF hoặc TXT UTF-8.</small>
     {error && <small className="ops-field-error" role="alert">{error}</small>}
     <OperationFieldError name="assessmentFile" />
   </OperationField>;

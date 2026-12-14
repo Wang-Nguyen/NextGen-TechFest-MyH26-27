@@ -3,6 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import sharp from "sharp";
+import writeXlsxFile from "write-excel-file/node";
+import { assessmentImportColumns, enrolmentImportColumns } from "../../lib/admin-import-columns";
+import { readAssessmentMcq } from "../../lib/assessment-mcq";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { articleCategories, articleCategoryIds, participantPasses, perform, programRegistrationCode, publishedArticle, publishedAssessment, publishedAssessments, publishedCategoryArticles, publishedSites, publishedTracks, publicResults, recordProgramAttendance, recordSharedProgramAttendance, revealProgramQr, rows, submitProgramRegistration, type Module, type Viewer } from "../../lib/admin-operations";
 import { programAttendancePayload } from "../../lib/program-attendance-code";
@@ -96,6 +99,41 @@ function addEvent() {
     INSERT INTO ops_schools VALUES('school','Trường A');
     INSERT INTO ops_groups VALUES('group','site','school',1,'approved');`);
 }
+
+async function workbook(columns: readonly string[], values: string[][]) {
+  const bytes = await writeXlsxFile([[...columns], ...values].map(row => row.map(value => ({ type: String, value }))))
+    .toBuffer();
+  return new File([new Uint8Array(bytes)], "mau.xlsx");
+}
+
+it("imports Excel questions with four choices and stores the answer key privately", async () => {
+  const options = ["Lựa chọn thứ nhất", "Lựa chọn thứ hai", "Lựa chọn thứ ba", "Lựa chọn thứ tư"];
+  const data = Array.from({ length: 12 }, (_, i) => [`Câu hỏi ${i + 1}`, ...options, "c"]);
+  const wrong = await workbook(assessmentImportColumns, [["Câu hỏi lỗi", ...options, "E"], ...data.slice(1)]);
+  await expect(operate("tests", "bank", { title: "Đề lỗi", track: "career", assessmentFile: wrong })).rejects.toThrow("Dòng 2");
+  const file = await workbook(assessmentImportColumns, data);
+  await operate("tests", "bank", { title: "Đề trắc nghiệm", track: "career", assessmentFile: file });
+  const [bank] = rows("SELECT id,questions FROM ops_banks");
+  expect(readAssessmentMcq(String(bank.questions))?.[0]).toEqual({ prompt: "Câu hỏi 1", options });
+  expect(JSON.parse(String(rows("SELECT answers FROM ops_bank_answer_keys")[0].answers))).toEqual(Array(12).fill("C"));
+  const id = String(bank.id);
+  const reviewer: Viewer = { ...admin, id: "reviewer-xlsx" };
+  await operate("tests", "approve", { id }, reviewer);
+  await operate("tests", "bank-publish", { id });
+  expect(publishedAssessment(id)).not.toHaveProperty("answers");
+});
+
+it("imports Excel enrolment atomically and preserves leading zeros in student codes", async () => {
+  addEvent();
+  addParticipant("student@example.com", "00123");
+  addParticipant("other@example.com", "00456");
+  const invalid = await workbook(enrolmentImportColumns, [["00123"], ["UNKNOWN"]]);
+  await expect(operate("schools", "enrol", { group: "group", studentsFile: invalid })).rejects.toThrow("chưa xác nhận");
+  expect(rows("SELECT email FROM ops_roster")).toHaveLength(0);
+  const file = await workbook(enrolmentImportColumns, [["00123"], ["00456"]]);
+  await operate("schools", "enrol", { group: "group", studentsFile: file });
+  expect(rows("SELECT email FROM ops_roster ORDER BY email").map(row => row.email)).toEqual(["other@example.com", "student@example.com"]);
+});
 
 function addStaff(id: string, role: "mentor" | "judge", scope: string | null, active = true) {
   database.prepare("INSERT INTO ops_staff VALUES(?,?,?,?,?,?,?)").run(id, id, id, "unused", role, scope, Number(active));

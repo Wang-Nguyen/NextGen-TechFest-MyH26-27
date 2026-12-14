@@ -4,13 +4,14 @@ import { notFound } from "next/navigation";
 import { programId } from "@/lib/access-context";
 import { publishedAssessment } from "@/lib/admin-operations";
 import { InteriorHero } from "../../../festival-ui";
+import AssessmentQuestionList from "../../../assessment-question-list";
 import "../../../article.css";
 
 export default async function PublishedAssessmentPage({ params }: { params: Promise<{ id: string }> }) {
   const id = programId((await params).id);
   const assessment = id && publishedAssessment(id);
   if (!assessment) notFound();
-  const questions = String(assessment.questions).split("\n").filter(Boolean);
+  const questions = String(assessment.questions);
 
   return <main className="festival-page" data-theme="assessment">
     <InteriorHero category={assessment.track === "digital" ? "Năng lực số" : "Nghề nghiệp nền tảng"}
@@ -25,7 +26,7 @@ export default async function PublishedAssessmentPage({ params }: { params: Prom
     {questions.length > 0 && <section className="section container">
       <div className="article-body">
         <h2>Câu hỏi đánh giá</h2>
-        <ol>{questions.map((question, index) => <li key={index}>{question}</li>)}</ol>
+        <AssessmentQuestionList questions={questions} />
       </div>
     </section>}
   </main>;
