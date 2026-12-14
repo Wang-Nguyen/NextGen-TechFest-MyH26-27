@@ -223,7 +223,11 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
   await expect(googleMark).toHaveJSProperty("naturalWidth", 80);
 
   const accountRow = page.getByRole("row").filter({ hasText: email });
-  const edit = accountRow.getByRole("button", { name: "Sửa", exact: true });
+  const viewAccount = accountRow.getByRole("button", { name: `Xem chi tiết tài khoản ${email}` });
+  await expect(viewAccount).toHaveText("");
+  await viewAccount.click();
+  const accountDetails = accountRow.getByRole("dialog");
+  const edit = accountDetails.getByRole("button", { name: "Sửa", exact: true });
   await edit.click();
   const editor = page.getByRole("dialog", { name: "Sửa tài khoản" });
   const lastName = editor.getByRole("textbox", { name: "Họ", exact: true });
@@ -236,7 +240,9 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
   await expect(phone).toHaveValue("987654321");
   await editor.getByRole("button", { name: "Đóng biểu mẫu" }).click();
   await expect(accountRow).toContainText("Trần Văn");
-  await expect(accountRow).toContainText("+84987654321");
+  await expect(accountRow).not.toContainText("+84987654321");
+  await viewAccount.click();
+  await expect(accountDetails).toContainText("+84987654321");
   await edit.click();
   await expect(lastName).toHaveValue("Trần Văn");
   await expect(phone).toHaveValue("987654321");
@@ -244,6 +250,7 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
   await lastName.fill("Nội dung chưa lưu");
   await lastName.press("Escape");
   await expect(editor).toBeHidden();
+  await viewAccount.click();
   await edit.click();
   await expect(lastName).toHaveValue("Trần Văn");
 });
@@ -435,9 +442,14 @@ test("admin can close and delete an unused delegation and rename and delete its 
   await expect(schoolRow.getByText("Còn đoàn đã đăng ký")).toBeVisible();
   await expect(schoolRow.getByRole("button", { name: "Xóa", exact: true })).toHaveCount(0);
   const delegation = page.getByRole("row").filter({ hasText: school }).filter({ hasText: "Ngày hội kiểm thử" });
-  await delegation.getByRole("button", { name: "Duyệt đoàn", exact: true }).click();
+  const viewDelegation = delegation.getByRole("button", { name: /^Xem chi tiết đoàn/ });
+  const delegationDetails = delegation.getByRole("dialog", { name: "Chi tiết đoàn", exact: true });
+  await expect(viewDelegation).toHaveText("");
+  await viewDelegation.click();
+  await delegationDetails.getByRole("button", { name: "Duyệt đoàn", exact: true }).click();
   await expect(delegation.getByRole("cell", { name: "Đã xác nhận", exact: true })).toBeVisible();
-  const closeButton = delegation.getByRole("button", { name: "Đóng cấp suất", exact: true });
+  await expect(delegationDetails).toBeHidden();
+  const closeButton = delegationDetails.getByRole("button", { name: "Đóng cấp suất", exact: true });
   const closeDialog = page.getByRole("dialog", { name: "Đóng cấp suất", exact: true });
   for (const width of [1280, 375]) {
     await page.setViewportSize({ width, height: 800 });
@@ -446,20 +458,26 @@ test("admin can close and delete an unused delegation and rename and delete its 
     expect(await delegationTable.evaluate(table => table.scrollWidth <= table.parentElement!.clientWidth)).toBe(true);
     const height = (await delegation.boundingBox())?.height;
     await delegationTable.screenshot({ path: testInfo.outputPath(`delegations-${width}.png`), animations: "disabled" });
+    await viewDelegation.click();
     await closeButton.click();
     await expect(closeDialog).toContainText(school);
     expect((await delegation.boundingBox())?.height).toBe(height);
     await closeDialog.getByRole("button", { name: "Hủy" }).click();
+    await delegationDetails.getByRole("button", { name: "Đóng chi tiết" }).click();
   }
+  await viewDelegation.click();
   await closeButton.click();
   await closeDialog.getByRole("button", { name: "Xác nhận đóng" }).click();
   await expect(delegation.getByRole("cell", { name: "Đã đóng", exact: true })).toBeVisible();
+  await expect(delegationDetails).toBeHidden();
   const dialog = page.getByRole("dialog", { name: "Xóa đoàn" });
-  await delegation.getByRole("button", { name: "Xóa đoàn", exact: true }).click();
+  const deleteDelegation = delegationDetails.getByRole("button", { name: "Xóa đoàn", exact: true });
+  await viewDelegation.click();
+  await deleteDelegation.click();
   await expect(dialog).toContainText(school);
   await dialog.getByRole("button", { name: "Hủy" }).click();
   await expect(delegation).toBeVisible();
-  await delegation.getByRole("button", { name: "Xóa đoàn", exact: true }).click();
+  await deleteDelegation.click();
   await dialog.getByRole("button", { name: "Xác nhận xóa" }).click();
   await expect(delegation).toHaveCount(0);
   await expect(page.getByRole("cell", { name: school, exact: true })).toBeVisible();

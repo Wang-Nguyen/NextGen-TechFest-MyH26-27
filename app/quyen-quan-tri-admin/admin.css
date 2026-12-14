@@ -219,6 +219,9 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .ops-empty p { margin:0; font-size:.9rem; }
 .admin-content .ops-field :is(input,textarea,select) { background: var(--admin-field-bg); border-color: var(--admin-field-line); min-width:0; width:100%; }
 .admin-content .ops-field :is(input,textarea,select):focus { border-color:light-dark(#5c70d4, #96a9f5); background: var(--admin-surface); outline:2px solid light-dark(#dce5ff, #8c9ef03c); outline-offset:1px; }
+.ops-select-control { position: relative; display: grid; min-width: 0; }
+.ops-select-control select { appearance: none; padding-inline-end: 38px; }
+.ops-select-control svg { position: absolute; inset-inline-end: 14px; inset-block-start: 50%; translate: 0 -50%; pointer-events: none; }
 .admin-content .ops-field textarea { line-height:1.55; }
 .admin-content .ops-field input[type="file"] { min-width:0; color:var(--admin-muted); }
 .admin-content .ops-field input::file-selector-button { margin-right:8px; padding:4px 8px; background:light-dark(#e8eeff, #313d60); color:light-dark(#1e428b, #c1ccfb); border:0; border-radius:5px; font:inherit; cursor:pointer; }
@@ -320,12 +323,9 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .participant-pagination a:first-child { grid-column: 1; justify-self: start; }
 .participant-pagination a:last-child { grid-column: 3; justify-self: end; }
 .participant-table { table-layout: fixed; }
-.participant-account-col { width: 27%; }
-.participant-contact-col { width: 16%; }
-.participant-dates-col { width: 20%; }
-.participant-status-col { width: 15%; }
-.participant-actions-col { width: 22%; }
-.participant-table :is(th, td) { padding: 12px 11px; white-space: normal; overflow-wrap: anywhere; }
+.participant-status-col { width: 10rem; }
+.participant-actions-col { width: 5.25rem; }
+.participant-table :is(th, td) { padding: 8px 14px; white-space: normal; overflow-wrap: anywhere; }
 .participant-table tbody tr + tr > :is(th, td) { border-top: 1px solid var(--admin-line); }
 .participant-table .participant-account {
   height: auto;
@@ -346,21 +346,20 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
   font-weight: 500;
 }
 .participant-account-email img { flex: none; border-radius: 3px; background: #fff; }
-.participant-meta { display: grid; gap: 8px; margin: 0; }
-.participant-meta dt { color: var(--admin-muted); font-size: .72rem; line-height: 1.35; }
-.participant-meta dd { margin: 2px 0 0; font-size: .79rem; }
 .participant-table .admin-status { max-width: 100%; }
 .participant-table .admin-status::before { flex: none; }
+.admin-content :is(.participant-table, .ops-delegation-table) :is(th:last-child, .admin-details-cell) { text-align: end; }
+.admin-details-trigger { border: 1px solid var(--admin-line); color: var(--admin-blue); }
 
 @container participant-directory (max-width: 735px) {
   .participant-table, .participant-table tbody { display: block; }
   .participant-table colgroup, .participant-table thead { display: none; }
-  .participant-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 10px 12px; gap: 2px 8px; }
+  .participant-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: 10px 14px; gap: 4px 10px; }
   .participant-table tbody tr + tr { border-top: 1px solid var(--admin-line); }
-  .participant-table td, .participant-table .participant-account { height: auto; padding: 5px 0; border: 0; }
+  .participant-table td, .participant-table .participant-account { height: auto; padding: 0; border: 0; }
   .participant-table tbody tr + tr > :is(th, td) { border: 0; }
-  .participant-table .participant-account { grid-column: 1 / -1; }
-  .participant-table td { align-content: center; }
+  .participant-table td:not(.admin-details-cell) { grid-column: 1; }
+  .participant-table .admin-details-cell { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
 }
 .admin-school-link { margin-bottom: 8px; }
 .admin-school-link summary { color: var(--blue-dark); cursor: pointer; font-weight: 700; }
@@ -379,6 +378,11 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .admin-staff-dialog::backdrop { background: #101a4077; }
 .admin-dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .admin-dialog-heading h2 { margin: 0; font-size: 1.2rem; }
+.admin-details-dialog { text-align: start; white-space: normal; overflow-wrap: anywhere; }
+.admin-details-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 12px 18px; margin: 12px 0 0; }
+.admin-details-meta dt { color: var(--admin-muted); font-size: .8rem; }
+.admin-details-meta dd { margin: 3px 0 0; }
+.admin-details-dialog > .admin-row-actions { margin-top: 16px; }
 .school-name-dialog { width: min(460px, calc(100% - 32px)); }
 .school-name-dialog .ops-editor-form { margin-top: 16px; }
 .admin-staff-dialog .ops-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 216px), 1fr)); }
@@ -835,15 +839,11 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .ops-response-table tr:nth-child(even) td { background: light-dark(#f7f9fc, #232c3f); }
 .ops-response-cell-label { display: none; }
 .ops-delegation-table :is(th, td) { min-width: 0; vertical-align: middle; }
-.ops-delegation-table :is(th, td):nth-child(4) { font-variant-numeric: tabular-nums; }
-.ops-delegation-contact { display: grid; gap: 2px; }
-.ops-delegation-contact > span + span { color: var(--admin-muted); font-size: .875em; }
+.ops-delegation-table :is(th, td):nth-child(3) { font-variant-numeric: tabular-nums; }
 @media (min-width: 641px) {
-  .ops-delegation-table :is(th, td):nth-child(4) { width: 5rem; text-align: center; }
-  .ops-delegation-table :is(th, td):last-child { width: clamp(9rem, 20%, 15rem); }
-}
-@media (min-width: 1100px) {
-  .ops-delegation-table :is(th, td):last-child { width: 16.5rem; }
+  .ops-delegation-table :is(th, td):nth-child(3) { width: 5rem; text-align: center; }
+  .ops-delegation-table :is(th, td):last-child { width: 5.25rem; }
+  .ops-delegation-table td { padding-block: 6px; }
 }
 .ops-attendance-toolbar, .ops-attendance-views, .ops-attendance-search {
   display: flex;
@@ -891,6 +891,11 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
     padding: 7px 10px;
   }
   .ops-response-cell-label { display: inline; color: var(--admin-muted); font-weight: 650; }
+  .ops-delegation-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .ops-delegation-table td:not(.admin-details-cell) { grid-column: 1; }
+  .ops-delegation-table td:nth-child(-n+2) { display: block; }
+  .ops-delegation-table td:nth-child(-n+2) .ops-response-cell-label { display: none; }
+  .ops-delegation-table .admin-details-cell { display: block; grid-column: 2; grid-row: 1 / span 4; align-content: center; padding-inline: 6px 12px; }
   .ops-attendance-table.ops-response-table td:nth-child(n) { width: auto; }
 }
 @media (max-width: 480px) {

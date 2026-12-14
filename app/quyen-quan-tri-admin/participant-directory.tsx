@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { adminPath } from "@/lib/admin-path";
 import { fields, type Registration } from "@/lib/registration";
 import OperationForm from "./operation-form";
+import RowDetailsDialog from "./row-details-dialog";
 
 type Participant = Registration & { verifiedAt: number; lockedAt: number | null; googleLinked: 0 | 1 };
 const dateTime = new Intl.DateTimeFormat("vi-VN", {
@@ -66,9 +67,8 @@ export default function ParticipantDirectory({ entries, today, canDelete, total,
     </div>
     <section className="admin-directory-panel participant-directory" aria-label="Tài khoản người tham gia">
       {entries.length ? <table className="admin-directory-table participant-table" role="table" aria-label="Danh sách tài khoản người tham gia">
-        <colgroup><col className="participant-account-col" /><col className="participant-contact-col" />
-          <col className="participant-dates-col" /><col className="participant-status-col" /><col className="participant-actions-col" /></colgroup>
-        <thead role="rowgroup"><tr role="row">{["Tài khoản", "Liên hệ", "Ngày sinh và xác nhận", "Trạng thái", "Thao tác"].map(label =>
+        <colgroup><col /><col className="participant-status-col" /><col className="participant-actions-col" /></colgroup>
+        <thead role="rowgroup"><tr role="row">{["Tài khoản", "Trạng thái", "Chi tiết"].map(label =>
           <th key={label} scope="col" role="columnheader">{label}</th>)}</tr></thead>
         <tbody role="rowgroup">{entries.map(entry => {
           const verifiedAt = new Date(entry.verifiedAt);
@@ -81,26 +81,33 @@ export default function ParticipantDirectory({ entries, today, canDelete, total,
                 {entry.email}
               </span>
             </th>
-            <td role="cell"><dl className="participant-meta">
-              <div><dt>Điện thoại</dt><dd>{entry.phone}</dd></div>
-              <div><dt>Mã học sinh</dt><dd>{entry.studentId || "—"}</dd></div>
-            </dl></td>
-            <td role="cell"><dl className="participant-meta">
-              <div><dt>Ngày sinh</dt><dd><time dateTime={entry.birthDate}>{entry.birthDate.split("-").reverse().join("/")}</time></dd></div>
-              <div><dt>Xác nhận</dt><dd><time dateTime={verifiedAt.toISOString()}>{dateTime.format(verifiedAt)}</time></dd></div>
-            </dl></td>
             <td role="cell"><span className="admin-status" data-active={!entry.lockedAt}>{entry.lockedAt ? "Đã khóa" : "Đang hoạt động"}</span></td>
-            <td role="cell"><div className="admin-row-actions">
-              <button className="festival-button outlined" type="button" onClick={() => open(entry.email)}><Pencil size={14} aria-hidden="true" /> Sửa</button>
-              <OperationForm key={entry.lockedAt ? "unlock" : "lock"} module="participants"
-                operation={entry.lockedAt ? "unlock" : "lock"} record={entry.email} label={entry.lockedAt ? "Mở khóa" : "Khóa"}
-                buttonTone={entry.lockedAt ? "success" : "danger"}
-                buttonIcon={entry.lockedAt ? <LockKeyholeOpen size={14} aria-hidden="true" /> : <LockKeyhole size={14} aria-hidden="true" />} />
-              {canDelete && <OperationForm module="participants" operation="delete" record={entry.email} label="Xóa" buttonTone="danger"
-                buttonIcon={<Trash2 size={14} aria-hidden="true" />}
-                confirmation={{ message: `Xóa vĩnh viễn tài khoản ${entry.email} cùng các đơn đăng ký, lượt check-in và kết quả đánh giá gắn với tài khoản? Email và mã học sinh có thể dùng để đăng ký lại.`,
-                  actionLabel: "Xóa vĩnh viễn" }} />}
-            </div></td>
+            <td role="cell" className="admin-details-cell">
+              <RowDetailsDialog title={`${entry.lastName} ${entry.firstName}`} label={`Xem chi tiết tài khoản ${entry.email}`}>
+                <dl className="admin-details-meta">
+                  <div><dt>Email</dt><dd>{entry.email}</dd></div>
+                  <div><dt>Trạng thái</dt><dd>{entry.lockedAt ? "Đã khóa" : "Đang hoạt động"}</dd></div>
+                  <div><dt>Điện thoại</dt><dd>{entry.phone}</dd></div>
+                  <div><dt>Mã học sinh</dt><dd>{entry.studentId || "—"}</dd></div>
+                  <div><dt>Ngày sinh</dt><dd><time dateTime={entry.birthDate}>{entry.birthDate.split("-").reverse().join("/")}</time></dd></div>
+                  <div><dt>Xác nhận email</dt><dd><time dateTime={verifiedAt.toISOString()}>{dateTime.format(verifiedAt)}</time></dd></div>
+                </dl>
+                <div className="admin-row-actions">
+                  <button className="festival-button outlined" type="button" onClick={event => {
+                    event.currentTarget.closest("dialog")?.close();
+                    open(entry.email);
+                  }}><Pencil size={14} aria-hidden="true" /> Sửa</button>
+                  <OperationForm key={entry.lockedAt ? "unlock" : "lock"} module="participants"
+                    operation={entry.lockedAt ? "unlock" : "lock"} record={entry.email} label={entry.lockedAt ? "Mở khóa" : "Khóa"}
+                    buttonTone={entry.lockedAt ? "success" : "danger"}
+                    buttonIcon={entry.lockedAt ? <LockKeyholeOpen size={14} aria-hidden="true" /> : <LockKeyhole size={14} aria-hidden="true" />} />
+                  {canDelete && <OperationForm module="participants" operation="delete" record={entry.email} label="Xóa" buttonTone="danger"
+                    buttonIcon={<Trash2 size={14} aria-hidden="true" />}
+                    confirmation={{ message: `Xóa vĩnh viễn tài khoản ${entry.email} cùng các đơn đăng ký, lượt check-in và kết quả đánh giá gắn với tài khoản? Email và mã học sinh có thể dùng để đăng ký lại.`,
+                      actionLabel: "Xóa vĩnh viễn" }} />}
+                </div>
+              </RowDetailsDialog>
+            </td>
           </tr>;
         })}</tbody>
       </table> : <p className="admin-directory-empty">{query ? "Không tìm thấy tài khoản phù hợp." : "Chưa có tài khoản nào xác nhận email."}</p>}

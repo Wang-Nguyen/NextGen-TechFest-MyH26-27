@@ -13,6 +13,7 @@ import OperationForm from "./operation-form";
 import ProgramAttendanceScanner from "./program-attendance-scanner";
 import { showProgramQr } from "./program-attendance-action";
 import SchoolNameDialog from "./school-name-dialog";
+import RowDetailsDialog from "./row-details-dialog";
 import StaffDirectory, { StaffScopeFields, SuperAdminTotpField, type StaffAccount } from "./staff-directory";
 import ParticipantDirectory from "./participant-directory";
 import ContestDirectory from "./contest-directory";
@@ -101,10 +102,16 @@ function TextArea({label,name,value,maxLength=5000,required=true,placeholder}:{l
   </OperationField>;
 }
 function Select({label,name,items,required=true,emptyLabel,value=""}:{label:string;name:string;items:Option[];required?:boolean;emptyLabel?:string;value?:string}) {
-  return <OperationField required={required}><span>{label}</span><select name={name} required={required} defaultValue={value}>
-    <option value="">{emptyLabel ?? (required ? "Chọn một mục" : "Toàn hệ thống")}</option>
-    {items.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}
-  </select><OperationFieldError name={name} /></OperationField>;
+  return <OperationField required={required}><span>{label}</span>
+    <span className="ops-select-control">
+      <select name={name} required={required} defaultValue={value}>
+        <option value="">{emptyLabel ?? (required ? "Chọn một mục" : "Toàn hệ thống")}</option>
+        {items.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}
+      </select>
+      <ChevronDown size={16} aria-hidden="true" />
+    </span>
+    <OperationFieldError name={name} />
+  </OperationField>;
 }
 
 function ProgramFields({ row, contest=false }: { row?:DataRow; contest?:boolean }) {
@@ -453,7 +460,7 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
     WHERE ${scopeFilter("s.id")} AND ${scopeFilter("h.id", "school")} AND s.id NOT IN (SELECT site_id FROM ops_removed_sites)
     ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=g.id AND log.action LIKE 'schools.%'),g.rowid) DESC,g.rowid DESC`,scope,school);
   const approved=groups.filter(r=>r.status==="approved" && r.closed_at===null && !r.ended_at).map(r=>({value:s(r.id),label:`${r.school} · ${r.site}`}));
-  const delegationColumns = ["Trường hoặc đơn vị", "Điểm tổ chức", "Người đại diện", "Đã cấp", "Trạng thái", "Thao tác"];
+  const delegationColumns = ["Trường hoặc đơn vị", "Điểm tổ chức", "Đã cấp", "Trạng thái", "Chi tiết"];
   const schoolTotals = new Map<string, { groups: number; issued: number }>();
   for (const group of groups) {
     const id = s(group.school_id);
@@ -520,32 +527,35 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
         const canApprove = canManageUnits && r.status === "pending";
         const canClose = canManageUnits && r.status === "approved" && !r.closed_at;
         const canDelete = canManageUnits && Number(r.issued) === 0;
-        const cells = [
-          r.school,
-          r.site,
-          <div className="ops-delegation-contact">
-            <span>{r.contact_name || "—"}</span>
-            {r.contact_email && <span>{r.contact_email}</span>}
-            {r.contact_phone && <span>{r.contact_phone}</span>}
-          </div>,
-          r.issued,
-          r.closed_at ? "Đã đóng" : r.status === "approved" ? "Đã xác nhận" : "Chờ duyệt",
-          canApprove || canClose || canDelete ? <div className="admin-row-actions">
-            {canApprove && <OperationForm module="schools" operation="approve" record={s(r.id)} label="Duyệt đoàn"
-              buttonIcon={<Check size={14} aria-hidden="true" />} />}
-            {canClose && <OperationForm module="schools" operation="close" record={s(r.id)} label="Đóng cấp suất"
-              buttonTone="danger" buttonIcon={<LockKeyhole size={14} aria-hidden="true" />}
-              confirmation={{ message: `Dừng cấp thêm suất cho đoàn “${r.school}” tại “${r.site}”. Các suất đã cấp vẫn có hiệu lực.`,
-                actionLabel: "Xác nhận đóng" }} />}
-            {canDelete && <OperationForm module="schools" operation="delete" record={s(r.id)}
-              label="Xóa đoàn" buttonTone="danger" buttonIcon={<Trash2 size={14} aria-hidden="true" />}
-              confirmation={{ message: `Xóa đăng ký đoàn “${r.school}” tại “${r.site}”? Trường vẫn có thể đăng ký lại.`, actionLabel: "Xác nhận xóa" }} />}
-          </div> : "—",
-        ];
+        const status = r.closed_at ? "Đã đóng" : r.status === "approved" ? "Đã xác nhận" : "Chờ duyệt";
+        const cells = [r.school, r.site, r.issued, status];
         return <tr key={r.id} role="row">{cells.map((cell, i) => <td key={delegationColumns[i]} role="cell">
           <span className="ops-response-cell-label" aria-hidden="true">{delegationColumns[i]}</span>
           {cell}
-        </td>)}</tr>;
+        </td>)}<td className="admin-details-cell" role="cell">
+          <RowDetailsDialog key={status} title="Chi tiết đoàn" label={`Xem chi tiết đoàn ${r.school} tại ${r.site}`}>
+            <dl className="admin-details-meta">
+              <div><dt>Trường hoặc đơn vị</dt><dd>{r.school}</dd></div>
+              <div><dt>Điểm tổ chức</dt><dd>{r.site}</dd></div>
+              <div><dt>Đã cấp</dt><dd>{r.issued}</dd></div>
+              <div><dt>Trạng thái</dt><dd>{status}</dd></div>
+              <div><dt>Người đại diện</dt><dd>{r.contact_name || "—"}</dd></div>
+              <div><dt>Email</dt><dd>{r.contact_email || "—"}</dd></div>
+              <div><dt>Số điện thoại</dt><dd>{r.contact_phone || "—"}</dd></div>
+            </dl>
+            {(canApprove || canClose || canDelete) && <div className="admin-row-actions">
+              {canApprove && <OperationForm module="schools" operation="approve" record={s(r.id)} label="Duyệt đoàn"
+                buttonIcon={<Check size={14} aria-hidden="true" />} />}
+              {canClose && <OperationForm module="schools" operation="close" record={s(r.id)} label="Đóng cấp suất"
+                buttonTone="danger" buttonIcon={<LockKeyhole size={14} aria-hidden="true" />}
+                confirmation={{ message: `Dừng cấp thêm suất cho đoàn “${r.school}” tại “${r.site}”. Các suất đã cấp vẫn có hiệu lực.`,
+                  actionLabel: "Xác nhận đóng" }} />}
+              {canDelete && <OperationForm module="schools" operation="delete" record={s(r.id)}
+                label="Xóa đoàn" buttonTone="danger" buttonIcon={<Trash2 size={14} aria-hidden="true" />}
+                confirmation={{ message: `Xóa đăng ký đoàn “${r.school}” tại “${r.site}”? Trường vẫn có thể đăng ký lại.`, actionLabel: "Xác nhận xóa" }} />}
+            </div>}
+          </RowDetailsDialog>
+        </td></tr>;
       })}
     </Table></Block>
     {approved.length>0 && <Block title="Cấp suất tham gia cho học sinh">
