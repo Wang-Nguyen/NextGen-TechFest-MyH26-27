@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Image from "next/image";
-import { CalendarDays, ClipboardCheck, Eye, File as DocumentIcon, FileText, House, ImagePlus, Link2, RefreshCw, Upload, Video, X } from "lucide-react";
+import { CalendarDays, ClipboardCheck, Eye, File as DocumentIcon, FileText, Globe, House, ImagePlus, Link2, RefreshCw, Upload, Video, X } from "lucide-react";
 import { Editor as TinyMCE } from "@tinymce/tinymce-react";
 import type { Editor } from "tinymce";
 import { generateHTML, generateJSON } from "@tiptap/react";
@@ -71,6 +71,18 @@ export function ArticlePreviewButton() {
   </button>;
 }
 
+export function ArticlePlacement({ placement }: { placement: "news" | "home" | "all" }) {
+  return <fieldset className="article-placement">
+    <legend>Nơi hiển thị bài viết</legend>
+    <label><input type="radio" name="articlePlacement" value="news" defaultChecked={placement === "news"} />
+      <FileText size={16} aria-hidden="true" /><span><strong>Chỉ mục Tin tức</strong><small>Hiển thị trong danh sách tin và chuyên mục.</small></span></label>
+    <label><input type="radio" name="articlePlacement" value="home" defaultChecked={placement === "home"} />
+      <House size={16} aria-hidden="true" /><span><strong>Tin tức và trang chủ</strong><small>Hiển thị trong mục Tin tức và trên trang chủ.</small></span></label>
+    <label><input type="radio" name="articlePlacement" value="all" defaultChecked={placement === "all"} />
+      <Globe size={16} aria-hidden="true" /><span><strong>Tất cả các trang</strong><small>Hiển thị trong mục Tin tức trên trang chủ và các trang công khai khác.</small></span></label>
+  </fieldset>;
+}
+
 export function ArticlePublicationFields({ byline, publishedDate }: { byline: string; publishedDate: string }) {
   return <div className="article-publication-fields">
     <OperationField required={false}><span className="article-field-label"><CalendarDays size={16} aria-hidden="true" /> Ngày xuất bản</span>
@@ -92,10 +104,10 @@ const contentFormats = [
 
 export default function ArticleEditor({ body = "", cover = "", coverAlt = "", title = "", slug = "", excerpt = "", featured = false,
   author, status, creating, mayPublish, reviewers, categories, publishedDate = "", initialFormat = "rich", initialMediaUrl = "",
-  initialMediaFile, showOnHome = true }: {
+  initialMediaFile, placement = "all" }: {
   body?: string; cover?: string; coverAlt?: string; title?: string; slug?: string; excerpt?: string; featured?: boolean;
   author: string; status: string; creating: boolean; mayPublish: boolean; reviewers: { value: string; label: string }[]; categories?: ReactNode;
-  publishedDate?: string; initialFormat?: ArticleFormat; initialMediaUrl?: string; showOnHome?: boolean;
+  publishedDate?: string; initialFormat?: ArticleFormat; initialMediaUrl?: string; placement?: "all" | "home" | "news";
   initialMediaFile?: ArticleFileLink;
 }) {
   const id = useId();
@@ -337,6 +349,8 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
             <TinyMCE id={id + "-tinymce"} tinymceScriptSrc="/tinymce/tinymce.min.js" licenseKey="gpl"
               onEditorChange={(_html, instance) => {
                 // TinyMCE can serialize cached blob URLs as data URLs. Keep the original upload references.
+                const form = instance.getElement().closest("form");
+                if (form && editorReady && instance.isDirty()) form.dataset.unsaved = "true";
                 updateContent(instance.getContent({ format: "raw" }));
               }}
               init={{ ...tinyArticleOptions, init_instance_callback: instance => {
@@ -403,13 +417,7 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
         </div>
         <div className="article-compose-card article-publishing" role="group" aria-labelledby={id + "-publishing"}>
           <h2 id={id + "-publishing"} className="article-card-heading"><ClipboardCheck size={17} aria-hidden="true" /> Xuất bản và trạng thái</h2>
-          <fieldset className="article-placement">
-            <legend>Nơi hiển thị bài viết</legend>
-            <label><input type="radio" name="articlePlacement" value="news" defaultChecked={!showOnHome} />
-              <FileText size={16} aria-hidden="true" /><span><strong>Chỉ mục Tin tức</strong><small>Hiển thị trong danh sách tin và chuyên mục.</small></span></label>
-            <label><input type="radio" name="articlePlacement" value="home" defaultChecked={showOnHome} />
-              <House size={16} aria-hidden="true" /><span><strong>Tin tức và trang chủ</strong><small>Có thể xuất hiện trong mục Thông báo trên trang chủ.</small></span></label>
-          </fieldset>
+          <ArticlePlacement placement={placement} />
           {creating ? <fieldset className="article-intent"><legend>Trạng thái khi tạo</legend>
             {[["draft", "Bản nháp"], ["review", "Gửi duyệt"], ...(mayPublish ? [["published", "Xuất bản"]] : [])].map(([value, label]) =>
               <label className="article-intent-option" key={value}>

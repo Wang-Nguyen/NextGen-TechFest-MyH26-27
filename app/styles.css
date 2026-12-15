@@ -134,3 +134,5 @@ tbody tr + tr { border-top: 1px solid #edf1f8; }
 @media (max-width: 450px) {
   .field-grid { grid-template-columns: 1fr; gap: 15px; }
 }
+
+input:is([type="date"], [type="datetime-local"]):enabled { cursor: pointer; caret-color: transparent; }

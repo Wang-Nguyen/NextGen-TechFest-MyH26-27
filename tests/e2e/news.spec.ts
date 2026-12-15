@@ -40,6 +40,19 @@ test("lists published news by date and keeps portrait covers in proportion", asy
         key === "draft" ? "draft" : "published", key === "draft" ? null : Date.now() - index * 86_400_000);
       link.run(ids[key], ids.category);
     }
+    await page.goto("/gioi-thieu");
+    await expect(page.locator(".site-news-categories").getByRole("link", { name: "Thông báo thử nghiệm" })).toBeVisible();
+    const placement = database.prepare("INSERT INTO ops_article_presentation(article_id,sitewide) VALUES(?,1)");
+    placement.run(ids.newest);
+    placement.run(ids.draft);
+    await page.goto("/");
+    await expect(page.locator("#tin-tuc")).toContainText(titles.newest);
+    await page.goto("/gioi-thieu");
+    const news = page.locator(".site-news");
+    await expect(news).toContainText(titles.newest);
+    await expect(news).not.toContainText(titles.older);
+    await expect(news).not.toContainText(titles.draft);
+    await expect(news).toContainText("Thông báo thử nghiệm");
     const portrait = await sharp("public/techfest/techfest-stage-workshop.webp").resize(540, 960).webp().toBuffer();
     database.prepare("INSERT INTO ops_article_covers VALUES(?,?,?)").run(ids.newest, "Học sinh thực hành công nghệ", portrait);
 

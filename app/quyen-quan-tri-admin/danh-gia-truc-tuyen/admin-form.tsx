@@ -1,6 +1,6 @@
 "use client";
 
-import DeleteDialog from "../delete-dialog";
+import { ConfirmationDialog } from "../delete-dialog";
 
 import Link from "next/link";
 import { Archive, ArrowLeft, Save, Upload, Trash2, Send, UserPlus, CircleStop } from "lucide-react";
@@ -45,7 +45,7 @@ export default function AdminAssessmentForm({ operation, id, label, children, co
     {id && <input type="hidden" name="id" value={id} />}
     {bank ? <fieldset className="ops-form-controls" key={revision} disabled={pending}>{children}</fieldset> : children}
     <div className="ops-submit">
-      {editor && <Link href={`${adminPath}/danh-gia-truc-tuyen`} className="festival-button outlined admin-button-refined">
+      {editor && <Link href={`${adminPath}/danh-gia-truc-tuyen`} className="festival-button outlined admin-button-refined ops-back-action">
         <ArrowLeft size={16} aria-hidden />Quay lại
       </Link>}
       <button className={remove ? "version-delete" : iconOnly ? "review-action" : editor || bank || primary || operation === "rename" ? "festival-button filled admin-button-refined" :
@@ -64,21 +64,10 @@ export default function AdminAssessmentForm({ operation, id, label, children, co
       {state.error && <p className="form-error ops-wrap" role="alert">{state.error}</p>}
       {state.message && <p className="ops-success" role="status">{state.message}</p>}
     </div>
-    {confirmation && (remove || operation === "delete-question" ?
-      <DeleteDialog dialog={dialog} title={label} message={confirmation} onConfirm={form => {
+    {confirmation && <ConfirmationDialog dialog={dialog} title={label} message={confirmation}
+      kind={remove || operation === "delete-question" ? "delete" : "confirm"} onConfirm={form => {
         confirmed.current = true;
         form?.requestSubmit();
-      }} /> :
-      <dialog ref={dialog} className="ops-confirm-dialog" aria-label={label}>
-      <h2>{label}</h2><p>{confirmation}</p>
-      <div className="ops-confirm-actions">
-        <button type="button" className="festival-button outlined" onClick={() => dialog.current?.close()}>Quay lại</button>
-        <button type="button" className="festival-button filled" data-tone={remove ? "danger" : undefined} onClick={event => {
-          confirmed.current = true;
-          dialog.current?.close();
-          event.currentTarget.form?.requestSubmit();
-        }}>Xác nhận</button>
-      </div>
-    </dialog>)}
+      }} />}
   </form>;
 }

@@ -1,11 +1,11 @@
 "use client";
 
-import DeleteDialog from "./delete-dialog";
+import { ConfirmationDialog } from "./delete-dialog";
 
-import { createContext, startTransition, useActionState, useContext, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, startTransition, useActionState, useContext, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRightLeft, ClipboardCheck, FolderPlus, MailPlus, RotateCcw, Save, School, Send, Ticket, UserCheck, UserPlus, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRightLeft, ClipboardCheck, FolderPlus, MailPlus, RotateCcw, Save, School, Send, Ticket, UserCheck, UserPlus, type LucideIcon } from "lucide-react";
 import { operate } from "./operations-actions";
 import type { Module } from "@/lib/admin-operations";
 import { OperationErrorContext } from "./operation-field-error";
@@ -25,17 +25,27 @@ const operationIcons: Partial<Record<string, LucideIcon>> = {
   school: School,
 };
 
-export default function OperationForm({ module, operation, label, children, record, version, editorial = false, confirmation, buttonTone, buttonIcon, iconOnly = false, onSuccess, onCancel, cancelHref, cancelLabel = "Quay lại", successHref, showCancel = Boolean(children), submitDisabled = false, extraAction, actionHeading }: {
+const confirmations: Record<string, { message: string; actionLabel: string }> = {
+  approve: { message: "Bạn có chắc chắn muốn duyệt mục này?", actionLabel: "Xác nhận duyệt" },
+  submit: { message: "Gửi nội dung này để xét duyệt?", actionLabel: "Xác nhận gửi" },
+  review: { message: "Gửi bài viết này để xét duyệt?", actionLabel: "Xác nhận gửi" },
+  publish: { message: "Nội dung này sẽ được công khai. Bạn có muốn tiếp tục?", actionLabel: "Xác nhận công bố" },
+  archive: { message: "Bài viết sẽ được gỡ khỏi các trang công khai. Bạn có muốn lưu trữ?", actionLabel: "Xác nhận lưu trữ" },
+};
+
+export default function OperationForm({ module, operation, label, children, record, version, editorial = false, confirmation: prompt, buttonTone, buttonIcon, iconOnly = false, onSuccess, onCancel, cancelHref, cancelLabel = "Quay lại", successHref, showCancel = Boolean(children), submitDisabled = false, extraAction, actionHeading }: {
   module: Module; operation: string; label: string; children?: ReactNode; record?: string; version?: number; editorial?: boolean;
   confirmation?: { message: string; actionLabel: string }; buttonTone?: "success" | "danger"; buttonIcon?: ReactNode; iconOnly?: boolean; onSuccess?: () => void;
   onCancel?: () => void; cancelHref?: string; cancelLabel?: string; successHref?: string; showCancel?: boolean; submitDisabled?: boolean;
   extraAction?: ReactNode; actionHeading?: ReactNode;
 }) {
   const router = useRouter();
+  const [intent, setIntent] = useState("");
+  const confirmation = prompt ?? confirmations[intent || operation];
   const manageValues = editorial || module === "sites" || (module === "contests" && Boolean(children));
   const cancelContainer = useContext(CancelOperationContext);
   const dialog = useRef<HTMLDialogElement>(null);
-  const dialogId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
   const [revision, setRevision] = useState(0);
   const [showFieldError, setShowFieldError] = useState(false);
   const [showResult, setShowResult] = useState(true);
@@ -45,6 +55,7 @@ export default function OperationForm({ module, operation, label, children, reco
   const [state, action, pending] = useActionState(async (previous: Result, form: FormData): Promise<Result> => {
     const result = await operate(module, previous, form);
     if (result.ok) {
+      if (formRef.current) delete formRef.current.dataset.unsaved;
       if (manageValues) setRevision(value => value + 1);
       onSuccess?.();
       if (successHref) router.replace(successHref);
@@ -104,26 +115,13 @@ export default function OperationForm({ module, operation, label, children, reco
     </button>
     {showResult && state.message && (!editorial || !state.field) && <p className={state.ok ? "ops-success" : "form-error"}
       role={state.ok ? "status" : "alert"}>{state.message}</p>}
-    {confirmation && (operation.includes("delete") || operation === "program-clear" ?
-      <DeleteDialog dialog={dialog} title={label} {...confirmation} onConfirm={form => { if (form) submitForm(form); }} /> :
-      <dialog className="ops-confirm-dialog" ref={dialog}
-      aria-labelledby={dialogId + "-title"} aria-describedby={dialogId + "-message"}>
-      <h2 id={dialogId + "-title"}>{label}</h2>
-      <p id={dialogId + "-message"}>{confirmation.message}</p>
-      <div className="ops-confirm-actions">
-        <button className="festival-button outlined admin-button-refined" type="button" onClick={() => dialog.current?.close()}>
-          <X size={16} aria-hidden="true" /> Hủy
-        </button>
-        <button className="festival-button filled admin-button-refined" data-tone={buttonTone} type="button"
-          onClick={event => {
-            const form = event.currentTarget.form;
-            dialog.current?.close();
-            if (form) submitForm(form);
-          }}>{icon}{confirmation.actionLabel}</button>
-      </div>
-    </dialog>)}
+    {confirmation && <ConfirmationDialog dialog={dialog}
+      title={intent === "publish" ? "Xuất bản bài viết" : intent === "review" ? "Gửi duyệt bài viết" : label}
+      {...confirmation}
+      kind={operation.includes("delete") || operation === "program-clear" ? "delete" : "confirm"}
+      onConfirm={form => { if (form) submitForm(form); }} />}
   </div>;
-  return <form className={`ops-form${editorial ? " ops-editor-form" : children ? "" : " ops-quick-form"}`}
+  return <form ref={formRef} className={`ops-form${editorial ? " ops-editor-form" : children ? "" : " ops-quick-form"}`}
     action={action} onSubmit={manageValues || confirmation ? submit : undefined} aria-busy={pending}>
     <input type="hidden" name="operation" value={operation} />
     {record && <input type="hidden" name="id" value={record} />}
@@ -135,6 +133,9 @@ export default function OperationForm({ module, operation, label, children, reco
         setShowFieldError(false);
       }
       const input = event.target;
+      if (module === "content" && input instanceof HTMLInputElement && input.name === "articleIntent") {
+        setIntent(input.value === "published" ? "publish" : input.value === "review" ? "review" : "");
+      }
       if (input instanceof HTMLElement && (input.closest(".ops-field")?.querySelector("[data-operation-field-error]") ||
         ["coverSource", "removeCover"].includes(input.getAttribute("name") || ""))) {
         setShowFieldError(false);

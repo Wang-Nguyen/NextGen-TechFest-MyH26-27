@@ -44,7 +44,7 @@ import type { AdminModule } from "./admin-navigation";
 import ArticleBody from "../article-body";
 import AssessmentQuestionList from "../assessment-question-list";
 import RegistrationQrDialog from "../registration-qr-dialog";
-import ArticleEditor, { ArticlePreviewButton, ArticlePublicationFields } from "./article-editor";
+import ArticleEditor, { ArticlePreviewButton, ArticlePlacement, ArticlePublicationFields } from "./article-editor";
 import CreateBlock from "./create-block";
 import { PaginatedItems, PaginatedTable } from "./paginated-list";
 import MediaLibrary from "./media-library";
@@ -87,8 +87,8 @@ export function Block({ id, title, icon: Icon = ClipboardList, action, create, c
   if (create) return <CreateBlock id={id} heading={heading} action={action} label={create.label} form={create.form}>{children}</CreateBlock>;
   return <section className="ops-block" id={id}>{action ? <div className="ops-block-toolbar">{heading}{action}</div> : heading}{children}</section>;
 }
-function Table({ heads, children, count, tableClassName }: {heads:string[];children:ReactNode;count:number;tableClassName?:string}) {
-  return count ? <PaginatedTable label={heads.join(", ")} tableClassName={tableClassName} tableRole={tableClassName ? "table" : undefined}
+function Table({ heads, children, count, tableClassName, pageSize }: {pageSize?:number;heads:string[];children:ReactNode;count:number;tableClassName?:string}) {
+  return count ? <PaginatedTable pageSize={pageSize} label={heads.join(", ")} tableClassName={tableClassName} tableRole={tableClassName ? "table" : undefined}
     headers={<tr>{heads.map(h=><th key={h} scope="col">{h}</th>)}</tr>}>
     {children}
   </PaginatedTable> : <div className="ops-empty"><Inbox size={22} aria-hidden="true" /><p>Chưa có dữ liệu trong phạm vi của bạn.</p></div>;
@@ -259,7 +259,7 @@ function ProgramAction({ kind, id, title, action, version }: { kind: ProgramKind
 
 function ProgramPublicationSchedule({ kind, id, version, scheduled }: { kind: ProgramKind; id: string; version?: number; scheduled: boolean }) {
   if (scheduled) return <OperationForm module={kind} operation="cancel-publication" record={id}
-    version={version} label="Hủy lịch công bố" buttonIcon={<CalendarDays size={14} aria-hidden="true" />} />;
+    version={version} label="Hủy lịch công bố" confirmation={{ message: "Bạn có muốn hủy lịch công bố này không?", actionLabel: "Hủy lịch công bố" }} buttonIcon={<CalendarDays size={14} aria-hidden="true" />} />;
   return <RowDisclosure label="Hẹn giờ công bố" icon={CalendarDays}>
     <OperationForm module={kind} operation="schedule-publication" record={id} version={version}
       label="Lưu lịch công bố" buttonIcon={<CalendarDays size={14} aria-hidden="true" />}>
@@ -868,6 +868,7 @@ function Contests({v}:{v:Viewer}) {
           {all && pendingAssignments.has(s(r.id)) && <RowDisclosure label="Giám khảo chưa chấm" icon={UsersRound}>
             <PaginatedItems className="ops-pending-assignment-list" label="giám khảo chưa chấm">
               {pendingAssignments.get(s(r.id))?.map(assignment=><OperationForm key={assignment.judge_id} module="contests" operation="unassign" label="Hủy phân công"
+                confirmation={{ message: `Hủy phân công chấm bài của ${assignment.label ?? assignment.judge_id}?`, actionLabel: "Hủy phân công" }}
                 buttonIcon={<UserMinus size={14} aria-hidden="true" />}>
                 <input type="hidden" name="entry" value={s(r.id)} /><input type="hidden" name="judge" value={s(assignment.judge_id)} />
                 <p>{assignment.label ?? assignment.judge_id}{assignment.active===0 ? " · Đã khóa" : ""}</p>
@@ -889,7 +890,7 @@ function Contests({v}:{v:Viewer}) {
 
 function managedArticles(v: Viewer) {
   return rows(`SELECT a.*,c.alt AS cover_alt,staff.label AS author_label,e.slug,e.excerpt,e.featured,
-    p.display_at,p.byline,p.format,p.media_url,p.show_on_home,m.id AS media_id,m.name AS media_name
+    p.display_at,p.byline,p.format,p.media_url,p.show_on_home,p.sitewide,m.id AS media_id,m.name AS media_name
     FROM ops_content a LEFT JOIN ops_content_reviewers r ON r.content_id=a.id
     LEFT JOIN ops_article_covers c ON c.article_id=a.id
     LEFT JOIN ops_article_editorial e ON e.article_id=a.id
@@ -902,7 +903,7 @@ function managedArticles(v: Viewer) {
 }
 
 function articlesForReview(v: Viewer) {
-  return rows(`SELECT a.*,c.alt AS cover_alt,staff.label AS author_label,e.excerpt,e.featured,p.byline,p.format,p.media_url,p.show_on_home,
+  return rows(`SELECT a.*,c.alt AS cover_alt,staff.label AS author_label,e.excerpt,e.featured,p.byline,p.format,p.media_url,p.show_on_home,p.sitewide,
     m.id AS media_id,m.name AS media_name,
     workflow.recorded AS workflow_at,
     CASE WHEN a.status='draft' THEN 'returned' ELSE a.status END AS review_status
@@ -1090,7 +1091,7 @@ function NewsReview({ v, state, article, query = "", category, author }: ReviewF
         <div className="news-review-byline">
           {reviewBadge(selected)}
           <span>{s(selected.byline) || articleAuthor(selected, v)}</span><span>{categoryNames(id)}</span>
-          <span>{selected.show_on_home == null || Number(selected.show_on_home) === 1 ? "Tin tức và trang chủ" : "Chỉ mục Tin tức"}</span>
+          <span>{Number(selected.sitewide) === 1 ? "Tất cả các trang" : selected.show_on_home == null || Number(selected.show_on_home) === 1 ? "Tin tức và trang chủ" : "Chỉ mục Tin tức"}</span>
           {Boolean(selected.featured) && <span>Tin nổi bật</span>}
         </div>
         {Boolean(selected.excerpt) && <p className="supporting">{s(selected.excerpt)}</p>}
@@ -1226,6 +1227,7 @@ function Content({ v, category, article, query = "", state }: {
     row.status === "published" || row.status === "archived";
   const mayEdit = (row: DataRow) => !wasPublic(row) &&
     (administrator || (mayWrite && row.status === "draft" && row.author === v.id));
+  const placement = !selected || Number(selected.sitewide) === 1 ? "all" : Number(selected.show_on_home ?? 1) === 1 ? "home" : "news";
   const newPost = article === "tao" && mayWrite;
   const edit = newPost || (selected && mayEdit(selected));
   const editorOpen = Boolean(edit || selected);
@@ -1251,7 +1253,7 @@ function Content({ v, category, article, query = "", state }: {
           author={selected ? s(selected.byline) || articleAuthor(selected, v) : v.name} status={status(editorState)}
           publishedDate={articleDateValue(selected?.display_at)} initialFormat={articleFormat(selected?.format)} initialMediaUrl={s(selected?.media_url)}
           initialMediaFile={articleFileLink(selected?.media_id, selected?.media_name, true)}
-          showOnHome={selected?.show_on_home == null || Number(selected.show_on_home) === 1}
+          placement={placement}
           creating={newPost} mayPublish={mayPublishOwn} reviewers={reviewers}
           categories={<div className="article-compose-card article-category-picker" role="group" aria-labelledby="article-category-heading">
             <h2 className="article-card-heading" id="article-category-heading"><FolderTree size={17} aria-hidden="true" /> Phân loại bài viết</h2>
@@ -1266,6 +1268,7 @@ function Content({ v, category, article, query = "", state }: {
         {selected?.published_at != null && administrator &&
           <OperationForm key={s(selected.id)} module="content" operation="edit-publication" record={s(selected.id)} editorial
             label="Lưu thông tin xuất bản" cancelHref={articleAdminPath(filter, undefined, query, activeState)}>
+            <ArticlePlacement placement={placement} />
             <ArticlePublicationFields byline={s(selected.byline)} publishedDate={articleDateValue(selected.display_at ?? selected.published_at)} />
           </OperationForm>}
         {selectedCover && <Image className="article-cover-preview" src={selectedCover} alt={s(selected?.cover_alt)} width={480} height={270} unoptimized />}
@@ -1462,7 +1465,7 @@ function Audit({v}:{v:Viewer}) {
     FROM ops_audit a LEFT JOIN ops_staff p ON p.id=a.actor
     WHERE ?=1 OR (a.role<>'administrator' AND a.actor<>'administrator' AND (p.role IS NULL OR p.role<>'administrator'))
     ORDER BY a.id DESC LIMIT 150`, Number(hasAdminAccess(v)), Number(isAdministrator(v)));
-  return <Block title="150 thao tác gần nhất"><Table heads={["Thời điểm","Người thao tác","Vai trò","Hành động","Bản ghi"]} count={data.length}>
+  return <Block title="150 thao tác gần nhất"><Table pageSize={20} heads={["Thời điểm","Người thao tác","Vai trò","Hành động","Bản ghi"]} count={data.length}>
     {data.map(r=><tr key={r.id}><td>{dateTime.format(Number(r.recorded))}</td><td>{r.label}</td><td>{roles[s(r.role) as keyof typeof roles]}</td><td>{r.action}</td><td><code>{r.target ?? "Đã ẩn"}</code></td></tr>)}
   </Table></Block>;
 }

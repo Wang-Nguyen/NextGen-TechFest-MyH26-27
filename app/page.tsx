@@ -1,6 +1,7 @@
+import { NewsCategories } from "./site-news";
 import { ArrowDown, ArrowRight, ArrowUpRight, CalendarDays, Check, Compass, School, Trophy } from "lucide-react";
 import Link from "next/link";
-import { publishedAssessments, publishedContent, publishedSites, publishedTracks, registeredProgramIds } from "@/lib/admin-operations";
+import { articleCategories, publishedAssessments, publishedContent, publishedSites, publishedTracks, registeredProgramIds } from "@/lib/admin-operations";
 import { articleExcerpt } from "@/lib/article-document";
 import { articlePublicPath } from "@/lib/article-editorial";
 import { guides, schoolSection, zones } from "@/lib/festival";
@@ -45,9 +46,10 @@ export default async function Home() {
     [assessments.length, "Bài đánh giá năng lực"],
   ] as const;
   const announcements = publishedContent({ home: true }).slice(0, 3);
+  const categories = announcements.length ? [] : articleCategories().slice(0, 6);
   const resources = announcements.length ? announcements.map(notice => ({
     href: articlePublicPath(notice.id, notice.slug),
-    label: announcementDate.format(Number(notice.published_at)),
+    label: (Number(notice.featured) ? "Nổi bật · " : "") + announcementDate.format(Number(notice.published_at)),
     title: notice.title,
     description: String(notice.excerpt || articleExcerpt(String(notice.body ?? ""))),
   })) : guides.map(guide => ({
@@ -146,11 +148,12 @@ export default async function Home() {
       </>} />
     </div></section>
 
-    <section className="section container home-resources">
+    <section className="section container home-resources" id="tin-tuc">
       <div className="home-section-head">
-        <SectionTitle label={announcements.length ? "Thông báo chính thức" : "Tài liệu tham gia"} title={announcements.length ? "Cập nhật từ Ban tổ chức" : "Chuẩn bị trước ngày hội"} />
+        <SectionTitle label={announcements.length ? "Thông báo chính thức" : "Tài liệu tham gia"} title={announcements.length ? "Tin tức" : "Tin tức và tài liệu"} />
         <Link className="home-section-link" href="/tin-tuc">Tin tức và tài liệu <ArrowUpRight size={18} aria-hidden="true" /></Link>
       </div>
+      {!announcements.length && <NewsCategories categories={categories} />}
       <div className="home-resources-grid">
         <div className="home-resource-list">{resources.map(resource =>
           <article className="home-resource" key={resource.href}>

@@ -223,7 +223,8 @@ function storage() {
       display_at INTEGER, byline TEXT NOT NULL DEFAULT '',
       format TEXT NOT NULL DEFAULT 'rich' CHECK(format IN ('rich','document','video')),
       media_url TEXT NOT NULL DEFAULT '',
-      show_on_home INTEGER NOT NULL DEFAULT 1 CHECK(show_on_home IN (0,1))
+      show_on_home INTEGER NOT NULL DEFAULT 1 CHECK(show_on_home IN (0,1)),
+      sitewide INTEGER NOT NULL DEFAULT 0 CHECK(sitewide IN (0,1))
     ) STRICT;
     CREATE TABLE IF NOT EXISTS ops_article_files(
       id TEXT PRIMARY KEY,
@@ -300,6 +301,18 @@ function storage() {
       PRIMARY KEY(qr_id,email)
     ) STRICT;
   `);
+  const hasSitewide = () => connection.prepare("PRAGMA table_info(ops_article_presentation)").all()
+    .some(column => column.name === "sitewide");
+  if (!hasSitewide()) {
+    connection.exec("BEGIN IMMEDIATE");
+    try {
+      if (!hasSitewide()) connection.exec("ALTER TABLE ops_article_presentation ADD COLUMN sitewide INTEGER NOT NULL DEFAULT 0 CHECK(sitewide IN (0,1))");
+      connection.exec("COMMIT");
+    } catch (error) {
+      connection.exec("ROLLBACK");
+      throw error;
+    }
+  }
   const registrationColumns = () => new Set(connection.prepare("PRAGMA table_info(ops_program_registrations)").all()
     .map(column => column.name));
   const columns = registrationColumns();
@@ -756,9 +769,9 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         url = stored ? "" : articleImageUrl(text("mediaUrl",1000,false) || previous?.media_url) || "";
         requireRule(stored || url, "Chọn tệp để đính kèm bài viết.", "articleFile");
       }
-      run(`INSERT INTO ops_article_presentation(article_id,format,media_url,show_on_home) VALUES(?,?,?,?)
-        ON CONFLICT(article_id) DO UPDATE SET format=excluded.format,media_url=excluded.media_url,show_on_home=excluded.show_on_home`,
-      articleId, contentFormat, url, Number(form.get("articlePlacement") !== "news"));
+      run(`INSERT INTO ops_article_presentation(article_id,format,media_url,show_on_home,sitewide) VALUES(?,?,?,?,?)
+        ON CONFLICT(article_id) DO UPDATE SET format=excluded.format,media_url=excluded.media_url,show_on_home=excluded.show_on_home,sitewide=excluded.sitewide`,
+      articleId, contentFormat, url, Number(form.get("articlePlacement") !== "news"), Number(form.get("articlePlacement") === "all"));
       if (articleFile) {
         run(`INSERT INTO ops_article_files(id,article_id,kind,name,mime,content) VALUES(?,?,?,?,?,?)
           ON CONFLICT(article_id) DO UPDATE SET id=excluded.id,kind=excluded.kind,name=excluded.name,mime=excluded.mime,content=excluded.content`,
@@ -1566,6 +1579,12 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         requireRule(one("SELECT id FROM ops_content WHERE id=? AND published_at IS NOT NULL",target),
           "Bài viết từng được xuất bản mới có thể cập nhật thông tin công khai.");
         saveArticlePublication(target);
+        if (form.has("articlePlacement")) {
+          const placement = text("articlePlacement", 10);
+          requireRule(["news", "home", "all"].includes(placement), "Chọn nơi hiển thị bài viết.");
+          run("UPDATE ops_article_presentation SET show_on_home=?,sitewide=? WHERE article_id=?",
+            Number(placement !== "news"), Number(placement === "all"), target);
+        }
         break;
       }
       case "content/delete":
@@ -2368,8 +2387,18 @@ export function publishedProgramImage(id: string) {
       AND json_extract(e.details,'$.coverUrl')=?)
     )`).get(id,now,url,now,now,url) as { mime:string; content:Uint8Array } | undefined;
 }
+export function sitewideNews() {
+  return rows(`SELECT a.id,a.title,e.slug,e.featured,COALESCE(p.display_at,a.published_at) AS published_at,
+    (SELECT c.name FROM ops_article_category_links l JOIN ops_article_categories c ON c.id=l.category_id
+      WHERE l.article_id=a.id ORDER BY c.name_key,c.id LIMIT 1) AS category
+    FROM ops_content a JOIN ops_article_presentation p ON p.article_id=a.id
+    LEFT JOIN ops_article_editorial e ON e.article_id=a.id
+    WHERE a.status='published' AND p.sitewide=1
+    ORDER BY COALESCE(e.featured,0) DESC,COALESCE(p.display_at,a.published_at) DESC,a.id LIMIT 4`);
+}
+
 export function publishedContent({ home = false } = {}) {
-  return rows(`SELECT a.id,a.title,a.body,COALESCE(p.display_at,a.published_at) AS published_at,c.alt AS cover_alt,e.slug,e.excerpt
+  return rows(`SELECT a.id,a.title,a.body,COALESCE(p.display_at,a.published_at) AS published_at,c.alt AS cover_alt,e.slug,e.excerpt,e.featured
     FROM ops_content a LEFT JOIN ops_article_covers c ON c.article_id=a.id
     LEFT JOIN ops_article_editorial e ON e.article_id=a.id
     LEFT JOIN ops_article_presentation p ON p.article_id=a.id

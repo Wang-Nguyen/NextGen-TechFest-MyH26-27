@@ -48,6 +48,7 @@ export default function ProgramPicker({ label, name, feedbackName = name, type, 
   }
 
   function commit(next: string) {
+    if (next !== chosen && trigger.current?.form) trigger.current.form.dataset.unsaved = "true";
     if (onChange) onChange(next);
     else setSelected(next);
     setInvalid(false);

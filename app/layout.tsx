@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { currentParticipant } from "@/lib/participant-access";
-import { articleCategories } from "@/lib/admin-operations";
+import SiteNews from "./site-news";
+import { articlePublicPath } from "@/lib/article-editorial";
+import { articleCategories, sitewideNews } from "@/lib/admin-operations";
 import "@fontsource/be-vietnam-pro/400.css";
 import "@fontsource/be-vietnam-pro/500.css";
 import "@fontsource/be-vietnam-pro/600.css";
@@ -15,6 +17,7 @@ import "./page-arrival.css";
 import SiteHeader from "./site-header";
 import SiteFooter from "./site-footer";
 import ScrollEffects from "./scroll-effects";
+import DateInputPolicy from "./date-input-policy";
 import ProgramUpdates from "./program-updates";
 
 export const metadata: Metadata = {
@@ -33,9 +36,14 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <a className="skip-link" href="#noi-dung">Đến nội dung chính</a>
         <SiteHeader key={signedIn ? "participant" : "guest"} signedIn={signedIn} categories={categories} />
         <div id="noi-dung" className="site-content" tabIndex={-1}>{children}</div>
+        <SiteNews categories={categories} items={sitewideNews().map(item => ({
+          href: articlePublicPath(item.id, item.slug), title: String(item.title), category: String(item.category ?? ""),
+          featured: Boolean(Number(item.featured)), date: new Date(Number(item.published_at)).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }),
+        }))} />
         <SiteFooter />
         <ScrollEffects />
         <ProgramUpdates />
+        <DateInputPolicy />
       </body>
     </html>
   );

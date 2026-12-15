@@ -30,11 +30,11 @@ export function PaginatedItems({ children, className, label, initialPage = 1 }: 
   </>;
 }
 
-export function PaginatedTable({ headers, children, label, tableClassName, tableRole, tableLabel }: {
-  headers: ReactNode; children: ReactNode; label: string; tableClassName?: string; tableRole?: "table"; tableLabel?: string;
+export function PaginatedTable({ headers, children, label, tableClassName, tableRole, tableLabel, pageSize = adminListPageSize }: {
+  headers: ReactNode; children: ReactNode; label: string; tableClassName?: string; tableRole?: "table"; tableLabel?: string; pageSize?: number;
 }) {
   const [requestedPage, setRequestedPage] = useState(1);
-  const result = paginate(Children.toArray(children), requestedPage, adminListPageSize);
+  const result = paginate(Children.toArray(children), requestedPage, pageSize);
   return <>
     <div className="table-scroll" role="region" aria-label={label} tabIndex={0}>
       <table className={tableClassName} role={tableRole} aria-label={tableLabel}>

@@ -457,6 +457,7 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
   await expect(editor.getByRole("status")).toHaveCount(0);
   await lastName.fill("Nội dung chưa lưu");
   await editor.getByRole("button", { name: "Quay lại", exact: true }).click();
+  await page.getByRole("button", { name: "Bỏ thay đổi", exact: true }).click();
   await expect(editor).toBeHidden();
   await edit.click();
   await expect(lastName).toHaveValue("Trần Văn");
@@ -558,6 +559,39 @@ test("grants admin only to the configured Microsoft object and rejects invalid t
   expect((await download).suggestedFilename()).toBe("techfest-ho-tro.csv");
 });
 
+test("paginates audit by twenty and protects unsaved edits", async ({ page }) => {
+  const admin = "/quyen-quan-tri-admin";
+  await page.goto(admin);
+  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
+  await page.getByRole("button", { name: microsoftButton }).click();
+  await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
+  const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  const actor = randomUUID();
+  try {
+    const insert = database.prepare("INSERT INTO ops_audit(recorded,actor,role,action,target) VALUES(?,?,?,?,?)");
+    for (let n = 1; n <= 21; n++) insert.run(Date.now(), actor, "administrator", "content.test", "record-" + n);
+    await page.goto(admin + "?m=audit");
+    const rows = page.locator(".admin-content tbody tr");
+    await expect(rows).toHaveCount(20);
+    await expect(rows.first()).toContainText("record-21");
+    await page.getByRole("button", { name: "Trang sau" }).click();
+    await expect(rows.first()).toContainText("record-1");
+  } finally {
+    database.prepare("DELETE FROM ops_audit WHERE actor=?").run(actor);
+    database.close();
+  }
+  await page.goto(admin + "/bai-danh-gia/tao");
+  const title = page.getByLabel("Tên bộ đề");
+  await title.fill("Chưa lưu");
+  const back = page.getByRole("link", { name: "Quay lại", exact: true });
+  await back.click();
+  await page.getByRole("button", { name: "Tiếp tục chỉnh sửa" }).click();
+  await expect(title).toHaveValue("Chưa lưu");
+  await back.click();
+  await page.getByRole("button", { name: "Bỏ thay đổi" }).click();
+  await expect(page).toHaveURL(admin + "?m=tests");
+});
+
 test("filters report previews and downloads selected CSVs as a ZIP", async ({ page }, testInfo) => {
   const { strFromU8, unzipSync } = await import("fflate");
   const admin = "/quyen-quan-tri-admin";
@@ -581,7 +615,16 @@ test("filters report previews and downloads selected CSVs as a ZIP", async ({ pa
     const toolbar = page.locator(".admin-report-selection");
     await toolbar.screenshot({ path: testInfo.outputPath("reports-1280.png") });
     await page.setViewportSize({ width: 375, height: 850 });
-    await page.getByLabel("Từ ngày", { exact: true }).fill("2099-06-03");
+    const from = page.getByLabel("Từ ngày", { exact: true });
+    await from.fill("2099-06-03");
+    await from.press("1");
+    await from.press("ArrowUp");
+    await expect(from).toHaveValue("2099-06-03");
+    await from.evaluate(node => {
+      (node as HTMLInputElement).showPicker = () => { node.setAttribute("data-calendar-open", "yes"); };
+    });
+    await from.click();
+    await expect(from).toHaveAttribute("data-calendar-open", "yes");
     await page.getByLabel("Đến ngày", { exact: true }).fill("2099-06-03");
     await page.getByRole("button", { name: "Áp dụng" }).click();
     await expect(page).toHaveURL(/tu=2099-06-03&den=2099-06-03/);
@@ -966,6 +1009,7 @@ test("authors can upload inline images without exposing unpublished articles", a
   }
   await page.setViewportSize(desktop);
   await publish.click();
+  await page.getByRole("button", { name: "Xác nhận công bố", exact: true }).click();
   await expect(row.locator(".article-row-date time")).toHaveText(/^\d{2}\/\d{2}\/\d{4}$/);
   await expect(row.getByRole("button", { name: "Lưu trữ", exact: true })).toBeVisible();
   const archive = await row.getByRole("button", { name: "Lưu trữ", exact: true }).boundingBox();
@@ -1014,6 +1058,7 @@ test("authors can upload inline images without exposing unpublished articles", a
   await page.getByRole("link", { name: "Xóa bộ lọc bài viết" }).click();
   await expect(page).toHaveURL(content);
   await row.getByRole("button", { name: "Lưu trữ", exact: true }).click();
+  await page.getByRole("button", { name: "Xác nhận lưu trữ", exact: true }).click();
   await expect(row.getByText("Đã lưu trữ", { exact: true })).toBeVisible();
   expect((await page.request.get(publicSrc)).status()).toBe(404);
 
@@ -1064,6 +1109,7 @@ test("keeps advanced article formatting in preview and on the public page", asyn
   await preview.getByRole("button", { name: "Đóng xem trước" }).click();
   await page.getByRole("radio", { name: "Xuất bản", exact: true }).check();
   await page.getByRole("button", { name: "Tạo bài viết", exact: true }).click();
+  await page.getByRole("button", { name: "Xác nhận công bố" }).click();
   await expect(page).toHaveURL(`${path}?m=content`);
   await page.goto("/tin-tuc");
   await page.getByRole("link", { name: title, exact: true }).click();
@@ -1104,6 +1150,7 @@ test("reviews and publishes articles from the news review queue", async ({ page 
   await page.getByRole("switch", { name: /Tin nổi bật/ }).check();
   await page.locator(".article-editor-page").screenshot({ path: testInfo.outputPath("article-compose.png"), animations: "disabled" });
   await page.getByRole("button", { name: "Tạo bài viết" }).click();
+  await page.getByRole("button", { name: "Xác nhận gửi" }).click();
   await expect(page.getByRole("link", { name: title, exact: true })).toBeVisible();
   await page.getByRole("navigation", { name: "Chức năng quản trị" }).getByRole("link", { name: "Duyệt Tin" }).click();
   const reviewTable = page.getByRole("table", { name: "Hàng chờ duyệt" });
@@ -1136,6 +1183,7 @@ test("reviews and publishes articles from the news review queue", async ({ page 
   await page.reload();
   await expect(page.getByText("Nội dung sẽ được đọc trong trang Duyệt Tin.")).toBeVisible();
   await page.getByRole("button", { name: "Duyệt bài" }).click();
+  await page.getByRole("button", { name: "Xác nhận duyệt", exact: true }).click();
   await expect.poll(() => new URL(page.url()).searchParams.get("loai")).toBe("approved");
   await page.getByRole("button", { name: "Xuất bản", exact: true }).click();
   await page.getByRole("dialog", { name: "Xuất bản" }).getByRole("button", { name: "Xác nhận xuất bản" }).click();
@@ -1225,6 +1273,7 @@ test("publishes uploaded article files and edits the display date and byline", a
     await page.getByRole("button", { name: "Đóng xem trước" }).click();
     if (type === "Video") await page.locator(".article-editor-page").screenshot({ path: testInfo.outputPath("article-media-editor.png"), animations: "disabled" });
     await page.getByRole("button", { name: "Tạo bài viết", exact: true }).click();
+    if (type !== "Video") await page.getByRole("button", { name: "Xác nhận công bố" }).click();
     const articleLink = page.getByRole("table", { name: "Danh sách bài viết" }).getByRole("link", { name: title, exact: true });
     if (type === "Video") {
       await articleLink.click();
@@ -1237,18 +1286,24 @@ test("publishes uploaded article files and edits the display date and byline", a
       const draft = page.getByRole("table", { name: "Danh sách bài viết" }).getByRole("row")
         .filter({ has: page.getByRole("link", { name: title, exact: true }) });
       await draft.getByRole("button", { name: "Xuất bản", exact: true }).click();
+      await page.getByRole("button", { name: "Xác nhận công bố", exact: true }).click();
       await expect(draft.getByText("Đã công bố", { exact: true })).toBeVisible();
     }
     await articleLink.click();
     await expect(page.getByLabel("Ngày xuất bản", { exact: true })).toHaveValue("2026-11-19");
     await page.getByLabel("Ngày xuất bản", { exact: true }).fill("2026-11-21");
     await page.getByLabel("Tác giả biên tập").fill("Nhóm nội dung TechFest");
+    if (type === "Video") await page.getByRole("radio", { name: /Tất cả các trang/ }).check();
     await page.getByRole("button", { name: "Lưu thông tin xuất bản" }).click();
     await expect(page.getByRole("status")).toContainText("Đã");
     await page.goto("/");
     const homeArticle = page.locator(".home-resource-list").getByText(title, { exact: true });
     if (type === "Video") await expect(homeArticle).toBeVisible();
     else await expect(homeArticle).toHaveCount(0);
+    await page.goto("/gioi-thieu");
+    const shared = page.locator(".site-news").getByText(title, { exact: true });
+    if (type === "Video") await expect(shared).toBeVisible();
+    else await expect(shared).toHaveCount(0);
     await page.goto("/tin-tuc");
     await page.getByRole("link", { name: title, exact: true }).click();
     const media = type === "Video" ? page.locator("video") : page.getByRole("link", { name, exact: true });
@@ -1291,6 +1346,7 @@ test("admin can close and delete an unused delegation and rename and delete its 
   await expect(viewDelegation).toHaveText("");
   await viewDelegation.click();
   await delegationDetails.getByRole("button", { name: "Duyệt đoàn", exact: true }).click();
+  await page.getByRole("button", { name: "Xác nhận duyệt", exact: true }).click();
   await expect(delegation.getByRole("cell", { name: "Đã xác nhận", exact: true })).toBeVisible();
   await expect(delegationDetails).toBeHidden();
   const closeButton = delegationDetails.getByRole("button", { name: "Đóng cấp suất", exact: true });
@@ -1533,6 +1589,7 @@ test("records on-site assessment progress with only the relevant fields", async 
     await expect(form.getByLabel("Trạng thái")).toHaveValue("done");
     await score.fill("95");
     await form.getByRole("button", { name: "Hủy" }).click();
+    await page.getByRole("button", { name: "Bỏ thay đổi", exact: true }).click();
     await expect(form).toHaveCount(0);
     await record.click();
     await save.click();
@@ -1617,6 +1674,7 @@ test("previews the school roster table and saves only after confirmation", async
     await expect(preview.getByRole("row").nth(1).getByRole("cell")).toHaveText(["1", "Lê An", code, "01/01/2000", ""]);
     expect(roster.all(id)).toHaveLength(0);
     await section.getByRole("button", { name: "Quay lại" }).click();
+    await page.getByRole("button", { name: "Bỏ thay đổi", exact: true }).click();
     await expect(count).toHaveCount(0);
     await expect(preview).toHaveCount(0);
     await expect(upload).toHaveValue("");
