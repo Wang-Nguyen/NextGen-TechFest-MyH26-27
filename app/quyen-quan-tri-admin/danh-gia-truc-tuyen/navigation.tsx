@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useSelectedLayoutSegment } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { adminPath } from "@/lib/admin-path";
 
-export default function AssessmentNavigation({ base }: { base: string }) {
-  const bank = useSelectedLayoutSegment() === "ngan-hang";
+export default function AssessmentNavigation() {
+  const documentPath = `${adminPath}/bai-danh-gia/tao`;
+  const document = usePathname() === documentPath;
   return <nav className="assessment-navigation" aria-label="Quản lý đánh giá">
-    <Link href={base} aria-current={bank ? undefined : "location"}>Bộ đề trực tuyến</Link>
-    <Link href={`${base}/ngan-hang`} aria-current={bank ? "page" : undefined}>Ngân hàng câu hỏi</Link>
+    <Link href={`${adminPath}/danh-gia-truc-tuyen`} aria-current={document ? undefined : "location"}>Bộ đề trực tuyến</Link>
+    <Link href={documentPath} aria-current={document ? "page" : undefined}>Tạo đề tài liệu</Link>
     <Link href={`${adminPath}?m=tests`}>Bộ đề tài liệu và ghi nhận tại điểm</Link>
   </nav>;
 }

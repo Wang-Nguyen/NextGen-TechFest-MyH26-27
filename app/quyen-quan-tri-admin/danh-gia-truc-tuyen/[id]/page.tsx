@@ -1,4 +1,6 @@
+import AssessmentSelect from "../../assessment-select";
 import Link from "next/link";
+import { ArrowLeft, BarChart3, CalendarDays, ChevronDown, Clock3, CopyPlus, Download, Eye, ExternalLink, Files, ListChecks, Pencil, Repeat, School, Search, SlidersHorizontal, Users } from "lucide-react";
 import { notFound } from "next/navigation";
 import { assessmentAttempts, assessmentVersion, onlineAssessmentDashboard } from "@/lib/assessment-store";
 import { groupName, interestGroups, questionTypes, type DraftState } from "@/lib/assessment-model";
@@ -39,58 +41,79 @@ export default async function OnlineVersion({ params, searchParams }: {
     ["Kết quả đã phát hành", data.released], ["Tỷ lệ hoàn thành", data.eligible ? `${Math.round(data.completed * 100 / data.eligible)}%` : "—"],
     ...(definition.track === "digital" ? [["Điểm TB đã phát hành", data.digitalAverage ?? "—"]] : []),
   ];
+  const secondary = "festival-button outlined admin-button-refined";
   return <>
-    <header className="admin-page-intro ops-module-intro"><div><h1>{definition.title}</h1>
-      <p>Phiên bản {version.version} · {states[version.state]} · {definition.questions.length} câu · {definition.minutes} phút</p></div></header>
-    <section className="ops-block">
-      <h2>Bộ đề</h2>
-      <div className="assessment-admin-links">
-        {version.state === "draft" && <Link href={`${onlineAdminPath}/tao?sua=${id}`}>Sửa bản nháp</Link>}
-        <Link href={`${onlineAdminPath}/tao?tu=${id}`}>Tạo phiên bản mới</Link>
-        {version.state === "published" && <Link href={`/danh-gia/truc-tuyen/${id}`}>Xem trang công khai</Link>}
+    <header className="assessment-page-heading">
+      <Link href={onlineAdminPath} className="ops-program-back"><ArrowLeft size={16} aria-hidden />Bộ đề trực tuyến</Link>
+      <div className="review-title">
+        <h1 className="definition-title">{definition.title}</h1>
+        <span className="version-state" data-state={version.state}>{states[version.state]}</span>
       </div>
-      <p>Mở {timestamp(definition.opensAt)} · Đóng {timestamp(definition.closesAt)} · {definition.attemptLimit} lượt mặc định</p>
-      <details><summary>Xem trước toàn bộ câu hỏi và đáp án</summary>
-        <p>{[...byType].map(([label, count]) => `${label} (${count})`).join(" · ")}</p>
-        <p>{[...byGroup].map(([label, count]) => `${label} (${count})`).join(" · ")}</p>
-        <ol>{definition.questions.map(question => <li key={question.id}>
-          <strong>{question.prompt}</strong> · {questionTypes[question.type]} · {groupName(question.group, definition.track)} · Hệ số {question.weight}
+    </header>
+    <section className="ops-block bank-panel review-panel">
+      <div className="bank-heading">
+        <h2><Files size={19} aria-hidden />Phiên bản {version.version}</h2>
+        <div className="assessment-admin-links">
+          {version.state === "draft" && <Link className={secondary} href={`${onlineAdminPath}/tao?sua=${id}`}><Pencil size={16} aria-hidden />Sửa bản nháp</Link>}
+          <Link className={secondary} href={`${onlineAdminPath}/tao?tu=${id}`}><CopyPlus size={16} aria-hidden />Tạo phiên bản mới</Link>
+          {version.state === "published" && <Link className={secondary} href={`/danh-gia/truc-tuyen/${id}`}><ExternalLink size={16} aria-hidden />Xem trang công khai</Link>}
+        </div>
+      </div>
+      <div className="review-facts">
+        <span><ListChecks size={17} aria-hidden />{definition.questions.length} câu hỏi</span>
+        <span><Clock3 size={17} aria-hidden />{definition.minutes} phút</span>
+        <span><Repeat size={17} aria-hidden />{definition.attemptLimit} lượt mặc định</span>
+        <span><CalendarDays size={17} aria-hidden />{definition.opensAt == null ? "Không giới hạn giờ mở" : "Mở " + timestamp(definition.opensAt)}</span>
+        <span><CalendarDays size={17} aria-hidden />{definition.closesAt == null ? "Không giới hạn giờ đóng" : "Đóng " + timestamp(definition.closesAt)}</span>
+      </div>
+      <details className="review-disclosure">
+        <summary><Eye size={18} aria-hidden />Xem trước toàn bộ câu hỏi và đáp án<ChevronDown size={17} aria-hidden /></summary>
+        <div className="review-breakdown">
+          <p><strong>Loại câu hỏi</strong> {[...byType].map(([label, count]) => `${label} (${count})`).join(" · ")}</p>
+          <p><strong>Nhóm đánh giá</strong> {[...byGroup].map(([label, count]) => `${label} (${count})`).join(" · ")}</p>
+        </div>
+        <ol className="review-questions">{definition.questions.map(question => <li key={question.id}>
+          <strong>{question.prompt}</strong>
+          <small>{questionTypes[question.type]} · {groupName(question.group, definition.track)} · Hệ số {question.weight}</small>
           {question.context && <p>{question.context}</p>}
           {question.image && <a href={question.image.src}>{question.image.alt}</a>}
           {question.options.length > 0 && <ul>{question.options.map(option => <li key={option.id}>{option.label}{option.weight !== undefined ? ` · ${option.weight}` : ""}</li>)}</ul>}
-          {question.answer.length > 0 && <p>Đáp án {question.answer.map(key => question.options.find(option => option.id === key)?.label ?? key).join(question.type === "ordering" ? " → " : ", ")}</p>}
+          {question.answer.length > 0 && <p className="review-answer"><strong>Đáp án đúng</strong> {question.answer.map(key => question.options.find(option => option.id === key)?.label ?? key).join(question.type === "ordering" ? " → " : ", ")}</p>}
           {question.explanation && <p>{question.explanation}</p>}
         </li>)}</ol>
       </details>
-      <div className="assessment-admin-links">
-        {version.state === "draft" && <AdminAssessmentForm operation="state" id={id} label="Công bố"
+      <div className="assessment-admin-links review-actions">
+        {(version.state === "draft" || version.state === "closed") && <AdminAssessmentForm operation="state" id={id} label="Lưu trữ" archive
+          confirmation="Lưu trữ phiên bản này?"><input type="hidden" name="state" value="archived" /></AdminAssessmentForm>}
+        {version.state === "draft" && <AdminAssessmentForm operation="state" id={id} label="Công bố" primary
           confirmation="Công bố phiên bản này sau khi đã thẩm định toàn bộ câu hỏi và quy tắc chấm?">
           <input type="hidden" name="state" value="published" /></AdminAssessmentForm>}
         {version.state === "published" && <AdminAssessmentForm operation="state" id={id} label="Đóng nhận lượt mới" confirmation="Dừng nhận lượt làm bài mới?">
           <input type="hidden" name="state" value="closed" /></AdminAssessmentForm>}
-        {(version.state === "draft" || version.state === "closed") && <AdminAssessmentForm operation="state" id={id} label="Lưu trữ" confirmation="Lưu trữ phiên bản này?">
-          <input type="hidden" name="state" value="archived" /></AdminAssessmentForm>}
       </div>
     </section>
-    <section className="ops-block">
-      <h2>Thống kê</h2>
+    <section className="ops-block bank-panel review-panel">
+      <div className="bank-heading"><h2><BarChart3 size={19} aria-hidden />Thống kê</h2></div>
       <dl className="assessment-admin-metrics">{metrics.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       {Object.keys(data.levels).length > 0 && <p>Mức năng lực đã phát hành · {Object.entries(data.levels).map(([label, count]) => `${label} (${count})`).join(" · ")}</p>}
       {Object.keys(data.interests).length > 0 && <p>RIASEC nổi bật đã phát hành · {Object.entries(data.interests).map(([label, count]) => `${interestGroups[label as keyof typeof interestGroups]} (${count})`).join(" · ")}</p>}
-      {!!data.audience.length && <details><summary>Thống kê theo trường</summary><ul className="assessment-admin-list">{data.audience.map(row =>
+      {!!data.audience.length && <details className="review-disclosure"><summary><School size={18} aria-hidden />Thống kê theo trường<ChevronDown size={17} aria-hidden /></summary><ul className="assessment-admin-list">{data.audience.map(row =>
         <li key={String(row.school)}><strong>{row.school}</strong><span>{row.eligible} đủ điều kiện · {row.unstarted} chưa bắt đầu · {row.working} đang làm · {row.completed} hoàn thành</span></li>)}</ul></details>}
     </section>
-    <section className="ops-block" id="luot-lam-bai">
-      <h2>Lượt làm bài và kết quả</h2>
-      <form className="assessment-admin-links">
-        <label>Email <input name="q" defaultValue={search} maxLength={160} /></label>
-        <label>Trạng thái <select name="trangthai" defaultValue={state}><option value="">Tất cả</option>
+    <section className="ops-block bank-panel review-panel" id="luot-lam-bai">
+      <div className="bank-heading">
+        <h2><Users size={19} aria-hidden />Lượt làm bài và kết quả <span>{attempts.total}</span></h2>
+        <a className={secondary} href={`${onlineAdminPath}/excel?${new URLSearchParams({ id, q: search, trangthai: state, trang: String(attempts.page) })}`}><Download size={16} aria-hidden />Xuất Excel theo bộ lọc</a>
+      </div>
+      <form className="bank-filter review-filter" action="#luot-lam-bai" role="search" aria-label="Lọc lượt làm bài">
+        <label className="ops-field">Email<span><Search size={17} aria-hidden /><input type="search" placeholder="Tìm theo email" name="q" defaultValue={search} maxLength={160} /></span></label>
+        <label className="ops-field">Trạng thái<AssessmentSelect name="trangthai" defaultValue={state}><option value="">Tất cả</option>
           <option value="active">Đang làm hoặc cần chốt</option><option value="submitted">Chờ phát hành</option>
-          <option value="released">Đã phát hành</option></select></label>
-        <button className="festival-button outlined admin-button-compact" type="submit">Lọc</button>
+          <option value="released">Đã phát hành</option></AssessmentSelect></label>
+        <button className="festival-button filled admin-button-refined" type="submit"><SlidersHorizontal size={16} aria-hidden />Lọc</button>
       </form>
-      <div className="assessment-admin-links">
-        <a href={`${onlineAdminPath}/excel?${new URLSearchParams({ id, q: search, trangthai: state, trang: String(attempts.page) })}`}>Xuất Excel theo bộ lọc</a>
+      <div className="assessment-admin-links review-actions">
+        {(search || state) && <Link className="definition-clear" href={`${onlineAdminPath}/${id}#luot-lam-bai`}>Xóa bộ lọc</Link>}
         {data.expired > 0 && <AdminAssessmentForm operation="expire" id={id} label="Chốt lượt hết giờ" />}
         {data.submitted > data.released && <AdminAssessmentForm operation="release" id={id} label="Phát hành tất cả"
           confirmation="Phát hành kết quả đã chấm của phiên bản này cho người tham gia?" />}
@@ -111,7 +134,7 @@ export default async function OnlineVersion({ params, searchParams }: {
           {version.state === "published" && <AdminAssessmentForm operation="grant" id={id} label="Cấp thêm lượt" confirmation="Cấp thêm một lượt cho tài khoản này?">
             <input type="hidden" name="attemptId" value={attemptId} /></AdminAssessmentForm>}
         </div></li>;
-      })}</ul> : <p className="ops-empty">Chưa có lượt làm bài phù hợp.</p>}
+      })}</ul> : <div className="definition-empty"><Users size={20} aria-hidden />{search || state ? "Không có lượt làm bài phù hợp với bộ lọc." : "Chưa có lượt làm bài."}</div>}
       {attempts.total > 25 && <nav className="assessment-admin-links" aria-label="Phân trang lượt làm bài">
         {attempts.page > 1 && <Link href={getHref(attempts.page - 1)}>Trang trước</Link>}
         <span>Trang {attempts.page}/{Math.ceil(attempts.total / 25)}</span>

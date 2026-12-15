@@ -5,7 +5,7 @@ import { isAdministrator, roles } from "@/lib/admin-operations";
 import { isMailPreview } from "@/lib/mail";
 import AdminWorkspace from "../admin-workspace";
 import { adminModuleLinks } from "../panels";
-import { assessmentAdmin, onlineAdminPath } from "./access";
+import { assessmentAdmin } from "./access";
 import "./online-admin.css";
 
 export default async function OnlineAdminLayout({ children }: { children: ReactNode }) {
@@ -14,7 +14,7 @@ export default async function OnlineAdminLayout({ children }: { children: ReactN
   return <AdminWorkspace current="tests" title="Đánh giá năng lực" links={adminModuleLinks(viewer)}
     name={viewer.name} role={roles[viewer.role]} mailPreview={isAdministrator(viewer) && isMailPreview()}>
     <div className="assessment-admin" data-color="violet">
-      <AssessmentNavigation base={onlineAdminPath} />
+      <AssessmentNavigation />
       {children}
     </div>
   </AdminWorkspace>;

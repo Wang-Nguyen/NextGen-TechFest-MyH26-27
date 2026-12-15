@@ -1,3 +1,4 @@
+import AssessmentSelect from "../../assessment-select";
 import { ChevronDown, Download, FileSpreadsheet, ListChecks, Pencil, Plus, Search, SlidersHorizontal, Upload } from "lucide-react";
 import BankUpload from "./bank-upload";
 import Link from "next/link";
@@ -56,13 +57,13 @@ export default async function AssessmentBank({ searchParams }: {
         <label className="ops-field">Tìm câu hỏi
           <span><Search size={17} aria-hidden /><input type="search" name="q" placeholder="Nhập từ khóa" defaultValue={search} maxLength={160} /></span>
         </label>
-        <label className="ops-field">Nhóm đánh giá<select name="nhom" defaultValue={group}><option value="">Tất cả nhóm</option>{Object.entries(groups).map(([key, label]) =>
-          <option key={key} value={key}>{label}</option>)}</select></label>
-        <label className="ops-field">Độ khó<select name="muc" defaultValue={difficulty}><option value="">Tất cả</option>{Object.entries(levels).map(([key, label]) =>
-          <option key={key} value={key}>{label}</option>)}</select></label>
-        <label className="ops-field">Trạng thái<select name="kho" defaultValue={archived ? "1" : ""}>
+        <label className="ops-field">Nhóm đánh giá<AssessmentSelect name="nhom" defaultValue={group}><option value="">Tất cả nhóm</option>{Object.entries(groups).map(([key, label]) =>
+          <option key={key} value={key}>{label}</option>)}</AssessmentSelect></label>
+        <label className="ops-field">Độ khó<AssessmentSelect name="muc" defaultValue={difficulty}><option value="">Tất cả</option>{Object.entries(levels).map(([key, label]) =>
+          <option key={key} value={key}>{label}</option>)}</AssessmentSelect></label>
+        <label className="ops-field">Trạng thái<AssessmentSelect name="kho" defaultValue={archived ? "1" : ""}>
           <option value="">Đang dùng</option><option value="1">Đã lưu trữ</option>
-        </select></label>
+        </AssessmentSelect></label>
         <button className="festival-button filled admin-button-refined" type="submit"><SlidersHorizontal size={16} aria-hidden />Lọc</button>
       </form>
       {filtered && <Link className="definition-clear" href={`${base}?loai=${track}`}>Xóa bộ lọc</Link>}
@@ -110,7 +111,7 @@ export default async function AssessmentBank({ searchParams }: {
         <h2><Pencil size={18} aria-hidden />{selected ? "Sửa câu hỏi" : "Thêm câu hỏi"}</h2>
         {selected ? <Link className={secondary} href={pageHref(data.page) + "#soan-cau-hoi"}>Hủy chỉnh sửa</Link> : <span>{trackLabel}</span>}
       </div>
-      <AdminAssessmentForm key={selected?.id ?? track} operation="bank" id={selected?.id} label="Lưu câu hỏi">
+      <AdminAssessmentForm key={selected?.id ?? track} operation="bank" id={selected?.id} label="Lưu">
         <input type="hidden" name="track" value={track} />
         <QuestionFields track={track} question={question} />
         <BankUpload kind="image" image={question?.image} />

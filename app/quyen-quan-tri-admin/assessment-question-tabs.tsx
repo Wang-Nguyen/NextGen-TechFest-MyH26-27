@@ -1,7 +1,8 @@
 "use client";
 
+import AssessmentSelect from "./assessment-select";
 import { FileUp, ListChecks, Plus, Trash2 } from "lucide-react";
-import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import { assessmentChoices } from "@/lib/admin-import-columns";
 import AdminImportFile from "./admin-import-file";
 import { OperationField, OperationFieldError } from "./operation-field-error";
@@ -11,7 +12,10 @@ const tabs = [
   { label: "Soạn câu trắc nghiệm", icon: ListChecks },
 ] as const;
 
+const subscribe = () => () => {};
+
 export default function AssessmentQuestionTabs() {
+  const ready = useSyncExternalStore(subscribe, () => true, () => false);
   const id = useId();
   const [active, setActive] = useState(0);
   const [questions, setQuestions] = useState([1]);
@@ -28,7 +32,7 @@ export default function AssessmentQuestionTabs() {
 
   return <div className="assessment-question-editor">
     <div className="assessment-question-tabs" role="tablist" aria-label="Cách nhập đề bài">
-      {tabs.map(({ label, icon: Icon }, index) => <button key={label} type="button" role="tab"
+      {tabs.map(({ label, icon: Icon }, index) => <button key={label} type="button" role="tab" disabled={!ready}
         id={`${id}-tab-${index}`} aria-controls={`${id}-panel-${index}`} aria-selected={active === index}
         tabIndex={active === index ? 0 : -1} ref={element => { tabButtons.current[index] = element; }}
         onClick={() => setActive(index)} onKeyDown={navigate}>
@@ -55,10 +59,10 @@ export default function AssessmentQuestionTabs() {
         </div>
         <div className="assessment-question-footer">
           <OperationField><span>Đáp án đúng</span>
-            <select name="mcqAnswer" defaultValue="" required>
+            <AssessmentSelect name="mcqAnswer" defaultValue="" required>
               <option value="" disabled>Chọn đáp án</option>
               {assessmentChoices.map(letter => <option key={letter}>{letter}</option>)}
-            </select>
+            </AssessmentSelect>
           </OperationField>
           <button className="festival-button outlined admin-button-refined" type="button" disabled={questions.length === 1}
             aria-label={`Xóa câu ${index + 1}`} onClick={() => setQuestions(items => items.filter(item => item !== question))}>

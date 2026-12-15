@@ -1,5 +1,6 @@
 "use client";
 
+import AssessmentSelect from "../assessment-select";
 import { ChevronRight, FileText, Search } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -20,10 +21,10 @@ export default function VersionList({ versions, base }: { versions: Version[]; b
           onChange={event => setQuery(event.target.value)} />
       </label>
       <label className="ops-field">
-        <select aria-label="Trạng thái bộ đề" value={state} onChange={event => setState(event.target.value)}>
+        <AssessmentSelect aria-label="Trạng thái bộ đề" value={state} onChange={event => setState(event.target.value)}>
           <option value="">Tất cả trạng thái</option>
           {Object.entries(states).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </select>
+        </AssessmentSelect>
       </label>
       <span role="status">{matches.length} phiên bản</span>
     </div>

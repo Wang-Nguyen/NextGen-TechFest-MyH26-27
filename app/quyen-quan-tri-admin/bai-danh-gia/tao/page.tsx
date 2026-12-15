@@ -9,6 +9,8 @@ import { adminCookieName } from "@/lib/store";
 import { adminNavigation, documentAssessmentCreation } from "../../admin-navigation";
 import AdminWorkspace from "../../admin-workspace";
 import { adminModuleLinks, AssessmentCreationForm, moduleTitles } from "../../panels";
+import AssessmentNavigation from "../../danh-gia-truc-tuyen/navigation";
+import "../../danh-gia-truc-tuyen/online-admin.css";
 
 export const metadata = { title: documentAssessmentCreation.label };
 
@@ -21,12 +23,13 @@ export default async function AssessmentCreationPage() {
 
   return <AdminWorkspace name={viewer.name} role={roles[viewer.role]} title={moduleTitles.tests} current="tests"
     links={adminModuleLinks(viewer)} mailPreview={isAdministrator(viewer) && isMailPreview()}>
-    <div className="ops-program-detail" data-color={adminNavigation.tests.color}>
-      <div className="admin-page-intro ops-module-intro">
+    <div className="assessment-admin" data-color={adminNavigation.tests.color}>
+      <AssessmentNavigation />
+      <div className="assessment-page-heading">
         <Link className="ops-program-back" href={listPath}>
           <ArrowLeft size={17} aria-hidden="true" /> Danh sách bài đánh giá
         </Link>
-        <h1>{documentAssessmentCreation.label}</h1>
+        <h1 className="definition-title">{documentAssessmentCreation.label}</h1>
       </div>
       <AssessmentCreationForm viewer={viewer} />
     </div>

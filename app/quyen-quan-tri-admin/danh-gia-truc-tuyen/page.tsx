@@ -1,4 +1,4 @@
-import { Files, Plus } from "lucide-react";
+import { Files, ListChecks, Plus } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { assessmentVersions } from "@/lib/assessment-store";
@@ -17,9 +17,14 @@ export default async function OnlineAssessmentAdmin() {
   return <>
     <header className="version-heading">
       <h1 className="definition-title">Bộ đề đánh giá trực tuyến</h1>
-      <Link className="admin-primary" href={`${onlineAdminPath}/tao`}>
-        <Plus size={17} aria-hidden />Tạo bộ đề
-      </Link>
+      <div className="assessment-admin-links">
+        <Link className="festival-button outlined admin-button-refined" href={`${onlineAdminPath}/ngan-hang`}>
+          <ListChecks size={17} aria-hidden />Ngân hàng câu hỏi
+        </Link>
+        <Link className="admin-primary" href={`${onlineAdminPath}/tao`}>
+          <Plus size={17} aria-hidden />Tạo bộ đề
+        </Link>
+      </div>
     </header>
     {versions.length ? <section className="ops-block version-panel" aria-label="Bộ đề và phiên bản">
       <VersionList versions={versions} base={onlineAdminPath} />

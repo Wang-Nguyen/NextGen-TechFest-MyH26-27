@@ -41,7 +41,7 @@ test("takes both online assessments and releases results into the private profil
   await page.getByLabel("Mục đích").fill("Kiểm tra tạo đề bằng câu hỏi đã nhập.");
   await page.getByLabel("Hướng dẫn").fill("Chọn một phương án cho mỗi câu.");
   await page.getByRole("checkbox", { name: /AI đưa ra một trích dẫn/ }).check();
-  await page.getByRole("button", { name: "Lưu bản nháp" }).click();
+  await page.getByRole("button", { name: "Lưu", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Bản nháp từ ngân hàng" })).toBeVisible({ timeout: 20_000 });
   await page.goto(admin);
   await page.getByRole("button", { name: "Tạo hai bộ đề mẫu" }).click();
@@ -1196,7 +1196,7 @@ test("authors multiple-choice assessments and keeps inputs when switching tabs",
     for (const letter of ["A", "B", "C", "D"]) await card.getByLabel(`Lựa chọn ${letter}`).fill(`Nội dung ${letter}`);
     await card.getByLabel("Đáp án đúng").selectOption("C");
   }
-  await page.getByRole("button", { name: "Lưu bài đánh giá" }).click();
+  await page.getByRole("button", { name: "Lưu", exact: true }).click();
   const assessment = page.getByRole("row").filter({ hasText: title });
   await expect(assessment).toContainText("Đã duyệt");
   const read = assessment.getByRole("button", { name: "Đọc câu hỏi" });
@@ -1338,7 +1338,7 @@ test("admin uploads and publishes an assessment document without a separate revi
   await page.setViewportSize({ width: 375, height: 850 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
   await page.locator("#tao-bai-danh-gia").screenshot({ path: testInfo.outputPath("assessment-upload-mobile.png"), animations: "disabled" });
-  await page.getByRole("button", { name: "Lưu bài đánh giá" }).click();
+  await page.getByRole("button", { name: "Lưu", exact: true }).click();
   await expect(page).toHaveURL(`${admin}?m=tests`);
   const assessment = page.getByRole("row").filter({ hasText: title });
   await expect(assessment.getByText("Đã duyệt", { exact: true })).toBeVisible();

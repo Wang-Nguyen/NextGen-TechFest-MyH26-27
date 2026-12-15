@@ -36,7 +36,7 @@ export default async function AssessmentDefinitionForm({ searchParams }: {
   };
   return <>
     <h1 className="definition-title">{sua ? "Sửa bản nháp" : tu ? "Tạo phiên bản mới" : "Tạo bộ đề trực tuyến"}</h1>
-    <AdminAssessmentForm operation="definition" id={sua} label="Lưu bản nháp">
+    <AdminAssessmentForm operation="definition" id={sua} label="Lưu">
       {tu && <input type="hidden" name="source" value={tu} />}
       <DefinitionEditor initial={track} banks={selected ? { [track]: picker(track) } : { digital: picker("digital"), career: picker("career") }}
         info={<>

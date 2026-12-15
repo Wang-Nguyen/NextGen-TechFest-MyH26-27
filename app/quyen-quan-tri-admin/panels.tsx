@@ -618,13 +618,14 @@ function EventAttendance({ v, site, published }: { v: Viewer; site: string; publ
 export function AssessmentCreationForm({ viewer }: { viewer: Viewer }) {
   const direct = hasAdminAccess(viewer);
   return <Block id="tao-bai-danh-gia" title="Thông tin bài đánh giá" icon={FileText}>
-    <OperationForm module="tests" operation="bank" label={direct ? "Lưu bài đánh giá" : "Lưu và gửi duyệt"}
-      buttonIcon={direct ? <Save size={16} aria-hidden /> : undefined} editorial cancelHref={`${adminPath}?m=tests`}>
+    <OperationForm module="tests" operation="bank" label="Lưu"
+      buttonIcon={<Save size={16} aria-hidden />} editorial cancelHref={`${adminPath}?m=tests`}>
       <div className="ops-grid ops-grid-two">
         <Input name="title" label="Tên bài đánh giá" />
         <Select name="track" label="Loại bài đánh giá" items={tests} />
       </div>
       <AssessmentQuestionTabs />
+      {!direct && <p className="supporting">Sau khi lưu, bài đánh giá sẽ được gửi duyệt.</p>}
     </OperationForm>
   </Block>;
 }
