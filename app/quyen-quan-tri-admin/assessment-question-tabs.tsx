@@ -3,9 +3,9 @@
 import { RemoveDraftItem } from "./delete-dialog";
 
 import AssessmentSelect from "./assessment-select";
-import { FileUp, ListChecks, Plus } from "lucide-react";
-import { useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
-import { assessmentChoices } from "@/lib/admin-import-columns";
+import { FileUp, ListChecks, Plus, X } from "lucide-react";
+import { useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
+import { assessmentChoices, assessmentLetters } from "@/lib/admin-import-columns";
 import AdminImportFile from "./admin-import-file";
 import { OperationField, OperationFieldError } from "./operation-field-error";
 
@@ -53,21 +53,10 @@ export default function AssessmentQuestionTabs() {
       {questions.map((question, index) => <fieldset key={question} className="assessment-question-card">
         <legend>Câu {index + 1}</legend>
         <OperationField><span>Câu hỏi</span><textarea name="mcqPrompt" rows={2} maxLength={500} required /></OperationField>
-        <div className="ops-grid ops-grid-two">
-          {assessmentChoices.map(letter => <OperationField key={letter}>
-            <span>Lựa chọn {letter}</span><input name={`mcqOption${letter}`} maxLength={500} required />
-          </OperationField>)}
-        </div>
-        <div className="assessment-question-footer">
-          <OperationField><span>Đáp án đúng</span>
-            <AssessmentSelect name="mcqAnswer" defaultValue="" required>
-              <option value="" disabled>Chọn đáp án</option>
-              {assessmentChoices.map(letter => <option key={letter}>{letter}</option>)}
-            </AssessmentSelect>
-          </OperationField>
+        <QuestionAnswers index={index}>
           <RemoveDraftItem label={`Xóa câu ${index + 1}`} showText disabled={questions.length === 1}
             onRemove={() => setQuestions(items => items.filter(item => item !== question))} />
-        </div>
+        </QuestionAnswers>
       </fieldset>)}
       <button className="festival-button outlined admin-button-refined assessment-add-question" type="button"
         disabled={questions.length >= 20} onClick={() => {
@@ -78,4 +67,36 @@ export default function AssessmentQuestionTabs() {
       </button>
     </fieldset>
   </div>;
+}
+
+function QuestionAnswers({ index, children }: { index: number; children: ReactNode }) {
+  const [count, setCount] = useState<number>(assessmentChoices.length);
+  const letters = assessmentLetters.slice(0, count);
+  const [answer, setAnswer] = useState("");
+
+  return <>
+    {letters.map((letter, position) => <div key={letter} className="assessment-answer-row">
+      <OperationField>
+        <span>Đáp án {letter}</span>
+        <input name={position < assessmentChoices.length ? `mcqOption${letter}` : `mcqExtra${index}`} maxLength={500} required />
+      </OperationField>
+      {position >= assessmentChoices.length && position === count - 1 &&
+        <button type="button" className="admin-icon-button admin-details-trigger" aria-label={`Bỏ đáp án ${letter}`}
+          onClick={() => {
+            if (answer === letter) setAnswer("");
+            setCount(count - 1);
+          }}><X size={16} aria-hidden /></button>}
+    </div>)}
+    {count < assessmentLetters.length && <button type="button" className="assessment-add-answer"
+      onClick={() => setCount(count + 1)}><Plus size={16} aria-hidden />Thêm đáp án</button>}
+    <div className="assessment-question-footer">
+      <OperationField><span>Đáp án đúng</span>
+        <AssessmentSelect name="mcqAnswer" value={answer} onChange={event => setAnswer(event.target.value)} required>
+          <option value="" disabled>Chọn đáp án</option>
+          {letters.map(letter => <option key={letter} value={letter}>Đáp án {letter}</option>)}
+        </AssessmentSelect>
+      </OperationField>
+      {children}
+    </div>
+  </>;
 }

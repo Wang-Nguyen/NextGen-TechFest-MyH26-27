@@ -34,11 +34,10 @@ test("opens the document assessment editor from the button beside the question b
     await expect(page.getByLabel("Tên bộ đề")).toBeEditable();
     await expect(page.getByLabel("Mục đích đánh giá")).toBeEditable();
     await expect(page.getByLabel("Thời điểm mở đề")).toBeEditable();
-    const online = page.getByRole("link", { name: "Tạo bộ đề trực tuyến", exact: true });
-    await expect(online).toHaveAttribute("href", /danh-gia-truc-tuyen\/tao$/);
+    await expect(page.getByRole("link", { name: "Tạo bộ đề trực tuyến" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Bộ đề trực tuyến", exact: true })).toHaveCount(0);
+    await expect(page.getByLabel("Xáo trộn thứ tự đáp án")).toBeChecked();
     await page.locator(".assessment-page-heading").screenshot({ path: testInfo.outputPath(`heading-${width}.png`) });
-    await online.click();
-    await expect(page.getByRole("heading", { name: "Tạo bộ đề trực tuyến", exact: true })).toBeVisible();
   }
 });
 
@@ -63,7 +62,8 @@ test("takes both online assessments and releases results into the private profil
   await expect(page.locator(".assessment-admin-list summary")).toHaveCount(1);
   await page.goto("/quyen-quan-tri-admin?m=tests");
   await page.getByRole("link", { name: "Tạo bài đánh giá", exact: true }).click();
-  await expect(page).toHaveURL(/danh-gia-truc-tuyen[/]tao/, { timeout: 45_000 });
+  await expect(page).toHaveURL(/bai-danh-gia[/]tao/);
+  await page.goto("/quyen-quan-tri-admin/danh-gia-truc-tuyen/tao");
   await page.getByLabel("Tên bộ đề").fill("Bản nháp từ ngân hàng");
   await page.getByRole("radio", { name: "Nghề nghiệp" }).check();
   await expect(page.getByLabel("Tên bộ đề")).toHaveValue("Bản nháp từ ngân hàng");
@@ -1359,7 +1359,7 @@ test("admin requires an allowed IP at both ends of Microsoft sign-in", async ({ 
   expect(new URL(result.headers().location).searchParams.get("loi-dang-nhap")).toBe("denied");
 });
 
-test("authors multiple-choice assessments and keeps inputs when switching tabs", async ({ page }) => {
+test("authors multiple-choice assessments and keeps inputs when switching tabs", async ({ page }, testInfo) => {
   const path = "/quyen-quan-tri-admin";
   await page.goto(path);
   await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
@@ -1395,8 +1395,17 @@ test("authors multiple-choice assessments and keeps inputs when switching tabs",
     if (index > 1) await page.getByRole("button", { name: "Thêm câu hỏi" }).click();
     const card = page.getByRole("group", { name: `Câu ${index}`, exact: true });
     await card.getByLabel("Câu hỏi").fill(`Câu hỏi ${index}`);
-    for (const letter of ["A", "B", "C", "D"]) await card.getByLabel(`Lựa chọn ${letter}`).fill(`Nội dung ${letter}`);
-    await card.getByLabel("Đáp án đúng").selectOption("C");
+    for (const letter of ["A", "B", "C", "D"]) await card.getByLabel(`Đáp án ${letter}`, { exact: true }).fill(`Nội dung ${letter}`);
+    if (index === 1) {
+      await card.getByRole("button", { name: "Thêm đáp án" }).click();
+      await card.getByLabel("Đáp án E", { exact: true }).fill("Nội dung E");
+      await card.getByRole("button", { name: "Thêm đáp án" }).click();
+      await card.getByLabel("Đáp án đúng").selectOption("F");
+      await card.getByRole("button", { name: "Bỏ đáp án F" }).click();
+      await expect(card.getByLabel("Đáp án đúng")).toHaveValue("");
+      await card.screenshot({ path: testInfo.outputPath("answers.png"), animations: "disabled" });
+    }
+    await card.getByLabel("Đáp án đúng").selectOption(index === 1 ? "E" : "C");
   }
   await page.getByRole("button", { name: "Lưu", exact: true }).click();
   const assessment = page.getByRole("row").filter({ hasText: title });
@@ -1410,7 +1419,7 @@ test("authors multiple-choice assessments and keeps inputs when switching tabs",
   const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
   try {
     const answerKey = database.prepare("SELECT answers FROM ops_bank_answer_keys k JOIN ops_banks b ON b.id=k.bank_id WHERE b.title=?").get(title);
-    expect(JSON.parse(String(answerKey?.answers))).toEqual(Array(12).fill("C"));
+    expect(JSON.parse(String(answerKey?.answers))).toEqual(["E", ...Array(11).fill("C")]);
   } finally {
     database.close();
   }
@@ -1419,7 +1428,7 @@ test("authors multiple-choice assessments and keeps inputs when switching tabs",
   const href = await link.getAttribute("href");
   await page.goto(href!);
   await expect(page.locator('select[name="key"]')).toHaveCount(12);
-  await expect(page.locator('select[name="key"]').first()).toHaveValue("C");
+  await expect(page.locator('select[name="key"]').first()).toHaveValue("E");
   await page.getByRole("button", { name: "Tạo bản nháp tự chấm" }).click();
   await page.goto("/quyen-quan-tri-admin/danh-gia-truc-tuyen");
   await expect(page.locator(".version-list tbody tr").filter({ hasText: title })

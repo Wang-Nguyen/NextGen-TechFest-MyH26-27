@@ -5,7 +5,7 @@ import sharp from "sharp";
 import { articleAttachmentId, articleAttachmentIds, articleAttachmentPath, articleImageMaxBytes, articleImageUrl, encodeArticleDocument, maxArticleUploads, readArticleDocument } from "./article-document";
 import { articleFormat, parseArticleDate } from "./article-editorial";
 import { articleFileError, readArticleFile } from "./article-file-server";
-import { assessmentChoices, assessmentImportColumns, enrolmentImportColumns } from "./admin-import-columns";
+import { assessmentChoices, assessmentLetters, assessmentImportColumns, enrolmentImportColumns } from "./admin-import-columns";
 import { readAdminWorkbook } from "./admin-workbook";
 import { encodeAssessmentMcq } from "./assessment-mcq";
 import { assessmentPdfText, parseAssessmentText, readAssessmentDocx } from "./assessment-docx";
@@ -1193,7 +1193,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         }
         const mcq = hasManual
           ? manual.map((prompt, index) => validatedAssessmentQuestion(
-            [prompt, ...options.map(column => column[index]), answers[index]], `Câu ${index + 1}`, "manualQuestions"))
+            [prompt, ...options.map(column => column[index]), ...form.getAll(`mcqExtra${index}`), answers[index]], `Câu ${index + 1}`, "manualQuestions"))
           : assessmentFile?.mcq;
         requireRule(mcq ? assessmentFile?.structured || mcq.length === count : (!questions && assessmentFile?.document) ||
           (lines.length === count && lines.every(line => line.length <= 500)),
@@ -1847,16 +1847,18 @@ export async function readEnrolmentWorkbook(file: File) {
 }
 
 function validatedAssessmentQuestion(cells: unknown[], location: string, field: string) {
-  const values = assessmentImportColumns.map((_, index) => {
-    const cell = cells[index];
-    return typeof cell === "string" || typeof cell === "number" ? String(cell).trim() : "";
-  });
-  const [prompt, a, b, c, d, key] = values;
-  const options = [a, b, c, d];
-  const answer = key.toUpperCase();
-  requireRule([prompt, ...options].every(value => value && value.length <= 500 && !value.includes("\0")) &&
-    assessmentChoices.some(letter => letter === answer) && cells.slice(6).every(cell => cell == null),
-  `${location}: điền câu hỏi, đủ bốn lựa chọn và đáp án đúng A, B, C hoặc D.`, field);
+  const manual = field === "manualQuestions";
+  const values = (manual ? cells : cells.slice(0, assessmentImportColumns.length)).map(cell =>
+    typeof cell === "string" || typeof cell === "number" ? String(cell).trim() : "");
+  const prompt = values[0];
+  const options = values.slice(1, -1);
+  const answer = values.at(-1)?.toUpperCase() ?? "";
+  requireRule(options.length >= assessmentChoices.length && options.length <= assessmentLetters.length &&
+    [prompt, ...options].every(value => value && value.length <= 500 && !value.includes("\0")) &&
+    assessmentLetters.slice(0, options.length).some(letter => letter === answer) &&
+    (manual || cells.slice(assessmentImportColumns.length).every(cell => cell == null)),
+  manual ? `${location}: nhập đủ nội dung các đáp án và chọn một đáp án đúng.` :
+    `${location}: điền câu hỏi, đủ bốn lựa chọn và đáp án đúng A, B, C hoặc D.`, field);
   return { prompt, options, answer };
 }
 

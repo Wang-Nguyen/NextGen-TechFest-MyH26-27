@@ -12,8 +12,8 @@ export const programCreation = {
   contests: { label: "Tạo cuộc thi", href: `${adminPath}/chuong-trinh/tao/cuoc-thi` },
 } as const;
 
-export const assessmentCreation = { label: "Tạo bài đánh giá", href: `${adminPath}/danh-gia-truc-tuyen/tao` } as const;
 export const documentAssessmentCreation = { label: "Tạo bộ đề tài liệu", href: `${adminPath}/bai-danh-gia/tao` } as const;
+export const assessmentCreation = { label: "Tạo bài đánh giá", href: documentAssessmentCreation.href } as const;
 
 export const adminNavigation = {
   overview: { icon: LayoutDashboard, color: "blue" },

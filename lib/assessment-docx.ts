@@ -1,6 +1,6 @@
 import { unzipSync } from "fflate";
 import { SaxesParser } from "saxes";
-import { assessmentChoices } from "./admin-import-columns";
+import { assessmentChoices, assessmentLetters } from "./admin-import-columns";
 import type { AssessmentMcq } from "./assessment-mcq";
 
 function documentText(bytes: Uint8Array) {
@@ -47,7 +47,7 @@ export function parseAssessmentText(text: string, limit = 20) {
   if (lines.length > 1 && !questionStart.test(lines[0]) && questionStart.test(lines[1])) lines.shift();
   if (!lines.length) return { error: "Tệp DOCX chưa có câu hỏi." };
   const questions: (AssessmentMcq & { answer?: string })[] = [];
-  for (let i = 0; i < lines.length; i += 5) {
+  for (let i = 0; i < lines.length;) {
     const number = questions.length + 1;
     if (number > limit) return { error: `Đề có hơn ${limit} câu. Hãy chia thành các đề từ 1 đến ${limit} câu.` };
     if (!questionStart.test(lines[i])) {
@@ -56,21 +56,25 @@ export function parseAssessmentText(text: string, limit = 20) {
     const prompt = lines[i].replace(questionStart, "");
     if (!prompt || prompt.length > 500) return { error: `DOCX – Câu ${number}: nội dung cần từ 1 đến 500 ký tự.` };
     const options: string[] = [];
-    for (const letter of assessmentChoices) {
+    for (const letter of assessmentLetters) {
       const line = lines[i + options.length + 1] ?? "";
-      const match = /^([A-D])\s*[.)]\s*(.+)$/iu.exec(line);
+      const match = /^([A-J])\s*[.)]\s*(.+)$/iu.exec(line);
+      if (!match && options.length >= assessmentChoices.length) break;
       if (match?.[1].toUpperCase() !== letter) {
         return { error: `DOCX – Câu ${number}: thiếu hoặc sai lựa chọn ${letter}. Viết “${letter}. Nội dung” trên một dòng riêng.` };
       }
       if (match[2].length > 500) return { error: `DOCX – Câu ${number}: lựa chọn ${letter} vượt quá 500 ký tự.` };
       options.push(match[2]);
     }
-    const key = /^Đáp án(?: đúng)?\s*:\s*([A-D])\s*\.?$/iu.exec(lines[i + 5] ?? "");
+    i += 1 + options.length;
+    const key = /^Đáp án(?: đúng)?\s*:\s*([A-J])\s*\.?$/iu.exec(lines[i] ?? "");
+    if (key && !assessmentLetters.slice(0, options.length).some(letter => letter === key[1].toUpperCase()))
+      return { error: `Câu ${number}: đáp án đúng không có trong danh sách.` };
     if (key) i++;
     questions.push({ prompt, options, ...(key && { answer: key[1].toUpperCase() }) });
   }
   if (questions.some(item => item.answer) && questions.some(item => !item.answer))
-    return { error: `Câu ${questions.findIndex(item => !item.answer) + 1} thiếu dòng “Đáp án: A, B, C hoặc D”.` };
+    return { error: `Câu ${questions.findIndex(item => !item.answer) + 1} thiếu dòng đáp án đúng.` };
   return { questions };
 }
 

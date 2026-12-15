@@ -16,6 +16,14 @@ it.each(["digital", "career"] as const)("scores %s documents with a private key,
   expect(() => documentDefinition(track, "Test", text.replaceAll("Đáp án: B", ""), [], 20)).toThrow("Câu 1");
 });
 
+it("scores extra options per question and rejects a key absent from that question", () => {
+  const choices = "A. One\nB. Two\nC. Three\nD. Four";
+  const text = `Câu 1: First\n${choices}\nE. Five\nCâu 2: Second\n${choices}`;
+  const exam = validateDefinition(documentDefinition("digital", "Test", text, ["E", "C"], 20));
+  expect(scoreAssessment(exam, { "doc-1": ["E"], "doc-2": ["C"] })).toMatchObject({ correct: 2, total: 100 });
+  expect(() => documentDefinition("digital", "Test", text, ["E", "E"], 20)).toThrow("Câu 2");
+});
+
 it("uses the answer keys confirmed for an uploaded document when auto-scoring", () => {
   const text = "Câu 1: Chọn đáp án đúng\nA. Phương án A\nB. Phương án B\nC. Phương án C\nD. Phương án D";
   const exam = documentDefinition("digital", "Đề tải lên", text, ["C"], 20);

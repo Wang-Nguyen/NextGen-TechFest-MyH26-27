@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ClipboardCheck } from "lucide-react";
-import { assessmentChoices } from "@/lib/admin-import-columns";
+import { assessmentLetters } from "@/lib/admin-import-columns";
 import { assessmentBankStatus, rows } from "@/lib/admin-operations";
 import { readAssessmentMcq } from "@/lib/assessment-mcq";
 import { assessmentPdfText, parseAssessmentText } from "@/lib/assessment-docx";
@@ -20,7 +20,7 @@ export default async function PrepareDocument({ params }: { params: Promise<{ ba
   const items = readAssessmentMcq(raw) ?? parseAssessmentText(raw, 150).questions;
   const keys: string[] = doc.answers ? JSON.parse(String(doc.answers)) : [];
   const content = items?.map((question, i) => [`Câu ${i + 1}: ${question.prompt}`,
-    ...question.options.map((label, j) => `${assessmentChoices[j]}. ${label}`)].join("\n")).join("\n\n");
+    ...question.options.map((label, j) => `${assessmentLetters[j]}. ${label}`)].join("\n")).join("\n\n");
   return <>
     <header className="assessment-page-heading">
       <Link className="ops-program-back" href={`${onlineAdminPath}/ngan-hang`}><ArrowLeft size={16} aria-hidden />Ngân hàng câu hỏi</Link>
@@ -42,7 +42,7 @@ export default async function PrepareDocument({ params }: { params: Promise<{ ba
               <label className="ops-field">Đáp án đúng câu {i + 1}
                 <AssessmentSelect required name="key" defaultValue={keys[i] ?? ""}>
                   <option value="">Chọn đáp án</option>
-                  {question.options.map((label, j) => <option key={j} value={assessmentChoices[j]}>{assessmentChoices[j]}. {label}</option>)}
+                  {question.options.map((label, j) => <option key={j} value={assessmentLetters[j]}>{assessmentLetters[j]}. {label}</option>)}
                 </AssessmentSelect>
               </label>
             </li>)}</ol>

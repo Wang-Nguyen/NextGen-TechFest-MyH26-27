@@ -49,7 +49,7 @@ export default function DefinitionEditor({ initial, banks, info, settings, child
           <label><input name="timed" type="checkbox" checked={timed[track]}
             onChange={event => setTimed({ ...timed, [track]: event.target.checked })} />Giới hạn thời gian cho mỗi lần làm bài</label>
           <label><input name="shuffleQuestions" type="checkbox" defaultChecked={settings.shuffleQuestions} />Xáo trộn thứ tự câu hỏi</label>
-          <label><input name="shuffleOptions" type="checkbox" defaultChecked={settings.shuffleOptions ?? true} />Xáo trộn thứ tự các phương án trả lời</label>
+          <label><input name="shuffleOptions" type="checkbox" defaultChecked={settings.shuffleOptions ?? true} />Xáo trộn thứ tự đáp án</label>
         </div>
       </section>
     </div>

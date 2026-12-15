@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Monitor } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -6,7 +6,7 @@ import { adminViewer, globalOperator, isAdministrator, roles } from "@/lib/admin
 import { adminPath } from "@/lib/admin-path";
 import { isMailPreview } from "@/lib/mail";
 import { adminCookieName } from "@/lib/store";
-import { adminNavigation, assessmentCreation, documentAssessmentCreation } from "../../admin-navigation";
+import { adminNavigation, documentAssessmentCreation } from "../../admin-navigation";
 import AdminWorkspace from "../../admin-workspace";
 import { adminModuleLinks, AssessmentCreationForm, moduleTitles } from "../../panels";
 import AssessmentNavigation from "../../danh-gia-truc-tuyen/navigation";
@@ -32,11 +32,6 @@ export default async function AssessmentCreationPage() {
           </Link>
           <h1 className="definition-title">{documentAssessmentCreation.label}</h1>
         </div>
-        <Link className="assessment-online-link" href={assessmentCreation.href}>
-          <Monitor size={17} aria-hidden="true" />
-          Tạo bộ đề trực tuyến
-          <ArrowRight size={16} aria-hidden="true" />
-        </Link>
       </div>
       <AssessmentCreationForm viewer={viewer} />
     </div>
