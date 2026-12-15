@@ -1,11 +1,11 @@
 import {
-  BookOpenCheck, CalendarDays, FileChartColumn, FileText, FolderTree, History, Inbox,
+  BookOpenCheck, CalendarDays, FileChartColumn, FileText, FolderTree, History, ImagePlus, Inbox,
   LayoutDashboard, School, ShieldCheck, Trophy, UsersRound,
 } from "lucide-react";
 import type { Module } from "@/lib/admin-operations";
 import { adminPath } from "@/lib/admin-path";
 
-export type AdminModule = Exclude<Module, "sites" | "attendance"> | "news-categories" | "news-review";
+export type AdminModule = Exclude<Module, "sites" | "attendance"> | "media" | "news-categories" | "news-review";
 
 export const programCreation = {
   events: { label: "Tạo ngày hội", href: `${adminPath}/chuong-trinh/tao/ngay-hoi` },
@@ -13,7 +13,7 @@ export const programCreation = {
 } as const;
 
 export const assessmentCreation = { label: "Tạo bài đánh giá", href: `${adminPath}/danh-gia-truc-tuyen/tao` } as const;
-export const documentAssessmentCreation = { label: "Tạo đề tài liệu", href: `${adminPath}/bai-danh-gia/tao` } as const;
+export const documentAssessmentCreation = { label: "Tạo bộ đề tài liệu", href: `${adminPath}/bai-danh-gia/tao` } as const;
 
 export const adminNavigation = {
   overview: { icon: LayoutDashboard, color: "blue" },
@@ -23,6 +23,7 @@ export const adminNavigation = {
   contests: { icon: Trophy, color: "amber" },
   "news-categories": { icon: FolderTree, color: "sky" },
   content: { icon: FileText, color: "sky" },
+  media: { icon: ImagePlus, color: "sky" },
   "news-review": { icon: BookOpenCheck, color: "mint" },
   reports: { icon: FileChartColumn, color: "violet" },
   staff: { icon: ShieldCheck, color: "violet" },

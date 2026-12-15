@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import OperationForm from "./operation-form";
 import { PaginatedTable } from "./paginated-list";
 
-type NewsRow = { id: string; label: string; selectable?: boolean; cells: ReactNode };
+type NewsRow = { id: string; label: string; selectable?: boolean; articleCount?: number; cells: ReactNode };
 
 export default function NewsSelectionTable({ label, className, columns, rows, empty, operation }: {
   label: string;
@@ -22,6 +22,12 @@ export default function NewsSelectionTable({ label, className, columns, rows, em
   const checkedIds = new Set(checked);
   const selected = allowed.filter(id => checkedIds.has(id));
   const selectedIds = new Set(selected);
+  const selectedRows = rows.filter(row => selectedIds.has(row.id));
+  const populated = selectedRows.filter(row => row.articleCount);
+  const categoryWarning = populated.map(row => `Hiện danh mục “${row.label}” đang có ${row.articleCount} bài viết.`).join(" ");
+  const categoryQuestion = selected.length === 1 && populated.length
+    ? "Bạn có chắc chắn muốn xóa danh mục này không?"
+    : `Xóa ${selected.length} danh mục đã chọn?`;
   const allSelected = allowed.length > 0 && selected.length === allowed.length;
   const partiallySelected = selected.length > 0 && !allSelected;
   const itemName = operation === "category-delete-many" ? "danh mục" : "bài viết";
@@ -42,7 +48,7 @@ export default function NewsSelectionTable({ label, className, columns, rows, em
         buttonTone="danger" buttonIcon={<Trash2 size={16} aria-hidden="true" />}
         confirmation={{
           message: operation === "category-delete-many"
-            ? `Xóa ${selected.length} danh mục đã chọn? Các bài viết vẫn được giữ lại.`
+            ? `${categoryWarning} ${categoryQuestion} Các bài viết vẫn được giữ lại.`.trim()
             : `Xóa vĩnh viễn ${selected.length} bài viết đã chọn?`,
           actionLabel: "Xác nhận xóa",
         }}>

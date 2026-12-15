@@ -252,6 +252,9 @@ function storage() {
       content BLOB NOT NULL
     ) STRICT;
     CREATE INDEX IF NOT EXISTS ops_article_images_by_article ON ops_article_images(article_id);
+    CREATE TABLE IF NOT EXISTS ops_media_library(
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, author TEXT NOT NULL, created_at INTEGER NOT NULL, content BLOB NOT NULL
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS ops_staff (
       id TEXT PRIMARY KEY, username TEXT NOT NULL COLLATE NOCASE UNIQUE, label TEXT NOT NULL,
       password_hash TEXT NOT NULL, role TEXT NOT NULL, scope TEXT, active INTEGER NOT NULL DEFAULT 1
@@ -320,10 +323,14 @@ function storage() {
     checked_in_at INTEGER NOT NULL, checked_out_at INTEGER CHECK(checked_out_at IS NULL OR checked_out_at >= checked_in_at)
   ) STRICT`);
   const bankColumns = () => new Set(connection.prepare("PRAGMA table_info(ops_banks)").all().map(column => column.name));
-  if (!bankColumns().has("published_at") || !bankColumns().has("document")) {
+  const existingBankColumns = bankColumns();
+  if (["published_at", "document", "settings", "opens_at", "closes_at"].some(key => !existingBankColumns.has(key))) {
     connection.exec("BEGIN IMMEDIATE");
     try {
       const columns = bankColumns();
+      if (!columns.has("settings")) connection.exec("ALTER TABLE ops_banks ADD COLUMN settings TEXT");
+      if (!columns.has("opens_at")) connection.exec("ALTER TABLE ops_banks ADD COLUMN opens_at INTEGER");
+      if (!columns.has("closes_at")) connection.exec("ALTER TABLE ops_banks ADD COLUMN closes_at INTEGER");
       if (!columns.has("document")) connection.exec("ALTER TABLE ops_banks ADD COLUMN document BLOB");
       if (!columns.has("published_at")) connection.exec("ALTER TABLE ops_banks ADD COLUMN published_at INTEGER");
       connection.exec("COMMIT");
@@ -593,7 +600,7 @@ function normalizeSchedule(value: string, firstDay = "", lastDay = firstDay) {
 
 async function readProgramImage(value: FormDataEntryValue | null, field = "coverFile") {
   if (!(value instanceof File) || (!value.name && value.size === 0)) return null;
-  const label = field === "body" ? "Ảnh trong bài" : "Ảnh bìa";
+  const label = field === "mediaFile" ? "Ảnh" : field === "body" ? "Ảnh trong bài" : "Ảnh bìa";
   requireRule(value.size > 0, `${label} đang rỗng.`, field);
   requireRule(value.size <= articleImageMaxBytes, `${label} tối đa 750 KB.`, field);
   const bytes = Buffer.from(await value.arrayBuffer());
@@ -1154,9 +1161,26 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
           (lines.length === count && lines.every(line => line.length <= 500)),
         "Tải tệp PDF hoặc nhập đúng 20 câu cho bài số, 12 câu cho bài nghề.", entered ? "questions" : "assessmentFile");
         const version = Number(one("SELECT MAX(version) AS v FROM ops_banks WHERE track=?", track)?.v) + 1;
-        run("INSERT INTO ops_banks(id,track,version,title,questions,author,document,status) VALUES(?,?,?,?,?,?,?,?)",
+        const schedule = (key: string) => {
+          const value = text(key, 16, false);
+          if (!value) return null;
+          const time = Date.parse(value + ":00+07:00");
+          requireRule(Number.isFinite(time) && new Date(time + 7 * 3600000).toISOString().slice(0, 16) === value,
+            "Ngày giờ không hợp lệ.", key);
+          return time;
+        };
+        const opensAt = schedule("opensAt"), closesAt = schedule("closesAt");
+        requireRule(opensAt === null || closesAt === null || opensAt < closesAt, "Giờ đóng bài phải sau giờ mở bài.", "closesAt");
+        const settings = {
+          purpose: text("purpose", 1000, false) || undefined, instructions: text("instructions", 2000, false) || undefined,
+          minutes: form.has("minutes") ? num("minutes", 1, 180) : 25,
+          attemptLimit: form.has("attemptLimit") ? num("attemptLimit", 1, 20) : 1,
+          timed: !form.has("minutes") || form.has("timed"), shuffleQuestions: form.has("shuffleQuestions"),
+          shuffleOptions: form.has("shuffleOptions"),
+        };
+        run("INSERT INTO ops_banks(id,track,version,title,questions,author,document,status,settings,opens_at,closes_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
           id, track, version, text("title"), mcq ? encodeAssessmentMcq(mcq) : lines.join("\n"), viewer.id,
-          assessmentFile?.document ?? null, hasAdminAccess(viewer) ? "approved" : "review");
+          assessmentFile?.document ?? null, hasAdminAccess(viewer) ? "approved" : "review", JSON.stringify(settings), opensAt, closesAt);
         if (mcq?.every(item => item.answer)) run("INSERT INTO ops_bank_answer_keys(bank_id,answers) VALUES(?,?)", id, JSON.stringify(mcq.map(item => item.answer)));
         break;
       }
@@ -1438,6 +1462,21 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         target = bulk ? String(ids.length) : ids[0];
         break;
       }
+      case "content/media-upload": {
+        requireRule(globalOperator(viewer) || viewer.role === "editor");
+        const media = await readProgramImage(form.get("mediaFile"), "mediaFile");
+        requireRule(media, "Chọn ảnh JPG, PNG hoặc WebP tối đa 750 KB.", "mediaFile");
+        const file = form.get("mediaFile") as File;
+        const name = file.name.split(/[\\/]/).pop()?.replace(/[\x00-\x1F\x7F]/g, "").trim().slice(0, 160) || "Ảnh chưa đặt tên";
+        run("INSERT INTO ops_media_library(id,name,author,created_at,content) VALUES(?,?,?,?,?)", id, name, viewer.id, Date.now(), media.bytes);
+        break;
+      }
+      case "content/media-delete": {
+        requireRule(globalOperator(viewer));
+        target = text("id", 64);
+        requireRule(run("DELETE FROM ops_media_library WHERE id=?", target).changes, "Ảnh không còn tồn tại. Hãy tải lại danh sách.");
+        break;
+      }
       case "content/draft": {
         requireRule(globalOperator(viewer) || viewer.role === "editor");
         const body = articleBody();
@@ -1683,6 +1722,8 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
     audit(viewer, `${module}.${operation}`, auditTarget ?? target);
     connection.exec("COMMIT");
     if (module === "content" && operation === "category-delete-many") return `Đã xóa ${target} danh mục.`;
+    if (module === "content" && operation === "media-upload") return "Đã tải ảnh lên Medias.";
+    if (module === "content" && operation === "media-delete") return "Đã xóa ảnh khỏi Medias.";
     if (module === "content" && operation === "delete-many") return `Đã xóa ${target} bài viết.`;
     if (module === "participants" && operation === "delete") return "Đã xóa tài khoản người tham gia.";
     if (module === "attendance" && operation === "program-clear") return "Đã xóa bản ghi điểm danh.";
@@ -1803,21 +1844,25 @@ async function readAssessmentFile(file: FormDataEntryValue | null) {
   return { questions };
 }
 
-const publishedAssessmentFilter = "status='approved' AND published_at IS NOT NULL";
+const publishedAssessmentFilter = `status='approved' AND published_at IS NOT NULL
+  AND (opens_at IS NULL OR opens_at<=?) AND (closes_at IS NULL OR closes_at>?)`;
 
 export function publishedAssessments() {
-  return rows(`SELECT id, title, track FROM ops_banks WHERE ${publishedAssessmentFilter} ORDER BY published_at DESC, id`) as
+  const now = Date.now();
+  return rows(`SELECT id, title, track FROM ops_banks WHERE ${publishedAssessmentFilter} ORDER BY published_at DESC, id`, now, now) as
     { id: string; title: string; track: "digital" | "career" }[];
 }
 
 export function publishedAssessment(id: string) {
-  return one(`SELECT title, track, questions, CASE WHEN document IS NULL THEN 0 ELSE 1 END AS has_document
-    FROM ops_banks WHERE id=? AND ${publishedAssessmentFilter}`, id);
+  const now = Date.now();
+  return one(`SELECT title, track, questions, settings, CASE WHEN document IS NULL THEN 0 ELSE 1 END AS has_document
+    FROM ops_banks WHERE id=? AND ${publishedAssessmentFilter}`, id, now, now);
 }
 
 export function assessmentDocumentResponse(id: string, includeUnpublished = false) {
   const filter = includeUnpublished ? "" : ` AND ${publishedAssessmentFilter}`;
-  const document = storage().prepare(`SELECT document FROM ops_banks WHERE id=?${filter}`).get(id)?.document;
+  const now = Date.now();
+  const document = storage().prepare(`SELECT document FROM ops_banks WHERE id=?${filter}`).get(id, ...includeUnpublished ? [] : [now, now])?.document;
   if (!(document instanceof Uint8Array)) return new Response(null, { status: 404 });
   return new Response(new Uint8Array(document), { headers: {
     "Content-Type": "application/pdf",
@@ -2355,6 +2400,16 @@ export function articleInlineImage(id: string, viewer?: Viewer) {
     JOIN ops_content a ON a.id=i.article_id LEFT JOIN ops_content_reviewers r ON r.content_id=a.id
     WHERE i.id=?`, id);
   if (canReadArticleMedia(article, viewer)) return article?.content as unknown as Uint8Array | undefined;
+}
+
+export function articleLibraryImages() {
+  return rows("SELECT id,name,author,created_at FROM ops_media_library ORDER BY created_at DESC,id DESC")
+    .map(row => ({ id: String(row.id), name: String(row.name), author: String(row.author), createdAt: Number(row.created_at) }));
+}
+
+export function articleLibraryImage(id: string) {
+  if (!/^[a-f0-9-]{36}$/i.test(id)) return;
+  return one("SELECT content FROM ops_media_library WHERE id=?", id)?.content as Uint8Array | undefined;
 }
 export function publicResults() {
   const now = Date.now();

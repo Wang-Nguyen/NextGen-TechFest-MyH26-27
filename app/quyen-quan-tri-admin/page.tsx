@@ -19,7 +19,7 @@ const overviewDate = new Intl.DateTimeFormat("vi-VN", {
 });
 const numberFormat = new Intl.NumberFormat("vi-VN");
 const percentFormat = new Intl.NumberFormat("vi-VN", { style: "percent", maximumFractionDigits: 1 });
-const shortcutOrder: AdminModule[] = ["events", "contests", "participants", "reports", "news-categories", "content"];
+const shortcutOrder: AdminModule[] = ["events", "contests", "participants", "reports", "news-categories", "content", "media"];
 const moduleIntro: Partial<Record<AdminModule, { title?: string; text: string }>> = {
   events: { title:"Quản lý ngày hội", text:"Soạn, xem trước, duyệt và công bố thông tin ngày hội theo phiên bản." },
   schools: { text:"Quản lý người đại diện, xác nhận đoàn và cấp suất tham gia." },
@@ -27,6 +27,7 @@ const moduleIntro: Partial<Record<AdminModule, { title?: string; text: string }>
   contests: { title:"Quản lý cuộc thi", text:"Soạn thể lệ, công bố hạng mục, tiếp nhận hồ sơ và phân công chấm." },
   "news-categories": { text: "Tổ chức danh mục và xem các bài viết trong từng danh mục." },
   content: { text:"Soạn bài, phân chuyên mục và xuất bản tin TechFest." },
+  media: { text: "Tải ảnh lên và lấy đường dẫn để chèn vào bài viết." },
   reports: { text:"Xem và tải từng báo cáo theo phạm vi được cấp." },
   staff: { text:"Cấp quyền và quản lý tài khoản nhân sự." },
   audit: { text:"Tra cứu các thay đổi và người thực hiện." },

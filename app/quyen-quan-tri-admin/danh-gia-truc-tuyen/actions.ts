@@ -78,11 +78,16 @@ export async function administerAssessment(_previous: { error?: string; message?
       for (const demo of assessmentDemos) saveOnlineDefinition(viewer, demo, undefined, undefined, [], true);
     } else if (operation === "document") {
       if (!id) throw new AssessmentError("Chọn đề tài liệu.");
-      const [doc] = rows(`SELECT b.track FROM ops_banks b WHERE b.id=? AND (${assessmentBankStatus})='approved'`, id);
+      const [doc] = rows(`SELECT b.track,b.settings,b.opens_at,b.closes_at FROM ops_banks b WHERE b.id=? AND (${assessmentBankStatus})='approved'`, id);
       if (!doc || (doc.track !== "digital" && doc.track !== "career")) throw new AssessmentError("Đề tài liệu chưa được duyệt hoặc đã bị xóa.");
       const definition = documentDefinition(doc.track, String(form.get("title") ?? "").trim(),
         String(form.get("content") ?? ""), form.getAll("key"), Number(form.get("minutes")));
-      destination = `${onlineAdminPath}/${saveOnlineDefinition(viewer, definition)}`;
+      const settings = JSON.parse(String(doc.settings ?? "{}"));
+      destination = `${onlineAdminPath}/${saveOnlineDefinition(viewer, {
+        ...definition, ...settings, minutes: definition.minutes,
+        opensAt: doc.opens_at == null ? undefined : Number(doc.opens_at),
+        closesAt: doc.closes_at == null ? undefined : Number(doc.closes_at),
+      })}`;
     } else if (operation === "definition") {
       const content = json(form, "definition");
       if (!content || typeof content !== "object" || Array.isArray(content)) throw new AssessmentError("Cấu hình bộ đề không hợp lệ.");

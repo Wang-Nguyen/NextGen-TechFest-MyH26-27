@@ -28,7 +28,9 @@ export function isArticleTextAlignment(value: unknown): value is ArticleTextAlig
 export const maxArticleUploads = 4;
 export const articleImageMaxBytes = 750_000;
 export const articleAttachmentPath = "/media-bai-viet/noi-dung/";
+export const articleLibraryImagePath = "/media-bai-viet/thu-vien/";
 const attachmentPattern = /^\/media-bai-viet\/noi-dung\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/;
+const libraryImagePattern = /^\/media-bai-viet\/thu-vien\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/;
 
 export type ArticleNode = {
   type: string;
@@ -40,6 +42,7 @@ export type ArticleNode = {
 
 export function articleImageUrl(value: unknown) {
   if (typeof value !== "string" || !value || value.length > 1000) return;
+  if (libraryImagePattern.test(value)) return value;
   const url = URL.parse(value);
   if (url?.protocol === "https:" && !url.username && !url.password) return url.href;
 }

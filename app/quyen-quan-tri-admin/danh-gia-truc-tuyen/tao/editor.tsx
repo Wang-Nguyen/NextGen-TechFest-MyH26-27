@@ -8,16 +8,16 @@ const tracks = { digital: "Năng lực số", career: "Nghề nghiệp" };
 
 export default function DefinitionEditor({ initial, banks, info, settings, children }: {
   initial: AssessmentTrack;
-  banks: Partial<Record<AssessmentTrack, ReactNode>>;
+  banks?: Partial<Record<AssessmentTrack, ReactNode>>;
   info: ReactNode;
   settings: { minutes?: number; timed?: boolean; attemptLimit?: number; opensAt: string; closesAt: string;
     shuffleOptions?: boolean; shuffleQuestions?: boolean };
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const [track, setTrack] = useState(initial);
   const [minutes, setMinutes] = useState({ digital: String(settings.minutes ?? 25), career: String(settings.minutes ?? 18) });
   const [timed, setTimed] = useState({ digital: settings.timed ?? true, career: settings.timed ?? false });
-  const locked = Object.keys(banks).length === 1;
+  const locked = banks && Object.keys(banks).length === 1;
   return <>
     <input type="hidden" name="track" value={track} />
     <div className="definition-columns">
@@ -53,13 +53,13 @@ export default function DefinitionEditor({ initial, banks, info, settings, child
         </div>
       </section>
     </div>
-    {Object.entries(banks).map(([key, picker]) =>
+    {banks && Object.entries(banks).map(([key, picker]) =>
       <fieldset className="definition-bank" key={key} hidden={track !== key} disabled={track !== key}>
         {picker}
       </fieldset>)}
-    <details className="ops-block definition-advanced">
+    {children && <details className="ops-block definition-advanced">
       <summary><SlidersHorizontal size={18} aria-hidden />Cấu hình nâng cao<ChevronDown size={18} aria-hidden /></summary>
       {children}
-    </details>
+    </details>}
   </>;
 }

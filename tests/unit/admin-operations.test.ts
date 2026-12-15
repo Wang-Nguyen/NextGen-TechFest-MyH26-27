@@ -10,7 +10,7 @@ import { readAssessmentMcq } from "../../lib/assessment-mcq";
 import { documentDefinition } from "../../lib/assessment-document";
 import { assessmentAttemptReview, onlineAssessmentAttempt, persistOnlineAssessment, saveOnlineDefinition, setOnlineState, startOnlineAssessment } from "../../lib/assessment-store";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { articleCategories, articleCategoryIds, participantPasses, perform, programRegistrationCode, publishedArticle, publishedAssessment, publishedAssessments, publishedCategoryArticles, publishedSites, publishedTracks, publicResults, recordProgramAttendance, recordSharedProgramAttendance, revealProgramQr, rows, submitProgramRegistration, type Module, type Viewer } from "../../lib/admin-operations";
+import { articleLibraryImage, articleLibraryImages, articleCategories, articleCategoryIds, participantPasses, perform, programRegistrationCode, publishedArticle, publishedAssessment, publishedAssessments, publishedCategoryArticles, publishedSites, publishedTracks, publicResults, recordProgramAttendance, recordSharedProgramAttendance, revealProgramQr, rows, submitProgramRegistration, type Module, type Viewer } from "../../lib/admin-operations";
 import { programAttendancePayload } from "../../lib/program-attendance-code";
 import { reportTable } from "../../lib/admin-reports";
 import { readArticleDocument } from "../../lib/article-document";
@@ -45,6 +45,24 @@ function operate(module: Module, operation: string, values: Record<string, strin
   for (const [key, value] of Object.entries(values)) form.set(key, value);
   return perform(viewer, module, form, "smtp");
 }
+
+it("stores document settings and respects the Vietnam opening window", async () => {
+  const values = { title: "Lịch đề", track: "career", minutes: "30", attemptLimit: "2", purpose: "Định hướng",
+    questions: Array.from({ length: 12 }, (_, i) => `Câu ${i + 1}`).join("\n"),
+    opensAt: "2030-01-01T07:00", closesAt: "2030-01-01T08:00", shuffleQuestions: "on" };
+  await expect(operate("tests", "bank", { ...values, closesAt: values.opensAt })).rejects.toMatchObject({ field: "closesAt" });
+  await operate("tests", "bank", values);
+  const [doc] = rows("SELECT id,settings FROM ops_banks");
+  expect(JSON.parse(String(doc.settings))).toMatchObject({ minutes: 30, attemptLimit: 2, timed: false, shuffleQuestions: true });
+  const id = String(doc.id);
+  await operate("tests", "bank-publish", { id });
+  const now = vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2029, 11, 31, 23));
+  expect(publishedAssessments()).toHaveLength(0);
+  now.mockReturnValue(Date.UTC(2030, 0, 1));
+  expect(publishedAssessment(id)?.title).toBe(values.title);
+  now.mockReturnValue(Date.UTC(2030, 0, 1, 1));
+  expect(publishedAssessment(id)).toBeUndefined();
+});
 
 it("allows privileged authors to approve their own articles and requires review for other authors", async () => {
   const superAdmin: Viewer = { ...admin, id: "super-a", role: "super" };
@@ -654,6 +672,22 @@ describe("articles", () => {
       { type: "text", text: "Lịch công bố", marks: [{ type: "bold" }] },
     ] }] }),
   };
+
+  it("keeps library images in article content and rejects invalid uploads", async () => {
+    const editor: Viewer = { ...admin, id: "editor", role: "editor" };
+    const upload = (bytes: Uint8Array<ArrayBuffer>) => operate("content", "media-upload", {
+      mediaFile: new File([bytes], "test.png", { type: "image/png" }),
+    }, editor);
+    await expect(upload(new Uint8Array([1, 2]))).rejects.toMatchObject({ field: "mediaFile" });
+    await upload(new Uint8Array(await sharp({ create: { width: 5, height: 5, channels: 3, background: "blue" } }).png().toBuffer()));
+    const [image] = articleLibraryImages();
+    expect((await sharp(articleLibraryImage(image.id)).metadata()).format).toBe("webp");
+    const src = "/media-bai-viet/thu-vien/" + image.id;
+    const doc = JSON.parse(article.body);
+    doc.content.push({ type: "image", attrs: { src, alt: "Ảnh" } });
+    await operate("content", "draft", { ...article, body: JSON.stringify(doc) }, editor);
+    expect(rows("SELECT body FROM ops_content")[0].body).toContain(src);
+  });
 
   it("publishes a formatted article in several categories and retains it when one category is deleted", async () => {
     await operate("content","category-add",{ categoryName: "Ngày hội" });

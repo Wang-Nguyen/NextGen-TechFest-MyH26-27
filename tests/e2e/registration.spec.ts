@@ -613,11 +613,23 @@ test("manages news categories separately from articles", async ({ page }, testIn
   await page.getByRole("button", { name: "Lưu danh mục" }).click();
   const table = page.getByRole("table", { name: "Danh sách danh mục tin tức" });
   const row = table.getByRole("row").filter({ has: page.getByRole("link", { name: title, exact: true }) });
-  await expect(table.getByRole("columnheader")).toHaveText(["", "STT", "Tên danh mục", "Số bài", "Thao tác"]);
+  await expect(table.getByRole("columnheader")).toHaveText(["", "STT", "Tên danh mục", "Bài viết", "Thao tác"]);
   await expect(row.getByRole("cell").nth(1)).toHaveText("1");
   await expect(row.getByRole("checkbox", { name: `Chọn ${title}` })).toBeVisible();
   await expect(row).toBeVisible();
   await expect(row.getByRole("cell", { name: "0", exact: true })).toBeVisible();
+  await expect(row.getByRole("button", { name: "Xóa danh mục", exact: true })).toBeVisible();
+
+  const directDeleteTitle = `Danh mục xóa trực tiếp ${randomUUID().slice(0, 8)}`;
+  await page.getByRole("textbox", { name: "Tên danh mục" }).fill(directDeleteTitle);
+  await page.getByRole("button", { name: "Lưu danh mục" }).click();
+  const directDeleteRow = table.getByRole("row").filter({ has: page.getByRole("link", { name: directDeleteTitle, exact: true }) });
+  await expect(directDeleteRow.getByRole("button", { name: "Xóa danh mục", exact: true })).toBeVisible();
+  await directDeleteRow.getByRole("button", { name: "Xóa danh mục", exact: true }).click();
+  const directDeleteDialog = page.getByRole("dialog", { name: "Xóa danh mục", exact: true });
+  await expect(directDeleteDialog).toContainText(`Xóa danh mục “${directDeleteTitle}”?`);
+  await directDeleteDialog.getByRole("button", { name: "Xóa danh mục", exact: true }).click();
+  await expect(directDeleteRow).toHaveCount(0);
   await page.getByRole("link", { name: "Đóng biểu mẫu" }).click();
 
   const search = page.getByRole("searchbox", { name: "Tìm danh mục tin tức" });
@@ -631,7 +643,7 @@ test("manages news categories separately from articles", async ({ page }, testIn
     await page.setViewportSize({ ...desktop, width });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await expect(manage).toHaveText("");
-    await expect(row.getByRole("cell").last().getByRole("button")).toHaveCount(1);
+    await expect(row.getByRole("cell").last().getByRole("button")).toHaveCount(2);
     await page.screenshot({ path: testInfo.outputPath(`news-categories-${width}.png`), animations: "disabled" });
   }
   await manage.click();
@@ -678,6 +690,34 @@ test("manages news categories separately from articles", async ({ page }, testIn
   await expect(confirmDelete).toContainText(`Xóa 1 danh mục đã chọn`);
   await confirmDelete.getByRole("button", { name: "Xác nhận xóa" }).click();
   await expect(renamedLink).toHaveCount(0);
+});
+
+test("copies a public Medias image into a new article", async ({ page, context, request }) => {
+  const path = "/quyen-quan-tri-admin";
+  await page.goto(path);
+  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
+  await page.getByRole("button", { name: microsoftButton }).click();
+  await page.getByRole("navigation", { name: "Chức năng quản trị" }).getByRole("link", { name: "Medias" }).click();
+  const name = `media-${randomUUID()}.png`;
+  await page.getByLabel("Chọn ảnh công khai").setInputFiles({
+    name, mimeType: "image/png", buffer: await readFile("public/techfest/google-g.png"),
+  });
+  await page.getByRole("button", { name: "Tải ảnh lên", exact: true }).click();
+  const card = page.locator(".library-grid article").filter({ hasText: name });
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await card.getByRole("button", { name: "Sao chép đường dẫn" }).click();
+  await expect(page.getByText(`Đã sao chép đường dẫn ảnh ${name}.`)).toBeVisible();
+  const src = await page.evaluate(() => navigator.clipboard.readText());
+  expect(src.startsWith("/media-bai-viet/thu-vien/")).toBe(true);
+  const response = await request.get(src);
+  expect(response.headers()["content-type"]).toBe("image/webp");
+  await page.goto(path + "?m=content&bai=tao");
+  await page.getByRole("button", { name: "Chèn ảnh", exact: true }).click();
+  await page.getByRole("button", { name: /Liên kết HTTPS/ }).click();
+  await page.getByLabel(/Liên kết HTTPS hoặc đường dẫn/).fill(src);
+  await page.getByLabel("Mô tả ảnh", { exact: true }).fill(name);
+  await page.getByRole("button", { name: "Chèn vào bài" }).click();
+  await expect(page.frameLocator(".tox-edit-area iframe").getByRole("img", { name })).toHaveAttribute("src", src);
 });
 
 test("authors can upload inline images without exposing unpublished articles", async ({ page }) => {
@@ -1210,8 +1250,8 @@ test("authors multiple-choice assessments and keeps inputs when switching tabs",
   await page.goto(path + "/bai-danh-gia/tao");
   await page.setViewportSize({ width: 375, height: 850 });
   const title = `Đề trắc nghiệm ${randomUUID()}`;
-  await page.getByLabel("Tên bài đánh giá").fill(title);
-  await page.getByLabel("Loại bài đánh giá").selectOption("career");
+  await page.getByLabel("Tên bộ đề").fill(title);
+  await page.getByRole("radio", { name: "Nghề nghiệp" }).check();
   const upload = page.getByRole("tab", { name: "Tải file lên" });
   await page.getByLabel("Tệp đề bài").setInputFiles({
     name: "de-cu.txt", mimeType: "text/plain", buffer: Buffer.from("Tệp này thuộc tab tải lên"),
@@ -1444,15 +1484,15 @@ test("admin uploads and publishes an assessment document without a separate revi
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
   await page.goto(`${admin}?m=tests`);
   await expect(page.getByRole("heading", { name: "Đánh giá năng lực", exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Tạo đề tài liệu" }).click();
+  await page.getByRole("link", { name: "Tạo bộ đề tài liệu" }).click();
   await expect(page).toHaveURL(`${admin}/bai-danh-gia/tao`);
-  await expect(page.getByRole("heading", { name: "Tạo đề tài liệu", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tạo bộ đề tài liệu", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Ghi nhận bài đánh giá" })).toHaveCount(0);
 
   const title = "Đề đánh giá năng lực kiểm thử";
   const pdf = Buffer.from("%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n");
-  await page.getByLabel("Tên bài đánh giá").fill(title);
-  await page.getByLabel("Loại bài đánh giá").selectOption("digital");
+  await page.getByLabel("Tên bộ đề").fill(title);
+  await page.getByRole("radio", { name: "Năng lực số" }).check();
   const transfer = await page.evaluateHandle(bytes => {
     const data = new DataTransfer();
     data.items.add(new File([new Uint8Array(bytes)], "de-bai.pdf", { type: "application/pdf" }));

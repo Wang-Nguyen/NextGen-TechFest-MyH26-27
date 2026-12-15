@@ -6,7 +6,7 @@ import { adminViewer, globalOperator, isAdministrator, roles } from "@/lib/admin
 import { adminPath } from "@/lib/admin-path";
 import { isMailPreview } from "@/lib/mail";
 import { adminCookieName } from "@/lib/store";
-import { adminNavigation, documentAssessmentCreation } from "../../admin-navigation";
+import { adminNavigation, assessmentCreation, documentAssessmentCreation } from "../../admin-navigation";
 import AdminWorkspace from "../../admin-workspace";
 import { adminModuleLinks, AssessmentCreationForm, moduleTitles } from "../../panels";
 import AssessmentNavigation from "../../danh-gia-truc-tuyen/navigation";
@@ -26,10 +26,15 @@ export default async function AssessmentCreationPage() {
     <div className="assessment-admin" data-color={adminNavigation.tests.color}>
       <AssessmentNavigation />
       <div className="assessment-page-heading">
-        <Link className="ops-program-back" href={listPath}>
-          <ArrowLeft size={17} aria-hidden="true" /> Danh sách bài đánh giá
+        <div>
+          <Link className="ops-program-back" href={listPath}>
+            <ArrowLeft size={17} aria-hidden="true" /> Danh sách bài đánh giá
+          </Link>
+          <h1 className="definition-title">{documentAssessmentCreation.label}</h1>
+        </div>
+        <Link className="festival-button filled admin-button-refined" href={assessmentCreation.href}>
+          Tạo bộ đề trực tuyến
         </Link>
-        <h1 className="definition-title">{documentAssessmentCreation.label}</h1>
       </div>
       <AssessmentCreationForm viewer={viewer} />
     </div>

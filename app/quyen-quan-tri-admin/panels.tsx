@@ -2,9 +2,10 @@ import { adminPath } from "@/lib/admin-path";
 import Image from "next/image";
 import Link from "next/link";
 import Form from "next/form";
-import { Activity, Archive, ArrowLeft, ArrowRightLeft, ArrowUpRight, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, CircleX, ClipboardCheck, ClipboardList, Clock3, Download, Eye, FileText, FolderOpen, FolderTree, History, ImageIcon, Inbox, LockKeyhole, Pencil, QrCode, Save, Search, Send, Square, Ticket, Trash2, Trophy, Upload, UserMinus, UserRound, UsersRound, X, type LucideIcon } from "lucide-react";
+import { Activity, Archive, ArrowLeft, ArrowUpRight, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, CircleX, ClipboardCheck, ClipboardList, Clock3, Download, Eye, FileText, FolderOpen, FolderTree, History, ImageIcon, Inbox, LockKeyhole, Pencil, QrCode, Save, Search, Send, Square, Ticket, Trash2, Trophy, Upload, UserMinus, UserRound, UsersRound, X, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { articleCategoryIds, assessmentBankStatus, availableScopeTargets, can, canExportSupport, canManageProgramAttendance, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, profileMentors, programRegistrationResponseCount, programRegistrationResponses, publishedSites, rosterFor, rows, roles, schoolsFor, schoolScope, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
+import DefinitionEditor from "./danh-gia-truc-tuyen/tao/editor";
+import { articleLibraryImages, articleCategoryIds, assessmentBankStatus, availableScopeTargets, can, canExportSupport, canManageProgramAttendance, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, programRegistrationResponseCount, programRegistrationResponses, publishedSites, rosterFor, rows, roles, schoolsFor, schoolScope, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
 import { parseReportDates, reportDateParams, reportTable, reportTitles, type ReportKind } from "@/lib/admin-reports";
 import ReportDownloadList from "./report-download-list";
 import AssessmentProgress from "./assessment-progress";
@@ -39,23 +40,24 @@ import IntegerInput from "./integer-input";
 import { registrationNamePattern } from "@/lib/registration";
 import { programResponseTable } from "@/lib/program-response-table";
 import { adminListPageSize, pageWindow } from "@/lib/admin-pagination";
-import type { AdminModule } from "./admin-navigation";
+import { adminNavigation, type AdminModule } from "./admin-navigation";
 import ArticleBody from "../article-body";
 import AssessmentQuestionList from "../assessment-question-list";
 import RegistrationQrDialog from "../registration-qr-dialog";
 import ArticleEditor, { ArticlePreviewButton, ArticlePublicationFields } from "./article-editor";
 import CreateBlock from "./create-block";
 import { PaginatedItems, PaginatedTable } from "./paginated-list";
+import MediaLibrary from "./media-library";
 
 export const moduleTitles = {
   events: "Ngày hội", schools: "Trường và Đơn vị", tests: "Đánh giá năng lực",
-  contests: "Cuộc thi", "news-categories": "Danh mục tin tức", content: "Bài viết", "news-review": "Duyệt Tin", reports: "Báo cáo",
+  contests: "Cuộc thi", "news-categories": "Danh mục tin tức", content: "Bài viết", media: "Medias", "news-review": "Duyệt Tin", reports: "Báo cáo",
   participants: "Tài khoản người tham gia", staff: "Tài khoản Quản trị", audit: "Nhật ký",
 } satisfies Record<AdminModule, string>;
 
 export function canViewAdminModule(v: Viewer, module: AdminModule) {
   if (module === "news-review") return ops(v) || v.role === "approver";
-  return can(v, module === "news-categories" ? "content" : module) || (module === "events" && can(v, "attendance"));
+  return can(v, module === "news-categories" || module === "media" ? "content" : module) || (module === "events" && can(v, "attendance"));
 }
 
 export function adminModuleLinks(v: Viewer) {
@@ -78,8 +80,6 @@ const articleDate = new Intl.DateTimeFormat("vi-VN", {
 });
 const options = (data: DataRow[], label = "label"): Option[] => data.map(r => ({value:s(r.id),label:s(r[label])}));
 const fixed = (values: readonly (readonly [string,string])[]): Option[] => values.map(([value,label])=>({value,label}));
-const tests = fixed([["digital","Năng lực số"],["career","Nghề nghiệp"]]);
-
 export function Block({ id, title, icon: Icon = ClipboardList, action, create, children }: {
   id?: string; title: string; icon?: LucideIcon; action?: ReactNode; create?: { label: string; form: ReactNode }; children?: ReactNode;
 }) {
@@ -618,17 +618,18 @@ function EventAttendance({ v, site, published }: { v: Viewer; site: string; publ
 
 export function AssessmentCreationForm({ viewer }: { viewer: Viewer }) {
   const direct = hasAdminAccess(viewer);
-  return <Block id="tao-bai-danh-gia" title="Thông tin bài đánh giá" icon={FileText}>
-    <OperationForm module="tests" operation="bank" label="Lưu"
-      buttonIcon={<Save size={16} aria-hidden />} editorial cancelHref={`${adminPath}?m=tests`}>
-      <div className="ops-grid ops-grid-two">
-        <Input name="title" label="Tên bài đánh giá" />
-        <Select name="track" label="Loại bài đánh giá" items={tests} />
-      </div>
+  return <OperationForm module="tests" operation="bank" label="Lưu"
+    buttonIcon={<Save size={16} aria-hidden />} editorial cancelHref={`${adminPath}?m=tests`}>
+    <DefinitionEditor initial="digital" settings={{ opensAt: "", closesAt: "" }} info={<>
+      <label className="ops-field">Tên bộ đề<input name="title" placeholder="Nhập tên bộ đề" maxLength={160} required /></label>
+      <label className="ops-field">Mục đích<textarea name="purpose" rows={2} placeholder="Năng lực cần đánh giá" maxLength={1000} /></label>
+      <label className="ops-field">Hướng dẫn<textarea name="instructions" rows={2} placeholder="Hướng dẫn dành cho người làm bài" maxLength={2000} /></label>
+    </>} />
+    <Block id="tao-bai-danh-gia" title="Nội dung đề tài liệu" icon={FileText}>
       <AssessmentQuestionTabs />
       {!direct && <p className="supporting">Sau khi lưu, bài đánh giá sẽ được gửi duyệt.</p>}
-    </OperationForm>
-  </Block>;
+    </Block>
+  </OperationForm>;
 }
 
 function Tests({ v }: { v: Viewer }) {
@@ -637,25 +638,10 @@ function Tests({ v }: { v: Viewer }) {
   const banks=manage?rows(`SELECT b.id,b.track,b.title,b.version,${assessmentBankStatus} AS status,b.author,b.questions,b.published_at,k.answers,
     CASE WHEN b.document IS NULL THEN 0 ELSE 1 END as has_document FROM ops_banks b LEFT JOIN ops_bank_answer_keys k ON k.bank_id=b.id
     ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=b.id AND log.action LIKE 'tests.%'),b.rowid) DESC,b.rowid DESC`):[];
-  const marked = data.filter(r=>r.digital==="done" && r.career==="done" && !r.profile);
-  const profiles = manage || v.role === "mentor" ? rows(`SELECT p.*,r.code,r.site_id,
-    COALESCE(e.editor_id,p.author) AS editor, s.label AS editor_name
-    FROM ops_profiles p JOIN ops_roster r ON r.id=p.member_id
-    LEFT JOIN ops_profile_editors e ON e.member_id=p.member_id
-    LEFT JOIN ops_staff s ON s.id=COALESCE(e.editor_id,p.author)
-    WHERE ${scopeFilter("r.site_id")} AND (?=1 OR (p.released IS NULL AND COALESCE(e.editor_id,p.author)=?))
-    ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=p.member_id AND log.action LIKE 'tests.%'),p.rowid) DESC,p.rowid DESC`,
-    siteScope(v), manage ? 1 : 0, v.id) : [];
-  const mentorsBySite = new Map<string, DataRow[]>();
-  if (manage) {
-    for (const site of new Set(profiles.filter(profile=>profile.released===null).map(profile=>s(profile.site_id)))) {
-      mentorsBySite.set(site, profileMentors(site));
-    }
-  }
   return <>
     {manage && <Block title="Bài đánh giá" icon={FileText}
       action={<div className="admin-row-actions"><Link className="festival-button filled admin-button-compact" href={`${adminPath}/danh-gia-truc-tuyen`}>Quản lý đề trực tuyến</Link>
-        <Link className="festival-button outlined admin-button-compact" href={`${adminPath}/bai-danh-gia/tao`}>Tạo đề tài liệu</Link>
+        <Link className="festival-button outlined admin-button-compact" href={`${adminPath}/bai-danh-gia/tao`}>Tạo bộ đề tài liệu</Link>
         <Link className="festival-button outlined admin-button-compact" href="/danh-gia#bai-danh-gia">Xem trang công khai <ArrowUpRight size={16} aria-hidden="true" /></Link></div>}>
       <Table tableClassName="assessment-bank-table" heads={["Tên bài", "Loại bài", "Phiên bản", "Trạng thái", "Thao tác"]} count={banks.length}>
         {banks.map(r => <tr key={r.id}><td>{r.title}</td><td>{trackLabel(r.track)}</td><td>{r.version}</td>
@@ -691,34 +677,6 @@ function Tests({ v }: { v: Viewer }) {
         id: s(r.id), label: `${r.code} · ${r.site}`, digital: s(r.digital), career: s(r.career),
       }))} />
     </Block>}
-    <Block title="Tiến độ tại điểm"><Table heads={["Mã tham gia","Điểm","Bài số","Bài nghề"]} count={data.length}>
-      {data.map(r=><tr key={r.id}><td>{r.code}</td><td>{r.site}</td><td>{status(r.digital)}</td><td>{status(r.career)}</td></tr>)}</Table></Block>
-    {(ops(v) || v.role==="mentor") && marked.length>0 && <Block title="Soạn hồ sơ năng lực">
-      <OperationForm module="tests" operation="profile" label="Lưu bản nháp hồ sơ">
-        <Select name="member" label="Suất đủ hai bài" items={options(marked,"code")} /><TextArea name="summary" label="Nhận xét và gợi ý hướng khám phá" maxLength={4000} />
-      </OperationForm>
-    </Block>}
-    {(manage || v.role === "mentor") && <Block title={manage?"Duyệt và phát hành hồ sơ":"Bản nháp được giao"}>
-      <Table heads={["Mã tham gia","Nhận xét","Người phụ trách","Trạng thái","Thao tác"]} count={profiles.length}>
-      {profiles.map(r=>{
-        const mentors=(mentorsBySite.get(s(r.site_id)) ?? []).filter(mentor=>mentor.id!==r.editor);
-        return <tr key={r.member_id}><td>{r.code}</td><td className="ops-wrap">{r.summary}</td><td>{r.editor_name ?? r.editor}</td>
-          <td>{r.released?"Đã phát hành":"Chờ duyệt"}</td><td><div className="admin-row-actions">
-            {!r.released && r.editor===v.id && <RowDisclosure label="Sửa bản nháp" icon={Pencil}>
-              <OperationForm key={s(r.summary)} module="tests" operation="profile" label="Lưu bản nháp">
-                <input type="hidden" name="member" value={s(r.member_id)} />
-                <TextArea name="summary" label="Nhận xét và gợi ý hướng khám phá" value={s(r.summary)} maxLength={4000} />
-              </OperationForm></RowDisclosure>}
-            {manage && !r.released && mentors.length>0 && <RowDisclosure label="Chuyển giao hồ sơ" icon={ArrowRightLeft}>
-              <OperationForm key={s(r.editor)} module="tests" operation="profile-transfer" record={s(r.member_id)} label="Chuyển giao">
-                <input type="hidden" name="editor" value={s(r.editor)} />
-                <Select name="mentor" label="Mentor nhận hồ sơ" items={options(mentors)} />
-              </OperationForm></RowDisclosure>}
-            {manage && !r.released && r.author!==v.id && r.editor!==v.id &&
-              <OperationForm module="tests" operation="release" record={s(r.member_id)} label="Duyệt và phát hành" buttonIcon={<Upload size={14} aria-hidden="true" />} />}
-          </div></td></tr>;
-      })}
-    </Table></Block>}
   </>;
 }
 
@@ -1008,45 +966,54 @@ function NewsCategories({ v, query = "", addingCategory }: { v: Viewer; query?: 
       </OperationForm>
     </Block>}
     <div className="admin-directory-toolbar news-category-toolbar">
-      <p className="admin-result-count" role="status">{query ? `${matches.length} kết quả` : `${categories.length} danh mục`}</p>
       <Form key={query} action={adminPath} role="search" className="admin-directory-input">
         <input type="hidden" name="m" value="news-categories" />
         <Search size={17} aria-hidden="true" />
         <input type="search" name="q" aria-label="Tìm danh mục tin tức" placeholder="Tìm kiếm danh mục…" defaultValue={query} maxLength={80} />
         {query && <Link className="admin-icon-button" aria-label="Xóa tìm kiếm" href={newsCategoryPath}><X size={16} aria-hidden="true" /></Link>}
       </Form>
+      <p className="admin-result-count" role="status">{query ? `${matches.length} kết quả` : `${categories.length} danh mục`}</p>
     </div>
     <div className="admin-directory-panel news-category-directory">
       <NewsSelectionTable key={query} label="Danh sách danh mục tin tức" className="admin-directory-table news-category-table"
-        operation={mayManage ? "category-delete-many" : undefined} columns={["Tên danh mục", "Số bài", "Thao tác"]}
+        operation={mayManage ? "category-delete-many" : undefined} columns={["Tên danh mục", "Bài viết", "Thao tác"]}
         rows={matches.map(item => {
           const href = articleAdminPath(item.id);
+          const articleCount = counts.get(item.id) ?? 0;
+          const categoryDeleteMessage = articleCount > 0
+            ? `Hiện danh mục “${item.name}” đang có ${articleCount} bài viết. Bạn có chắc chắn muốn xóa danh mục này không? Các bài viết vẫn được giữ lại.`
+            : `Xóa danh mục “${item.name}”? Các bài viết vẫn có trong danh sách bài viết.`;
           return { id: item.id, label: item.name, selectable: item.id !== uncategorizedArticles.id, cells: <>
             <th className="news-category-title" scope="row" role="rowheader"><Link className="news-category-name" href={href}>
               <FolderOpen size={17} aria-hidden="true" /><span>{item.name}</span></Link></th>
-            <td className="news-category-count" role="cell">{(counts.get(item.id) ?? 0).toLocaleString("vi-VN")}</td>
+            <td className="news-category-count" role="cell">{articleCount.toLocaleString("vi-VN")}</td>
             <td className="admin-details-cell" role="cell">
-              {mayManage && item.id !== uncategorizedArticles.id ? <RowDetailsDialog title={item.name} label={`Quản lý danh mục ${item.name}`}
-                icon={<FolderOpen size={19} aria-hidden="true" />}>
-                <div className="news-category-dialog-content">
-                  <Link className="festival-button outlined admin-button-refined news-category-articles" href={href}>
-                    <FileText size={17} aria-hidden="true" />
-                    <span>Xem bài viết</span>
-                    <ChevronRight size={16} aria-hidden="true" />
-                  </Link>
-                  <OperationForm module="content" operation="category-edit" record={item.id} label="Lưu tên">
-                    <Input name="categoryName" label="Tên danh mục" maxLength={80} value={item.name} />
-                  </OperationForm>
-                  <div className="admin-row-actions news-category-delete">
-                    <OperationForm module="content" operation="category-delete" record={item.id} label="Xóa danh mục" buttonTone="danger"
-                      buttonIcon={<Trash2 size={16} aria-hidden="true" />}
-                      confirmation={{ message: `Xóa danh mục “${item.name}”? Các bài viết vẫn có trong danh sách bài viết.`, actionLabel: "Xóa danh mục" }} />
+              {mayManage && item.id !== uncategorizedArticles.id ? <div className="admin-row-actions news-category-actions">
+                <RowDetailsDialog title={item.name} label={`Quản lý danh mục ${item.name}`}
+                  icon={<FolderOpen size={19} aria-hidden="true" />}>
+                  <div className="news-category-dialog-content">
+                    <Link className="festival-button outlined admin-button-refined news-category-articles" href={href}>
+                      <FileText size={17} aria-hidden="true" />
+                      <span>Xem bài viết</span>
+                      <ChevronRight size={16} aria-hidden="true" />
+                    </Link>
+                    <OperationForm module="content" operation="category-edit" record={item.id} label="Lưu tên">
+                      <Input name="categoryName" label="Tên danh mục" maxLength={80} value={item.name} />
+                    </OperationForm>
+                    <div className="admin-row-actions news-category-delete">
+                      <OperationForm module="content" operation="category-delete" record={item.id} label="Xóa danh mục" buttonTone="danger"
+                        buttonIcon={<Trash2 size={16} aria-hidden="true" />}
+                        confirmation={{ message: categoryDeleteMessage, actionLabel: "Xóa danh mục" }} />
+                    </div>
                   </div>
-                </div>
-              </RowDetailsDialog> : <Link className="admin-icon-button admin-details-trigger" href={href}
+                </RowDetailsDialog>
+                <OperationForm iconOnly module="content" operation="category-delete" record={item.id} label="Xóa danh mục"
+                  buttonTone="danger" buttonIcon={<Trash2 size={19} aria-hidden="true" />}
+                  confirmation={{ message: categoryDeleteMessage, actionLabel: "Xóa danh mục" }} />
+              </div> : <Link className="admin-icon-button admin-details-trigger" href={href}
                 aria-label={`Xem bài viết trong ${item.name}`} title="Xem bài viết"><Eye size={19} aria-hidden="true" /></Link>}
             </td>
-          </> };
+          </>, articleCount };
         })} empty={<div className="news-category-empty">
           <FolderTree size={32} aria-hidden="true" />
           <p>{query ? "Không tìm thấy danh mục phù hợp." : "Chưa có danh mục tin tức."}</p>
@@ -1402,7 +1369,7 @@ function Staff({ v }: { v: Viewer }) {
   const schools = [...options(zones.filter(zone => zone.kind === "school").map(zone => ({ ...zone, label: `Zone · ${zone.label}` }))),
     ...zoneTargetOptions("school").map(item => ({ ...item, label: `Trường · ${item.label}` }))];
   const regularRoles = fixed(Object.entries(roles).filter(([role]) => role !== "administrator" && role !== "super"));
-  const roleLabels = Object.fromEntries(Object.entries(roles).filter(([key]) => mayManageSuper || key !== "administrator"));
+  const roleLabels = Object.fromEntries(Object.entries(roles).filter(([key]) =>  mayManageSuper || key !== "administrator"));
   const accounts: StaffAccount[] = people.map(r => {
     const isSuper = r.role === "super";
     const status = r.pending ? "pending" : r.active ? "active" : "locked";
@@ -1507,6 +1474,9 @@ export default function Panel({ v, module, page, query, category, article, autho
     case "tests": return <Tests v={v} />;
     case "contests": return <Contests v={v}/>;
     case "news-categories": return <NewsCategories v={v} query={query} addingCategory={addingCategory} />;
+    case "media": return <Block title="Thư viện ảnh" icon={adminNavigation.media.icon}>
+      <MediaLibrary images={articleLibraryImages()} canUpload={ops(v) || v.role === "editor"} />
+    </Block>;
     case "content": return <Content v={v} category={category} article={article} query={query} state={report} />;
     case "news-review": return <NewsReview v={v} article={article} query={query} category={category} author={author} state={report} />;
     case "reports": return <Reports v={v} chosen={report} from={reportFrom} to={reportTo} />;

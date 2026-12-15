@@ -12,7 +12,7 @@ import AssessmentSelect from "../../../assessment-select";
 export default async function PrepareDocument({ params }: { params: Promise<{ bankId: string }> }) {
   const { bankId } = await params;
   if (!await assessmentAdmin() || !validAdminId(bankId)) notFound();
-  const [doc] = rows(`SELECT b.title,b.questions,b.document,k.answers,${assessmentBankStatus} AS status
+  const [doc] = rows(`SELECT b.title,b.settings,b.questions,b.document,k.answers,${assessmentBankStatus} AS status
     FROM ops_banks b LEFT JOIN ops_bank_answer_keys k ON k.bank_id=b.id WHERE b.id=?`, bankId);
   if (!doc) notFound();
   const file: unknown = doc.document;
@@ -33,7 +33,7 @@ export default async function PrepareDocument({ params }: { params: Promise<{ ba
         <AdminAssessmentForm operation="document" id={bankId} label="Tạo bản nháp tự chấm" primary>
           <div className="ops-grid ops-grid-two">
             <label className="ops-field">Tên đề trực tuyến<input name="title" defaultValue={String(doc.title)} maxLength={160} required /></label>
-            <label className="ops-field">Thời lượng (phút)<input name="minutes" type="number" min={1} max={180} defaultValue={25} required /></label>
+            <label className="ops-field">Thời lượng (phút)<input name="minutes" type="number" min={1} max={180} defaultValue={JSON.parse(String(doc.settings ?? "{}")).minutes ?? 25} required /></label>
           </div>
           {items ? <>
             <input type="hidden" name="content" value={content} />

@@ -184,7 +184,7 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
 
     if (imageSource === "link") {
       const src = articleImageUrl(imageUrl.trim());
-      if (!src) { setImageError("Nhập liên kết HTTPS hợp lệ."); return; }
+      if (!src) { setImageError("Nhập liên kết HTTPS hoặc đường dẫn ảnh từ Medias."); return; }
       insertImages(instance, [{ src, alt }]);
     } else {
       if (!inlineFiles.length || inlineFiles.some(file => !validImage(file))) {
@@ -308,7 +308,7 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
                   <Upload size={15} aria-hidden="true" /> Từ máy
                 </button>
                 <button type="button" aria-pressed={imageSource === "link"} onClick={() => { setImageSource("link"); setInlineFiles([]); setImageError(""); }}>
-                  <Link2 size={15} aria-hidden="true" /> Liên kết HTTPS
+                  <Link2 size={15} aria-hidden="true" /> Liên kết HTTPS hoặc Medias
                 </button>
               </div>
               <div className="article-image-fields">
@@ -320,9 +320,10 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
                       setImageError("");
                     }} />
                   <small id={id + "-image-hint"}>JPG, PNG hoặc WebP. Tối đa 750 KB mỗi ảnh, {maxArticleUploads} ảnh tải lên mỗi bài.</small>
-                </div> : <label className="ops-field">Liên kết HTTPS của ảnh
+                </div> : <label className="ops-field">Liên kết HTTPS hoặc đường dẫn từ Medias
                   <input type="text" inputMode="url" maxLength={1000} value={imageUrl} onKeyDown={insertImageOnEnter}
                     onChange={event => { setImageUrl(event.target.value); setImageError(""); }} />
+                  <a href={adminPath + "?m=media"} target="_blank" rel="noopener noreferrer">Mở Medias trong thẻ mới</a>
                 </label>}
                 <label className="ops-field">Mô tả ảnh<input maxLength={160} value={imageAlt} onKeyDown={insertImageOnEnter}
                   onChange={event => { setImageAlt(event.target.value); setImageError(""); }} /></label>
