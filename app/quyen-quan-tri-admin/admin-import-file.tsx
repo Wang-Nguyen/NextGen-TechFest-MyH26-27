@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, FileCheck2, FileText, FileUp, Upload, X } from "lucide-react";
+import { Download, FileCheck2, FileUp, Upload, X } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { adminWorkbookMaxBytes } from "@/lib/admin-import-columns";
 import { OperationFieldError } from "./operation-field-error";
@@ -9,7 +9,7 @@ export default function AdminImportFile({ name, label, template, hint, onFileCha
   name: string;
   label: string;
   template: string | { docx: string; pdf: string };
-  hint: string;
+  hint?: string;
   onFileChange?: (file: File | null) => void;
 }) {
   const allowDocuments = typeof template !== "string";
@@ -47,53 +47,48 @@ export default function AdminImportFile({ name, label, template, hint, onFileCha
     <OperationFieldError name={name} />
   </>;
 
-  if (allowDocuments) return <div className="assessment-files">
-    <section className="ops-field">
-      <h3><FileUp size={17} aria-hidden />{label}</h3>
-      <div className="assessment-drop" data-dragging={dragging || undefined}
-        onDragOver={event => {
-          event.preventDefault();
-          event.dataTransfer.dropEffect = "copy";
-          setDragging(true);
-        }}
-        onDragLeave={event => {
-          if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDragging(false);
-        }}
-        onDrop={event => {
-          event.preventDefault();
-          setDragging(false);
-          const control = input.current;
-          if (!control || control.matches(":disabled")) return;
-          if (event.dataTransfer.files.length !== 1) {
-            setError("Mỗi lần chỉ kéo thả một tệp đề bài.");
-            return;
-          }
-          control.files = event.dataTransfer.files;
-          control.dispatchEvent(new Event("change", { bubbles: true }));
-        }}>
-        <label className="ops-assessment-file">
-          {picker}
-          {fileName ? <FileCheck2 size={23} aria-hidden /> : <Upload size={23} aria-hidden />}
-          <strong role="status">{fileName || "Kéo thả tệp vào đây hoặc bấm để chọn"}</strong>
-          <small id={hintId}>{fileName ? "Bấm để thay tệp" : "DOCX hoặc PDF · Tối đa 4 MB"}</small>
-        </label>
-        {fileName && remove}
+  if (allowDocuments) return <section className="ops-field assessment-files">
+    <div className="assessment-file-heading">
+      <h3><FileUp size={18} aria-hidden />{label}</h3>
+      <div className="admin-import-actions">
+        {(["docx", "pdf"] as const).map(format =>
+          <a key={format} className="festival-button outlined admin-button-refined" href={template[format]} download
+            aria-label={`Tải file mẫu ${format.toUpperCase()}`}>
+            <Download size={16} aria-hidden /><span><span className="template-label">Tải file mẫu </span>{format.toUpperCase()}</span>
+          </a>)}
       </div>
-      {errors}
-    </section>
-    <section className="ops-field assessment-templates">
-      <h3><Download size={17} aria-hidden />Tải file mẫu</h3>
-      <div>
-        <small>{hint}</small>
-        <div className="admin-import-actions">
-          {(["docx", "pdf"] as const).map(format =>
-            <a key={format} className="festival-button outlined admin-button-refined" href={template[format]} download>
-              <FileText size={17} aria-hidden />Tải file mẫu {format.toUpperCase()}
-            </a>)}
-        </div>
-      </div>
-    </section>
-  </div>;
+    </div>
+    <div className="assessment-drop" data-dragging={dragging || undefined}
+      onDragOver={event => {
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "copy";
+        setDragging(true);
+      }}
+      onDragLeave={event => {
+        if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDragging(false);
+      }}
+      onDrop={event => {
+        event.preventDefault();
+        setDragging(false);
+        const control = input.current;
+        if (!control || control.matches(":disabled")) return;
+        if (event.dataTransfer.files.length !== 1) {
+          setError("Mỗi lần chỉ kéo thả một tệp đề bài.");
+          return;
+        }
+        control.files = event.dataTransfer.files;
+        control.dispatchEvent(new Event("change", { bubbles: true }));
+      }}>
+      <label className="ops-assessment-file">
+        {picker}
+        {fileName ? <FileCheck2 size={23} aria-hidden /> : <Upload size={23} aria-hidden />}
+        <strong role="status">{fileName || "Kéo thả tệp vào đây hoặc bấm để chọn"}</strong>
+        <small id={hintId}>{fileName ? "Bấm để thay tệp" : "DOCX hoặc PDF · Tối đa 4 MB"}</small>
+      </label>
+      {fileName && remove}
+    </div>
+    {errors}
+  </section>;
 
   return <div className="ops-field">
     <span>{label}</span>

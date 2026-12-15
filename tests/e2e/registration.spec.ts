@@ -1426,7 +1426,7 @@ test("authors multiple-choice assessments and keeps inputs when switching tabs",
     .getByRole("link", { name: `Xem câu hỏi và đáp án của ${title}` })).toBeVisible();
 });
 
-test("downloads import templates from assessment and enrolment screens", async ({ page }) => {
+test("downloads import templates from assessment and enrolment screens", async ({ page }, testInfo) => {
   const path = "/quyen-quan-tri-admin";
   await page.goto(path);
   await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
@@ -1434,6 +1434,21 @@ test("downloads import templates from assessment and enrolment screens", async (
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
   await page.goto(path + "/bai-danh-gia/tao");
   await expect(page.getByRole("link", { name: "Tải file mẫu Excel" })).toHaveCount(0);
+  const upload = page.locator(".assessment-files");
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 850 });
+    await upload.screenshot({ path: testInfo.outputPath(`upload-${width}.png`), animations: "disabled" });
+    const heading = await upload.getByRole("heading").boundingBox();
+    for (const link of await upload.getByRole("link").all()) {
+      const button = await link.boundingBox();
+      expect(button!.x).toBeGreaterThan(heading!.x + heading!.width);
+      expect(button!.y + button!.height / 2).toBeCloseTo(heading!.y + heading!.height / 2, 0);
+    }
+    const drop = await upload.locator(".assessment-drop").boundingBox();
+    expect(drop!.width).toBeCloseTo((await upload.boundingBox())!.width, 0);
+    expect(drop!.height).toBeGreaterThanOrEqual(180);
+  }
+  await page.setViewportSize({ width: 1280, height: 850 });
   for (const format of ["DOCX", "PDF"]) {
     const pending = page.waitForEvent("download");
     await page.getByRole("link", { name: "Tải file mẫu " + format }).click();
