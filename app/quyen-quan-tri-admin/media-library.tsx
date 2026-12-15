@@ -3,10 +3,11 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
-import { Building2, Calendar, Check, Copy, Download, ExternalLink, FileText, Filter, HardDrive, Lock, Plus, RefreshCw, Save, Square, Trash2, Upload, Video, X } from "lucide-react";
+import { Calendar, Copy, Download, ExternalLink, FileText, Filter, ImagePlus, Inbox, Plus, RefreshCw, Save, Search, Trash2, Upload, Video, X } from "lucide-react";
 import { articleLibraryImagePath } from "@/lib/article-document";
 import type { libraryFiles } from "@/lib/admin-operations";
 import { operate } from "./operations-actions";
+import { PaginationControls } from "./paginated-list";
 import "./media-library.css";
 
 type Item = ReturnType<typeof libraryFiles>[number];
@@ -23,17 +24,18 @@ function Preview({ item, large = false }: { item: Item; large?: boolean }) {
   return <FileText size={46} />;
 }
 
-function Unit() {
-  return <div><strong><Building2 /> Đơn vị phụ trách</strong>
-    <div className="ml-unit"><Lock /> TechFest <small>Cố định theo tài khoản</small></div>
-  </div>;
-}
-
-function Modal({ title, close, children }: { title: ReactNode; close: () => void; children: ReactNode }) {
-  return <dialog className="ml-modal" ref={node => { if (node && !node.open) node.showModal(); }}
-    aria-label={typeof title === "string" ? title : "Chi tiết tệp"} onCancel={event => { event.preventDefault(); close(); }}
-    onClick={event => { if (event.target === event.currentTarget) close(); }}>
-    <header>{title}<button aria-label="Đóng cửa sổ" onClick={close}><X /></button></header>
+function Modal({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+  return <dialog className="admin-staff-dialog admin-details-dialog ml-modal" ref={node => { if (node && !node.open) node.showModal(); }}
+    aria-label={title} onCancel={event => { event.preventDefault(); close(); }}
+    onClick={event => {
+      if (event.target !== event.currentTarget) return;
+      const rect = event.currentTarget.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) close();
+    }}>
+    <div className="admin-dialog-heading">
+      <h2>{title}</h2>
+      <button className="admin-icon-button" aria-label="Đóng cửa sổ" onClick={close}><X size={20} /></button>
+    </div>
     {children}
   </dialog>;
 }
@@ -48,6 +50,7 @@ export default function MediaLibrary({ files, manager, editor }: { files: Item[]
   const [detail, setDetail] = useState<Item>();
   const [deleting, setDeleting] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
+  const [search, setSearch] = useState("");
   const [format, setFormat] = useState("");
   const [mode, setMode] = useState("");
   const [from, setFrom] = useState("");
@@ -59,9 +62,10 @@ export default function MediaLibrary({ files, manager, editor }: { files: Item[]
     return () => clearTimeout(timer);
   }, [notice, detail, deleting.length]);
   const address = useRef<HTMLInputElement>(null);
+  const query = search.trim().toLocaleLowerCase("vi");
   const matches = files.filter(item => {
     const date = day(item.createdAt);
-    return (!format || format === item.format) && (!mode || ((!from || (mode === "day" ? date === from : date >= from)) &&
+    return item.name.toLocaleLowerCase("vi").includes(query) && (!format || format === item.format) && (!mode || ((!from || (mode === "day" ? date === from : date >= from)) &&
       (mode !== "range" || !to || date <= to)));
   });
   const pages = Math.max(1, Math.ceil(matches.length / pageSize));
@@ -82,7 +86,7 @@ export default function MediaLibrary({ files, manager, editor }: { files: Item[]
         const result = await operate("content", { ok: false, message: "" }, data);
         if (result.ok) {
           if (operation === "media-upload") {
-            setUpload(false); setQueue([]); setFormat(""); setMode(""); setFrom(""); setTo(""); setPage(1);
+            setUpload(false); setQueue([]); setSearch(""); setFormat(""); setMode(""); setFrom(""); setTo(""); setPage(1);
           }
           setSelected([]); setDetail(undefined); setDeleting([]);
         }
@@ -103,129 +107,140 @@ export default function MediaLibrary({ files, manager, editor }: { files: Item[]
     }
   }
 
+  const cancelUpload = () => {
+    if (!busy) { setUpload(false); setQueue([]); setNotice(""); }
+  };
   return <div className="ml" aria-busy={busy}>
-    <header className="ml-panel ml-heading">
-      <div><h1><span><HardDrive /></span>Thư Viện Đa Phương Tiện (Medias) <b>{matches.length} tệp</b></h1>
-        <p>Lưu trữ tập trung hình ảnh, tài liệu PDF, Word, Excel và video MP4.</p></div>
-      <div className="ml-row">
-        <button title="Làm mới danh sách media" aria-label="Làm mới danh sách media" disabled={busy}
-          onClick={() => { setSelected([]); setNotice(""); start(() => router.refresh()); }}><RefreshCw /></button>
-        {(manager || editor) && <button className={upload ? "ml-dark" : "ml-blue"} disabled={!ready || busy} aria-expanded={upload}
-          onClick={() => { setUpload(!upload); setQueue([]); setNotice(""); }}>
-          {upload ? <><X />Đóng Form Tải Lên</> : <><Plus />Tải Lên Tệp Tin Mới</>}
-        </button>}
+    <header className="admin-page-intro ops-module-intro">
+      <div className="admin-intro-copy">
+        <span className="admin-intro-icon"><ImagePlus size={22} aria-hidden /></span>
+        <div><h1>Medias</h1><p className="supporting">Quản lý hình ảnh, tài liệu và video dùng trong bài viết.</p></div>
       </div>
+      {(manager || editor) && <button className="admin-primary ops-create-link" disabled={!ready || busy} aria-haspopup="dialog"
+        onClick={() => { setUpload(true); setNotice(""); }}>
+        <Plus size={16} aria-hidden />Tải tệp lên
+      </button>}
     </header>
 
-    {upload && <form className="ml-panel ml-upload" onSubmit={event => {
-      event.preventDefault();
-      if (queue.length > 24 || queue.reduce((sum, file) => sum + file.size, 0) > 24000000) {
-        setNotice("Mỗi lần tải tối đa 24 tệp, tổng dung lượng tối đa 24 MB."); return;
-      }
-      const data = new FormData(event.currentTarget);
-      if (data.get("publish") === "yes") data.set("resource", "on");
-      submit("media-upload", data);
-    }}>
-      <span><Upload size={24} /></span><h2>Tải Tệp Tin Lên Thư Viện</h2>
-      <p>Chọn một hoặc nhiều tệp công khai. Ảnh và tài liệu tối đa 8 MB/tệp, video 20 MB/tệp.</p>
-      <input type="file" aria-label="Chọn tệp" multiple required name="mediaFile" disabled={busy}
-        accept={formats.map(x => "." + x.toLowerCase()).join(",")} onChange={event => {setQueue(Array.from(event.target.files ?? [])); setNotice("");}} />
-      <div className="ml-fields">
-        <label>Gắn vào Trung tâm tài nguyên?
-          <select name="publish" disabled={busy}>
-            <option value="no">Không (Tệp tin thông thường)</option><option value="yes">Có (Hiển thị tại Trung tâm tài nguyên)</option>
-          </select>
+    {upload && <Modal title="Tải tệp lên" close={cancelUpload}>
+      <form className="ml-upload" onSubmit={event => {
+        event.preventDefault();
+        if (queue.length > 24 || queue.reduce((sum, file) => sum + file.size, 0) > 24000000) {
+          setNotice("Mỗi lần tải tối đa 24 tệp, tổng dung lượng tối đa 24 MB."); return;
+        }
+        submit("media-upload", new FormData(event.currentTarget));
+      }}>
+        <label className="ops-field">Chọn tệp
+          <input type="file" aria-label="Chọn tệp" multiple required name="mediaFile" disabled={busy}
+            accept={formats.map(x => "." + x.toLowerCase()).join(",")} onChange={event => {setQueue(Array.from(event.target.files ?? [])); setNotice("");}} />
         </label>
-        <Unit />
-      </div>
-      {queue.length > 0 && <button className="ml-blue" disabled={busy}><Upload />{busy ? "Đang tải…" : `Tải lên ${queue.length} tệp`}</button>}
-    </form>}
+        <p className="supporting">Ảnh và tài liệu tối đa 8 MB mỗi tệp, video tối đa 20 MB. Mỗi lần tải tối đa 24 tệp, tổng cộng 24 MB.</p>
+        {queue.length > 0 && <ul className="ml-queue">{queue.map((file, index) =>
+          <li key={index}><span>{file.name}</span><span>{size(file.size)}</span></li>)}</ul>}
+        <label className="ml-option"><input type="checkbox" name="resource" disabled={busy} />Hiển thị ở Trung tâm tài nguyên</label>
+        <p className="supporting">Bất kỳ ai có đường dẫn đều có thể xem tệp đã tải lên.</p>
+        {message}
+        <footer>
+          <button type="button" className="festival-button outlined" onClick={cancelUpload}>Hủy</button>
+          <button className="festival-button filled" disabled={busy || !queue.length}><Upload size={16} />{busy ? "Đang tải…" : queue.length ? `Tải lên ${queue.length} tệp` : "Tải lên"}</button>
+        </footer>
+      </form>
+    </Modal>}
 
-    <section className="ml-panel ml-filters" aria-label="Bộ lọc tệp">
-      <label><Filter />Định dạng:
+    <section className="admin-directory-toolbar article-filter-toolbar ml-filters" aria-label="Bộ lọc tệp">
+      <label className="admin-directory-input article-filter-field">
+        <Search size={18} aria-hidden />
+        <input type="search" placeholder="Tìm theo tên tệp" aria-label="Tìm theo tên tệp" value={search}
+          onChange={e => {setSearch(e.target.value); reset();}} />
+      </label>
+      <label className="admin-directory-input admin-role-filter article-filter-field"><Filter size={17} aria-hidden />
         <select aria-label="Định dạng" value={format} onChange={e => {setFormat(e.target.value); reset();}}>
           <option value="">Tất cả định dạng</option>{formats.map(f => <option key={f}>{f}</option>)}
         </select>
       </label>
-      <label><Building2 />Đơn vị: <select aria-label="Đơn vị"><option>Tất cả (TechFest)</option></select></label>
-      <label><Calendar />Ngày upload:
-        <select aria-label="Ngày upload" value={mode} onChange={e => {setMode(e.target.value); setFrom(""); setTo(""); reset();}}>
+      <label className="admin-directory-input admin-role-filter article-filter-field"><Calendar size={17} aria-hidden />
+        <select aria-label="Ngày tải lên" value={mode} onChange={e => {setMode(e.target.value); setFrom(""); setTo(""); reset();}}>
           <option value="">Tất cả ngày</option><option value="day">Theo ngày cụ thể</option><option value="range">Trong khoảng ngày</option>
         </select>
       </label>
-      {mode && <input aria-label={mode === "day" ? "Ngày cụ thể" : "Từ ngày"} type="date" value={from} max={to || undefined}
-        onChange={e => {setFrom(e.target.value); reset();}} />}
-      {mode === "range" && <input type="date" aria-label="Đến ngày" value={to} min={from || undefined} onChange={e => {setTo(e.target.value); reset();}} />}
-      <p>Hiển thị trang {current} (Tối đa 24 tệp/trang)</p>
-    </section>
-    {!detail && !deleting.length && message}
-    <section className="ml-panel" aria-label="Danh sách tệp">
-      {manager && <div className="ml-row ml-actions">
-        <button disabled={!visible.length} aria-pressed={all} onClick={() => setSelected(all ? selected.filter(id => !visible.some(file => file.id === id))
-          : [...new Set([...selected, ...visible.map(item => item.id)])])}>
-          {all ? <Check /> : <Square />} {all ? "Bỏ chọn trang này" : "Chọn tất cả trang này"} ({visible.length})
-        </button>
-        {selected.length > 0 && <><b>Đã chọn {selected.length} tệp</b>
-          <button className="ml-clear" onClick={() => setSelected([])}>Bỏ chọn</button>
-          <button className="ml-danger" onClick={() => ask(selected)}><Trash2 />Xoá đã chọn ({selected.length})</button></>}
+      <div className="article-filter-actions">
+        <button className="admin-icon-button" title="Làm mới danh sách tệp" aria-label="Làm mới danh sách tệp" disabled={busy}
+          onClick={() => { reset(); setSearch(""); setFormat(""); setMode(""); setFrom(""); setTo(""); start(() => router.refresh()); }}><RefreshCw size={18} /></button>
+      </div>
+      {mode && <div className="ml-dates">
+        <label className="ops-field">{mode === "day" ? "Ngày cụ thể" : "Từ ngày"}<input type="date" value={from} max={to || undefined}
+          onChange={e => {setFrom(e.target.value); reset();}} /></label>
+        {mode === "range" && <label className="ops-field">Đến ngày<input type="date" value={to} min={from || undefined} onChange={e => {setTo(e.target.value); reset();}} /></label>}
       </div>}
+    </section>
+    {!upload && !detail && !deleting.length && message}
+    <section className="ops-block" aria-label="Danh sách tệp">
+      <div className="ops-block-toolbar">
+        <h2 className="ops-block-heading"><span><FileText size={19} aria-hidden /></span>Danh sách tệp ({matches.length})</h2>
+        {manager && visible.length > 0 && <div className="ml-actions">
+          <label className="ml-option"><input type="checkbox" checked={all} onChange={() => setSelected(all ? selected.filter(id => !visible.some(file => file.id === id))
+            : [...new Set([...selected, ...visible.map(item => item.id)])])} />Chọn tất cả trang này</label>
+          {selected.length > 0 && <>
+            <button className="festival-button outlined" onClick={() => setSelected([])}>Bỏ chọn</button>
+            <button className="festival-button outlined ml-danger" onClick={() => ask(selected)}><Trash2 size={16} />Xóa đã chọn ({selected.length})</button>
+          </>}
+        </div>}
+      </div>
       <div className="library-grid">{visible.map(item => {
         const checked = selected.includes(item.id);
         return <article key={item.id} data-checked={checked}>
           <button className="ml-card" disabled={!ready} title={item.name} onClick={() => { setDetail(item); setNotice(""); }}>
-            <span className="ml-thumb"><Preview item={item} /><small>{item.format}</small>{item.resource && <em>Tài nguyên</em>}</span>
-            <span className="ml-info"><strong>{item.name}</strong><span>{size(item.size)}<span>techfest</span></span>
-              <span><Calendar />{day(item.createdAt).split("-").reverse().join("/")}</span></span>
+            <span className="ml-thumb"><Preview item={item} /></span>
+            <span className="ml-info">
+              <strong>{item.name}</strong>
+              <span>{item.format} · {size(item.size)}</span>
+              <span>{day(item.createdAt).split("-").reverse().join("/")}</span>
+              {item.resource && <span className="ml-resource">Tài nguyên</span>}
+            </span>
           </button>
-          {manager && <button className="ml-check" disabled={!ready} aria-label={`Chọn tệp này: ${item.name}`} aria-pressed={checked}
-            onClick={() => setSelected(checked ? selected.filter(id => id !== item.id) : [...selected, item.id])}>{checked ? <Check /> : <Square />}</button>}
+          {manager && <input type="checkbox" className="ml-check" disabled={!ready} aria-label={`Chọn tệp ${item.name}`} checked={checked}
+            onChange={() => setSelected(checked ? selected.filter(id => id !== item.id) : [...selected, item.id])} />}
         </article>;
       })}</div>
-      {!visible.length && <p className="ml-empty">{files.length ? "Không tìm thấy tệp phù hợp." : "Chưa có tệp trong thư viện."}</p>}
-      <nav className="ml-row" aria-label="Phân trang tệp">
-        <button disabled={current === 1} onClick={() => setPage(current - 1)} aria-label="Trang trước">«</button>
-        {Array.from({ length: pages }, (_, i) => i + 1).filter(n => Math.abs(n - current) <= 2).map(n =>
-          <button key={n} aria-current={current === n ? "page" : undefined} disabled={current === n} onClick={() => setPage(n)}>{n}</button>)}
-        <button disabled={current === pages} onClick={() => setPage(current + 1)} aria-label="Trang sau">»</button>
-      </nav>
+      {!visible.length && <div className="ops-empty"><Inbox size={22} aria-hidden /><p>{files.length ? "Không tìm thấy tệp phù hợp." : "Chưa có tệp trong thư viện."}</p></div>}
+      <PaginationControls page={current} pages={pages} total={matches.length} label="tệp" onPageChange={setPage} />
     </section>
 
-    {detail && <Modal title={<><small>{detail.format}</small><strong>{detail.name}</strong></>} close={close}>
+    {detail && <Modal title="Chi tiết tệp" close={close}>
       <form onSubmit={event => { event.preventDefault(); if (editable) submit("media-edit", new FormData(event.currentTarget)); }}>
         <input type="hidden" name="id" value={detail.id} />
         <div className="ml-detail">
           <div className="ml-preview"><Preview item={detail} large /></div>
           <div className="ml-meta">
-            <label><span>Tên tệp tin (tiêu đề):</span><input name="name" required maxLength={160} defaultValue={detail.name} readOnly={!editable} /></label>
-            <Unit />
-            <div className="ml-stats"><div><span>Dung lượng:</span>{size(detail.size)}</div><div><span>Định dạng:</span>{detail.format}</div></div>
-            <div><span>Đường dẫn tệp tin:</span><div className="ml-row">
+            <label className="ops-field">Tên tệp tin<input name="name" required maxLength={160} defaultValue={detail.name} readOnly={!editable} /></label>
+            <p className="supporting">{detail.format} · {size(detail.size)} · {day(detail.createdAt).split("-").reverse().join("/")}</p>
+            <div className="ops-field">Đường dẫn tệp tin<div className="ml-link">
               <input aria-label="Đường dẫn tệp tin" readOnly ref={address} value={location.origin + url(detail)} onFocus={e => e.target.select()} />
-              <button type="button" title="Sao chép đường dẫn" aria-label="Sao chép đường dẫn" onClick={copy}><Copy /></button>
+              <button className="admin-icon-button" type="button" title="Sao chép đường dẫn" aria-label="Sao chép đường dẫn" onClick={copy}><Copy size={18} /></button>
             </div></div>
-            <label><input type="checkbox" name="resource" defaultChecked={detail.resource} disabled={!editable} />Hiển thị ở Trung tâm tài nguyên</label>
+            <label className="ml-option"><input type="checkbox" name="resource" defaultChecked={detail.resource} disabled={!editable} />Hiển thị ở Trung tâm tài nguyên</label>
             {detail.resource && <a href="/trung-tam-tai-nguyen" target="_blank" rel="noopener">Xem Trung tâm tài nguyên</a>}
           </div>
         </div>
         {!deleting.length && message}
-        <footer className="ml-row">
-          <a href={url(detail)} target="_blank" rel="noopener noreferrer"><ExternalLink />Mở tệp</a>
-          <a href={url(detail) + "?download=1"} download><Download />Tải xuống</a>
-          {manager && <button type="button" className="ml-red" disabled={busy} onClick={() => ask([detail.id])}><Trash2 />Xoá tệp</button>}
-          <button className="ml-clear" type="button" onClick={close}>Đóng</button>
-          {editable && <button className="ml-save" disabled={busy}><Save />Lưu Thay Đổi</button>}
+        <footer>
+          <a className="festival-button outlined" href={url(detail)} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />Mở tệp</a>
+          <a className="festival-button outlined" href={url(detail) + "?download=1"} download><Download size={16} />Tải xuống</a>
+          {manager && <button type="button" className="festival-button outlined ml-danger" disabled={busy} onClick={() => ask([detail.id])}><Trash2 size={16} />Xóa tệp</button>}
+          <button className="festival-button outlined ml-clear" type="button" onClick={close}>Đóng</button>
+          {editable && <button className="festival-button filled" disabled={busy}><Save size={16} />Lưu thay đổi</button>}
         </footer>
       </form>
     </Modal>}
-    {deleting.length > 0 && <Modal title="Xác nhận xoá tệp" close={() => { if (!busy) ask([]); }}>
-      <div className="ml-warning">Xoá vĩnh viễn {deleting.length === 1 ? "“" + files.find(f => f.id === deleting[0])?.name + "”" : deleting.length + " tệp đã chọn"}?
+    {deleting.length > 0 && <Modal title="Xác nhận xóa tệp" close={() => { if (!busy) ask([]); }}>
+      <div className="ml-warning">Xóa vĩnh viễn {deleting.length === 1 ? "“" + files.find(f => f.id === deleting[0])?.name + "”" : deleting.length + " tệp đã chọn"}?
         Các liên kết đến tệp trong bài viết sẽ ngừng hoạt động.{message}</div>
-      <footer className="ml-row"><button className="ml-clear" disabled={busy} onClick={() => ask([])}>Huỷ</button>
-        <button className="ml-danger" disabled={busy} onClick={() => {
+      <footer><button className="festival-button outlined ml-clear" disabled={busy} onClick={() => ask([])}>Hủy</button>
+        <button className="festival-button outlined ml-danger" disabled={busy} onClick={() => {
           const data = new FormData();
           deleting.forEach(id => data.append("selectedId", id));
           submit("media-delete-many", data);
-        }}>Xác nhận xoá</button></footer>
+        }}>Xác nhận xóa</button></footer>
     </Modal>}
   </div>;
 }

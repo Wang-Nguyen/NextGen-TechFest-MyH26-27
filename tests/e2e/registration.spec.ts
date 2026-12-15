@@ -718,7 +718,7 @@ test("manages multiple Medias files, filters, resources and stable links", async
   await page.getByRole("navigation", { name: "Chức năng quản trị" }).getByRole("link", { name: "Medias" }).click();
   const prefix = randomUUID().slice(0, 8);
   const buffer = await readFile("public/techfest/google-g.png");
-  await page.getByRole("button", { name: "Tải Lên Tệp Tin Mới" }).click();
+  await page.getByRole("button", { name: "Tải tệp lên" }).click();
   await page.getByLabel("Chọn tệp", { exact: true }).setInputFiles([
     ...Array.from({length: 6}, (_, i) => ({ name: prefix + i + ".png", mimeType: "image/png", buffer })),
     { name: prefix + ".pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%%EOF") },
@@ -726,11 +726,15 @@ test("manages multiple Medias files, filters, resources and stable links", async
   await page.getByRole("button", { name: "Tải lên 7 tệp" }).click();
   const cards = page.locator(".library-grid article").filter({ hasText: prefix });
   await expect(cards).toHaveCount(7);
+  const search = page.getByRole("searchbox", { name: "Tìm theo tên tệp" });
+  await search.fill(prefix + "1.png");
+  await expect(cards).toHaveCount(1);
+  await search.clear();
   await page.setViewportSize({width: 1536, height: 850});
   await expect(cards.locator("img").first()).toHaveJSProperty("complete", true);
   await expect.poll(() => cards.locator("img").first().evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await page.screenshot({ path: testInfo.outputPath("grid.png") });
-  const dates = page.getByLabel("Ngày upload", { exact: true });
+  const dates = page.getByLabel("Ngày tải lên", { exact: true });
   await dates.selectOption("day");
   await page.getByLabel("Ngày cụ thể", {exact: true}).fill("2000-01-01");
   await expect(cards).toHaveCount(0);
@@ -739,7 +743,7 @@ test("manages multiple Medias files, filters, resources and stable links", async
   await page.getByLabel("Đến ngày", {exact: true}).fill("2099-01-01");
   await expect(cards).toHaveCount(7);
   await dates.selectOption("");
-  await page.getByRole("button", {name:/Chọn tất cả trang này/}).click();
+  await page.getByRole("checkbox", {name:/Chọn tất cả trang này/}).click();
   await page.getByRole("button", {name:"Bỏ chọn", exact:true}).click();
   await page.getByLabel("Định dạng", {exact: true}).selectOption("PDF");
   await expect(cards).toHaveCount(1);
@@ -749,7 +753,7 @@ test("manages multiple Medias files, filters, resources and stable links", async
   expect((await request.get(url)).headers()["content-type"]).toBe("application/pdf");
   await dialog.getByLabel(/Tên tệp tin/).fill(prefix + "-renamed");
   await dialog.getByRole("checkbox").check();
-  await dialog.getByRole("button", {name: "Lưu Thay Đổi"}).click();
+  await dialog.getByRole("button", {name: "Lưu thay đổi"}).click();
   await expect(dialog).toHaveCount(0);
   await expect(cards).toContainText("Tài nguyên");
   expect(await (await request.get("/trung-tam-tai-nguyen")).text()).toContain(prefix + "-renamed");
@@ -762,8 +766,8 @@ test("manages multiple Medias files, filters, resources and stable links", async
   await page.getByLabel("Định dạng", {exact: true}).selectOption("");
   await cards.first().locator(".ml-check").click();
   await cards.last().locator(".ml-check").click();
-  await page.getByRole("button", {name:"Xoá đã chọn (2)"}).click();
-  await page.getByRole("button", {name:"Xác nhận xoá"}).click();
+  await page.getByRole("button", {name:"Xóa đã chọn (2)"}).click();
+  await page.getByRole("button", {name:"Xác nhận xóa"}).click();
   await expect(cards).toHaveCount(5);
 });
 
@@ -774,7 +778,7 @@ test("copies a public Medias image into a new article", async ({ page, context, 
   await page.getByRole("button", { name: microsoftButton }).click();
   await page.getByRole("navigation", { name: "Chức năng quản trị" }).getByRole("link", { name: "Medias" }).click();
   const name = `media-${randomUUID()}.png`;
-  await page.getByRole("button", { name: "Tải Lên Tệp Tin Mới" }).click();
+  await page.getByRole("button", { name: "Tải tệp lên" }).click();
   await page.getByLabel("Chọn tệp", { exact: true }).setInputFiles({
     name, mimeType: "image/png", buffer: await readFile("public/techfest/google-g.png"),
   });
