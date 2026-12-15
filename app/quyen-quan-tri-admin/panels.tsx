@@ -621,9 +621,9 @@ export function AssessmentCreationForm({ viewer }: { viewer: Viewer }) {
   return <OperationForm module="tests" operation="bank" label="Lưu"
     buttonIcon={<Save size={16} aria-hidden />} editorial cancelHref={`${adminPath}?m=tests`}>
     <DefinitionEditor initial="digital" settings={{ opensAt: "", closesAt: "" }} info={<>
-      <label className="ops-field">Tên bộ đề<input name="title" placeholder="Nhập tên bộ đề" maxLength={160} required /></label>
-      <label className="ops-field">Mục đích<textarea name="purpose" rows={2} placeholder="Năng lực cần đánh giá" maxLength={1000} /></label>
-      <label className="ops-field">Hướng dẫn<textarea name="instructions" rows={2} placeholder="Hướng dẫn dành cho người làm bài" maxLength={2000} /></label>
+      <label className="ops-field">Tên bộ đề<input name="title" placeholder="Ví dụ: Đánh giá năng lực số năm 2026" maxLength={160} required /></label>
+      <label className="ops-field">Mục đích đánh giá<textarea name="purpose" rows={2} placeholder="Nêu những kiến thức hoặc kỹ năng cần đánh giá" maxLength={1000} /></label>
+      <label className="ops-field">Hướng dẫn làm bài<textarea name="instructions" rows={2} placeholder="Mô tả cách trả lời, cách nộp bài và những lưu ý cho người làm bài" maxLength={2000} /></label>
     </>} />
     <Block id="tao-bai-danh-gia" title="Nội dung đề tài liệu" icon={FileText}>
       <AssessmentQuestionTabs />
@@ -1423,8 +1423,8 @@ function Reports({ v, chosen, from = "", to = "" }: { v: Viewer; chosen?: string
   const types = (Object.keys(reportTitles) as ReportKind[]).filter(kind => kind !== "ho-tro" || canExportSupport(v));
   const selected = types.find(kind => kind === chosen) ?? types[0];
   const dates = parseReportDates(from, to);
-  const filter = <Block title="Khoảng ngày tổ chức" icon={CalendarDays}>
-    <Form key={JSON.stringify([from, to])} action={adminPath} className="admin-report-filters">
+  const filter = <>
+    <Form key={JSON.stringify([from, to])} action={adminPath} className="admin-report-filters" aria-label="Khoảng ngày tổ chức">
       <input type="hidden" name="m" value="reports" />
       <input type="hidden" name="loai" value={selected} />
       <label className="ops-field">Từ ngày<input type="date" name="tu" defaultValue={from} /></label>
@@ -1436,8 +1436,8 @@ function Reports({ v, chosen, from = "", to = "" }: { v: Viewer; chosen?: string
       </div>
     </Form>
     {!dates && <p role="alert" className="form-error">Chọn ngày hợp lệ và đặt ngày kết thúc từ ngày bắt đầu trở đi.</p>}
-  </Block>;
-  if (!dates) return filter;
+  </>;
+  if (!dates) return <Block title="Các báo cáo" icon={Activity}>{filter}</Block>;
   const table = reportTable(v, selected, dates)!;
   const items = types.map(kind => {
     const params = reportDateParams(dates);
@@ -1446,9 +1446,8 @@ function Reports({ v, chosen, from = "", to = "" }: { v: Viewer; chosen?: string
       download: `${adminPath}/bao-cao/csv?${params}` };
   });
   return <>
-    {filter}
     <Block title="Các báo cáo" icon={Activity}>
-      <ReportDownloadList key={JSON.stringify(dates)} items={items} active={selected} from={dates.from} to={dates.to} />
+      <ReportDownloadList filter={filter} key={JSON.stringify(dates)} items={items} active={selected} from={dates.from} to={dates.to} />
     </Block>
     <Block id="chi-tiet-bao-cao" title={reportTitles[selected]} icon={Activity}>
       <Table key={JSON.stringify([selected, dates])} heads={table.headings} count={table.records.length}>{table.records.map((record,index) => <tr key={index}>

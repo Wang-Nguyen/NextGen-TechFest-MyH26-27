@@ -32,6 +32,8 @@ test("opens the document assessment editor from the button beside the question b
     await expect(page.getByRole("heading", { name: "Tạo bộ đề tài liệu" })).toBeVisible();
     await expect(page.getByRole("tab", { name: "Tải file lên" })).toBeVisible();
     await expect(page.getByLabel("Tên bộ đề")).toBeEditable();
+    await expect(page.getByLabel("Mục đích đánh giá")).toBeEditable();
+    await expect(page.getByLabel("Thời điểm mở đề")).toBeEditable();
   }
 });
 
@@ -538,7 +540,7 @@ test("grants admin only to the configured Microsoft object and rejects invalid t
   expect((await download).suggestedFilename()).toBe("techfest-ho-tro.csv");
 });
 
-test("filters report previews and downloads selected CSVs as a ZIP", async ({ page }) => {
+test("filters report previews and downloads selected CSVs as a ZIP", async ({ page }, testInfo) => {
   const { strFromU8, unzipSync } = await import("fflate");
   const admin = "/quyen-quan-tri-admin";
   await page.goto(admin);
@@ -556,8 +558,11 @@ test("filters report previews and downloads selected CSVs as a ZIP", async ({ pa
         .run(site, index ? "Ngày hội ngoài khoảng" : "Ngày hội trong khoảng", index ? "2099-06-04" : "2099-06-03");
       database.prepare("INSERT INTO ops_groups(id,site_id,school_id,expected,status) VALUES(?,?,?,1,'approved')").run(site, site, school);
     }
-    await page.setViewportSize({ width: 375, height: 850 });
+    await page.setViewportSize({ width: 1280, height: 850 });
     await page.goto(`${admin}?m=reports`);
+    const toolbar = page.locator(".admin-report-selection");
+    await toolbar.screenshot({ path: testInfo.outputPath("reports-1280.png") });
+    await page.setViewportSize({ width: 375, height: 850 });
     await page.getByLabel("Từ ngày", { exact: true }).fill("2099-06-03");
     await page.getByLabel("Đến ngày", { exact: true }).fill("2099-06-03");
     await page.getByRole("button", { name: "Áp dụng" }).click();
@@ -566,6 +571,7 @@ test("filters report previews and downloads selected CSVs as a ZIP", async ({ pa
     await expect(page.getByRole("cell", { name: "Ngày hội ngoài khoảng" })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
 
+    await toolbar.screenshot({ path: testInfo.outputPath("reports-375.png") });
     const list = page.getByRole("list", { name: "Các báo cáo" });
     const single = list.getByRole("link", { name: "Tải CSV Cấp suất tham gia" });
     await expect(single).toHaveText("");
@@ -599,6 +605,7 @@ test("filters report previews and downloads selected CSVs as a ZIP", async ({ pa
   } finally {
     for (const site of sites) {
       database.prepare("DELETE FROM ops_groups WHERE id=?").run(site);
+      database.prepare("DELETE FROM ops_site_versions WHERE site_id=?").run(site);
       database.prepare("DELETE FROM ops_sites WHERE id=?").run(site);
     }
     database.prepare("DELETE FROM ops_schools WHERE id=?").run(school);

@@ -1386,12 +1386,17 @@ dialog.delete-dialog {
 .admin-report-filters > label { width: min(100%, 11rem); }
 .admin-content .admin-report-filters input { min-height: 44px; }
 .admin-report-filter-actions > .festival-button { min-height: 44px; }
-.admin-report-selection { align-items: center; margin-bottom: 10px; }
-.admin-report-selection label, .admin-report-checkbox { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
-.admin-report-selection label { min-height: 44px; font-weight: 650; }
-.admin-report-selection span { color: var(--admin-muted); font-size: .85rem; }
-.admin-report-selection > button { margin-inline-start: auto; }
-.admin-report-selection > button:disabled { opacity: .5; cursor: default; background: transparent; }
+.admin-report-selection { margin-bottom: 10px; align-items: end; gap: 10px; }
+.admin-report-tools { display: flex; align-items: end; gap: 10px; margin-inline-start: auto; max-width: 100%; }
+.admin-report-tools .admin-report-filters { gap: 10px; min-width: 0; justify-content: flex-end; }
+.admin-report-tools .admin-report-filter-actions { gap: 8px; }
+.admin-report-tools .admin-report-filters > label { width: 9.5rem; }
+.admin-content .admin-report-filters input[type="date"] { width: 100%; min-width: 0; padding-inline: 7px; }
+.admin-report-all, .admin-report-checkbox { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.admin-report-all { min-height: 44px; font-weight: 650; }
+.admin-report-selection > span { display: flex; align-items: center; min-height: 44px; color: var(--admin-muted); font-size: .85rem; }
+.admin-report-tools > button { flex: none; }
+.admin-report-tools > button:disabled { opacity: .5; cursor: default; background: transparent; }
 .admin-report-selection input, .admin-report-checkbox input { width: 17px; height: 17px; margin: 0; accent-color: var(--admin-primary); }
 .admin-report-checkbox { justify-content: center; min-height: 44px; }
 .admin-report-row:first-child { border-radius: 11px 11px 0 0; }
@@ -1427,9 +1432,15 @@ dialog.delete-dialog {
   color: var(--admin-muted);
 }
 .admin-report-name[aria-current="page"] .admin-report-icon { color: inherit; border-color: currentColor; }
+@media (max-width: 680px) {
+  .admin-report-tools { width: 100%; display: grid; grid-template-columns: minmax(0, 50%) 1fr 44px; }
+  .admin-report-tools .admin-report-filters { display: contents; }
+  .admin-report-tools .admin-report-filters > label { width: auto; min-width: 0; }
+  .admin-report-tools .admin-report-filters > label:first-of-type { grid-column: 1; }
+  .admin-report-tools .admin-report-filters > label:last-of-type { grid-column: 2 / -1; }
+  .admin-report-tools .admin-report-filter-actions { grid-column: 1 / 3; justify-content: flex-end; }
+}
 @media (max-width: 480px) {
-  .admin-report-filters > label { flex: 1 1 8rem; min-width: 0; }
-  .admin-report-filter-actions { flex-basis: 100%; }
   .admin-report-row { gap: 8px; padding-inline: 8px; }
   .admin-report-name { gap: 6px; font-size: .86rem; }
   .admin-report-icon { width: 26px; height: 26px; }

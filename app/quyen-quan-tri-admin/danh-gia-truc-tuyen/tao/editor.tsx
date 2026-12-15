@@ -22,9 +22,9 @@ export default function DefinitionEditor({ initial, banks, info, settings, child
     <input type="hidden" name="track" value={track} />
     <div className="definition-columns">
       <section className="ops-block definition-section">
-        <h2><ClipboardList aria-hidden size={19} />Thông tin bộ đề</h2>
+        <h2><ClipboardList aria-hidden size={19} />Thông tin bài đánh giá</h2>
         <fieldset className="definition-track">
-          <legend>Loại bài</legend>
+          <legend>Lĩnh vực đánh giá</legend>
           {locked ? <strong>{tracks[track]}</strong> :
             (Object.keys(tracks) as AssessmentTrack[]).map(key => <label key={key}>
               <input type="radio" name="loai" value={key} checked={track === key} onChange={() => setTrack(key)} />
@@ -34,22 +34,22 @@ export default function DefinitionEditor({ initial, banks, info, settings, child
         {info}
       </section>
       <section className="ops-block definition-section">
-        <h2><Settings2 aria-hidden size={19} />Thiết lập làm bài</h2>
+        <h2><Settings2 aria-hidden size={19} />Thời gian và quy tắc làm bài</h2>
         <div className="ops-grid ops-grid-two">
-          <label className="ops-field">Thời lượng (phút)<input name="minutes" type="number" min={1} max={180} value={minutes[track]}
+          <label className="ops-field">Thời gian làm bài (phút)<input name="minutes" type="number" min={1} max={180} value={minutes[track]}
             onChange={event => setMinutes({ ...minutes, [track]: event.target.value })} required /></label>
-          <label className="ops-field">Số lượt làm tối đa<input name="attemptLimit" type="number" min={1} max={20} defaultValue={settings.attemptLimit ?? 1} required /></label>
+          <label className="ops-field">Số lần làm bài tối đa<input name="attemptLimit" type="number" min={1} max={20} defaultValue={settings.attemptLimit ?? 1} required /></label>
         </div>
         <div className="ops-grid ops-grid-two">
-          <label className="ops-field">Mở bài<input name="opensAt" type="datetime-local" defaultValue={settings.opensAt} /></label>
-          <label className="ops-field">Đóng bài<input name="closesAt" type="datetime-local" defaultValue={settings.closesAt} /></label>
+          <label className="ops-field">Thời điểm mở đề<input name="opensAt" type="datetime-local" defaultValue={settings.opensAt} /></label>
+          <label className="ops-field">Thời điểm đóng đề<input name="closesAt" type="datetime-local" defaultValue={settings.closesAt} /></label>
         </div>
-        <p className="definition-note">Giờ Việt Nam (UTC+7). Để trống nếu không giới hạn lịch mở hoặc đóng bài.</p>
+        <p className="definition-note">Theo giờ Việt Nam (UTC+7). Bạn có thể để trống thời điểm mở hoặc đóng đề nếu không cần giới hạn.</p>
         <div className="definition-options">
           <label><input name="timed" type="checkbox" checked={timed[track]}
-            onChange={event => setTimed({ ...timed, [track]: event.target.checked })} />Giới hạn thời gian</label>
-          <label><input name="shuffleQuestions" type="checkbox" defaultChecked={settings.shuffleQuestions} />Trộn câu hỏi</label>
-          <label><input name="shuffleOptions" type="checkbox" defaultChecked={settings.shuffleOptions ?? true} />Trộn lựa chọn</label>
+            onChange={event => setTimed({ ...timed, [track]: event.target.checked })} />Giới hạn thời gian cho mỗi lần làm bài</label>
+          <label><input name="shuffleQuestions" type="checkbox" defaultChecked={settings.shuffleQuestions} />Xáo trộn thứ tự câu hỏi</label>
+          <label><input name="shuffleOptions" type="checkbox" defaultChecked={settings.shuffleOptions ?? true} />Xáo trộn thứ tự các phương án trả lời</label>
         </div>
       </section>
     </div>

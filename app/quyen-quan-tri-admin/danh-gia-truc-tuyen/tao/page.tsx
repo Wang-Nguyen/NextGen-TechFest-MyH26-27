@@ -40,9 +40,9 @@ export default async function AssessmentDefinitionForm({ searchParams }: {
       {tu && <input type="hidden" name="source" value={tu} />}
       <DefinitionEditor initial={track} banks={selected ? { [track]: picker(track) } : { digital: picker("digital"), career: picker("career") }}
         info={<>
-          <label className="ops-field">Tên bộ đề<input name="title" placeholder="Nhập tên bộ đề" defaultValue={definition?.title} maxLength={160} required /></label>
-          <label className="ops-field">Mục đích<textarea name="purpose" rows={2} placeholder="Năng lực cần đánh giá" defaultValue={definition?.purpose} maxLength={1000} required /></label>
-          <label className="ops-field">Hướng dẫn<textarea name="instructions" rows={2} placeholder="Hướng dẫn dành cho người làm bài" defaultValue={definition?.instructions} maxLength={2000} required /></label>
+          <label className="ops-field">Tên bộ đề<input name="title" placeholder="Ví dụ: Đánh giá năng lực số năm 2026" defaultValue={definition?.title} maxLength={160} required /></label>
+          <label className="ops-field">Mục đích đánh giá<textarea name="purpose" rows={2} placeholder="Nêu những kiến thức hoặc kỹ năng cần đánh giá" defaultValue={definition?.purpose} maxLength={1000} required /></label>
+          <label className="ops-field">Hướng dẫn làm bài<textarea name="instructions" rows={2} placeholder="Mô tả cách trả lời, cách nộp bài và những lưu ý cho người làm bài" defaultValue={definition?.instructions} maxLength={2000} required /></label>
         </>}
         settings={{ minutes: definition?.minutes, timed: definition?.timed, attemptLimit: definition?.attemptLimit,
           opensAt: inputDate(definition?.opensAt), closesAt: inputDate(definition?.closesAt),
