@@ -1196,8 +1196,15 @@ test("authors multiple-choice assessments and keeps inputs when switching tabs",
     for (const letter of ["A", "B", "C", "D"]) await card.getByLabel(`Lựa chọn ${letter}`).fill(`Nội dung ${letter}`);
     await card.getByLabel("Đáp án đúng").selectOption("C");
   }
-  await page.getByRole("button", { name: "Lưu và gửi duyệt" }).click();
-  await expect(page.getByRole("row").filter({ hasText: title })).toContainText("Chờ duyệt");
+  await page.getByRole("button", { name: "Lưu bài đánh giá" }).click();
+  const assessment = page.getByRole("row").filter({ hasText: title });
+  await expect(assessment).toContainText("Đã duyệt");
+  const read = assessment.getByRole("button", { name: "Đọc câu hỏi" });
+  await expect(read).toHaveText("");
+  await read.click();
+  const dialog = page.getByRole("dialog", { name: title });
+  await expect(dialog.getByText("Câu hỏi 12", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Đóng chi tiết" }).click();
   const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
   try {
     const answerKey = database.prepare("SELECT answers FROM ops_bank_answer_keys k JOIN ops_banks b ON b.id=k.bank_id WHERE b.title=?").get(title);
@@ -1302,7 +1309,7 @@ test("previews the school roster table and saves only after confirmation", async
   }
 });
 
-test("admin uploads, reviews and publishes an assessment document", async ({ page, request }, testInfo) => {
+test("admin uploads and publishes an assessment document without a separate review", async ({ page, request }, testInfo) => {
   const admin = "/quyen-quan-tri-admin";
   await page.goto(admin);
   await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
@@ -1331,10 +1338,11 @@ test("admin uploads, reviews and publishes an assessment document", async ({ pag
   await page.setViewportSize({ width: 375, height: 850 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
   await page.locator("#tao-bai-danh-gia").screenshot({ path: testInfo.outputPath("assessment-upload-mobile.png"), animations: "disabled" });
-  await page.getByRole("button", { name: "Lưu và gửi duyệt" }).click();
+  await page.getByRole("button", { name: "Lưu bài đánh giá" }).click();
   await expect(page).toHaveURL(`${admin}?m=tests`);
   const assessment = page.getByRole("row").filter({ hasText: title });
-  await expect(assessment.getByText("Chờ duyệt", { exact: true })).toBeVisible();
+  await expect(assessment.getByText("Đã duyệt", { exact: true })).toBeVisible();
+  await expect(assessment.getByRole("button", { name: "Duyệt bài" })).toHaveCount(0);
   const previewUrl = (await assessment.getByRole("link", { name: "Tải PDF" }).getAttribute("href"))!;
   const file = await page.request.get(previewUrl);
   expect(await file.body()).toEqual(pdf);
@@ -1343,13 +1351,11 @@ test("admin uploads, reviews and publishes an assessment document", async ({ pag
   const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
   database.exec("PRAGMA busy_timeout=5000");
   const id = database.prepare("SELECT id FROM ops_banks WHERE title=?").get(title)!.id;
-  database.prepare("UPDATE ops_banks SET author='test-assessment-author' WHERE id=?").run(id);
   database.close();
   const publicPath = `/danh-gia/bai/${id}`;
   expect((await request.get(`${publicPath}/tai-ve`)).status()).toBe(404);
 
   await page.reload();
-  await assessment.getByRole("button", { name: "Duyệt bài" }).click();
   await assessment.getByRole("button", { name: "Công bố", exact: true }).click();
   await page.getByRole("dialog", { name: "Công bố", exact: true }).getByRole("button", { name: "Công bố bài" }).click();
   await expect(assessment.getByText("Đang công bố", { exact: true })).toBeVisible();

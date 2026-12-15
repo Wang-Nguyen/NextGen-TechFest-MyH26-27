@@ -4,7 +4,7 @@ import Link from "next/link";
 import Form from "next/form";
 import { Activity, Archive, ArrowLeft, ArrowRightLeft, ArrowUpRight, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, CircleX, ClipboardCheck, ClipboardList, Clock3, Download, Eye, FileText, FolderOpen, FolderTree, History, ImageIcon, Inbox, LockKeyhole, Pencil, QrCode, Save, Search, Send, Square, Ticket, Trash2, Trophy, Upload, UserMinus, UserRound, UsersRound, X, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { articleCategoryIds, availableScopeTargets, can, canExportSupport, canManageProgramAttendance, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, profileMentors, programRegistrationResponseCount, programRegistrationResponses, publishedSites, rosterFor, rows, roles, schoolsFor, schoolScope, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
+import { articleCategoryIds, assessmentBankStatus, availableScopeTargets, can, canExportSupport, canManageProgramAttendance, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, profileMentors, programRegistrationResponseCount, programRegistrationResponses, publishedSites, rosterFor, rows, roles, schoolsFor, schoolScope, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
 import { parseReportDates, reportDateParams, reportTable, reportTitles, type ReportKind } from "@/lib/admin-reports";
 import ReportDownloadList from "./report-download-list";
 import NewsSelectionTable from "./news-selection-table";
@@ -615,9 +615,11 @@ function EventAttendance({ v, site, published }: { v: Viewer; site: string; publ
   </>;
 }
 
-export function AssessmentCreationForm() {
+export function AssessmentCreationForm({ viewer }: { viewer: Viewer }) {
+  const direct = hasAdminAccess(viewer);
   return <Block id="tao-bai-danh-gia" title="Thông tin bài đánh giá" icon={FileText}>
-    <OperationForm module="tests" operation="bank" label="Lưu và gửi duyệt" editorial cancelHref={`${adminPath}?m=tests`}>
+    <OperationForm module="tests" operation="bank" label={direct ? "Lưu bài đánh giá" : "Lưu và gửi duyệt"}
+      buttonIcon={direct ? <Save size={16} aria-hidden /> : undefined} editorial cancelHref={`${adminPath}?m=tests`}>
       <div className="ops-grid ops-grid-two">
         <Input name="title" label="Tên bài đánh giá" />
         <Select name="track" label="Loại bài đánh giá" items={tests} />
@@ -630,7 +632,7 @@ export function AssessmentCreationForm() {
 function Tests({ v }: { v: Viewer }) {
   const manage = ops(v);
   const data=rosterFor(v).filter(r=>r.checked_at);
-  const banks=manage?rows(`SELECT b.id,b.track,b.title,b.version,b.status,b.author,b.questions,b.published_at,k.answers,
+  const banks=manage?rows(`SELECT b.id,b.track,b.title,b.version,${assessmentBankStatus} AS status,b.author,b.questions,b.published_at,k.answers,
     CASE WHEN b.document IS NULL THEN 0 ELSE 1 END as has_document FROM ops_banks b LEFT JOIN ops_bank_answer_keys k ON k.bank_id=b.id
     ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=b.id AND log.action LIKE 'tests.%'),b.rowid) DESC,b.rowid DESC`):[];
   const marked = data.filter(r=>r.digital==="done" && r.career==="done" && !r.profile);
@@ -653,13 +655,10 @@ function Tests({ v }: { v: Viewer }) {
       action={<div className="admin-row-actions"><Link className="festival-button filled admin-button-compact" href={`${adminPath}/danh-gia-truc-tuyen`}>Quản lý đề trực tuyến</Link>
         <Link className="festival-button outlined admin-button-compact" href={`${adminPath}/bai-danh-gia/tao`}>Tạo đề tài liệu</Link>
         <Link className="festival-button outlined admin-button-compact" href="/danh-gia#bai-danh-gia">Xem trang công khai <ArrowUpRight size={16} aria-hidden="true" /></Link></div>}>
-      <Table heads={["Tên bài", "Loại bài", "Phiên bản", "Trạng thái", "Thao tác"]} count={banks.length}>
+      <Table tableClassName="assessment-bank-table" heads={["Tên bài", "Loại bài", "Phiên bản", "Trạng thái", "Thao tác"]} count={banks.length}>
         {banks.map(r => <tr key={r.id}><td>{r.title}</td><td>{trackLabel(r.track)}</td><td>{r.version}</td>
           <td>{r.published_at ? "Đang công bố" : r.status === "approved" ? "Đã duyệt" : "Chờ duyệt"}</td>
           <td><div className="admin-row-actions">
-            {r.questions && <RowDisclosure label="Đọc câu hỏi" icon={FileText}>
-              <AssessmentQuestionList questions={s(r.questions)} answers={r.answers ? JSON.parse(s(r.answers)) as string[] : undefined} />
-            </RowDisclosure>}
             {Number(r.has_document) === 1 && <a className="festival-button outlined" href={`${adminPath}/bai-danh-gia/${r.id}/tai-ve`}>
               <Download size={14} aria-hidden="true" /> Tải PDF
             </a>}
@@ -674,6 +673,9 @@ function Tests({ v }: { v: Viewer }) {
                 buttonTone="danger" buttonIcon={<Archive size={14} aria-hidden="true" />}
                 confirmation={{ actionLabel: "Gỡ bài", message: `Gỡ “${r.title}” khỏi trang Đánh giá năng lực?` }} />
             </>}
+            {r.questions && <RowDetailsDialog label="Đọc câu hỏi" title={s(r.title)} icon={<FileText size={17} aria-hidden />}>
+              <AssessmentQuestionList questions={s(r.questions)} answers={r.answers ? JSON.parse(s(r.answers)) as string[] : undefined} />
+            </RowDetailsDialog>}
           </div></td></tr>)}
       </Table>
     </Block>}

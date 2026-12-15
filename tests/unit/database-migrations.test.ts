@@ -249,8 +249,6 @@ it.skipIf(!postgresTestUrl)("imports SQLite and restores missing PostgreSQL admi
         expect(assessmentDocumentResponse(bankId).status).toBe(404);
         const publish = new FormData();
         publish.set("id", bankId);
-        publish.set("operation", "approve");
-        await perform({ ...admin, id: "reviewer" }, "tests", publish, "smtp");
         publish.set("operation", "bank-publish");
         await perform(admin, "tests", publish, "smtp");
         expect(await assessmentDocumentResponse(bankId).text()).toBe(pdf);

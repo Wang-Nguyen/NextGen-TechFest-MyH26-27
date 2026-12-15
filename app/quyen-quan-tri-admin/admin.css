@@ -1354,6 +1354,12 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
   .news-category-table .news-category-name { gap: 5px; }
 }
 .admin-row-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; }
+.admin-content .assessment-bank-table th:last-child { text-align: right; }
+.assessment-bank-table .admin-row-actions { justify-content: flex-end; align-items: center; }
+.assessment-bank-table .admin-details-dialog { width: min(720px, calc(100% - 24px)); line-height: 1.6; }
+.assessment-bank-table .admin-dialog-heading { position: sticky; top: -22px; background: var(--admin-overlay); padding-block: 8px; }
+.assessment-bank-table .admin-details-dialog ol { padding-inline-start: 1.5rem; }
+.assessment-bank-table .admin-details-dialog > ol > li + li { margin-top: 16px; border-top: 1px solid var(--admin-line); }
 .ops-block td:has(> .admin-row-actions > details) { min-inline-size: 156px; }
 .admin-content .admin-row-actions > :is(.ops-form, details) { min-width: 0; max-width: 100%; margin: 0; gap: 6px; }
 .admin-row-actions > :is(details[open], .ops-form:has(.ops-field, .check-option, .supporting)) { flex-basis: 100%; }

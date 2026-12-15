@@ -28,7 +28,7 @@ export default async function AssessmentCreationPage() {
         </Link>
         <h1>{documentAssessmentCreation.label}</h1>
       </div>
-      <AssessmentCreationForm />
+      <AssessmentCreationForm viewer={viewer} />
     </div>
   </AdminWorkspace>;
 }

@@ -69,14 +69,28 @@ function addParticipant(email: string, studentId: string, locked = false) {
     VALUES(?,'An','Lê','2000-01-01','+84901234567',?,1,'smtp',?)`).run(email, studentId, locked ? 1 : null);
 }
 
+it.each(["administrator", "super"] as const)("lets %s publish new and legacy assessments without a separate review", async role => {
+  const author = { ...admin, role, id: role };
+  const assessmentFile = new File(["%PDF-1.4\n%%EOF"], "test.pdf");
+  await operate("tests", "bank", { title: "Test", track: "digital", assessmentFile }, author);
+  const [{ id, status }] = rows("SELECT id,status FROM ops_banks");
+  expect(status).toBe("approved");
+  expect(publishedAssessment(String(id))).toBeUndefined();
+  database.prepare("UPDATE ops_banks SET status='review' WHERE id=?").run(id);
+  await operate("tests", "bank-publish", { id: String(id) }, author);
+  expect(publishedAssessment(String(id))?.title).toBe("Test");
+});
+
 it("imports assessment questions and lists every published assessment of the same type", async () => {
+  const author: Viewer = { ...admin, id: "operator", role: "operations" };
   const reviewer: Viewer = { ...admin, id: "assessment-reviewer" };
   const questions = Array.from({ length: 12 }, (_, index) => `Câu hỏi ${index + 1}?`).join("\n");
   const file = new File([questions], "cau-hoi.txt", { type: "text/plain" });
-  await operate("tests", "bank", { title: "Bài nghề đầu tiên", track: "career", assessmentFile: file });
+  await operate("tests", "bank", { title: "Bài nghề đầu tiên", track: "career", assessmentFile: file, status: "approved" }, author);
   const first = String(rows("SELECT id FROM ops_banks WHERE version=1")[0].id);
   await expect(operate("tests", "bank-publish", { id: first })).rejects.toThrow("cần được duyệt");
-  await expect(operate("tests", "approve", { id: first })).rejects.toThrow("khác người soạn");
+  await expect(operate("tests", "approve", { id: first }, author)).rejects.toThrow("khác người soạn");
+  await expect(operate("tests", "bank-publish", { id: first }, author)).rejects.toThrow("cần được duyệt");
   await operate("tests", "approve", { id: first }, reviewer);
   expect(publishedAssessment(first)).toBeUndefined();
   await operate("tests", "bank-publish", { id: first });
@@ -84,7 +98,6 @@ it("imports assessment questions and lists every published assessment of the sam
 
   await operate("tests", "bank", { title: "Bài nghề phiên bản mới", track: "career", questions });
   const second = String(rows("SELECT id FROM ops_banks WHERE version=2")[0].id);
-  await operate("tests", "approve", { id: second }, reviewer);
   await operate("tests", "bank-publish", { id: second });
   expect(publishedAssessments()).toHaveLength(2);
   expect(publishedAssessments()).toEqual(expect.arrayContaining([{ id: second, title: "Bài nghề phiên bản mới", track: "career" }]));
@@ -117,7 +130,7 @@ it.each([["digital", 1], ["digital", 3], ["career", 3], ["career", 20]] as const
     const assessmentFile = new File([new Uint8Array(zipSync({ "word/document.xml": strToU8(xml) }))], "de.docx");
     await operate("tests", "bank", { title: "Bài thử", track, assessmentFile });
     const saved = rows("SELECT questions,status FROM ops_banks")[0];
-    expect(saved.status).toBe("review");
+    expect(saved.status).toBe("approved");
     const items = readAssessmentMcq(String(saved.questions));
     expect(items).toHaveLength(count);
     expect(items?.at(-1)).toEqual({ prompt: `Nội dung ${count}`, options: ["3", "4", "5", "6"] });
@@ -153,8 +166,6 @@ it("imports Excel questions with four choices and stores the answer key privatel
   expect(readAssessmentMcq(String(bank.questions))?.[0]).toEqual({ prompt: "Câu hỏi 1", options });
   expect(JSON.parse(String(rows("SELECT answers FROM ops_bank_answer_keys")[0].answers))).toEqual(Array(12).fill("C"));
   const id = String(bank.id);
-  const reviewer: Viewer = { ...admin, id: "reviewer-xlsx" };
-  await operate("tests", "approve", { id }, reviewer);
   await operate("tests", "bank-publish", { id });
   expect(publishedAssessment(id)).not.toHaveProperty("answers");
 });

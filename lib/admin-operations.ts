@@ -408,6 +408,12 @@ export function schoolScope(viewer: Viewer) {
 }
 export const globalOperator = (viewer: Viewer) => hasAdminAccess(viewer) || viewer.role === "operations";
 
+// Older admin-authored documents were saved as pending. Use the recorded role at creation.
+export const assessmentBankStatus = `CASE WHEN b.status='review' AND EXISTS (
+  SELECT 1 FROM ops_audit a WHERE a.target=b.id AND a.action='tests.bank'
+    AND a.actor=b.author AND a.role IN ('administrator','super')
+) THEN 'approved' ELSE b.status END`;
+
 const schoolDeletionStatus = `CASE
   WHEN EXISTS (SELECT 1 FROM ops_groups WHERE school_id=h.id) THEN 'delegation'
   WHEN EXISTS (SELECT 1 FROM ops_school_members WHERE school_id=h.id)
@@ -1148,8 +1154,9 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
           (lines.length === count && lines.every(line => line.length <= 500)),
         "Tải tệp PDF hoặc nhập đúng 20 câu cho bài số, 12 câu cho bài nghề.", entered ? "questions" : "assessmentFile");
         const version = Number(one("SELECT MAX(version) AS v FROM ops_banks WHERE track=?", track)?.v) + 1;
-        run("INSERT INTO ops_banks(id,track,version,title,questions,author,document) VALUES(?,?,?,?,?,?,?)",
-          id, track, version, text("title"), mcq ? encodeAssessmentMcq(mcq) : lines.join("\n"), viewer.id, assessmentFile?.document ?? null);
+        run("INSERT INTO ops_banks(id,track,version,title,questions,author,document,status) VALUES(?,?,?,?,?,?,?,?)",
+          id, track, version, text("title"), mcq ? encodeAssessmentMcq(mcq) : lines.join("\n"), viewer.id,
+          assessmentFile?.document ?? null, hasAdminAccess(viewer) ? "approved" : "review");
         if (mcq?.every(item => item.answer)) run("INSERT INTO ops_bank_answer_keys(bank_id,answers) VALUES(?,?)", id, JSON.stringify(mcq.map(item => item.answer)));
         break;
       }
@@ -1162,10 +1169,10 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       case "tests/bank-publish": {
         requireRule(globalOperator(viewer));
         target = text("id",64);
-        const bank = one("SELECT published_at FROM ops_banks WHERE id=? AND status='approved'", target);
+        const bank = one(`SELECT b.published_at FROM ops_banks b WHERE b.id=? AND (${assessmentBankStatus})='approved'`, target);
         requireRule(bank, "Bài đánh giá cần được duyệt trước khi công bố.");
         if (!bank.published_at) {
-          run("UPDATE ops_banks SET published_at=? WHERE id=?", Date.now(), target);
+          run("UPDATE ops_banks SET status='approved',published_at=? WHERE id=?", Date.now(), target);
         }
         break;
       }
