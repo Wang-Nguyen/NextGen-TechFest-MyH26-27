@@ -76,13 +76,15 @@ function exerciseOnlineAssessment() {
   const disposable = saveOnlineDefinition(admin, definition);
   expect(() => deleteOnlineVersion({ ...admin, role: "operations" }, disposable)).toThrow();
   deleteOnlineVersion(admin, disposable);
+  renameOnlineVersion(admin, version, "Đánh giá chính thức");
   setOnlineState(admin, version, "published");
+  expect(() => deleteOnlineVersion(admin, version)).toThrow("đã công bố");
+  expect(() => renameOnlineVersion(admin, version, "Tên mới")).toThrow("bản nháp");
+  expect(() => saveOnlineDefinition(admin, definition, undefined, version)).toThrow("bản nháp");
   const id = startOnlineAssessment(version, email);
   expect(() => deleteOnlineVersion(admin, version)).toThrow("đã có lượt");
-  renameOnlineVersion(admin, version, "Đánh giá chính thức");
   expect(onlineAssessmentCatalog()[0].title).toBe("Đánh giá chính thức");
   expect(onlineAssessmentAttempt(id, email)?.title).toBe("Đánh giá chính thức");
-  renameOnlineVersion(admin, version, definition.title);
   expect(startOnlineAssessment(version, email)).toBe(id);
   const active = onlineAssessmentAttempt(id, email);
   expect(active?.status).toBe("active");
@@ -125,6 +127,9 @@ function exerciseOnlineAssessment() {
   }
   const next = saveOnlineDefinition(admin, { ...definition, title: "Phiên bản mới" }, version);
   setOnlineState(admin, next, "published");
+  expect(() => renameOnlineVersion(admin, version, "Tên mới")).toThrow("bản nháp");
+  setOnlineState(admin, version, "archived");
+  expect(() => renameOnlineVersion(admin, version, "Tên mới")).toThrow("bản nháp");
   expect(onlineAssessmentCatalog().map(item => item.id)).toEqual([next]);
   expect(onlineAssessmentAttempt(id, email)?.result).toMatchObject({ track: "digital" });
   const career = saveOnlineDefinition(admin, assessmentDemos[1]);

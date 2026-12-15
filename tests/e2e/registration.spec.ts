@@ -73,7 +73,13 @@ test("takes both online assessments and releases results into the private profil
       await page.getByRole("link", { name: title, exact: true }).click();
       await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
       await page.waitForLoadState("load");
-      await page.getByRole("link", { name: "Xem câu hỏi và đáp án" }).click();
+      const preview = page.getByRole("link", { name: "Xem câu hỏi và đáp án" });
+      const previewPath = await preview.getAttribute("href");
+      // Webpack can reload the previous route during the first compilation.
+      await expect(async () => {
+        if (new URL(page.url()).pathname !== previewPath) await preview.click({ timeout: 15_000 });
+        expect(new URL(page.url()).pathname).toBe(previewPath);
+      }).toPass({ timeout: 45_000 });
       await expect(page.locator(".review-questions > li")).toHaveCount(digital ? 30 : 45);
       await page.getByRole("link", { name: "Quay lại bộ đề" }).click();
       await page.getByRole("button", { name: "Công bố", exact: true }).click();
@@ -81,6 +87,8 @@ test("takes both online assessments and releases results into the private profil
       await page.getByRole("dialog").getByRole("button", { name: "Xác nhận" }).click();
       const publicLink = page.getByRole("link", { name: "Xem trang công khai" });
       await expect(publicLink).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByText("Đổi tên", { exact: true })).toHaveCount(0);
+      await expect(page.getByRole("link", { name: "Sửa bản nháp" })).toHaveCount(0);
       await student.goto((await publicLink.getAttribute("href"))!);
       await student.getByRole("button", { name: "Bắt đầu làm bài" }).click();
       await expect(student).toHaveURL(/lam-bai/, { timeout: 20_000 });
@@ -152,6 +160,9 @@ test("takes both online assessments and releases results into the private profil
       await page.getByRole("link", { name: "Xuất Excel theo bộ lọc" }).click();
       expect((await download).suggestedFilename()).toMatch(/^techfest-ket-qua-.+[.]xlsx$/);
       await page.goto(admin);
+      const publishedRow = page.locator(".version-list li").filter({ hasText: title });
+      await expect(publishedRow).toBeVisible();
+      await expect(publishedRow.getByRole("button", { name: "Xóa bộ đề" })).toHaveCount(0);
     }
     await student.goto("/tai-khoan#hanh-trinh-danh-gia");
     await expect(student.locator(".profile-assessment-result")).toHaveCount(2);

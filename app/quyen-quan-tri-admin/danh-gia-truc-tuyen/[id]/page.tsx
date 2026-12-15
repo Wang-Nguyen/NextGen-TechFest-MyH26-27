@@ -34,12 +34,12 @@ export default async function OnlineVersion({ params }: {
         <h1 className="definition-title">{definition.title}</h1>
         <span className="version-state" data-state={version.state}>{states[version.state]}</span>
       </div>
-      <details className="rename-version">
+      {version.state === "draft" && <details className="rename-version">
         <summary className={secondary}><Pencil size={16} aria-hidden />Đổi tên</summary>
         <AdminAssessmentForm operation="rename" label="Lưu" id={id}>
           <label className="ops-field">Tên bộ đề<input name="title" defaultValue={definition.title} required maxLength={160} /></label>
         </AdminAssessmentForm>
-      </details>
+      </details>}
     </header>
     <section className="ops-block bank-panel review-panel">
       <div className="bank-heading">

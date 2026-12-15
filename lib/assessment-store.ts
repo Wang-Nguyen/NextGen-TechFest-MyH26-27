@@ -272,7 +272,8 @@ export function saveOnlineDefinition(actor: Actor, value: unknown, source?: stri
     });
     const definition = validateDefinition(storedQuestions.length ? { ...value, questions: storedQuestions } : value);
     if (existing) {
-      write("UPDATE ops_assessment_versions SET title=?,definition=? WHERE id=?", definition.title, JSON.stringify(definition), id);
+      rule(write("UPDATE ops_assessment_versions SET title=?,definition=? WHERE id=? AND state='draft' AND published_at IS NULL",
+        definition.title, JSON.stringify(definition), id).changes, "Chỉ được chỉnh sửa bản nháp chưa công bố.");
       write("DELETE FROM ops_assessment_question_use WHERE version_id=?", id);
     } else {
       const version = Number(one("SELECT MAX(version) AS version FROM ops_assessment_versions WHERE family=?", family)?.version ?? 0) + 1;
@@ -346,8 +347,8 @@ export function renameOnlineVersion(actor: Actor, id: string, title: string) {
     rule(row, "Không tìm thấy bộ đề.");
     const name = title.trim();
     rule(name && name.length <= 160, "Tên bộ đề cần từ 1 đến 160 ký tự.");
-    write("UPDATE ops_assessment_versions SET title=?,definition=? WHERE id=?", name,
-      JSON.stringify({ ...definitionFor(row), title: name }), id);
+    rule(write("UPDATE ops_assessment_versions SET title=?,definition=? WHERE id=? AND state='draft' AND published_at IS NULL",
+      name, JSON.stringify({ ...definitionFor(row), title: name }), id).changes, "Chỉ được đổi tên bản nháp chưa công bố.");
     recordAudit(actor, "assessment.rename", id);
   });
 }
@@ -359,7 +360,8 @@ export function deleteOnlineVersion(actor: Actor, id: string) {
       "Đề đã có lượt làm bài. Hãy đóng và lưu trữ để giữ kết quả.");
     write("DELETE FROM ops_assessment_question_use WHERE version_id=?", id);
     write("DELETE FROM ops_assessment_grants WHERE version_id=?", id);
-    rule(write("DELETE FROM ops_assessment_versions WHERE id=?", id).changes, "Không tìm thấy bộ đề.");
+    rule(write("DELETE FROM ops_assessment_versions WHERE id=? AND published_at IS NULL AND state IN ('draft','archived')", id).changes,
+      "Không thể xóa phiên bản đã công bố hoặc không còn tồn tại.");
     recordAudit(actor, "assessment.delete", id);
   });
 }
@@ -373,7 +375,7 @@ export function assessmentAttemptReview(versionId: string, id: string) {
 }
 
 export function assessmentVersions() {
-  return all("SELECT id,title,track,state,version FROM ops_assessment_versions ORDER BY created_at DESC,id");
+  return all("SELECT id,title,track,state,version,published_at FROM ops_assessment_versions ORDER BY created_at DESC,id");
 }
 
 export function assessmentVersion(id: string) {
