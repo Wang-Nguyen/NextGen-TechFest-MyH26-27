@@ -1405,8 +1405,32 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
   .news-category-table .news-category-name { gap: 5px; }
 }
 .admin-row-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; }
-.admin-content .assessment-bank-table th:last-child { text-align: right; }
-.admin-content .assessment-bank-table td { vertical-align: middle; }
+.admin-content .assessment-table :is(th,td) { vertical-align: middle; padding: 13px 14px; }
+.admin-content .assessment-table :is(th,td):first-child:not([colspan]) { width: 4rem; text-align: center; color: var(--admin-muted); }
+.admin-content .assessment-table :is(th,td):last-child:not([colspan]) { text-align: right; }
+.admin-content .assessment-bank-table :is(th,td):nth-child(4) { text-align: center; }
+.assessment-table tbody tr:hover { background: var(--admin-field-bg); }
+.assessment-table td:not([colspan]):nth-child(2), .assessment-roster-table td:nth-child(3) {
+  max-width: 24rem; white-space: normal; overflow-wrap: anywhere; color: var(--admin-ink);
+}
+.assessment-table td:nth-child(2) { min-width: 10rem; }
+.assessment-roster-table td:nth-child(3) { min-width: 10rem; }
+.assessment-table-empty, .assessment-roster-tools, .assessment-complete {
+  display: flex; align-items: center; gap: 10px; color: var(--admin-muted); font-size: .87rem;
+}
+.assessment-table-empty { justify-content: center; min-height: 76px; white-space: normal; text-align: left; }
+.assessment-table-empty svg { color: var(--admin-blue); flex: none; }
+.assessment-roster-tools { justify-content: space-between; flex-wrap: wrap; margin-bottom: 14px; }
+.assessment-roster-tools .admin-directory-input:first-child { width: min(100%, 370px); }
+.assessment-complete { justify-content: flex-end; color: var(--admin-success-ink); font-weight: 600; }
+.assessment-progress-dialog .supporting { overflow-wrap: anywhere; margin: 10px 0 16px; }
+.assessment-progress-form .ops-grid { grid-template-columns: minmax(0,1fr); }
+@media (max-width: 800px) {
+  .admin-content .assessment-table:has(td[colspan]) { table-layout: fixed; }
+  .admin-content .assessment-table:has(td[colspan]) th { padding: 9px 3px; white-space: normal; font-size: .69rem; text-align: center; }
+  .admin-content .assessment-table:has(td[colspan]) th:first-child { width: 2rem; }
+  .assessment-progress-dialog { padding: 14px; }
+}
 .assessment-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
 .admin-content .assessment-actions > .ops-form { margin: 0; min-width: 0; flex: none; }
 .admin-content .assessment-actions :is(a, button.admin-details-trigger, .ops-submit > button.festival-button.admin-icon-action) {

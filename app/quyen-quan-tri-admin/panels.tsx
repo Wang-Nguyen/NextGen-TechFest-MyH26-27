@@ -9,6 +9,7 @@ import { libraryFiles, articleCategoryIds, assessmentBankStatus, availableScopeT
 import { parseReportDates, reportDateParams, reportTable, reportTitles, type ReportKind } from "@/lib/admin-reports";
 import ReportDownloadList from "./report-download-list";
 import AssessmentProgress from "./assessment-progress";
+import AssessmentTable from "./assessment-table";
 import NewsSelectionTable from "./news-selection-table";
 import ReviewRefreshButton from "./review-refresh-button";
 import { articleExcerpt } from "@/lib/article-document";
@@ -634,7 +635,7 @@ export function AssessmentCreationForm({ viewer }: { viewer: Viewer }) {
 
 function Tests({ v }: { v: Viewer }) {
   const manage = ops(v);
-  const data=rosterFor(v).filter(r=>r.checked_at);
+  const data = v.role === "school" ? [] : rosterFor(v).filter(r => r.checked_at);
   const banks=manage?rows(`SELECT b.id,b.track,b.title,b.version,${assessmentBankStatus} AS status,b.author,b.questions,b.published_at,k.answers,
     CASE WHEN b.document IS NULL THEN 0 ELSE 1 END as has_document FROM ops_banks b LEFT JOIN ops_bank_answer_keys k ON k.bank_id=b.id
     ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=b.id AND log.action LIKE 'tests.%'),b.rowid) DESC,b.rowid DESC`):[];
@@ -643,9 +644,14 @@ function Tests({ v }: { v: Viewer }) {
       action={<div className="admin-row-actions"><Link className="festival-button filled admin-button-compact" href={`${adminPath}/danh-gia-truc-tuyen`}>Quản lý đề trực tuyến</Link>
         <Link className="festival-button outlined admin-button-compact" href={`${adminPath}/bai-danh-gia/tao`}>Tạo bộ đề tài liệu</Link>
         <Link className="festival-button outlined admin-button-compact" href="/danh-gia#bai-danh-gia">Xem trang công khai <ArrowUpRight size={16} aria-hidden="true" /></Link></div>}>
-      <Table tableClassName="assessment-bank-table" heads={["Tên bài", "Loại bài", "Phiên bản", "Trạng thái", "Thao tác"]} count={banks.length}>
-        {banks.map(r => <tr key={r.id}><td>{r.title}</td><td>{trackLabel(r.track)}</td><td>{r.version}</td>
-          <td>{r.published_at ? "Đang công bố" : r.status === "approved" ? "Đã duyệt" : "Chờ duyệt"}</td>
+      <AssessmentTable className="assessment-bank-table" label="Bài đánh giá"
+        columns={["STT", "Tên bài", "Loại bài", "Phiên bản", "Trạng thái", "Thao tác"]}
+        empty="Chưa có bài đánh giá. Chọn “Tạo bộ đề tài liệu” để thêm bài đầu tiên.">
+        {banks.map((r, index) => <tr key={r.id}><td>{index + 1}</td><td><strong>{r.title}</strong></td>
+          <td>{trackLabel(r.track)}</td><td>{r.version}</td>
+          <td><span className="admin-status" data-program-state={r.published_at ? "active" : r.status === "approved" ? "approved" : "review"}>
+            {r.published_at ? "Đang công bố" : r.status === "approved" ? "Đã duyệt" : "Chờ duyệt"}
+          </span></td>
           <td><div className="assessment-actions">
             {r.status === "approved" && <Link title="Thiết lập tự chấm" aria-label="Thiết lập tự chấm"
               href={`${adminPath}/danh-gia-truc-tuyen/ngan-hang/${r.id}`}><ClipboardCheck size={18} aria-hidden /></Link>}
@@ -670,11 +676,11 @@ function Tests({ v }: { v: Viewer }) {
               label="Xóa bài đánh giá" buttonTone="danger" buttonIcon={<Trash2 size={18} aria-hidden />}
               confirmation={{ actionLabel: "Xóa bài", message: `Xóa vĩnh viễn “${r.title}” cùng tệp đề và đáp án? Bài sẽ bị gỡ khỏi website nếu đang công bố. Thao tác này không thể hoàn tác.` }} />}
           </div></td></tr>)}
-      </Table>
+      </AssessmentTable>
     </Block>}
     {v.role !== "school" && <Block title="Ghi nhận bài đánh giá">
       <AssessmentProgress members={data.map(r => ({
-        id: s(r.id), label: `${r.code} · ${r.site}`, digital: s(r.digital), career: s(r.career),
+        id: s(r.id), code: s(r.code), site: s(r.site), digital: s(r.digital), career: s(r.career),
       }))} />
     </Block>}
   </>;

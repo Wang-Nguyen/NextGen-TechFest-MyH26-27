@@ -1,66 +1,84 @@
 "use client";
 
-import { useState } from "react";
-import { CheckCircle2, ClipboardList, FileText, Info, Monitor } from "lucide-react";
+import { useRef, useState } from "react";
+import { CheckCircle2, FileText, Info, Monitor, Search, X } from "lucide-react";
+import AssessmentTable from "./assessment-table";
 import AssessmentSelect from "./assessment-select";
 import OperationForm from "./operation-form";
 import { OperationField, OperationFieldError } from "./operation-field-error";
 
-type Member = { id: string; label: string; digital: string; career: string };
+type Member = { id: string; code: string; site: string; digital: string; career: string };
 type Track = "digital" | "career";
 
+function ProgressStatus({ value }: { value: string }) {
+  return <span className="admin-status" data-program-state={value === "done" ? "active" : value === "paper" ? "review" : undefined}>
+    {value === "done" ? "Hoàn tất" : value === "paper" ? "Phiếu giấy chờ nhập" : "Chưa ghi nhận"}
+  </span>;
+}
+
 export default function AssessmentProgress({ members }: { members: Member[] }) {
+  const [search, setSearch] = useState("");
   const [memberId, setMemberId] = useState("");
-  const [track, setTrack] = useState<Track>("digital");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const member = members.find(item => item.id === memberId);
+  const query = search.trim().toLocaleLowerCase("vi");
+  const filtered = members.filter(item => `${item.code} ${item.site}`.toLocaleLowerCase("vi").includes(query));
+  const close = () => dialog.current?.close();
+
+  return <>
+    {members.length > 0 && <div className="assessment-roster-tools">
+      <label className="admin-directory-input"><Search size={17} aria-hidden />
+        <input type="search" aria-label="Tìm mã tham gia hoặc điểm tổ chức" placeholder="Tìm mã tham gia hoặc điểm tổ chức"
+          value={search} onChange={event => setSearch(event.target.value)} />
+      </label>
+      <span aria-live="polite">{filtered.length} người đã check-in</span>
+    </div>}
+    <AssessmentTable key={query} label="Ghi nhận bài đánh giá" className="assessment-roster-table"
+      columns={["STT", "Mã tham gia", "Điểm tổ chức", "Năng lực số", "Nghề nghiệp", "Thao tác"]}
+      empty={query ? "Không tìm thấy mã tham gia hoặc điểm tổ chức phù hợp." : "Chưa có người check-in tại điểm tổ chức."}>
+      {filtered.map((item, index) => <tr key={item.id}>
+        <td>{index + 1}</td><td><strong>{item.code}</strong></td><td>{item.site}</td>
+        <td><ProgressStatus value={item.digital} /></td><td><ProgressStatus value={item.career} /></td>
+        <td>{item.digital === "done" && item.career === "done"
+          ? <span className="assessment-complete"><CheckCircle2 size={16} aria-hidden />Đã ghi nhận</span>
+          : <button type="button" className="festival-button outlined admin-button-compact" aria-haspopup="dialog"
+              onClick={() => { setMemberId(item.id); dialog.current?.showModal(); }}>Ghi nhận</button>}</td>
+      </tr>)}
+    </AssessmentTable>
+    <dialog className="admin-staff-dialog assessment-progress-dialog" ref={dialog} aria-label="Ghi nhận bài đánh giá"
+      onClose={() => setMemberId("")}>
+      <div className="admin-dialog-heading"><h2>Ghi nhận bài đánh giá</h2>
+        <button className="admin-icon-button" aria-label="Đóng" onClick={close}><X size={19} aria-hidden /></button>
+      </div>
+      {member && <ProgressForm key={member.id} member={member} close={close} />}
+    </dialog>
+  </>;
+}
+
+function ProgressForm({ member, close }: { member: Member; close: () => void }) {
+  const [track, setTrack] = useState<Track>(member.digital === "done" ? "career" : "digital");
   const [source, setSource] = useState("paper");
   const [paperDone, setPaperDone] = useState(false);
   const [score, setScore] = useState("");
   const [answers, setAnswers] = useState("");
-  const member = members.find(item => item.id === memberId);
-  const pendingPaper = member?.[track] === "paper";
+  const pendingPaper = member[track] === "paper";
   const done = source === "device" || pendingPaper || paperDone;
   const lines = answers.trim() ? answers.trim().split(/\r?\n/).map(line => line.trim()) : [];
   const count = lines.filter(Boolean).length;
   const invalidLine = lines.findIndex(line => !line || line.length > 300);
   const careerPaper = track === "career" && done && source === "paper";
-  const available = members.filter(item => item.digital !== "done" || item.career !== "done");
-
-  function selectMember(id: string) {
-    const next = members.find(item => item.id === id);
-    setMemberId(id);
-    if (next && !memberId) {
-      if (next[track] === "done") setTrack(track === "digital" ? "career" : "digital");
-      return;
-    }
-    setTrack(next?.digital === "done" ? "career" : "digital");
-    setSource("paper");
-    setPaperDone(false);
-    setScore("");
-    setAnswers("");
-  }
-
-  if (!available.length) return <p className="progress-note" role="status">
-    {members.length ? <CheckCircle2 size={18} aria-hidden /> : <ClipboardList size={18} aria-hidden />}
-    {members.length ? "Tất cả người đã check-in đều hoàn tất cả hai bài đánh giá." :
-      "Chưa có người check-in tại điểm. Sau khi check-in, bạn có thể chọn mã tham gia để ghi nhận bài đánh giá."}
-  </p>;
 
   return <div className="assessment-progress-form">
-    <OperationForm module="tests" operation="progress" label="Lưu" editorial cancelLabel="Đặt lại"
-      onSuccess={() => selectMember("")} onCancel={() => selectMember("")}
-      submitDisabled={!member || member[track] === "done" || (careerPaper && (count !== 12 || invalidLine >= 0))}>
-      <div className="ops-grid ops-grid-two">
-        <OperationField><span>Người đã check-in</span>
-          <AssessmentSelect name="member" value={memberId} required onChange={event => selectMember(event.target.value)}>
-            <option value="" disabled>Chọn mã tham gia và điểm tổ chức</option>
-            {available.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-          </AssessmentSelect>
-          <OperationFieldError name="member" />
-        </OperationField>
+    <p className="supporting"><strong>{member.code}</strong> · {member.site}</p>
+    <OperationForm module="tests" operation="progress" label="Lưu" editorial cancelLabel="Hủy"
+      onSuccess={close} submitDisabled={member[track] === "done" || (careerPaper && (count !== 12 || invalidLine >= 0))}>
+      <input type="hidden" name="member" value={member.id} />
+      <OperationFieldError name="member" />
+      <div className="ops-grid">
         <OperationField><span>Bài đánh giá</span>
           <AssessmentSelect name="track" value={track} onChange={event => setTrack(event.target.value as Track)}>
-            <option value="digital" disabled={member?.digital === "done"}>Năng lực số{member?.digital === "done" && " · Đã hoàn tất"}</option>
-            <option value="career" disabled={member?.career === "done"}>Nghề nghiệp{member?.career === "done" && " · Đã hoàn tất"}</option>
+            <option value="digital" disabled={member.digital === "done"}>Năng lực số{member.digital === "done" && " · Đã hoàn tất"}</option>
+            <option value="career" disabled={member.career === "done"}>Nghề nghiệp{member.career === "done" && " · Đã hoàn tất"}</option>
           </AssessmentSelect>
         </OperationField>
         <fieldset className="progress-source">

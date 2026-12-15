@@ -23,7 +23,7 @@ const shortcutOrder: AdminModule[] = ["events", "contests", "participants", "rep
 const moduleIntro: Partial<Record<AdminModule, { title?: string; text: string }>> = {
   events: { title:"Quản lý ngày hội", text:"Soạn, xem trước, duyệt và công bố thông tin ngày hội theo phiên bản." },
   schools: { text:"Quản lý người đại diện, xác nhận đoàn và cấp suất tham gia." },
-  tests: { text:"Tạo và công bố bài đánh giá, ghi nhận tiến độ và phát hành hồ sơ năng lực." },
+  tests: { text:"Quản lý bài đánh giá và ghi nhận kết quả của người đã check-in tại điểm tổ chức." },
   contests: { title:"Quản lý cuộc thi", text:"Soạn thể lệ, công bố hạng mục, tiếp nhận hồ sơ và phân công chấm." },
   "news-categories": { text: "Tổ chức danh mục và xem các bài viết trong từng danh mục." },
   content: { text:"Soạn bài, phân chuyên mục và xuất bản tin TechFest." },
