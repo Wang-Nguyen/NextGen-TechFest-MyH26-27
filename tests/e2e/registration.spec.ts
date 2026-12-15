@@ -16,6 +16,25 @@ const googleButton = "Đăng nhập với Google";
 const microsoftAuthorization = /^https:\/\/login\.microsoftonline\.com\/[^/]+\/oauth2\/v2\.0\/authorize\?/;
 const googleAuthorization = /^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?/;
 
+test("opens the document assessment editor from the button beside the question bank", async ({ page }) => {
+  const path = "/quyen-quan-tri-admin";
+  await page.goto(path);
+  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
+  await page.getByRole("button", { name: microsoftButton }).click();
+  await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto(path + "/danh-gia-truc-tuyen");
+    const actions = page.locator(".version-heading .assessment-admin-links");
+    await expect(actions.getByRole("link", { name: "Ngân hàng câu hỏi" })).toBeVisible();
+    await actions.getByRole("link", { name: "Tạo bộ đề", exact: true }).click();
+    await expect(page).toHaveURL(/\/bai-danh-gia\/tao$/);
+    await expect(page.getByRole("heading", { name: "Tạo bộ đề tài liệu" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Tải file lên" })).toBeVisible();
+    await expect(page.getByLabel("Tên bộ đề")).toBeEditable();
+  }
+});
+
 test("takes both online assessments and releases results into the private profile", async ({ browser, page, request, baseURL }) => {
   test.setTimeout(360_000);
   const admin = "/quyen-quan-tri-admin/danh-gia-truc-tuyen";

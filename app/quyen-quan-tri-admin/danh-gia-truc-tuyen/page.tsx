@@ -6,6 +6,7 @@ import { assessmentAdmin, onlineAdminPath } from "./access";
 import AdminAssessmentForm from "./admin-form";
 import VersionList from "./version-list";
 import { hasAdminAccess } from "@/lib/admin-operations";
+import { documentAssessmentCreation } from "../admin-navigation";
 
 export default async function OnlineAssessmentAdmin() {
   const viewer = await assessmentAdmin();
@@ -24,7 +25,7 @@ export default async function OnlineAssessmentAdmin() {
         <Link className="festival-button outlined admin-button-refined" href={`${onlineAdminPath}/ngan-hang`}>
           <ListChecks size={17} aria-hidden />Ngân hàng câu hỏi
         </Link>
-        <Link className="festival-button filled admin-button-refined" href={`${onlineAdminPath}/tao`}>
+        <Link className="festival-button filled admin-button-refined" href={documentAssessmentCreation.href}>
           <Plus size={17} aria-hidden />Tạo bộ đề
         </Link>
       </div>
@@ -35,7 +36,7 @@ export default async function OnlineAssessmentAdmin() {
     </section> : <section className="ops-block version-empty">
       <span className="version-icon"><Files size={30} strokeWidth={1.7} aria-hidden /></span>
       <h2>Chưa có bộ đề trực tuyến</h2>
-      <p>Chọn “Tạo bộ đề” để bắt đầu từ ngân hàng câu hỏi hoặc tạo hai bản nháp mẫu cho Năng lực số và Nghề nghiệp.</p>
+      <p>Chọn “Tạo bộ đề” để tải tài liệu lên hoặc soạn câu hỏi trắc nghiệm. Bạn cũng có thể tạo hai bản nháp mẫu cho Năng lực số và Nghề nghiệp.</p>
       {demo}
     </section>}
   </>;
