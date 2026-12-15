@@ -1367,6 +1367,26 @@ test("admin uploads and publishes an assessment document without a separate revi
   expect(await (await request.get(`${publicPath}/tai-ve`)).body()).toEqual(pdf);
   await page.goto("/");
   await expect(page.getByRole("link", { name: title })).toHaveAttribute("href", publicPath);
+  await page.goto(`${admin}?m=tests`);
+  const actions = assessment.locator(".assessment-actions");
+  const buttons = await actions.locator("a, button[aria-label]").evaluateAll(nodes => nodes.map(node => {
+    const { width, height, top } = node.getBoundingClientRect();
+    return { width, height, top, text: node.textContent };
+  }));
+  expect(buttons).toHaveLength(4);
+  expect(buttons[0].width).toBeGreaterThanOrEqual(40);
+  expect(buttons[0].width).toBe(buttons[0].height);
+  expect(buttons.every(button => button.text === "" && button.width === buttons[0].width &&
+    button.height === buttons[0].height && button.top === buttons[0].top)).toBe(true);
+  const remove = actions.getByRole("button", { name: "Xóa bài đánh giá" });
+  const dialog = page.getByRole("dialog", { name: "Xóa bài đánh giá" });
+  await remove.click();
+  await expect(dialog).toContainText(title);
+  await dialog.getByRole("button", { name: "Hủy" }).click();
+  await remove.click();
+  await dialog.getByRole("button", { name: "Xóa bài" }).click();
+  await expect(assessment).toHaveCount(0);
+  expect((await request.get(`${publicPath}/tai-ve`)).status()).toBe(404);
 });
 
 test("organizer records entry and exit in separate program QR panels", async ({ page }, testInfo) => {

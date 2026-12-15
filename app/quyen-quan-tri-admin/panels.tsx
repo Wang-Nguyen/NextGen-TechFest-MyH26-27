@@ -659,24 +659,27 @@ function Tests({ v }: { v: Viewer }) {
       <Table tableClassName="assessment-bank-table" heads={["Tên bài", "Loại bài", "Phiên bản", "Trạng thái", "Thao tác"]} count={banks.length}>
         {banks.map(r => <tr key={r.id}><td>{r.title}</td><td>{trackLabel(r.track)}</td><td>{r.version}</td>
           <td>{r.published_at ? "Đang công bố" : r.status === "approved" ? "Đã duyệt" : "Chờ duyệt"}</td>
-          <td><div className="admin-row-actions">
-            {Number(r.has_document) === 1 && <a className="festival-button outlined" href={`${adminPath}/bai-danh-gia/${r.id}/tai-ve`}>
-              <Download size={14} aria-hidden="true" /> Tải PDF
+          <td><div className="assessment-actions">
+            {Number(r.has_document) === 1 && <a title="Tải PDF" aria-label="Tải PDF" href={`${adminPath}/bai-danh-gia/${r.id}/tai-ve`}>
+              <Download size={18} aria-hidden />
             </a>}
             {r.status === "review" && r.author !== v.id &&
-              <OperationForm module="tests" operation="approve" record={s(r.id)} label="Duyệt bài" buttonIcon={<Check size={14} aria-hidden="true" />} />}
+              <OperationForm iconOnly module="tests" operation="approve" record={s(r.id)} label="Duyệt bài" buttonIcon={<Check size={18} aria-hidden />} />}
             {r.status === "approved" && !r.published_at &&
-              <OperationForm module="tests" operation="bank-publish" record={s(r.id)} label="Công bố" buttonIcon={<Upload size={14} aria-hidden="true" />}
+              <OperationForm iconOnly module="tests" operation="bank-publish" record={s(r.id)} label="Công bố" buttonIcon={<Upload size={18} aria-hidden />}
                 confirmation={{ actionLabel: "Công bố bài", message: `Công bố “${r.title}” trên trang Đánh giá năng lực?` }} />}
             {Boolean(r.published_at) && <>
-              <Link className="festival-button outlined" href={`/danh-gia/bai/${r.id}`}>Xem bài</Link>
-              <OperationForm module="tests" operation="bank-unpublish" record={s(r.id)} label="Gỡ khỏi website"
-                buttonTone="danger" buttonIcon={<Archive size={14} aria-hidden="true" />}
+              <Link title="Xem bài" aria-label="Xem bài" href={`/danh-gia/bai/${r.id}`}><Eye size={18} aria-hidden /></Link>
+              <OperationForm iconOnly module="tests" operation="bank-unpublish" record={s(r.id)} label="Gỡ khỏi website"
+                buttonIcon={<Archive size={18} aria-hidden />}
                 confirmation={{ actionLabel: "Gỡ bài", message: `Gỡ “${r.title}” khỏi trang Đánh giá năng lực?` }} />
             </>}
-            {r.questions && <RowDetailsDialog label="Đọc câu hỏi" title={s(r.title)} icon={<FileText size={17} aria-hidden />}>
+            {r.questions && <RowDetailsDialog label="Đọc câu hỏi" title={s(r.title)} icon={<FileText size={18} aria-hidden />}>
               <AssessmentQuestionList questions={s(r.questions)} answers={r.answers ? JSON.parse(s(r.answers)) as string[] : undefined} />
             </RowDetailsDialog>}
+            {hasAdminAccess(v) && <OperationForm iconOnly module="tests" operation="bank-delete" record={s(r.id)}
+              label="Xóa bài đánh giá" buttonTone="danger" buttonIcon={<Trash2 size={18} aria-hidden />}
+              confirmation={{ actionLabel: "Xóa bài", message: `Xóa vĩnh viễn “${r.title}” cùng tệp đề và đáp án? Bài sẽ bị gỡ khỏi website nếu đang công bố. Thao tác này không thể hoàn tác.` }} />}
           </div></td></tr>)}
       </Table>
     </Block>}

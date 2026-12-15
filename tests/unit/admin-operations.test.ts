@@ -168,6 +168,12 @@ it("imports Excel questions with four choices and stores the answer key privatel
   const id = String(bank.id);
   await operate("tests", "bank-publish", { id });
   expect(publishedAssessment(id)).not.toHaveProperty("answers");
+  await expect(operate("tests", "bank-delete", { id }, { ...admin, role: "operations" })).rejects.toThrow();
+  expect(publishedAssessment(id)).toBeDefined();
+  await expect(operate("tests", "bank-delete", { id })).resolves.toBe("Đã xóa bài đánh giá.");
+  expect(publishedAssessment(id)).toBeUndefined();
+  expect(rows("SELECT bank_id FROM ops_bank_answer_keys")).toHaveLength(0);
+  await expect(operate("tests", "bank-delete", { id })).rejects.toThrow("không còn tồn tại");
 });
 
 it("imports Excel enrolment atomically and preserves leading zeros in student codes", async () => {

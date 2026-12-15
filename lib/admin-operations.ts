@@ -1176,6 +1176,12 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         }
         break;
       }
+      case "tests/bank-delete": {
+        requireRule(hasAdminAccess(viewer));
+        target = text("id",64);
+        requireRule(run("DELETE FROM ops_banks WHERE id=?", target).changes, "Bài đánh giá không còn tồn tại.");
+        break;
+      }
       case "tests/bank-unpublish": {
         requireRule(globalOperator(viewer));
         target = text("id",64);
@@ -1682,6 +1688,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
     if (module === "attendance" && operation === "program-clear") return "Đã xóa bản ghi điểm danh.";
     if (module === "tests" && operation === "bank-publish") return "Đã công bố bài đánh giá.";
     if (module === "tests" && operation === "bank-unpublish") return "Đã gỡ bài đánh giá khỏi website.";
+    if (module === "tests" && operation === "bank-delete") return "Đã xóa bài đánh giá.";
     if (module === "schools" && operation === "delete") return "Đã xóa đoàn.";
     if (module === "schools" && operation === "school-delete") return "Đã xóa trường hoặc đơn vị.";
     if (operation === "end") return "Đã kết thúc chương trình.";
