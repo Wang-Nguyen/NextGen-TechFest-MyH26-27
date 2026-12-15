@@ -1,22 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, CopyPlus, Save } from "lucide-react";
+import { ArrowLeft, CopyPlus, Save, Upload } from "lucide-react";
 import { adminPath } from "@/lib/admin-path";
-import { startTransition, useActionState, useRef, type ReactNode } from "react";
+import { startTransition, useActionState, useRef, useState, type ReactNode } from "react";
 import { administerAssessment } from "./actions";
 
 export default function AdminAssessmentForm({ operation, id, label, children, confirmation }: {
   operation: string; id?: string; label: string; children?: ReactNode; confirmation?: string;
 }) {
-  const [state, action, pending] = useActionState(administerAssessment, {});
+  const bank = operation === "bank" || operation === "import";
+  const [revision, setRevision] = useState(0);
+  const [state, action, pending] = useActionState(async (previous: Parameters<typeof administerAssessment>[0], data: FormData) => {
+    const result = await administerAssessment(previous, data);
+    if (!result.error && bank && !id) setRevision(value => value + 1);
+    return result;
+  }, {});
   const dialog = useRef<HTMLDialogElement>(null);
   const confirmed = useRef(false);
   const editor = operation === "definition";
   return <form action={action} className={editor ? "ops-form definition-form" : "ops-form"}
     onSubmit={event => {
-      if (editor) {
-        // Keep the entered values if the server rejects the draft.
+      if (editor || bank) {
+        // Preserve entered values and selected files on validation errors.
         event.preventDefault();
         const data = new FormData(event.currentTarget);
         startTransition(() => action(data));
@@ -30,15 +36,16 @@ export default function AdminAssessmentForm({ operation, id, label, children, co
     }}>
     <input type="hidden" name="operation" value={operation} />
     {id && <input type="hidden" name="id" value={id} />}
-    {children}
+    {bank ? <fieldset className="ops-form-controls" key={revision} disabled={pending}>{children}</fieldset> : children}
     <div className="ops-submit">
       {editor && <Link href={`${adminPath}/danh-gia-truc-tuyen`} className="festival-button outlined admin-button-refined">
         <ArrowLeft size={16} aria-hidden />Quay lại
       </Link>}
-      <button className={editor ? "festival-button filled admin-button-refined" :
+      <button className={editor || bank ? "festival-button filled admin-button-refined" :
         operation === "demo" ? "festival-button outlined admin-button-refined" : "festival-button outlined admin-button-compact"}
         type="submit" disabled={pending}>
-        {editor && <Save size={16} aria-hidden />}
+        {(editor || operation === "bank") && <Save size={16} aria-hidden />}
+        {operation === "import" && <Upload size={16} aria-hidden />}
         {operation === "demo" && <CopyPlus size={16} aria-hidden />}
         {pending ? "Đang lưu…" : label}
       </button>

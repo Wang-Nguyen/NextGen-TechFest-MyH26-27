@@ -18,7 +18,7 @@ export default function QuestionFields({ track, question }: { track: AssessmentT
   const knowledge = track === "digital" && !ordered;
   const stored = ordered && question?.type === "ordering" ? question.answer.flatMap(id => question.options.filter(option => option.id === id)) : question?.options;
   return <>
-    <div className="ops-grid ops-grid-two">
+    <div className="bank-metadata">
       <label className="ops-field">Loại câu hỏi<select name="type" value={type} onChange={event => setType(event.target.value as QuestionType)}>
         {available[track].map(item => <option key={item} value={item}>{questionTypes[item]}</option>)}
       </select></label>
@@ -33,9 +33,9 @@ export default function QuestionFields({ track, question }: { track: AssessmentT
       </select></label>
       <label className="ops-field">Trọng số<input type="number" name="weight" min=".01" max="100" step=".01" defaultValue={question?.weight ?? 1} required /></label>
     </div>
-    <label className="ops-field">Câu hỏi<textarea name="prompt" rows={2} defaultValue={question?.prompt} maxLength={1200} required /></label>
-    <label className="ops-field">Bối cảnh<textarea name="context" rows={2} defaultValue={question?.context} maxLength={2400} /></label>
-    {type === "image" && <label><input name="multiple" type="checkbox" checked={multiple} onChange={event => setMultiple(event.target.checked)} /> Cho phép chọn nhiều đáp án</label>}
+    <label className="ops-field">Câu hỏi<textarea placeholder="Nhập nội dung câu hỏi" name="prompt" rows={2} defaultValue={question?.prompt} maxLength={1200} required /></label>
+    <label className="ops-field">Bối cảnh<textarea placeholder="Thêm tình huống hoặc thông tin bổ sung" name="context" rows={2} defaultValue={question?.context} maxLength={2400} /></label>
+    {type === "image" && <label className="bank-check"><input name="multiple" type="checkbox" checked={multiple} onChange={event => setMultiple(event.target.checked)} /> Cho phép chọn nhiều đáp án</label>}
     {multichoice && <label className="ops-field">Cách chấm<select name="digitalScoring" defaultValue={question?.scoring ?? "exact"}>
       <option value="exact">Khớp toàn bộ đáp án</option><option value="partial">Chấm từng phần, trừ lựa chọn sai</option>
     </select></label>}
@@ -54,7 +54,7 @@ export default function QuestionFields({ track, question }: { track: AssessmentT
             <label className="ops-field">Đường dẫn ảnh<input name="optionImage" defaultValue={item?.image?.src} maxLength={260} /></label>
             <label className="ops-field">Mô tả ảnh<input name="optionAlt" defaultValue={item?.image?.alt} maxLength={240} /></label>
           </>}
-          {knowledge && <label><input key={String(multichoice)} type={multichoice ? "checkbox" : "radio"} name="correct" value={id}
+          {knowledge && <label className="bank-check"><input key={String(multichoice)} type={multichoice ? "checkbox" : "radio"} name="correct" value={id}
             defaultChecked={Boolean(item && question?.answer.includes(item.id))} /> Đáp án đúng</label>}
           {optionInterest && <label className="ops-field">Nhóm RIASEC<select name="optionGroup" defaultValue={item?.group}>
             {Object.entries(interestGroups).map(([group, label]) => <option key={group} value={group}>{label}</option>)}
@@ -63,11 +63,10 @@ export default function QuestionFields({ track, question }: { track: AssessmentT
         </div>;
       })}
       <div className="assessment-admin-links">
-        <button type="button" className="festival-button outlined admin-button-compact" disabled={count >= 10} onClick={() => setCount(count + 1)}>Thêm dòng</button>
-        <button type="button" className="festival-button outlined admin-button-compact" disabled={count <= 2} onClick={() => setCount(count - 1)}>Bỏ dòng cuối</button>
+        <button type="button" className="festival-button outlined admin-button-refined" disabled={count >= 10} onClick={() => setCount(count + 1)}>Thêm dòng</button>
+        <button type="button" className="festival-button outlined admin-button-refined" disabled={count <= 2} onClick={() => setCount(count - 1)}>Bỏ dòng cuối</button>
       </div>
     </fieldset>}
     {track === "digital" && <label className="ops-field">Giải thích đáp án<textarea name="explanation" rows={2} defaultValue={question?.explanation} maxLength={1800} /></label>}
-    {question?.image && <label><input type="checkbox" name="removeImage" /> Bỏ ảnh hiện tại</label>}
   </>;
 }

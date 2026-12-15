@@ -181,3 +181,86 @@
   .version-list .version-icon { align-self: start; }
   .version-empty > p { text-wrap: pretty; }
 }
+
+.bank-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  scroll-margin-top: 85px;
+}
+.bank-heading, .bank-heading h2, .bank-tracks, .bank-check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.bank-heading { flex-wrap: wrap; justify-content: space-between; }
+.bank-panel .bank-heading h2 { margin: 0; font-size: 1.06rem; color: var(--admin-ink); }
+.bank-heading h2 svg { color: var(--admin-blue); }
+.bank-heading span {
+  padding: 4px 10px; border-radius: 8px; background: var(--admin-icon-bg);
+  color: var(--admin-icon-ink); font-size: .8rem; font-weight: 650;
+}
+.bank-tracks {
+  width: fit-content; max-width: 100%; padding: 4px; gap: 4px; border-radius: 10px;
+  background: var(--admin-field-bg); border: 1px solid var(--admin-line);
+}
+.bank-tracks a {
+  padding: 9px 14px; border-radius: 7px; border: 1px solid transparent;
+  color: var(--admin-muted); text-decoration: none; font-weight: 650; font-size: .86rem;
+}
+.bank-tracks a:hover { color: var(--admin-blue); }
+.bank-tracks a[aria-current] { background: var(--admin-surface); color: var(--admin-blue); border-color: var(--admin-line); }
+.bank-filter, .bank-metadata { display: grid; gap: 12px; align-items: end; }
+.bank-filter { grid-template-columns: 1.5fr 1.4fr 1fr 1fr auto; }
+.bank-metadata { grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr)); }
+.bank-panel :is(.ops-field, .ops-form, .ops-submit, details, .assessment-admin-bank) { min-width: 0; }
+.bank-panel :is(.ops-field, .ops-form, .ops-form-controls) { grid-template-columns: minmax(0, 1fr); }
+.bank-panel .ops-field select { text-overflow: ellipsis; }
+.bank-filter label > span { position: relative; }
+.bank-filter label svg { position: absolute; top: 50%; transform: translateY(-50%); left: 12px; pointer-events: none; }
+.bank-panel .bank-filter input[type=search] { padding-left: 38px; }
+.bank-filter .festival-button { min-height: 44px; background: var(--admin-primary); }
+.bank-filter .festival-button:hover { background: var(--admin-primary-hover); }
+.bank-panel .definition-clear { justify-self: start; }
+.bank-panel .definition-empty { min-height: 94px; }
+.bank-panel .bank-list { margin: 0; }
+.bank-list > li { padding: 14px 0; }
+.bank-list > li:last-child { border: 0; }
+.bank-list summary { display: flex; align-items: start; gap: 8px; font-size: .92rem; font-weight: 650; cursor: pointer; }
+.bank-list summary::-webkit-details-marker { display: none; }
+.bank-list summary svg { flex: none; color: var(--admin-blue); margin-top: 2px; }
+.bank-list details[open] summary svg { transform: rotate(180deg); }
+.bank-list summary small, .bank-import p, .bank-picture small {
+  display: block; font-size: .82rem; font-weight: 500; margin-top: 5px; color: var(--admin-muted); line-height: 1.55;
+}
+.bank-list details ul { padding: 12px 12px 12px 32px; background: var(--admin-field-bg); border-radius: 10px; line-height: 1.7; font-size: .9rem; }
+.bank-list details strong { color: var(--admin-success-ink); }
+.bank-list .assessment-admin-links { gap: 7px; }
+.bank-panel > .ops-form > .ops-submit { justify-content: flex-end; border-top: 1px solid var(--admin-line); padding-top: 12px; }
+.bank-panel .ops-submit > p { order: -1; margin: 0 auto 0 0; }
+.bank-import { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; align-items: center; }
+.bank-panel h3 { margin: 0; font-size: .92rem; color: var(--admin-ink); }
+.bank-panel .assessment-editor-options { margin: 0; padding: 12px 16px; border-color: var(--admin-line); }
+.bank-panel legend { padding: 0 6px; color: var(--admin-ink); font-size: .92rem; font-weight: 650; }
+.bank-panel .assessment-editor-option { gap: 12px; align-items: end; }
+.bank-panel .bank-check { font-size: .85rem; min-height: 44px; cursor: pointer; }
+.bank-check input { width: 17px; height: 17px; margin: 0; accent-color: var(--admin-primary); }
+.bank-panel .assessment-editor-options .assessment-admin-links { margin-top: 10px; gap: 8px; }
+.bank-picture { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); font-size: .88rem; }
+.bank-picture .article-cover-preview { max-height: 180px; object-fit: contain; }
+.bank-picture .ops-assessment-file { min-height: 112px; }
+@container (max-width: 910px) {
+  .bank-filter { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bank-filter .festival-button { grid-column: 1 / -1; }
+  .bank-panel .assessment-editor-option { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 640px) {
+  .bank-import, .bank-panel .assessment-editor-option { grid-template-columns: minmax(0, 1fr); }
+  .bank-panel .assessment-editor-option { gap: 6px; }
+  .bank-panel .ops-field :is(input, select, textarea) { font-size: 1rem; }
+  .bank-panel .assessment-editor-options { padding-inline: 10px; }
+}
+@container (max-width: 420px) {
+  .bank-filter { grid-template-columns: minmax(0, 1fr); }
+  .bank-tracks a { padding-inline: 8px; }
+}

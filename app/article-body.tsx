@@ -38,7 +38,7 @@ function articleNode(node: ArticleNode, previewImages: boolean, localImage?: (id
       if (!src) return null;
       const id = articleAttachmentId(src);
       return <Image src={id ? localImage?.(id) || (previewImages ? adminPath + src : src) : src} alt={node.attrs?.alt ?? ""}
-        width={960} height={540} unoptimized />;
+        width={960} height={540} loading={previewImages ? "eager" : "lazy"} unoptimized />;
     }
     case "hardBreak": return <br />;
     default: return children;

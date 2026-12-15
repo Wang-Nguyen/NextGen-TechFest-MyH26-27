@@ -671,6 +671,15 @@ test("authors can upload inline images without exposing unpublished articles", a
   await expect(page.frameLocator(".tox-edit-area iframe").locator("p")).toHaveCSS("text-align", "center");
   await page.getByRole("button", { name: "Chèn ảnh", exact: true }).click();
   const imageBytes = await readFile("public/techfest/google-g.png");
+  const cover = page.getByLabel("Chọn ảnh đại diện", { exact: true });
+  const coverFile = { name: "bia.png", mimeType: "image/png", buffer: imageBytes };
+  await cover.setInputFiles(coverFile);
+  await page.getByLabel("Mô tả ảnh bìa").fill("Ảnh bìa thử nghiệm");
+  await expect(page.locator(".article-cover-dropzone img")).toBeVisible();
+  await cover.setInputFiles({ ...coverFile, buffer: Buffer.alloc(750_001) });
+  await expect(page.locator(".article-cover-card [role=alert]")).toContainText("750 KB");
+  expect(await cover.evaluate(input => (input as HTMLInputElement).files?.[0]?.size)).toBe(imageBytes.length);
+  await cover.setInputFiles(coverFile);
   await page.getByLabel("Tệp ảnh", { exact: true }).setInputFiles(["a.png", "b.png"].map(name => ({
     name, mimeType: "image/png", buffer: imageBytes,
   })));
@@ -689,6 +698,11 @@ test("authors can upload inline images without exposing unpublished articles", a
   await expect(preview.getByText("Nội dung bài viết có ảnh.", { exact: true })).toHaveCSS("text-align", "center");
   await expect(preview.getByRole("img", { name: "Ảnh kiểm thử" })).toHaveCount(2);
   await expect(preview.getByRole("img", { name: "Ảnh kiểm thử" }).first()).toHaveAttribute("src", /^blob:/);
+  const loadedImages = () => preview.locator("img").evaluateAll(images =>
+    images.filter(image => image instanceof HTMLImageElement && image.complete &&
+      image.naturalWidth > 0 && image.getBoundingClientRect().height > 0).length);
+  await expect(preview.getByRole("img", { name: "Ảnh bìa thử nghiệm" })).toBeVisible();
+  await expect.poll(loadedImages).toBe(3);
   await preview.getByRole("button", { name: "Đóng xem trước" }).click();
   await page.getByRole("button", { name: "Tạo bài viết", exact: true }).click();
   await expect(page).toHaveURL(content);
@@ -701,6 +715,16 @@ test("authors can upload inline images without exposing unpublished articles", a
   if (!articleId) throw new Error("Created article editor link must include its article ID.");
   await articleLink.click();
   await expect(page.locator(".article-editor-page")).toBeVisible();
+  await page.getByRole("button", { name: "Xem trước" }).click();
+  await expect.poll(loadedImages).toBe(3);
+  await preview.getByRole("button", { name: "Đóng xem trước" }).click();
+  await page.getByRole("button", { name: "Bỏ ảnh bìa" }).click();
+  await expect(page.locator(".article-cover-dropzone img")).toHaveCount(0);
+  await page.getByRole("button", { name: "Xem trước" }).click();
+  await expect.poll(loadedImages).toBe(2);
+  await preview.getByRole("button", { name: "Đóng xem trước" }).click();
+  await page.getByRole("button", { name: "Khôi phục ảnh đã lưu" }).click();
+  await expect(page.locator(".article-cover-dropzone img")).toBeVisible();
   const privateSrc = (await editorImage.getAttribute("src"))!;
   expect(privateSrc).toMatch(/^\/quyen-quan-tri-admin\/media-bai-viet\/noi-dung\//);
   const publicSrc = privateSrc.slice(path.length);
@@ -971,6 +995,9 @@ test("publishes uploaded article files and edits the display date and byline", a
       await transfer.dispose();
     }
     await expect(page.locator(".article-editor-shell")).toBeHidden();
+    await page.getByRole("radio", { name: "Văn bản", exact: true }).check();
+    await page.getByRole("radio", { name: type, exact: true }).check();
+    await expect(page.locator(".article-media-selected")).toContainText(name);
     await page.getByLabel("Ngày xuất bản", { exact: true }).fill("2026-11-19");
     await page.getByLabel("Tác giả biên tập").fill("Ban biên tập TechFest");
     await page.getByRole("radio", { name: type === "Video" ? /Tin tức và trang chủ/ : /Chỉ mục Tin tức/ }).check();
@@ -1186,23 +1213,25 @@ test("downloads import templates from assessment and enrolment screens", async (
   await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
   await page.getByRole("button", { name: microsoftButton }).click();
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
-  const { readSheet } = await import("read-excel-file/node");
-  for (const [route, columns] of [
-    [path + "/bai-danh-gia/tao", ["Câu hỏi", "A", "B", "C", "D", "Đáp án đúng"]],
-    [path + "?m=schools", ["STT", "Họ và tên", "Mã số học sinh/sinh viên", "Ngày tháng năm sinh", "Ghi chú"]],
-  ] as const) {
-    await page.goto(route);
-    const link = page.getByRole("link", { name: "Tải file mẫu Excel" });
-    await expect(link).toBeVisible();
-    const response = await page.request.get((await link.getAttribute("href"))!);
-    expect(response.status()).toBe(200);
-    expect(response.headers()["content-disposition"]).toMatch(/\.xlsx"/);
-    expect((await readSheet(await response.body(), 1))[0]).toEqual(columns);
-    if (route.includes("?m=schools")) {
-      const { readFile } = await import("node:fs/promises");
-      expect(await response.body()).toEqual(await readFile("lib/templates/Mau_cap_suat_techfest.xlsx"));
-    }
+  await page.goto(path + "/bai-danh-gia/tao");
+  await expect(page.getByRole("link", { name: "Tải file mẫu Excel" })).toHaveCount(0);
+  for (const format of ["DOCX", "PDF"]) {
+    const pending = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Tải file mẫu " + format }).click();
+    const download = await pending;
+    const filename = "mau-de-danh-gia." + format.toLowerCase();
+    expect(download.suggestedFilename()).toBe(filename);
+    expect(await readFile((await download.path())!)).toEqual(await readFile("public/techfest/" + filename));
   }
+  await page.goto(path + "?m=schools");
+  const link = page.getByRole("link", { name: "Tải file mẫu Excel" });
+  await expect(link).toBeVisible();
+  const response = await page.request.get((await link.getAttribute("href"))!);
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-disposition"]).toMatch(/\.xlsx"/);
+  expect(await response.body()).toEqual(await readFile("lib/templates/Mau_cap_suat_techfest.xlsx"));
+  const { readSheet } = await import("read-excel-file/node");
+  expect((await readSheet(await response.body(), 1))[0]).toEqual(["STT", "Họ và tên", "Mã số học sinh/sinh viên", "Ngày tháng năm sinh", "Ghi chú"]);
 });
 
 test("previews the school roster table and saves only after confirmation", async ({ page }) => {
@@ -1290,7 +1319,13 @@ test("admin uploads, reviews and publishes an assessment document", async ({ pag
   const pdf = Buffer.from("%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n");
   await page.getByLabel("Tên bài đánh giá").fill(title);
   await page.getByLabel("Loại bài đánh giá").selectOption("digital");
-  await page.getByLabel(/Tệp đề bài/).setInputFiles({ name: "de-bai.pdf", mimeType: "application/pdf", buffer: pdf });
+  const transfer = await page.evaluateHandle(bytes => {
+    const data = new DataTransfer();
+    data.items.add(new File([new Uint8Array(bytes)], "de-bai.pdf", { type: "application/pdf" }));
+    return data;
+  }, Array.from(pdf));
+  await page.locator(".assessment-drop").dispatchEvent("drop", { dataTransfer: transfer });
+  await transfer.dispose();
   await expect(page.getByText("de-bai.pdf", { exact: true })).toBeVisible();
   await page.locator("#tao-bai-danh-gia").screenshot({ path: testInfo.outputPath("assessment-upload-desktop.png"), animations: "disabled" });
   await page.setViewportSize({ width: 375, height: 850 });

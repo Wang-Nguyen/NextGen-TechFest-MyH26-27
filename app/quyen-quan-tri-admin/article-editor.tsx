@@ -16,6 +16,22 @@ import ArticleBody from "../article-body";
 import { articleSchema } from "./article-editor-schema";
 
 const imageTypes = "image/jpeg,image/png,image/webp";
+function setInputFile(input: HTMLInputElement, file?: File) {
+  const transfer = new DataTransfer();
+  if (file) transfer.items.add(file);
+  input.files = transfer.files;
+}
+
+function validImage(file: File) {
+  return imageTypes.split(",").includes(file.type) && file.size > 0 && file.size <= articleImageMaxBytes;
+}
+
+function useUpload() {
+  const [upload, setUpload] = useState<{ file: File; href: string; name: string }>();
+  useEffect(() => () => { if (upload) URL.revokeObjectURL(upload.href); }, [upload]);
+  return [upload, (file?: File) => setUpload(file && { file, href: URL.createObjectURL(file), name: file.name })] as const;
+}
+
 const tinyArticleOptions = {
   height: 440,
   min_height: 280,
@@ -46,7 +62,11 @@ function insertImages(editor: Editor, images: { src: string; alt: string }[]) {
 
 export function ArticlePreviewButton() {
   return <button type="button" className="festival-button outlined admin-button-refined"
-    onClick={event => event.currentTarget.form?.querySelector<HTMLDialogElement>(".article-preview-dialog")?.showModal()}>
+    onClick={event => {
+      const dialog = event.currentTarget.form?.querySelector<HTMLDialogElement>(".article-preview-dialog");
+      dialog?.showModal();
+      dialog?.scrollTo(0, 0);
+    }}>
     <Eye size={17} aria-hidden="true" /> Xem trước
   </button>;
 }
@@ -80,19 +100,24 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
 }) {
   const id = useId();
   const [format, setFormat] = useState<ArticleFormat>(initialFormat);
-  const [chosenMedia, setChosenMedia] = useState<ArticleFileLink>();
+  const [documentFile, setDocumentFile] = useUpload();
+  const [videoFile, setVideoFile] = useUpload();
+  const chosenMedia = format === "document" ? documentFile : format === "video" ? videoFile : undefined;
+  const setChosenMedia = format === "document" ? setDocumentFile : setVideoFile;
   const [mediaError, setMediaError] = useState("");
   const [draggingMedia, setDraggingMedia] = useState(false);
   const mediaInput = useRef<HTMLInputElement>(null);
   const storedMedia = format === initialFormat ? initialMediaFile : undefined;
   const legacyMediaUrl = format === initialFormat ? initialMediaUrl : "";
-  useEffect(() => () => { if (chosenMedia) URL.revokeObjectURL(chosenMedia.href); }, [chosenMedia]);
   const [headline, setHeadline] = useState(title);
   const [path, setPath] = useState(slug);
   const [autoSlug, setAutoSlug] = useState(!slug);
   const [summary, setSummary] = useState(excerpt);
   const [intent, setIntent] = useState("draft");
-  const [localCover, setLocalCover] = useState("");
+  const [localCover, setLocalCover] = useUpload();
+  const [coverDescription, setCoverDescription] = useState(coverAlt);
+  const [coverError, setCoverError] = useState("");
+  const coverInput = useRef<HTMLInputElement>(null);
   const preview = useRef<HTMLDialogElement>(null);
   const [content, setContent] = useState(() => JSON.stringify(readArticleDocument(body)));
   const [imageOpen, setImageOpen] = useState(false);
@@ -104,12 +129,10 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
   const [imageAlt, setImageAlt] = useState("");
   const [imageError, setImageError] = useState("");
   const [removeCover, setRemoveCover] = useState(false);
-  const [hasFile, setHasFile] = useState(false);
   const [hasInlineUploads, setHasInlineUploads] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const uploads = useRef(new Map<string, { file: File; previewSrc: string }>());
-  useEffect(() => () => { if (localCover) URL.revokeObjectURL(localCover); }, [localCover]);
-  const previewCover = removeCover ? "" : localCover || cover;
+  const previewCover = removeCover ? "" : localCover?.href || cover;
   useEffect(() => {
     const pending = uploads.current;
     return () => {
@@ -121,7 +144,8 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
     const template = document.createElement("template");
     template.innerHTML = html;
     for (const image of template.content.querySelectorAll("img")) {
-      const src = image.getAttribute("src") ?? "";
+      const source = image.getAttribute("src") ?? "";
+      const src = source.startsWith(location.origin + adminPath + articleAttachmentPath) ? source.slice(location.origin.length) : source;
       const uploaded = [...uploads.current].find(([, item]) => item.previewSrc === src)?.[0];
       if (uploaded) image.setAttribute("src", articleAttachmentPath + uploaded);
       else if (src.startsWith(adminPath) && articleAttachmentId(src.slice(adminPath.length))) image.setAttribute("src", src.slice(adminPath.length));
@@ -140,18 +164,16 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
 
   function selectMedia(file: File | undefined, input: HTMLInputElement) {
     setMediaError("");
-    setChosenMedia(undefined);
-    if (!file || format === "rich") return;
+    if (format === "rich") return;
+    if (!file) { setInputFile(input, chosenMedia?.file); return; }
     const options = articleFileOptions[format];
     if (!validArticleFile(file, format)) {
-      input.value = "";
+      setInputFile(input, chosenMedia?.file);
       setMediaError(`Chọn tệp ${options.formats}, tối đa ${options.limit}.`);
       return;
     }
-    const transfer = new DataTransfer();
-    transfer.items.add(file);
-    input.files = transfer.files;
-    setChosenMedia({ name: file.name, href: URL.createObjectURL(file) });
+    setInputFile(input, file);
+    setChosenMedia(file);
   }
 
   function addImage() {
@@ -165,8 +187,7 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
       if (!src) { setImageError("Nhập liên kết HTTPS hợp lệ."); return; }
       insertImages(instance, [{ src, alt }]);
     } else {
-      if (!inlineFiles.length || inlineFiles.some(file => !imageTypes.split(",").includes(file.type) ||
-        !file.size || file.size > articleImageMaxBytes)) {
+      if (!inlineFiles.length || inlineFiles.some(file => !validImage(file))) {
         setImageError("Chọn tệp JPG, PNG hoặc WebP tối đa 750 KB.");
         return;
       }
@@ -182,7 +203,7 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
       });
       insertImages(instance, images);
     }
-    updateContent(instance.getContent());
+    updateContent(instance.getContent({ format: "raw" }));
     setInlineFiles([]);
     setImageUrl(""); setImageAlt(""); setImageError(""); setImageOpen(false);
   }
@@ -236,7 +257,7 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
             <fieldset className="article-format-options" aria-label="Định dạng nội dung">
               {contentFormats.map(({ key, label, icon: Icon }) => <label className="article-intent-option" key={key}>
                 <input type="radio" name="articleFormat" value={key} checked={format === key} onChange={() => {
-                  setFormat(key); setChosenMedia(undefined); setMediaError(""); setDraggingMedia(false);
+                  setFormat(key); setMediaError(""); setDraggingMedia(false);
                 }} />
                 <span><Icon size={16} aria-hidden="true" /> {label}</span>
               </label>)}
@@ -256,7 +277,10 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
               <strong>{format === "document" ? "Chọn hoặc tải tài liệu lên" : "Chọn hoặc tải video lên"}</strong>
               <span id={id + "-media-hint"}>{articleFileOptions[format].formats} · Tối đa {articleFileOptions[format].limit}</span>
               <span className="article-media-drag-hint">Bấm để chọn tệp hoặc kéo thả vào đây</span>
-              <input key={format} ref={mediaInput} type="file" name={chosenMedia ? "articleFile" : undefined}
+              <input key={format} ref={input => {
+                mediaInput.current = input;
+                if (input && chosenMedia && !input.files?.length) setInputFile(input, chosenMedia.file);
+              }} type="file" name={chosenMedia ? "articleFile" : undefined}
                 accept={articleFileOptions[format].accept} required={!storedMedia && !legacyMediaUrl}
                 aria-label={format === "document" ? "Tải tài liệu" : "Tải video"} aria-describedby={id + "-media-hint"}
                 onChange={event => selectMedia(event.target.files?.[0], event.currentTarget)} />
@@ -309,7 +333,10 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
               {imageError && <p role="alert" className="form-error">{imageError}</p>}
             </div>}
             <TinyMCE id={id + "-tinymce"} tinymceScriptSrc="/tinymce/tinymce.min.js" licenseKey="gpl"
-              onEditorChange={updateContent}
+              onEditorChange={(_html, instance) => {
+                // TinyMCE can serialize cached blob URLs as data URLs. Keep the original upload references.
+                updateContent(instance.getContent({ format: "raw" }));
+              }}
               init={{ ...tinyArticleOptions, init_instance_callback: instance => {
                 editor.current = instance;
                 instance.resetContent(generateHTML(readArticleDocument(body), articleSchema));
@@ -325,27 +352,52 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
       <div className="article-compose-sidebar">
         <div className="article-compose-card article-cover-card" role="group" aria-label="Ảnh đại diện (thumbnail)">
           <h2 className="article-card-heading"><ImagePlus size={17} aria-hidden="true" /> Ảnh đại diện</h2>
-          {previewCover && <Image className="article-cover-preview" src={previewCover} alt={coverAlt || "Xem trước ảnh đại diện"} width={480} height={270} unoptimized />}
-          {cover && <label className="check-option"><input type="checkbox" name="removeCover" checked={removeCover}
-            onChange={event => { setRemoveCover(event.target.checked); setHasFile(false); setLocalCover(""); }} /> Bỏ ảnh bìa</label>}
+          <OperationField required={false} className="article-cover-file-field">
+            <span className="article-cover-dropzone">
+              {previewCover ? <Image className="article-cover-preview" src={previewCover} loading="eager"
+                alt={coverDescription.trim() || "Ảnh bìa"} width={480} height={270} unoptimized
+                onError={() => setCoverError("Không đọc được ảnh bìa. Vui lòng chọn lại ảnh.")} /> :
+                <span className="article-cover-icon"><ImagePlus size={21} aria-hidden /></span>}
+              <strong>{previewCover ? "Thay ảnh bìa" : "Chọn ảnh đại diện"}</strong>
+              <small>Chọn hoặc kéo thả JPG, PNG, WebP · Tối đa 750 KB</small>
+            </span>
+            <input ref={coverInput} type="file" name={localCover ? "coverFile" : undefined} accept={imageTypes}
+              aria-label="Chọn ảnh đại diện" onChange={event => {
+                const input = event.currentTarget;
+                const file = input.files?.[0];
+                if (!file || !validImage(file)) {
+                  setInputFile(input, localCover?.file);
+                  if (file) setCoverError("Chọn ảnh JPG, PNG hoặc WebP tối đa 750 KB.");
+                  return;
+                }
+                setCoverError("");
+                setRemoveCover(false);
+                setLocalCover(file);
+              }} />
+          </OperationField>
+          {coverError && <small role="alert" className="ops-field-error">{coverError}</small>}
+          <OperationFieldError name="coverFile" />
           <OperationFieldError name="removeCover" />
-          {!removeCover && <>
-            <OperationField required={false} className="article-cover-file-field">
-              <span className="article-cover-dropzone"><span className="article-cover-icon"><ImagePlus size={21} aria-hidden="true" /></span>
-                <strong>Chọn ảnh đại diện</strong><small>JPG, PNG hoặc WebP · Tối đa 750 KB</small>
-              </span>
-              <input type="file" name={hasFile ? "coverFile" : undefined} accept="image/jpeg,image/png,image/webp" onChange={event => {
-                const file = event.target.files?.[0];
-                const valid = file && imageTypes.split(",").includes(file.type) && file.size > 0 && file.size <= articleImageMaxBytes;
-                event.target.setCustomValidity(file && !valid ? "Chọn ảnh JPG, PNG hoặc WebP tối đa 750 KB." : "");
-                setHasFile(Boolean(valid));
-                setLocalCover(valid ? URL.createObjectURL(file) : "");
-              }} /><OperationFieldError name="coverFile" />
-            </OperationField>
-            {(cover || hasFile) && <OperationField><span>Mô tả ảnh bìa</span>
-              <input name="coverAlt" defaultValue={coverAlt} maxLength={160} required /><OperationFieldError name="coverAlt" />
-            </OperationField>}
-          </>}
+          {removeCover && <input type="hidden" name="removeCover" value="on" />}
+          {(previewCover || removeCover) && <div className="article-cover-actions">
+            {previewCover && <button type="button" onClick={() => {
+              if (coverInput.current) coverInput.current.value = "";
+              setLocalCover();
+              setRemoveCover(Boolean(cover));
+              setCoverError("");
+            }}><X size={15} aria-hidden />Bỏ ảnh bìa</button>}
+            {cover && (removeCover || localCover) && <button type="button" onClick={() => {
+              if (coverInput.current) coverInput.current.value = "";
+              setLocalCover();
+              setRemoveCover(false);
+              setCoverDescription(coverAlt);
+              setCoverError("");
+            }}><RefreshCw size={15} aria-hidden />Khôi phục ảnh đã lưu</button>}
+          </div>}
+          {previewCover && <OperationField><span>Mô tả ảnh bìa</span>
+            <input name="coverAlt" value={coverDescription} onChange={event => setCoverDescription(event.target.value)}
+              maxLength={160} required /><OperationFieldError name="coverAlt" />
+          </OperationField>}
         </div>
         <div className="article-compose-card article-publishing" role="group" aria-labelledby={id + "-publishing"}>
           <h2 id={id + "-publishing"} className="article-card-heading"><ClipboardCheck size={17} aria-hidden="true" /> Xuất bản và trạng thái</h2>
@@ -380,15 +432,23 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
         {categories}
       </div>
     </div>
-    <dialog className="ops-confirm-dialog article-preview-dialog" aria-labelledby={id + "-preview"} ref={preview}>
+    <dialog className="ops-confirm-dialog article-preview-dialog" aria-labelledby={id + "-preview"} ref={preview}
+      onBeforeToggle={event => {
+        if (event.newState === "open" && editor.current?.initialized) {
+          updateContent(editor.current.getContent({ format: "raw" }));
+        }
+      }}
+      onClose={() => preview.current?.querySelector("video")?.pause()}>
       <div className="article-field-heading">
         <h2 id={id + "-preview"}>Xem trước bài viết</h2>
         <button type="button" className="admin-icon-button" aria-label="Đóng xem trước" onClick={() => preview.current?.close()}><X size={19} /></button>
       </div>
+      {imageOpen && format === "rich" && (inlineFiles.length > 0 || imageUrl.trim()) &&
+        <p role="status">Ảnh đang chọn chưa được chèn. Đóng xem trước và bấm “Chèn vào bài” để thêm ảnh.</p>}
       <article>
         <h3>{headline.trim() || "Bài viết chưa có tiêu đề"}</h3>
         {summary.trim() && <p>{summary}</p>}
-        {previewCover && <Image className="article-cover-preview" src={previewCover} alt="" width={960} height={540} unoptimized />}
+        {previewCover && <Image className="article-cover-preview" src={previewCover} alt={coverDescription.trim() || "Ảnh bìa"} loading="eager" width={960} height={540} unoptimized />}
         <ArticleBody body={content} draft previewImages format={format} mediaUrl={legacyMediaUrl} mediaFile={chosenMedia ?? storedMedia}
           localImage={uploadId => uploads.current.get(uploadId)?.previewSrc} />
       </article>
