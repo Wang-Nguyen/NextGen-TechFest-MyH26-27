@@ -1144,7 +1144,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
           ? manual.map((prompt, index) => validatedAssessmentQuestion(
             [prompt, ...options.map(column => column[index]), answers[index]], `Câu ${index + 1}`, "manualQuestions"))
           : assessmentFile?.mcq;
-        requireRule(mcq ? mcq.length === count : (!questions && assessmentFile?.document) ||
+        requireRule(mcq ? assessmentFile?.docx || mcq.length === count : (!questions && assessmentFile?.document) ||
           (lines.length === count && lines.every(line => line.length <= 500)),
         "Tải tệp PDF hoặc nhập đúng 20 câu cho bài số, 12 câu cho bài nghề.", entered ? "questions" : "assessmentFile");
         const version = Number(one("SELECT MAX(version) AS v FROM ops_banks WHERE track=?", track)?.v) + 1;
@@ -1760,9 +1760,9 @@ async function readAssessmentFile(file: FormDataEntryValue | null) {
   }
   const bytes = Buffer.from(await file.arrayBuffer());
   if (extension === "docx") {
-    const mcq = readAssessmentDocx(bytes);
-    requireRule(mcq, "Kiểm tra tệp DOCX. Chỉ giữ các câu hỏi theo mẫu, mỗi câu gồm dòng “Câu hỏi:” và bốn dòng A., B., C., D.", "assessmentFile");
-    return { mcq };
+    const parsed = readAssessmentDocx(bytes);
+    if (!parsed.questions) throw new RuleError(parsed.error, "assessmentFile");
+    return { mcq: parsed.questions, docx: true };
   }
   if (extension === "pdf") {
     requireRule(bytes.subarray(0, 5).toString("ascii") === "%PDF-" && bytes.subarray(-1024).includes("%%EOF"),

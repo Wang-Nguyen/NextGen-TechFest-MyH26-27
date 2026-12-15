@@ -107,16 +107,34 @@ async function workbook(columns: readonly string[], values: string[][]) {
   return new File([new Uint8Array(bytes)], "mau.xlsx");
 }
 
+it.each([["digital", 1], ["digital", 3], ["career", 3], ["career", 20]] as const)(
+  "accepts a Word title and %s questions with line breaks (count %i)", async (track, count) => {
+    const paragraphs = Array.from({ length: count }, (_, i) =>
+      `<w:p><w:r><w:t>Câu ${i + 1}: </w:t></w:r><w:r><w:t>Nội dung ${i + 1}</w:t>` +
+      "<w:br/><w:t>A. 3</w:t><w:br/><w:t>B. 4</w:t><w:br/><w:t>C. 5</w:t><w:br/><w:t>D. 6</w:t></w:r></w:p>");
+    const xml = '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
+      "<w:p><w:r><w:t>ĐỀ THỬ</w:t></w:r></w:p>" + paragraphs.join("") + "</w:body></w:document>";
+    const assessmentFile = new File([new Uint8Array(zipSync({ "word/document.xml": strToU8(xml) }))], "de.docx");
+    await operate("tests", "bank", { title: "Bài thử", track, assessmentFile });
+    const saved = rows("SELECT questions,status FROM ops_banks")[0];
+    expect(saved.status).toBe("review");
+    const items = readAssessmentMcq(String(saved.questions));
+    expect(items).toHaveLength(count);
+    expect(items?.at(-1)).toEqual({ prompt: `Nội dung ${count}`, options: ["3", "4", "5", "6"] });
+  });
+
 it("imports five-line Word questions without inventing an answer key", async () => {
-  function upload(last: string) {
+  function upload(last: string, count = 12) {
     const lines = ["Câu hỏi: Chọn A &amp; B?", "A. Một", "B. Hai", "C. Ba", last];
     const body = lines.map(line => "<w:p><w:r><w:t>" + line + "</w:t></w:r></w:p>").join("");
     const xml = '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
-      body.repeat(12) + "</w:body></w:document>";
+      body.repeat(count) + "</w:body></w:document>";
     const file = new File([new Uint8Array(zipSync({ "word/document.xml": strToU8(xml) }))], "de.docx");
     return operate("tests", "bank", { title: "Đề Word", track: "career", assessmentFile: file });
   }
-  await expect(upload("C. Bốn")).rejects.toThrow("DOCX");
+  await expect(upload("C. Bốn")).rejects.toThrow("Câu 1: thiếu hoặc sai lựa chọn D");
+  await expect(upload("D. Bốn", 0)).rejects.toThrow("DOCX");
+  await expect(upload("D. Bốn", 21)).rejects.toThrow("hơn 20 câu");
   await upload("D. Bốn");
   const questions = readAssessmentMcq(String(rows("SELECT questions FROM ops_banks")[0].questions));
   expect(questions).toHaveLength(12);

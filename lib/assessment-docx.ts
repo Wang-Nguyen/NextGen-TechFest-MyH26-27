@@ -3,7 +3,7 @@ import { SaxesParser } from "saxes";
 import { assessmentChoices } from "./admin-import-columns";
 import type { AssessmentMcq } from "./assessment-mcq";
 
-export function readAssessmentDocx(bytes: Uint8Array) {
+function documentText(bytes: Uint8Array) {
   const path = "word/document.xml";
   let text = "";
   try {
@@ -29,19 +29,39 @@ export function readAssessmentDocx(bytes: Uint8Array) {
       if (tag.local === "p") text += "\n";
     });
     parser.write(new TextDecoder("utf-8", { fatal: true }).decode(xml)).close();
+    return text;
   } catch { return; }
+}
 
-  const lines = text.normalize("NFC").split("\n").map(line => line.trim()).filter(Boolean);
-  if (!lines.length || lines.length > 100 || lines.length % 5) return;
+const questionStart = /^Câu\s+(?:hỏi(?:\s+\d+)?|\d+)\s*[:.)]\s*/iu;
+
+export function readAssessmentDocx(bytes: Uint8Array) {
+  const text = documentText(bytes);
+  if (!text?.trim()) return { error: "Không đọc được nội dung DOCX. Hãy lưu lại tệp Word có văn bản rồi thử lại." };
+  const lines = text.normalize("NFC").replace(/[\u200B\uFEFF]/g, "").split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  // Allow one title before the first question, without skipping malformed question blocks.
+  if (lines.length > 1 && !questionStart.test(lines[0]) && questionStart.test(lines[1])) lines.shift();
+  if (!lines.length) return { error: "Tệp DOCX chưa có câu hỏi." };
   const questions: (AssessmentMcq & { answer?: string })[] = [];
   for (let i = 0; i < lines.length; i += 5) {
-    const prompt = /^Câu hỏi\s*:\s*(.+)$/iu.exec(lines[i])?.[1];
-    const options = assessmentChoices.map((letter, index) => {
-      const line = lines[i + index + 1];
-      return line.startsWith(letter + ".") ? line.slice(2).trim() : "";
-    });
-    if (!prompt || prompt.length > 500 || options.some(value => !value || value.length > 500)) return;
+    const number = questions.length + 1;
+    if (number > 20) return { error: "Tệp DOCX có hơn 20 câu. Hãy chia thành các đề từ 1 đến 20 câu." };
+    if (!questionStart.test(lines[i])) {
+      return { error: `DOCX – Câu ${number}: bắt đầu bằng “Câu hỏi:” hoặc “Câu ${number}:”.` };
+    }
+    const prompt = lines[i].replace(questionStart, "");
+    if (!prompt || prompt.length > 500) return { error: `DOCX – Câu ${number}: nội dung cần từ 1 đến 500 ký tự.` };
+    const options: string[] = [];
+    for (const letter of assessmentChoices) {
+      const line = lines[i + options.length + 1] ?? "";
+      const match = /^([A-D])\s*[.)]\s*(.+)$/iu.exec(line);
+      if (match?.[1].toUpperCase() !== letter) {
+        return { error: `DOCX – Câu ${number}: thiếu hoặc sai lựa chọn ${letter}. Viết “${letter}. Nội dung” trên một dòng riêng.` };
+      }
+      if (match[2].length > 500) return { error: `DOCX – Câu ${number}: lựa chọn ${letter} vượt quá 500 ký tự.` };
+      options.push(match[2]);
+    }
     questions.push({ prompt, options });
   }
-  return questions;
+  return { questions };
 }

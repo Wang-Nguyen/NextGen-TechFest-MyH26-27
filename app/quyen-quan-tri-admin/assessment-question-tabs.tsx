@@ -39,7 +39,7 @@ export default function AssessmentQuestionTabs() {
       hidden={active !== 0} disabled={active !== 0}>
       <AdminImportFile name="assessmentFile" label="Tệp đề bài"
         template={{ docx: "/techfest/mau-de-danh-gia.docx", pdf: "/techfest/mau-de-danh-gia.pdf" }}
-        hint="Mỗi mẫu có hướng dẫn và ví dụ. Soạn 20 câu cho bài năng lực số hoặc 12 câu cho bài năng lực nghề nghiệp." />
+        hint="Đề DOCX gồm 1–20 câu, có thể thêm một dòng tiêu đề. Bắt đầu mỗi câu bằng “Câu hỏi:” hoặc “Câu 1:”, rồi viết A, B, C, D trên bốn dòng riêng." />
     </fieldset>
     <fieldset className="assessment-question-panel" id={`${id}-panel-1`} role="tabpanel" aria-labelledby={`${id}-tab-1`}
       hidden={active !== 1} disabled={active !== 1}>
