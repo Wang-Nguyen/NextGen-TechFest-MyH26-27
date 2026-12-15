@@ -12,7 +12,6 @@ import AssessmentProgress from "./assessment-progress";
 import AssessmentTable from "./assessment-table";
 import NewsSelectionTable from "./news-selection-table";
 import ReviewRefreshButton from "./review-refresh-button";
-import { articleExcerpt } from "@/lib/article-document";
 import { articleDateValue, articleFormat } from "@/lib/article-editorial";
 import { articleFileLink } from "@/lib/article-file";
 import { allScope } from "@/lib/admin-scope";
@@ -971,17 +970,16 @@ function NewsCategories({ v, query = "", addingCategory }: { v: Viewer; query?: 
         <Input name="categoryName" label="Tên danh mục" maxLength={80} />
       </OperationForm>
     </Block>}
-    <div className="admin-directory-toolbar news-category-toolbar">
-      <Form key={query} action={adminPath} role="search" className="admin-directory-input">
-        <input type="hidden" name="m" value="news-categories" />
-        <Search size={17} aria-hidden="true" />
-        <input type="search" name="q" aria-label="Tìm danh mục tin tức" placeholder="Tìm kiếm danh mục…" defaultValue={query} maxLength={80} />
-        {query && <Link className="admin-icon-button" aria-label="Xóa tìm kiếm" href={newsCategoryPath}><X size={16} aria-hidden="true" /></Link>}
-      </Form>
-      <p className="admin-result-count" role="status">{query ? `${matches.length} kết quả` : `${categories.length} danh mục`}</p>
-    </div>
     <div className="admin-directory-panel news-category-directory">
-      <NewsSelectionTable key={query} label="Danh sách danh mục tin tức" className="admin-directory-table news-category-table"
+      <NewsSelectionTable key={query} itemName="danh mục" label="Danh sách danh mục tin tức" className="admin-directory-table news-category-table"
+        filters={
+          <Form action={adminPath} role="search" className="admin-directory-input news-category-toolbar">
+            <input type="hidden" name="m" value="news-categories" />
+            <Search size={17} aria-hidden="true" />
+            <input type="search" name="q" aria-label="Tìm danh mục tin tức" placeholder="Tìm kiếm danh mục…" defaultValue={query} maxLength={80} />
+            {query && <Link className="admin-icon-button" aria-label="Xóa tìm kiếm" href={newsCategoryPath}><X size={16} aria-hidden="true" /></Link>}
+          </Form>
+        }
         operation={mayManage ? "category-delete-many" : undefined} columns={["Tên danh mục", "Bài viết", "Thao tác"]}
         rows={matches.map(item => {
           const href = articleAdminPath(item.id);
@@ -996,7 +994,7 @@ function NewsCategories({ v, query = "", addingCategory }: { v: Viewer; query?: 
             <td className="admin-details-cell" role="cell">
               {mayManage && item.id !== uncategorizedArticles.id ? <div className="admin-row-actions news-category-actions">
                 <RowDetailsDialog title={item.name} label={`Quản lý danh mục ${item.name}`}
-                  icon={<FolderOpen size={19} aria-hidden="true" />}>
+                  icon={<FolderOpen size={16} aria-hidden="true" />}>
                   <div className="news-category-dialog-content">
                     <Link className="festival-button outlined admin-button-refined news-category-articles" href={href}>
                       <FileText size={17} aria-hidden="true" />
@@ -1014,10 +1012,10 @@ function NewsCategories({ v, query = "", addingCategory }: { v: Viewer; query?: 
                   </div>
                 </RowDetailsDialog>
                 <OperationForm iconOnly module="content" operation="category-delete" record={item.id} label="Xóa danh mục"
-                  buttonTone="danger" buttonIcon={<Trash2 size={19} aria-hidden="true" />}
+                  buttonTone="danger" buttonIcon={<Trash2 size={16} aria-hidden="true" />}
                   confirmation={{ message: categoryDeleteMessage, actionLabel: "Xóa danh mục" }} />
               </div> : <Link className="admin-icon-button admin-details-trigger" href={href}
-                aria-label={`Xem bài viết trong ${item.name}`} title="Xem bài viết"><Eye size={19} aria-hidden="true" /></Link>}
+                aria-label={`Xem bài viết trong ${item.name}`} title="Xem bài viết"><Eye size={16} aria-hidden="true" /></Link>}
             </td>
           </>, articleCount };
         })} empty={<div className="news-category-empty">
@@ -1276,39 +1274,40 @@ function Content({ v, category, article, query = "", state }: {
       </Block>}
     </div>}
     {!editorOpen && <>
-    <Form key={JSON.stringify([query, filter, activeState])} action={adminPath} className="admin-directory-toolbar article-filter-toolbar"
-      role="search" aria-label="Lọc bài viết">
-      <input type="hidden" name="m" value="content" />
-      <label className="admin-directory-input article-filter-field">
-        <Search size={17} aria-hidden="true" />
-        <input name="q" type="search" aria-label="Tìm theo tiêu đề" placeholder="Tìm theo tiêu đề…" defaultValue={query} maxLength={120} />
-      </label>
-      <label className="admin-directory-input admin-role-filter article-filter-field">
-        <FolderOpen size={17} aria-hidden="true" />
-        <select name="muc" aria-label="Danh mục bài viết" defaultValue={filter ?? ""}>
-          <option value="">Tất cả danh mục</option>
-          {categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-          <option value={uncategorizedArticles.id}>{uncategorizedArticles.name}</option>
-        </select>
-        <ChevronDown className="admin-select-chevron" size={15} aria-hidden="true" />
-      </label>
-      <label className="admin-directory-input admin-role-filter article-filter-field">
-        <ClipboardCheck size={17} aria-hidden="true" />
-        <select name="loai" aria-label="Trạng thái bài viết" defaultValue={activeState ?? ""}>
-          <option value="">Tất cả trạng thái</option>
-          {articleStatuses.map(value => <option key={value} value={value}>{status(value)}</option>)}
-        </select>
-        <ChevronDown className="admin-select-chevron" size={15} aria-hidden="true" />
-      </label>
-      <div className="article-filter-actions">
-        <button className="festival-button outlined admin-button-refined" type="submit">Lọc</button>
-        {(query || filter || activeState) && <Link className="admin-icon-button admin-details-trigger" href={articleAdminPath()}
-          aria-label="Xóa bộ lọc bài viết" title="Xóa bộ lọc bài viết"><X size={17} aria-hidden="true" /></Link>}
-      </div>
-    </Form>
-    <Block title={activeCategory ? `Bài viết trong ${activeCategory.name}` : "Danh sách bài viết"} icon={FileText}
-      action={<p className="admin-result-count" role="status">{listed.length.toLocaleString("vi-VN")} bài viết</p>}>
+    <Block title={activeCategory ? `Bài viết trong ${activeCategory.name}` : "Danh sách bài viết"} icon={FileText}>
       <NewsSelectionTable key={JSON.stringify([query, filter, activeState])} label="Danh sách bài viết"
+        filters={
+          <Form action={adminPath} className="article-filter-toolbar"
+            role="search" aria-label="Lọc bài viết">
+            <input type="hidden" name="m" value="content" />
+            <label className="admin-directory-input article-filter-field">
+              <Search size={17} aria-hidden="true" />
+              <input name="q" type="search" aria-label="Tìm theo tiêu đề" placeholder="Tìm theo tiêu đề…" defaultValue={query} maxLength={120} />
+            </label>
+            <label className="admin-directory-input admin-role-filter article-filter-field">
+              <FolderOpen size={17} aria-hidden="true" />
+              <select name="muc" aria-label="Danh mục bài viết" defaultValue={filter ?? ""}>
+                <option value="">Tất cả danh mục</option>
+                {categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+                <option value={uncategorizedArticles.id}>{uncategorizedArticles.name}</option>
+              </select>
+              <ChevronDown className="admin-select-chevron" size={15} aria-hidden="true" />
+            </label>
+            <label className="admin-directory-input admin-role-filter article-filter-field">
+              <ClipboardCheck size={17} aria-hidden="true" />
+              <select name="loai" aria-label="Trạng thái bài viết" defaultValue={activeState ?? ""}>
+                <option value="">Tất cả trạng thái</option>
+                {articleStatuses.map(value => <option key={value} value={value}>{status(value)}</option>)}
+              </select>
+              <ChevronDown className="admin-select-chevron" size={15} aria-hidden="true" />
+            </label>
+            <div className="article-filter-actions">
+              <button className="festival-button outlined admin-button-refined" type="submit">Lọc</button>
+              {(query || filter || activeState) && <Link className="admin-icon-button admin-details-trigger" href={articleAdminPath()}
+                aria-label="Xóa bộ lọc bài viết" title="Xóa bộ lọc bài viết"><X size={17} aria-hidden="true" /></Link>}
+            </div>
+          </Form>
+        }
         className="admin-directory-table admin-articles-table" operation={administrator ? "delete-many" : undefined}
         columns={articleHeadings} rows={listed.map(row => {
           const id = s(row.id);
@@ -1316,8 +1315,7 @@ function Content({ v, category, article, query = "", state }: {
           const articleHref = articleAdminPath(filter, id, query, activeState);
           const publishedAt = row.published_at == null ? null : new Date(Number(row.display_at ?? row.published_at));
           return { id, label: s(row.title), cells: <>
-            <th className="article-row-title" scope="row" role="rowheader"><Link className="article-title-link" href={articleHref}>{row.title}</Link>
-              <p className="supporting article-excerpt">{s(row.excerpt) || articleExcerpt(s(row.body),110)}</p></th>
+            <th className="article-row-title" scope="row" role="rowheader"><Link className="article-title-link" href={articleHref}>{row.title}</Link></th>
             <td className="article-row-category" role="cell">{categories.filter(item => ids.includes(item.id)).map(item => item.name).join(", ") || "—"}</td>
             <td className="article-row-author" role="cell">{s(row.byline) || articleAuthor(row, v)}</td>
             <td className="article-row-status" role="cell"><span className="admin-status article-status" data-article-state={s(row.status)} data-active={row.status === "published"}>{status(row.status)}</span></td>

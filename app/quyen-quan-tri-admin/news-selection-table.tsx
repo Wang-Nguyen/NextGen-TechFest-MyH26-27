@@ -7,12 +7,14 @@ import { PaginatedTable } from "./paginated-list";
 
 type NewsRow = { id: string; label: string; selectable?: boolean; articleCount?: number; cells: ReactNode };
 
-export default function NewsSelectionTable({ label, className, columns, rows, empty, operation }: {
+export default function NewsSelectionTable({ label, className, columns, rows, empty, filters, itemName = "bài viết", operation }: {
   label: string;
   className: string;
   columns: string[];
   rows: NewsRow[];
   empty: ReactNode;
+  filters?: ReactNode;
+  itemName?: "danh mục" | "bài viết";
   operation?: "category-delete-many" | "delete-many";
 }) {
   const [checked, setChecked] = useState<string[]>([]);
@@ -30,7 +32,6 @@ export default function NewsSelectionTable({ label, className, columns, rows, em
     : `Xóa ${selected.length} danh mục đã chọn?`;
   const allSelected = allowed.length > 0 && selected.length === allowed.length;
   const partiallySelected = selected.length > 0 && !allSelected;
-  const itemName = operation === "category-delete-many" ? "danh mục" : "bài viết";
 
   useEffect(() => {
     if (header.current) header.current.indeterminate = partiallySelected;
@@ -39,21 +40,24 @@ export default function NewsSelectionTable({ label, className, columns, rows, em
 
   const toggleAll = () => setChecked(allSelected ? [] : allowed);
   return <div className="news-selection-panel">
-    {operation && allowed.length > 0 && <div className="news-selection-toolbar">
-      <label className="news-selection-mobile"><input ref={mobileHeader} type="checkbox" checked={allSelected}
-        onChange={toggleAll} /> Chọn tất cả</label>
-      <span aria-live="polite">Đã chọn {selected.length} / {allowed.length} {itemName}</span>
-      <OperationForm module="content" operation={operation} label="Xóa mục đã chọn" showCancel={false} iconOnly
-        submitDisabled={selected.length === 0} onSuccess={() => setChecked([])}
-        buttonTone="danger" buttonIcon={<Trash2 size={16} aria-hidden="true" />}
-        confirmation={{
-          message: operation === "category-delete-many"
-            ? `${categoryWarning} ${categoryQuestion} Các bài viết vẫn được giữ lại.`.trim()
-            : `Xóa vĩnh viễn ${selected.length} bài viết đã chọn?`,
-          actionLabel: "Xác nhận xóa",
-        }}>
-        {selected.map(id => <input key={id} type="hidden" name="selectedId" value={id} />)}
-      </OperationForm>
+    {filters && <div className="news-selection-toolbar">
+      {filters}
+      {operation && allowed.length > 0 ? <div className="news-selection-actions">
+        <label className="news-selection-mobile"><input ref={mobileHeader} type="checkbox" checked={allSelected}
+          onChange={toggleAll} /> Chọn tất cả</label>
+        <span aria-live="polite">Đã chọn {selected.length} / {allowed.length} {itemName}</span>
+        <OperationForm module="content" operation={operation} label="Xóa mục đã chọn" showCancel={false} iconOnly
+          submitDisabled={selected.length === 0} onSuccess={() => setChecked([])}
+          buttonTone="danger" buttonIcon={<Trash2 size={16} aria-hidden="true" />}
+          confirmation={{
+            message: operation === "category-delete-many"
+              ? `${categoryWarning} ${categoryQuestion} Các bài viết vẫn được giữ lại.`.trim()
+              : `Xóa vĩnh viễn ${selected.length} bài viết đã chọn?`,
+            actionLabel: "Xác nhận xóa",
+          }}>
+          {selected.map(id => <input key={id} type="hidden" name="selectedId" value={id} />)}
+        </OperationForm>
+      </div> : <span className="admin-result-count" role="status">{rows.length} {itemName}</span>}
     </div>}
     <PaginatedTable label={label} tableLabel={label} tableRole="table" tableClassName={`news-selection-table ${className}`}
       headers={<tr>

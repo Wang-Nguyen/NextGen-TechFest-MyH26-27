@@ -662,7 +662,11 @@ test("manages news categories separately from articles", async ({ page }, testIn
     await page.setViewportSize({ ...desktop, width });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await expect(manage).toHaveText("");
-    await expect(row.getByRole("cell").last().getByRole("button")).toHaveCount(2);
+    const actions = row.getByRole("cell").last().getByRole("button");
+    await expect(actions).toHaveCount(2);
+    const [folder, trash] = await actions.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()));
+    expect(folder.top).toBe(trash.top);
+    expect(folder.right).toBeLessThan(trash.left);
     await page.screenshot({ path: testInfo.outputPath(`news-categories-${width}.png`), animations: "disabled" });
   }
   await manage.click();
@@ -979,6 +983,7 @@ test("authors can upload inline images without exposing unpublished articles", a
   await expect(table.getByRole("columnheader")).toHaveText([
     "", "STT", ...["Bài viết", "Danh mục", "Tác giả", "Trạng thái", "Ngày xuất bản", "Thao tác"],
   ]);
+  await expect(articleRow.getByRole("rowheader")).toHaveText(title);
   await expect(articleRow.getByRole("cell").nth(1)).toHaveText("1");
   const selectAllArticles = table.getByRole("checkbox", { name: "Chọn tất cả kết quả" });
   await selectAllArticles.check();
