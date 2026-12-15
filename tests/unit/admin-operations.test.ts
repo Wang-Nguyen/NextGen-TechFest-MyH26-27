@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import sharp from "sharp";
+import { strToU8, zipSync } from "fflate";
 import writeXlsxFile from "write-excel-file/node";
 import { assessmentImportColumns, enrolmentImportColumns } from "../../lib/admin-import-columns";
 import { readAssessmentMcq } from "../../lib/assessment-mcq";
@@ -105,6 +106,23 @@ async function workbook(columns: readonly string[], values: string[][]) {
     .toBuffer();
   return new File([new Uint8Array(bytes)], "mau.xlsx");
 }
+
+it("imports five-line Word questions without inventing an answer key", async () => {
+  function upload(last: string) {
+    const lines = ["Câu hỏi: Chọn A &amp; B?", "A. Một", "B. Hai", "C. Ba", last];
+    const body = lines.map(line => "<w:p><w:r><w:t>" + line + "</w:t></w:r></w:p>").join("");
+    const xml = '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
+      body.repeat(12) + "</w:body></w:document>";
+    const file = new File([new Uint8Array(zipSync({ "word/document.xml": strToU8(xml) }))], "de.docx");
+    return operate("tests", "bank", { title: "Đề Word", track: "career", assessmentFile: file });
+  }
+  await expect(upload("C. Bốn")).rejects.toThrow("DOCX");
+  await upload("D. Bốn");
+  const questions = readAssessmentMcq(String(rows("SELECT questions FROM ops_banks")[0].questions));
+  expect(questions).toHaveLength(12);
+  expect(questions?.[0]).toEqual({ prompt: "Chọn A & B?", options: ["Một", "Hai", "Ba", "Bốn"] });
+  expect(rows("SELECT answers FROM ops_bank_answer_keys")).toHaveLength(0);
+});
 
 it("imports Excel questions with four choices and stores the answer key privately", async () => {
   const options = ["Lựa chọn thứ nhất", "Lựa chọn thứ hai", "Lựa chọn thứ ba", "Lựa chọn thứ tư"];

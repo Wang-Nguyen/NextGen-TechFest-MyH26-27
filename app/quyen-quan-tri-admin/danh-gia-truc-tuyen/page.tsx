@@ -1,26 +1,34 @@
+import { Files, Plus } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { assessmentVersions } from "@/lib/assessment-store";
 import { assessmentAdmin, onlineAdminPath } from "./access";
 import AdminAssessmentForm from "./admin-form";
-
-const states: Record<string, string> = { draft: "Bản nháp", published: "Đang mở", closed: "Đã đóng", archived: "Lưu trữ" };
+import VersionList from "./version-list";
 
 export default async function OnlineAssessmentAdmin() {
   if (!await assessmentAdmin()) notFound();
-  const versions = assessmentVersions();
+  const versions = assessmentVersions().map(row => ({
+    id: String(row.id), title: String(row.title), version: Number(row.version),
+    track: row.track === "digital" ? "Năng lực số" : "Nghề nghiệp", state: String(row.state),
+  }));
+  const demo = <AdminAssessmentForm operation="demo" label="Tạo hai bộ đề mẫu"
+    confirmation="Tạo hai bản nháp Năng lực số và Nghề nghiệp để thẩm định trước khi công bố?" />;
   return <>
-    <div className="admin-page-intro ops-module-intro">
-      <h1>Bộ đề đánh giá trực tuyến</h1>
-      <Link className="festival-button filled" href={`${onlineAdminPath}/tao`}>Tạo bộ đề</Link>
-    </div>
-    <section className="ops-block">
-      <h2>Bộ đề và phiên bản</h2>
-      {versions.length ? <ul className="assessment-admin-list">{versions.map(row => <li key={String(row.id)}>
-        <Link href={`${onlineAdminPath}/${row.id}`}>{row.title}</Link>
-        <span>{row.track === "digital" ? "Năng lực số" : "Nghề nghiệp"} · Phiên bản {row.version} · {states[String(row.state)]}</span>
-      </li>)}</ul> : <p className="ops-empty">Chưa có bộ đề trực tuyến.</p>}
-      <AdminAssessmentForm operation="demo" label="Tạo hai bộ đề mẫu" confirmation="Tạo hai bản nháp để chuyên gia thẩm định trước khi công bố?" />
-    </section>
+    <header className="version-heading">
+      <h1 className="definition-title">Bộ đề đánh giá trực tuyến</h1>
+      <Link className="admin-primary" href={`${onlineAdminPath}/tao`}>
+        <Plus size={17} aria-hidden />Tạo bộ đề
+      </Link>
+    </header>
+    {versions.length ? <section className="ops-block version-panel" aria-label="Bộ đề và phiên bản">
+      <VersionList versions={versions} base={onlineAdminPath} />
+      {demo}
+    </section> : <section className="ops-block version-empty">
+      <span className="version-icon"><Files size={30} strokeWidth={1.7} aria-hidden /></span>
+      <h2>Chưa có bộ đề trực tuyến</h2>
+      <p>Chọn “Tạo bộ đề” để bắt đầu từ ngân hàng câu hỏi hoặc tạo hai bản nháp mẫu cho Năng lực số và Nghề nghiệp.</p>
+      {demo}
+    </section>}
   </>;
 }

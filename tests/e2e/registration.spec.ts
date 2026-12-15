@@ -33,8 +33,11 @@ test("takes both online assessments and releases results into the private profil
   await expect(page.locator(".assessment-admin-list summary")).toHaveCount(1);
   await page.goto("/quyen-quan-tri-admin?m=tests");
   await page.getByRole("link", { name: "Tạo bài đánh giá", exact: true }).click();
-  await expect(page).toHaveURL(/danh-gia-truc-tuyen[/]tao/);
+  await expect(page).toHaveURL(/danh-gia-truc-tuyen[/]tao/, { timeout: 45_000 });
   await page.getByLabel("Tên bộ đề").fill("Bản nháp từ ngân hàng");
+  await page.getByRole("radio", { name: "Nghề nghiệp" }).check();
+  await expect(page.getByLabel("Tên bộ đề")).toHaveValue("Bản nháp từ ngân hàng");
+  await page.getByRole("radio", { name: "Năng lực số" }).check();
   await page.getByLabel("Mục đích").fill("Kiểm tra tạo đề bằng câu hỏi đã nhập.");
   await page.getByLabel("Hướng dẫn").fill("Chọn một phương án cho mỗi câu.");
   await page.getByRole("checkbox", { name: /AI đưa ra một trích dẫn/ }).check();

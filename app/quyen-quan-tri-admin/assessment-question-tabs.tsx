@@ -3,7 +3,6 @@
 import { FileUp, ListChecks, Plus, Trash2 } from "lucide-react";
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { assessmentChoices } from "@/lib/admin-import-columns";
-import { adminPath } from "@/lib/admin-path";
 import AdminImportFile from "./admin-import-file";
 import { OperationField, OperationFieldError } from "./operation-field-error";
 
@@ -38,8 +37,9 @@ export default function AssessmentQuestionTabs() {
     </div>
     <fieldset className="assessment-question-panel" id={`${id}-panel-0`} role="tabpanel" aria-labelledby={`${id}-tab-0`}
       hidden={active !== 0} disabled={active !== 0}>
-      <AdminImportFile name="assessmentFile" label="Tệp đề bài" template={`${adminPath}/mau-excel/de-danh-gia`}
-        allowDocuments hint="Mẫu XLSX có câu hỏi, lựa chọn A–D và đáp án đúng. Điền đủ 20 câu cho bài số hoặc 12 câu cho bài nghề. Có thể tải PDF hoặc TXT UTF-8." />
+      <AdminImportFile name="assessmentFile" label="Tệp đề bài"
+        template={{ docx: "/techfest/mau-de-danh-gia.docx", pdf: "/techfest/mau-de-danh-gia.pdf" }}
+        hint="Tải lên DOCX hoặc PDF tối đa 4 MB. Soạn 20 câu cho bài năng lực số hoặc 12 câu cho bài năng lực nghề nghiệp theo hướng dẫn trong file mẫu." />
     </fieldset>
     <fieldset className="assessment-question-panel" id={`${id}-panel-1`} role="tabpanel" aria-labelledby={`${id}-tab-1`}
       hidden={active !== 1} disabled={active !== 1}>

@@ -5,14 +5,14 @@ import { useId, useRef, useState } from "react";
 import { adminWorkbookMaxBytes } from "@/lib/admin-import-columns";
 import { OperationFieldError } from "./operation-field-error";
 
-export default function AdminImportFile({ name, label, template, hint, allowDocuments = false, onFileChange }: {
+export default function AdminImportFile({ name, label, template, hint, onFileChange }: {
   name: string;
   label: string;
-  template: string;
+  template: string | { docx: string; pdf: string };
   hint: string;
-  allowDocuments?: boolean;
   onFileChange?: (file: File | null) => void;
 }) {
+  const allowDocuments = typeof template !== "string";
   const hintId = useId();
   const input = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState("");
@@ -22,10 +22,10 @@ export default function AdminImportFile({ name, label, template, hint, allowDocu
     <span>{label}</span>
     <div className="admin-import-actions">
       <label className="ops-assessment-file">
-        <input ref={input} type="file" name={name} aria-label={label} accept={allowDocuments ? ".xlsx,.pdf,.txt" : ".xlsx"}
+        <input ref={input} type="file" name={name} aria-label={label} accept={allowDocuments ? ".docx,.pdf,.xlsx,.txt" : ".xlsx"}
           aria-describedby={hintId} onChange={event => {
             const file = event.currentTarget.files?.[0];
-            const limit = allowDocuments && file && /\.(pdf|txt)$/i.test(file.name) ? 4 * adminWorkbookMaxBytes : adminWorkbookMaxBytes;
+            const limit = allowDocuments && file && /\.(docx|pdf|txt)$/i.test(file.name) ? 4 * adminWorkbookMaxBytes : adminWorkbookMaxBytes;
             if (file && file.size > limit) {
               event.currentTarget.value = "";
               setFileName("");
@@ -39,9 +39,13 @@ export default function AdminImportFile({ name, label, template, hint, allowDocu
           }} />
         <span className="festival-button outlined admin-button-refined"><Upload size={16} aria-hidden="true" /> Tải file lên</span>
       </label>
-      <a className="festival-button outlined admin-button-refined" href={template}>
+      {allowDocuments ? (["docx", "pdf"] as const).map(format => (
+        <a key={format} className="festival-button outlined admin-button-refined" href={template[format]} download>
+          <Download size={16} aria-hidden="true" /> Tải file mẫu {format.toUpperCase()}
+        </a>
+      )) : <a className="festival-button outlined admin-button-refined" href={template}>
         <Download size={16} aria-hidden="true" /> Tải file mẫu Excel
-      </a>
+      </a>}
     </div>
     {fileName && <div className="admin-import-selection">
       <span className="admin-import-filename" role="status">{fileName}</span>

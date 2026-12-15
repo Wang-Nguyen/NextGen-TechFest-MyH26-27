@@ -1,6 +1,9 @@
 "use client";
 
-import { useActionState, useRef, type ReactNode } from "react";
+import Link from "next/link";
+import { ArrowLeft, CopyPlus, Save } from "lucide-react";
+import { adminPath } from "@/lib/admin-path";
+import { startTransition, useActionState, useRef, type ReactNode } from "react";
 import { administerAssessment } from "./actions";
 
 export default function AdminAssessmentForm({ operation, id, label, children, confirmation }: {
@@ -9,8 +12,16 @@ export default function AdminAssessmentForm({ operation, id, label, children, co
   const [state, action, pending] = useActionState(administerAssessment, {});
   const dialog = useRef<HTMLDialogElement>(null);
   const confirmed = useRef(false);
-  return <form action={action} className="ops-form"
+  const editor = operation === "definition";
+  return <form action={action} className={editor ? "ops-form definition-form" : "ops-form"}
     onSubmit={event => {
+      if (editor) {
+        // Keep the entered values if the server rejects the draft.
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        startTransition(() => action(data));
+        return;
+      }
       if (confirmation && !confirmed.current) {
         event.preventDefault();
         dialog.current?.showModal();
@@ -21,7 +32,16 @@ export default function AdminAssessmentForm({ operation, id, label, children, co
     {id && <input type="hidden" name="id" value={id} />}
     {children}
     <div className="ops-submit">
-      <button className="festival-button outlined admin-button-compact" type="submit" disabled={pending}>{pending ? "Đang lưu…" : label}</button>
+      {editor && <Link href={`${adminPath}/danh-gia-truc-tuyen`} className="festival-button outlined admin-button-refined">
+        <ArrowLeft size={16} aria-hidden />Quay lại
+      </Link>}
+      <button className={editor ? "festival-button filled admin-button-refined" :
+        operation === "demo" ? "festival-button outlined admin-button-refined" : "festival-button outlined admin-button-compact"}
+        type="submit" disabled={pending}>
+        {editor && <Save size={16} aria-hidden />}
+        {operation === "demo" && <CopyPlus size={16} aria-hidden />}
+        {pending ? "Đang lưu…" : label}
+      </button>
       {state.error && <p className="form-error ops-wrap" role="alert">{state.error}</p>}
       {state.message && <p className="ops-success" role="status">{state.message}</p>}
     </div>

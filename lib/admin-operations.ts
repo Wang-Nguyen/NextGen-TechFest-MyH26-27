@@ -8,6 +8,7 @@ import { articleFileError, readArticleFile } from "./article-file-server";
 import { assessmentChoices, assessmentImportColumns, enrolmentImportColumns } from "./admin-import-columns";
 import { readAdminWorkbook } from "./admin-workbook";
 import { encodeAssessmentMcq } from "./assessment-mcq";
+import { readAssessmentDocx } from "./assessment-docx";
 import { adminCredentials, administratorEmail, adminSessionKind, clearParticipantAccountAccess, db, hash, newToken, participantSearch, revokeAdminSessions, sessionDuration, type AdminSessionKind } from "./store";
 import { isValidEmail, normalizePhone, readRegistration, type DeliveryMode } from "./registration";
 import { normalizeTotpSecret } from "./totp";
@@ -1149,7 +1150,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         const version = Number(one("SELECT MAX(version) AS v FROM ops_banks WHERE track=?", track)?.v) + 1;
         run("INSERT INTO ops_banks(id,track,version,title,questions,author,document) VALUES(?,?,?,?,?,?,?)",
           id, track, version, text("title"), mcq ? encodeAssessmentMcq(mcq) : lines.join("\n"), viewer.id, assessmentFile?.document ?? null);
-        if (mcq) run("INSERT INTO ops_bank_answer_keys(bank_id,answers) VALUES(?,?)", id, JSON.stringify(mcq.map(item => item.answer)));
+        if (mcq?.every(item => item.answer)) run("INSERT INTO ops_bank_answer_keys(bank_id,answers) VALUES(?,?)", id, JSON.stringify(mcq.map(item => item.answer)));
         break;
       }
       case "tests/approve": {
@@ -1751,19 +1752,24 @@ function validatedAssessmentQuestion(cells: unknown[], location: string, field: 
 async function readAssessmentFile(file: FormDataEntryValue | null) {
   if (file === null || (file instanceof File && !file.name)) return;
   requireRule(file instanceof File && file.size > 0 && file.size <= 4 * 1024 * 1024,
-    "Chọn tệp XLSX, PDF hoặc TXT hợp lệ.", "assessmentFile");
+    "Chọn tệp DOCX hoặc PDF hợp lệ, tối đa 4 MB.", "assessmentFile");
   const extension = file.name.split(".").at(-1)?.toLowerCase();
   if (extension === "xlsx") {
     const rows = await importRows(file, assessmentImportColumns, 20, "assessmentFile");
     return { mcq: rows.map(({ cells, line }) => validatedAssessmentQuestion(cells, `Dòng ${line}`, "assessmentFile")) };
   }
   const bytes = Buffer.from(await file.arrayBuffer());
+  if (extension === "docx") {
+    const mcq = readAssessmentDocx(bytes);
+    requireRule(mcq, "Kiểm tra tệp DOCX. Chỉ giữ các câu hỏi theo mẫu, mỗi câu gồm dòng “Câu hỏi:” và bốn dòng A., B., C., D.", "assessmentFile");
+    return { mcq };
+  }
   if (extension === "pdf") {
     requireRule(bytes.subarray(0, 5).toString("ascii") === "%PDF-" && bytes.subarray(-1024).includes("%%EOF"),
       "Tệp PDF không hợp lệ.", "assessmentFile");
     return { document: bytes };
   }
-  requireRule(extension === "txt" && file.size <= 72_000, "Chọn tệp XLSX, TXT hoặc PDF hợp lệ.", "assessmentFile");
+  requireRule(extension === "txt" && file.size <= 72_000, "Chọn tệp DOCX hoặc PDF hợp lệ.", "assessmentFile");
   let questions: string;
   try {
     questions = new TextDecoder("utf-8", { fatal: true }).decode(bytes).trim();
