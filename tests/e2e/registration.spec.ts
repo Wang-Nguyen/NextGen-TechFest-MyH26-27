@@ -27,7 +27,7 @@ test("takes both online assessments and releases results into the private profil
   await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
   await page.getByRole("button", { name: microsoftButton }).click();
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
-  await page.goto(admin + "/ngan-hang");
+  await page.goto(admin + "/cau-hoi-le");
   const templateDownload = page.waitForEvent("download");
   await page.getByRole("link", { name: "Tải Excel mẫu" }).click();
   const template = await templateDownload;
@@ -70,14 +70,15 @@ test("takes both online assessments and releases results into the private profil
     for (const track of ["Năng lực số", "Nghề nghiệp nền tảng"]) {
       const digital = track === "Năng lực số";
       const title = "Bản nháp thẩm định – " + track;
+      const versionRow = page.locator(".version-list tbody tr").filter({ hasText: title });
+      const preview = versionRow.getByRole("link", { name: `Xem câu hỏi và đáp án của ${title}` });
+      const previewPath = await preview.getAttribute("href");
       await page.getByRole("link", { name: title, exact: true }).click();
       await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
       await page.waitForLoadState("load");
-      const preview = page.getByRole("link", { name: "Xem câu hỏi và đáp án" });
-      const previewPath = await preview.getAttribute("href");
       // Webpack can reload the previous route during the first compilation.
       await expect(async () => {
-        if (new URL(page.url()).pathname !== previewPath) await preview.click({ timeout: 15_000 });
+        if (new URL(page.url()).pathname !== previewPath) await page.goto(previewPath!);
         expect(new URL(page.url()).pathname).toBe(previewPath);
       }).toPass({ timeout: 45_000 });
       await expect(page.locator(".review-questions > li")).toHaveCount(digital ? 30 : 45);
@@ -91,6 +92,9 @@ test("takes both online assessments and releases results into the private profil
       await expect(page.getByRole("link", { name: "Sửa bản nháp" })).toHaveCount(0);
       await student.goto((await publicLink.getAttribute("href"))!);
       await student.getByRole("button", { name: "Bắt đầu làm bài" }).click();
+      const resume = student.getByRole("link", { name: "Tiếp tục làm bài" });
+      await expect(student.getByRole("region", { name: "Câu hỏi đang làm" }).or(resume)).toBeVisible({ timeout: 45_000 });
+      if (await resume.isVisible()) await resume.click();
       await expect(student).toHaveURL(/lam-bai/, { timeout: 20_000 });
       await expect(student.getByRole("heading", { name: title })).toBeVisible();
       const player = student.getByRole("region", { name: "Câu hỏi đang làm" });
@@ -145,7 +149,10 @@ test("takes both online assessments and releases results into the private profil
       await expect(student.getByRole("dialog")).toContainText("câu chưa trả lời");
       await student.getByRole("button", { name: "Xác nhận nộp" }).click();
       await expect(student.getByText("Kết quả đang chờ Ban tổ chức phát hành.")).toBeVisible();
-      await page.getByRole("link", { name: /Danh sách người làm bài/ }).click();
+      await page.goto(admin);
+      await page.locator(".version-list tbody tr").filter({ hasText: title })
+        .getByRole("link", { name: `Danh sách người làm bài của ${title}` }).click();
+      await expect(page.locator(".review-table tbody tr").first()).toContainText("/100");
       await expect(page.locator(".review-choice")).toHaveCount(0);
       await page.locator(".attempt-person").first().click();
       await expect(page.locator(".review-choice").first()).toHaveAttribute("data-empty", "false");
@@ -153,16 +160,16 @@ test("takes both online assessments and releases results into the private profil
       await page.getByRole("link", { name: "Danh sách người làm bài" }).click();
       await page.getByRole("button", { name: "Phát hành tất cả" }).click();
       await page.getByRole("dialog").getByRole("button", { name: "Xác nhận" }).click();
-      await expect(page.locator(".attempt-person").filter({ hasText: "Đã phát hành" })).toBeVisible();
+      await expect(page.locator(".review-table tbody tr").filter({ hasText: "Đã phát hành" })).toBeVisible();
       await student.reload();
       await expect(student.locator(".assessment-score-bars > div").first()).toBeVisible();
       const download = page.waitForEvent("download");
       await page.getByRole("link", { name: "Xuất Excel theo bộ lọc" }).click();
       expect((await download).suggestedFilename()).toMatch(/^techfest-ket-qua-.+[.]xlsx$/);
       await page.goto(admin);
-      const publishedRow = page.locator(".version-list li").filter({ hasText: title });
+      const publishedRow = page.locator(".version-list tbody tr").filter({ hasText: title });
       await expect(publishedRow).toBeVisible();
-      await expect(publishedRow.getByRole("button", { name: "Xóa bộ đề" })).toHaveCount(0);
+      await expect(publishedRow.getByRole("button", { name: "Xóa bộ đề" })).toBeVisible();
     }
     await student.goto("/tai-khoan#hanh-trinh-danh-gia");
     await expect(student.locator(".profile-assessment-result")).toHaveCount(2);
@@ -1249,6 +1256,16 @@ test("authors multiple-choice assessments and keeps inputs when switching tabs",
   } finally {
     database.close();
   }
+  await page.goto("/quyen-quan-tri-admin/danh-gia-truc-tuyen/ngan-hang");
+  const link = page.getByRole("link", { name: new RegExp(title) });
+  const href = await link.getAttribute("href");
+  await page.goto(href!);
+  await expect(page.locator('select[name="key"]')).toHaveCount(12);
+  await expect(page.locator('select[name="key"]').first()).toHaveValue("C");
+  await page.getByRole("button", { name: "Tạo bản nháp tự chấm" }).click();
+  await page.goto("/quyen-quan-tri-admin/danh-gia-truc-tuyen");
+  await expect(page.locator(".version-list tbody tr").filter({ hasText: title })
+    .getByRole("link", { name: `Xem câu hỏi và đáp án của ${title}` })).toBeVisible();
 });
 
 test("downloads import templates from assessment and enrolment screens", async ({ page }) => {
@@ -1483,7 +1500,7 @@ test("admin uploads and publishes an assessment document without a separate revi
     const { width, height, top } = node.getBoundingClientRect();
     return { width, height, top, text: node.textContent };
   }));
-  expect(buttons).toHaveLength(4);
+  expect(buttons).toHaveLength(5);
   expect(buttons[0].width).toBeGreaterThanOrEqual(40);
   expect(buttons[0].width).toBe(buttons[0].height);
   expect(buttons.every(button => button.text === "" && button.width === buttons[0].width &&

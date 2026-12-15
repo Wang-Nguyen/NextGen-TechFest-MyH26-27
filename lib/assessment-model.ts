@@ -38,6 +38,7 @@ export const defaultLevels = [{ min: 0, label: "Nền tảng" }, { min: 40, labe
   { min: 80, label: "Nâng cao" }, { min: 90, label: "Thành thạo" }];
 
 export function groupName(group: string, track?: AssessmentTrack) {
+  if (group === "document") return "Trắc nghiệm tài liệu";
   const names: Record<string, string> = track === "digital" ? digitalGroups : track === "career"
     ? { ...interestGroups, ...skillGroups, interest: "Sở thích nhiều nhóm" } : { ...digitalGroups, ...interestGroups, ...skillGroups, interest: "Sở thích nhiều nhóm" };
   return names[group] ?? group;

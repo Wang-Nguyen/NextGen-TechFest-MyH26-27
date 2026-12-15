@@ -21,7 +21,7 @@ export default async function OnlineAssessmentIntro({ params }: { params: Promis
   const now = info.serverNow;
   const notYet = info.opensAt !== undefined && now < info.opensAt;
   const closed = info.state !== "published" || (info.closesAt !== undefined && now >= info.closesAt);
-  const groups = info.track === "digital" ? digitalGroups : { ...interestGroups, ...skillGroups };
+  const groups = info.document ? { document: "Trắc nghiệm tài liệu" } : info.track === "digital" ? digitalGroups : { ...interestGroups, ...skillGroups };
   return <main className="festival-page" data-theme="assessment">
     <InteriorHero category="Đánh giá năng lực" title={info.title} description={info.purpose}>
       <Link href="/danh-gia#bai-danh-gia" className="festival-button outlined">Các bài đánh giá</Link>

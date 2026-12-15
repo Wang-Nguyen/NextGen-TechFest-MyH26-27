@@ -1,12 +1,34 @@
 import writeXlsxFile, { type SheetData } from "write-excel-file/node";
 import { expect, it } from "vitest";
 import { assessmentDemos } from "../../lib/assessment-demo";
+import { documentDefinition } from "../../lib/assessment-document";
 import { isAnswer, publicQuestion } from "../../lib/assessment-model";
 import { scoreAssessment } from "../../lib/assessment-score";
 import { validateDefinition } from "../../lib/assessment-validation";
 import { questionColumns, readAssessmentWorkbook } from "../../lib/assessment-workbook";
 
 const [digital, career] = assessmentDemos;
+it.each(["digital", "career"] as const)("scores %s documents with a private key, including unanswered items", track => {
+  const text = [1, 2, 3].map(n => `Câu ${n}: Test\nA. One\nB. Two\nC. Three\nD. Four\nĐáp án: B`).join("\n");
+  const exam = validateDefinition(documentDefinition(track, "Test", text, [], 20));
+  expect(scoreAssessment(exam, { "doc-1": ["B"], "doc-2": ["A"] })).toMatchObject({ correct: 1, total: 33, count: 3 });
+  expect(publicQuestion(exam.questions[0])).not.toHaveProperty("answer");
+  expect(() => documentDefinition(track, "Test", text.replaceAll("Đáp án: B", ""), [], 20)).toThrow("Câu 1");
+});
+
+it("uses the answer keys confirmed for an uploaded document when auto-scoring", () => {
+  const text = "Câu 1: Chọn đáp án đúng\nA. Phương án A\nB. Phương án B\nC. Phương án C\nD. Phương án D";
+  const exam = documentDefinition("digital", "Đề tải lên", text, ["C"], 20);
+  expect(scoreAssessment(exam, { "doc-1": ["C"] })).toMatchObject({ correct: 1, count: 1, total: 100 });
+  expect(scoreAssessment(exam, { "doc-1": ["B"] })).toMatchObject({ correct: 0, count: 1, total: 0 });
+});
+
+it("scores career skills independently of the interest survey", () => {
+  const answers = Object.fromEntries(career.questions.filter(q => q.scoring === "rubric").map(q =>
+    [q.id, [q.options.find(o => o.weight === 1)!.id]]));
+  expect(scoreAssessment(career, answers)).toMatchObject({ total: 100, holland: "" });
+  expect(scoreAssessment(career, {})).toMatchObject({ total: 0 });
+});
 const counts = (questions: typeof digital.questions) => Object.fromEntries(
   [...new Set(questions.map(question => question.type))].map(type => [type, questions.filter(question => question.type === type).length]),
 );

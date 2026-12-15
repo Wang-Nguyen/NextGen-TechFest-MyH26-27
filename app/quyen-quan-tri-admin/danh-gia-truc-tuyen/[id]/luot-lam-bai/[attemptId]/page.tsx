@@ -3,6 +3,7 @@ import { ArrowLeft, ListChecks } from "lucide-react";
 import { notFound } from "next/navigation";
 import { assessmentAttemptReview, assessmentVersion } from "@/lib/assessment-store";
 import { groupName } from "@/lib/assessment-model";
+import { scoreLabel } from "@/lib/assessment-score";
 import { assessmentAdmin, onlineAdminPath, validAdminId } from "../../../access";
 import ReviewQuestions from "../../questions";
 
@@ -27,7 +28,7 @@ export default async function AttemptDetail({ params }: { params: Promise<{ id: 
       <div className="review-facts"><span>Bắt đầu {timestamp(attempt.started)}</span>
         <span>Nộp bài {timestamp(attempt.submitted)}</span><span>Phát hành {timestamp(attempt.released)}</span></div>
       {result && <>
-        <strong>{result.track === "digital" ? `${result.total}/100 · ${result.level}` : `Mã Holland ${result.holland || "—"}`}</strong>
+        <strong>{scoreLabel(result)}</strong>
         <dl className="assessment-admin-metrics">
           {Object.entries(result.track === "digital" ? result.groups : { ...result.groups, ...result.skills }).map(([group, score]) =>
             <div key={group}><dt>{groupName(group, result.track)}</dt><dd>{score ?? "—"}</dd></div>)}

@@ -3,6 +3,7 @@ import { adminPath } from "./lib/admin-path";
 
 const config: NextConfig = {
   agentRules: false,
+  serverExternalPackages: ["unpdf"],
   devIndicators: false,
   deploymentId: process.env.RAILWAY_DEPLOYMENT_ID,
   turbopack: { root: process.cwd() },

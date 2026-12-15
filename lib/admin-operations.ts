@@ -8,7 +8,7 @@ import { articleFileError, readArticleFile } from "./article-file-server";
 import { assessmentChoices, assessmentImportColumns, enrolmentImportColumns } from "./admin-import-columns";
 import { readAdminWorkbook } from "./admin-workbook";
 import { encodeAssessmentMcq } from "./assessment-mcq";
-import { readAssessmentDocx } from "./assessment-docx";
+import { assessmentPdfText, parseAssessmentText, readAssessmentDocx } from "./assessment-docx";
 import { adminCredentials, administratorEmail, adminSessionKind, clearParticipantAccountAccess, db, hash, newToken, participantSearch, revokeAdminSessions, sessionDuration, type AdminSessionKind } from "./store";
 import { isValidEmail, normalizePhone, readRegistration, type DeliveryMode } from "./registration";
 import { normalizeTotpSecret } from "./totp";
@@ -1150,7 +1150,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
           ? manual.map((prompt, index) => validatedAssessmentQuestion(
             [prompt, ...options.map(column => column[index]), answers[index]], `Câu ${index + 1}`, "manualQuestions"))
           : assessmentFile?.mcq;
-        requireRule(mcq ? assessmentFile?.docx || mcq.length === count : (!questions && assessmentFile?.document) ||
+        requireRule(mcq ? assessmentFile?.structured || mcq.length === count : (!questions && assessmentFile?.document) ||
           (lines.length === count && lines.every(line => line.length <= 500)),
         "Tải tệp PDF hoặc nhập đúng 20 câu cho bài số, 12 câu cho bài nghề.", entered ? "questions" : "assessmentFile");
         const version = Number(one("SELECT MAX(version) AS v FROM ops_banks WHERE track=?", track)?.v) + 1;
@@ -1777,11 +1777,18 @@ async function readAssessmentFile(file: FormDataEntryValue | null) {
   if (extension === "docx") {
     const parsed = readAssessmentDocx(bytes);
     if (!parsed.questions) throw new RuleError(parsed.error, "assessmentFile");
-    return { mcq: parsed.questions, docx: true };
+    return { mcq: parsed.questions, structured: true };
   }
   if (extension === "pdf") {
     requireRule(bytes.subarray(0, 5).toString("ascii") === "%PDF-" && bytes.subarray(-1024).includes("%%EOF"),
       "Tệp PDF không hợp lệ.", "assessmentFile");
+    const content = await assessmentPdfText(bytes);
+    if (/Đáp án(?: đúng)?\s*:/iu.test(content)) {
+      const parsed = parseAssessmentText(content, 150);
+      requireRule(parsed.questions?.every(question => question.answer),
+        "PDF có đáp án nhưng chưa đúng mẫu. Mỗi câu cần đủ A–D và dòng Đáp án: A, B, C hoặc D.", "assessmentFile");
+      return { mcq: parsed.questions, structured: true };
+    }
     return { document: bytes };
   }
   requireRule(extension === "txt" && file.size <= 72_000, "Chọn tệp DOCX hoặc PDF hợp lệ.", "assessmentFile");

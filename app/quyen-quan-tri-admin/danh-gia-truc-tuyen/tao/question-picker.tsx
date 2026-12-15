@@ -49,7 +49,7 @@ export default function QuestionPicker({ track, original, initial }: { track: As
       {applied ? <>Không tìm thấy câu hỏi phù hợp.
         <button className="definition-clear" type="button" onClick={() => { setQuery(""); load("", 1); }}>Xóa bộ lọc</button></> :
         <>Chưa có câu hỏi cho loại bài này.
-          <a href={`${adminPath}/danh-gia-truc-tuyen/ngan-hang?loai=${track}`} target="_blank" rel="noopener">Mở ngân hàng câu hỏi ở thẻ mới</a></>}
+          <a href={`${adminPath}/danh-gia-truc-tuyen/cau-hoi-le?loai=${track}`} target="_blank" rel="noopener">Quản lý câu hỏi lẻ</a></>}
     </div>}
     {data.items.map(item => <label className="definition-question" key={item.id}>
       <input type="checkbox" checked={selected.includes(item.id)} disabled={selected.length === 150 && !selected.includes(item.id)}

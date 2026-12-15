@@ -8,8 +8,8 @@ import { administerAssessment } from "./actions";
 
 const subscribe = () => () => {};
 
-export default function AdminAssessmentForm({ operation, id, label, children, confirmation, primary = false, archive = false }: {
-  primary?: boolean; archive?: boolean;
+export default function AdminAssessmentForm({ operation, id, label, children, confirmation, iconOnly = false, primary = false, archive = false }: {
+  iconOnly?: boolean; primary?: boolean; archive?: boolean;
   operation: string; id?: string; label: string; children?: ReactNode; confirmation?: string;
 }) {
   const bank = operation === "bank" || operation === "import";
@@ -26,7 +26,7 @@ export default function AdminAssessmentForm({ operation, id, label, children, co
   const remove = operation === "delete-version";
   return <form action={action} className={editor ? "ops-form definition-form" : "ops-form"}
     onSubmit={event => {
-      if (editor || bank) {
+      if (editor || bank || operation === "document") {
         // Preserve entered values and selected files on validation errors.
         event.preventDefault();
         const data = new FormData(event.currentTarget);
@@ -46,9 +46,9 @@ export default function AdminAssessmentForm({ operation, id, label, children, co
       {editor && <Link href={`${adminPath}/danh-gia-truc-tuyen`} className="festival-button outlined admin-button-refined">
         <ArrowLeft size={16} aria-hidden />Quay lại
       </Link>}
-      <button className={remove ? "version-delete" : editor || bank || primary || operation === "rename" ? "festival-button filled admin-button-refined" :
+      <button className={remove ? "version-delete" : iconOnly ? "review-action" : editor || bank || primary || operation === "rename" ? "festival-button filled admin-button-refined" :
         "festival-button outlined admin-button-refined"}
-        aria-label={remove ? label : undefined} title={remove ? label : undefined}
+        aria-label={remove || iconOnly ? label : undefined} title={remove || iconOnly ? label : undefined}
         type="submit" disabled={pending || (!!confirmation && !ready)}>
         {(editor || operation === "bank" || operation === "rename") && <Save size={16} aria-hidden />}
         {remove && <Trash2 size={18} aria-hidden />}
@@ -58,7 +58,7 @@ export default function AdminAssessmentForm({ operation, id, label, children, co
         {(operation === "import" || primary) && <Upload size={16} aria-hidden />}
         {archive && <Archive size={16} aria-hidden />}
         {operation === "demo" && <CopyPlus size={16} aria-hidden />}
-        {!remove && (pending ? "Đang lưu…" : label)}
+        {!remove && !iconOnly && (pending ? "Đang lưu…" : label)}
       </button>
       {state.error && <p className="form-error ops-wrap" role="alert">{state.error}</p>}
       {state.message && <p className="ops-success" role="status">{state.message}</p>}

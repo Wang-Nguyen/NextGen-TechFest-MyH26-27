@@ -1,8 +1,9 @@
 import AssessmentSelect from "../../../assessment-select";
 import Link from "next/link";
-import { ArrowLeft, ChevronRight, Download, Search, SlidersHorizontal, Users } from "lucide-react";
+import { ArrowLeft, Eye, Download, Search, SlidersHorizontal, Users } from "lucide-react";
 import { notFound } from "next/navigation";
 import { assessmentAttempts, assessmentVersion, onlineAssessmentDashboard } from "@/lib/assessment-store";
+import { scoreLabel, type AssessmentResult } from "@/lib/assessment-score";
 import type { DraftState } from "@/lib/assessment-model";
 import { verificationMode } from "@/lib/mail";
 import { assessmentAdmin, onlineAdminPath, validAdminId } from "../../access";
@@ -36,7 +37,7 @@ export default async function VersionAttempts({ params, searchParams }: {
         <a className={secondary} href={`${onlineAdminPath}/excel?${new URLSearchParams({ id, q: search, trangthai: state, trang: String(attempts.page) })}`}><Download size={16} aria-hidden />Xuất Excel theo bộ lọc</a>
       </div>
       <form className="bank-filter review-filter" action="#luot-lam-bai" role="search" aria-label="Lọc lượt làm bài">
-        <label className="ops-field">Email<span><Search size={17} aria-hidden /><input type="search" placeholder="Tìm theo email" name="q" defaultValue={search} maxLength={160} /></span></label>
+        <label className="ops-field">Người làm bài<span><Search size={17} aria-hidden /><input type="search" placeholder="Tìm theo tên hoặc email" name="q" defaultValue={search} maxLength={160} /></span></label>
         <label className="ops-field">Trạng thái<AssessmentSelect name="trangthai" defaultValue={state}><option value="">Tất cả</option>
           <option value="active">Đang làm hoặc cần chốt</option><option value="submitted">Chờ phát hành</option>
           <option value="released">Đã phát hành</option></AssessmentSelect></label>
@@ -48,24 +49,30 @@ export default async function VersionAttempts({ params, searchParams }: {
         {data.submitted > data.released && <AdminAssessmentForm operation="release" id={id} label="Phát hành tất cả"
           confirmation="Phát hành kết quả đã chấm của phiên bản này cho người tham gia?" />}
       </div>
-      {attempts.rows.length ? <ul className="assessment-admin-list">{attempts.rows.map(row => {
-        const attemptId = String(row.id);
-        const draft = JSON.parse(String(row.draft)) as DraftState;
-        return <li key={attemptId} className="attempt-line">
-          <Link prefetch={false} href={`${onlineAdminPath}/${id}/luot-lam-bai/${attemptId}`} className="attempt-person">
-            <strong>{row.email}</strong>
-            <span>{timestamp(row.started_at)} · {Object.keys(draft.answers).length}/{definition.questions.length} câu</span>
-            <span className="version-state" data-state={row.status === "released" ? "published" : row.status === "submitted" ? "draft" : row.status}>{
-              row.status === "released" ? "Đã phát hành" : row.status === "submitted" ? "Chờ phát hành" : row.status === "expired" ? "Hết giờ, cần chốt" : "Đang làm"}</span>
-            <ChevronRight size={18} aria-hidden />
-          </Link>
-          <div className="assessment-admin-links">
-          {!!row.submitted_at && !row.released_at && <AdminAssessmentForm operation="release" id={id} label="Phát hành" confirmation="Phát hành kết quả này cho người tham gia?">
+      {attempts.rows.length ? <div className="table-scroll"><table className="review-table">
+        <thead><tr><th>STT</th><th>Người làm bài</th><th>Bắt đầu</th><th>Đã trả lời</th><th>Điểm và kết quả</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+        <tbody>{attempts.rows.map((row, index) => {
+          const attemptId = String(row.id);
+          const draft = JSON.parse(String(row.draft)) as DraftState;
+          const href = `${onlineAdminPath}/${id}/luot-lam-bai/${attemptId}`;
+          return <tr key={attemptId}>
+            <td>{(attempts.page - 1) * 25 + index + 1}</td>
+            <td><Link prefetch={false} href={href} className="attempt-person review-name">
+              {row.name || String(row.email)}{row.name && <small>{row.email}</small>}
+            </Link></td>
+            <td>{timestamp(row.started_at)}</td>
+            <td>{Object.keys(draft.answers).length}/{definition.questions.length}</td>
+            <td>{row.result ? scoreLabel(JSON.parse(row.result) as AssessmentResult) : "Chưa nộp"}</td>
+            <td><span className="version-state" data-state={row.status === "released" ? "published" : row.status === "submitted" ? "draft" : row.status}>{
+              row.status === "released" ? "Đã phát hành" : row.status === "submitted" ? "Chờ phát hành" : row.status === "expired" ? "Hết giờ, cần chốt" : "Đang làm"}</span></td>
+            <td><div className="review-icons">
+              <Link prefetch={false} href={href} aria-label={`Xem bài làm của ${row.email}`} title="Xem bài làm"><Eye size={18} aria-hidden /></Link>
+          {!!row.submitted_at && !row.released_at && <AdminAssessmentForm iconOnly operation="release" id={id} label="Phát hành" confirmation="Phát hành kết quả này cho người tham gia?">
             <input type="hidden" name="attemptId" value={attemptId} /></AdminAssessmentForm>}
-          {version.state === "published" && <AdminAssessmentForm operation="grant" id={id} label="Cấp thêm lượt" confirmation="Cấp thêm một lượt cho tài khoản này?">
+          {version.state === "published" && <AdminAssessmentForm iconOnly operation="grant" id={id} label="Cấp thêm lượt" confirmation="Cấp thêm một lượt cho tài khoản này?">
             <input type="hidden" name="attemptId" value={attemptId} /></AdminAssessmentForm>}
-        </div></li>;
-      })}</ul> : <div className="definition-empty"><Users size={20} aria-hidden />{search || state ? "Không có lượt làm bài phù hợp với bộ lọc." : "Chưa có lượt làm bài."}</div>}
+        </div></td></tr>;
+      })}</tbody></table></div> : <div className="definition-empty"><Users size={20} aria-hidden />{search || state ? "Không có lượt làm bài phù hợp với bộ lọc." : "Chưa có lượt làm bài."}</div>}
       {attempts.total > 25 && <nav className="assessment-admin-links" aria-label="Phân trang lượt làm bài">
         {attempts.page > 1 && <Link href={getHref(attempts.page - 1)}>Trang trước</Link>}
         <span>Trang {attempts.page}/{Math.ceil(attempts.total / 25)}</span>

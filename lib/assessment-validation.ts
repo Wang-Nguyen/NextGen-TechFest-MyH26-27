@@ -25,7 +25,8 @@ export function validateQuestion(value: unknown, track: AssessmentDefinition["tr
   rule(record(value) && key(value.id) && belongs(questionTypes, value.type) && text(value.prompt, 1200), `${prefix} thiếu mã, loại hoặc nội dung hợp lệ.`);
   const digital = track === "digital";
   const types = digital ? ["single", "multiple", "scenario", "ordering", "image"] : ["likert", "preference", "career"];
-  rule(types.includes(value.type), `${prefix} không thuộc loại bài này.`);
+  const document = value.group === "document";
+  rule(document ? value.type === "single" && value.scoring === "exact" : types.includes(value.type), `${prefix} không thuộc loại bài này.`);
   rule(numeric(value.weight, .01, 100), `${prefix} cần trọng số từ 0,01 đến 100.`);
   rule(value.context === undefined || text(value.context, 2400), `${prefix} có bối cảnh không hợp lệ.`);
   rule(value.explanation === undefined || text(value.explanation, 1800), `${prefix} có giải thích không hợp lệ.`);
@@ -43,10 +44,10 @@ export function validateQuestion(value: unknown, track: AssessmentDefinition["tr
     `${prefix} cần từ 2 đến 10 lựa chọn hợp lệ.`);
     const ids = new Set(value.options.map(option => option.id));
     rule(ids.size === value.options.length, `${prefix} có mã lựa chọn trùng.`);
-    if (digital) {
+    if (digital || document) {
       const multiple = acceptsMultiple(value as Question);
       const count = value.answer.length;
-      rule(belongs(digitalGroups, value.group) && ["exact", ...(multiple ? ["partial"] : [])].includes(String(value.scoring)) &&
+      rule((document || belongs(digitalGroups, value.group)) && ["exact", ...(multiple ? ["partial"] : [])].includes(String(value.scoring)) &&
         new Set(value.answer).size === count && value.answer.every(id => ids.has(id)) &&
         (value.type === "ordering" ? count === ids.size : multiple ? count > 0 && count < ids.size : count === 1),
       `${prefix} có nhóm năng lực hoặc đáp án chấm điểm không hợp lệ.`);
@@ -72,6 +73,8 @@ export function validateDefinition(value: unknown): AssessmentDefinition {
   rule(value.opensAt === undefined || value.closesAt === undefined || Number(value.opensAt) < Number(value.closesAt), "Giờ đóng phải sau giờ mở.");
   rule(Array.isArray(value.questions) && value.questions.length >= 1 && value.questions.length <= 150, "Bộ đề cần từ 1 đến 150 câu.");
   const questions = value.questions.map((question, index) => validateQuestion(question, value.track as AssessmentDefinition["track"], index + 1));
+  rule(questions.every(question => (question.group === "document") === (questions[0].group === "document")),
+    "Không trộn đề tài liệu với bài đánh giá theo nhóm năng lực.");
   rule(new Set(questions.map(question => question.id)).size === questions.length, "Mã câu hỏi bị trùng.");
   const groupWeights = value.groupWeights;
   rule(groupWeights === undefined || (record(groupWeights) && Object.entries(groupWeights).every(([group, weight]) =>

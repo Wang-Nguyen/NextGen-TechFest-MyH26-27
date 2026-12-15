@@ -7,6 +7,8 @@ import { strToU8, zipSync } from "fflate";
 import writeXlsxFile from "write-excel-file/node";
 import { assessmentImportColumns, enrolmentImportColumns } from "../../lib/admin-import-columns";
 import { readAssessmentMcq } from "../../lib/assessment-mcq";
+import { documentDefinition } from "../../lib/assessment-document";
+import { assessmentAttemptReview, onlineAssessmentAttempt, persistOnlineAssessment, saveOnlineDefinition, setOnlineState, startOnlineAssessment } from "../../lib/assessment-store";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { articleCategories, articleCategoryIds, participantPasses, perform, programRegistrationCode, publishedArticle, publishedAssessment, publishedAssessments, publishedCategoryArticles, publishedSites, publishedTracks, publicResults, recordProgramAttendance, recordSharedProgramAttendance, revealProgramQr, rows, submitProgramRegistration, type Module, type Viewer } from "../../lib/admin-operations";
 import { programAttendancePayload } from "../../lib/program-attendance-code";
@@ -153,6 +155,29 @@ it("imports five-line Word questions without inventing an answer key", async () 
   expect(questions).toHaveLength(12);
   expect(questions?.[0]).toEqual({ prompt: "Chọn A & B?", options: ["Một", "Hai", "Ba", "Bốn"] });
   expect(rows("SELECT answers FROM ops_bank_answer_keys")).toHaveLength(0);
+});
+
+it("grades an uploaded DOCX with shuffled options while keeping the key private", async () => {
+  const content = "Câu 1: 2 + 2?\nA. 3\nB. 4\nC. 5\nD. 6\nĐáp án: B";
+  const body = content.split("\n").map(text => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`).join("");
+  const xml = `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`;
+  const assessmentFile = new File([new Uint8Array(zipSync({ "word/document.xml": strToU8(xml) }))], "de.docx");
+  await operate("tests", "bank", { title: "Bài tính", track: "digital", assessmentFile });
+  const [bank] = rows("SELECT b.questions,k.answers FROM ops_banks b JOIN ops_bank_answer_keys k ON k.bank_id=b.id");
+  expect(bank.questions).not.toContain("Đáp án");
+  const keys = JSON.parse(String(bank.answers));
+  expect(keys).toEqual(["B"]);
+  const definition = documentDefinition("digital", "Thi thử", content.split("\nĐáp án")[0], keys, 15);
+  const version = saveOnlineDefinition(admin, { ...definition, shuffleOptions: true });
+  setOnlineState(admin, version, "published");
+  const email = "an@example.com";
+  addParticipant(email, "0101");
+  const attempt = startOnlineAssessment(version, email);
+  const question = onlineAssessmentAttempt(attempt, email)!.questions![0];
+  const choice = question.options.find(option => option.label === "4")!;
+  persistOnlineAssessment(attempt, email, 0, { answers: { [question.id]: [choice.id] }, flags: [], position: 0 }, true);
+  expect(assessmentAttemptReview(version, attempt)?.result).toMatchObject({ total: 100, correct: 1 });
+  expect(onlineAssessmentAttempt(attempt, email)?.result).toBeUndefined();
 });
 
 it("imports Excel questions with four choices and stores the answer key privately", async () => {

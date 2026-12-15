@@ -81,6 +81,7 @@ export default function AssessmentRunner({ attempt, questions, initial }: {
 }) {
   const router = useRouter();
   const [draft, setDraft] = useState(initial);
+  const [ready, setReady] = useState(false);
   const [status, setStatus] = useState<SaveStatus>("saved");
   const [error, setError] = useState("");
   const [left, setLeft] = useState<number | null>(() => attempt.deadline === null ? null :
@@ -118,6 +119,7 @@ export default function AssessmentRunner({ attempt, questions, initial }: {
         queueMicrotask(() => setDraft(restored));
       }
     } catch {}
+    queueMicrotask(() => setReady(true));
   }, [questions, sessionKey]);
 
   const send = useCallback(async (submit = false, expired = false) => {
@@ -216,7 +218,7 @@ export default function AssessmentRunner({ attempt, questions, initial }: {
           <progress max={questions.length} value={answered} />
         </label>
       </header>
-      <div className="assessment-player-grid">
+      <div className="assessment-player-grid" inert={!ready}>
         <section className="tile assessment-question" aria-label="Câu hỏi đang làm">
           <div className="assessment-question-top">
             <span>Câu {draft.position + 1}/{questions.length}</span>
@@ -233,7 +235,7 @@ export default function AssessmentRunner({ attempt, questions, initial }: {
               <img src={question.image.src} alt={question.image.alt} decoding="async" />
               Phóng to ảnh
             </button>}
-            <fieldset disabled={left === 0 || sending || status === "conflict"}>
+            <fieldset disabled={!ready || left === 0 || sending || status === "conflict"}>
               <Options question={question} answer={draft.answers[question.id] ?? []} onChange={answer => {
                 const next = { ...draft.answers };
                 if (answer.length) next[question.id] = answer;

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { publishedSites, publishedTracks } from "@/lib/admin-operations";
 import { digitalGroups, interestGroups, skillGroups, groupName, type AssessmentDefinition } from "@/lib/assessment-model";
-import type { AssessmentResult as Score } from "@/lib/assessment-score";
+import { scoreLabel, type AssessmentResult as Score } from "@/lib/assessment-score";
 
 function ScoreBars({ scores, names }: { scores: Record<string, number | null>; names: Record<string, string> }) {
   return <dl className="assessment-score-bars">{Object.entries(names).map(([key, name]) => <div key={key}>
@@ -13,6 +13,8 @@ function ScoreBars({ scores, names }: { scores: Record<string, number | null>; n
 export default function AssessmentResult({ value, recommendations, activityLinks }: {
   value: Score; recommendations?: AssessmentDefinition["recommendations"]; activityLinks?: AssessmentDefinition["activityLinks"];
 }) {
+  if ("correct" in value) return <section><h2>{scoreLabel(value)}</h2>
+    <ScoreBars scores={value.groups} names={{ document: "Điểm trắc nghiệm" }} /></section>;
   const names = value.track === "digital" ? digitalGroups : interestGroups;
   const ranked = Object.keys(names).filter(key => value.groups[key] !== null)
     .sort((a, b) => (value.groups[b] ?? 0) - (value.groups[a] ?? 0));
@@ -33,7 +35,7 @@ export default function AssessmentResult({ value, recommendations, activityLinks
     return `${50 + Math.cos(angle) * radius}% ${50 + Math.sin(angle) * radius}%`;
   }).join(", ");
   return <section className="tile assessment-result">
-    <h2>{value.track === "digital" ? `${value.total}/100 · ${value.level}` : value.holland ? `Mã Holland ${value.holland}` : "Chưa đủ dữ liệu sở thích"}</h2>
+    <h2>{scoreLabel(value)}</h2>
     {value.track === "digital" ? <>
       <p>Đây là thang điểm nội bộ của TechFest.</p>
       <div className="assessment-result-grid">

@@ -26,15 +26,15 @@ export async function GET(request: Request) {
     const attempts = assessmentAttempts(id, (query.get("q") ?? "").slice(0, 160), query.get("trangthai") ?? "", limit);
     if (attempts.total > limit) return new Response("Vui lòng thu hẹp bộ lọc trước khi xuất hơn 5.000 lượt.", { status: 422, headers });
     const { track } = version.definition;
-    const groups = Object.keys(track === "digital" ? digitalGroups : { ...interestGroups, ...skillGroups });
-    columns = ["Email", "Bắt đầu", "Hạn nộp", "Nộp bài", "Phát hành", "Trạng thái", "Số câu đã trả lời", "Điểm tổng", "Mức năng lực", "Mã Holland",
+    const groups = version.definition.questions[0]?.group === "document" ? [] : Object.keys(track === "digital" ? digitalGroups : { ...interestGroups, ...skillGroups });
+    columns = ["Họ tên", "Email", "Bắt đầu", "Hạn nộp", "Nộp bài", "Phát hành", "Trạng thái", "Số câu đã trả lời", "Điểm tổng", "Mức năng lực", "Mã Holland",
       ...groups.map(group => groupName(group, track))];
     values = attempts.rows.map(row => {
       const result = row.result ? JSON.parse(String(row.result)) as AssessmentResult : null;
       const draft = JSON.parse(String(row.draft)) as DraftState;
-      return [String(row.email), timestamp(row.started_at), timestamp(row.deadline_at), timestamp(row.submitted_at), timestamp(row.released_at),
+      return [row.name, String(row.email), timestamp(row.started_at), timestamp(row.deadline_at), timestamp(row.submitted_at), timestamp(row.released_at),
         row.released_at ? "Đã phát hành" : row.submitted_at ? "Chờ phát hành" : Number(row.deadline_at ?? Infinity) <= Date.now() ? "Hết giờ" : "Đang làm",
-        Object.keys(draft.answers).length, result?.track === "digital" ? result.total : null, result?.track === "digital" ? result.level : null,
+        Object.keys(draft.answers).length, result?.total ?? null, result?.track === "digital" ? result.level : null,
         result?.track === "career" ? result.holland : null, ...groups.map(group => result?.groups[group] ?? (result?.track === "career" ? result.skills[group] : null) ?? null)];
     });
     filename = `techfest-ket-qua-${id}`;

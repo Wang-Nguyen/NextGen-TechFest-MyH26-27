@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import sharp from "sharp";
 import { assessmentDemos } from "@/lib/assessment-demo";
+import { assessmentBankStatus, rows } from "@/lib/admin-operations";
+import { documentDefinition } from "@/lib/assessment-document";
 import { AssessmentError } from "@/lib/assessment-validation";
 import { bankQuestion, bankQuestions, finalizeOnlineAssessment, grantOnlineAttempt, releaseOnlineAttempts, removeBankQuestion, saveBankQuestions, saveOnlineDefinition, setOnlineState } from "@/lib/assessment-store";
 import type { AssessmentTrack, Question } from "@/lib/assessment-model";
@@ -74,6 +76,13 @@ export async function administerAssessment(_previous: { error?: string; message?
     const id = optionalId(form.get("id"));
     if (operation === "demo") {
       for (const demo of assessmentDemos) saveOnlineDefinition(viewer, demo, undefined, undefined, [], true);
+    } else if (operation === "document") {
+      if (!id) throw new AssessmentError("Chọn đề tài liệu.");
+      const [doc] = rows(`SELECT b.track FROM ops_banks b WHERE b.id=? AND (${assessmentBankStatus})='approved'`, id);
+      if (!doc || (doc.track !== "digital" && doc.track !== "career")) throw new AssessmentError("Đề tài liệu chưa được duyệt hoặc đã bị xóa.");
+      const definition = documentDefinition(doc.track, String(form.get("title") ?? "").trim(),
+        String(form.get("content") ?? ""), form.getAll("key"), Number(form.get("minutes")));
+      destination = `${onlineAdminPath}/${saveOnlineDefinition(viewer, definition)}`;
     } else if (operation === "definition") {
       const content = json(form, "definition");
       if (!content || typeof content !== "object" || Array.isArray(content)) throw new AssessmentError("Cấu hình bộ đề không hợp lệ.");

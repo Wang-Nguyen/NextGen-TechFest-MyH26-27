@@ -37,7 +37,11 @@ const questionStart = /^Câu\s+(?:hỏi(?:\s+\d+)?|\d+)\s*[:.)]\s*/iu;
 
 export function readAssessmentDocx(bytes: Uint8Array) {
   const text = documentText(bytes);
-  if (!text?.trim()) return { error: "Không đọc được nội dung DOCX. Hãy lưu lại tệp Word có văn bản rồi thử lại." };
+  if (!text?.trim()) return { questions: undefined, error: "Không đọc được nội dung DOCX. Hãy lưu lại tệp Word có văn bản rồi thử lại." };
+  return parseAssessmentText(text);
+}
+
+export function parseAssessmentText(text: string, limit = 20) {
   const lines = text.normalize("NFC").replace(/[\u200B\uFEFF]/g, "").split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   // Allow one title before the first question, without skipping malformed question blocks.
   if (lines.length > 1 && !questionStart.test(lines[0]) && questionStart.test(lines[1])) lines.shift();
@@ -45,7 +49,7 @@ export function readAssessmentDocx(bytes: Uint8Array) {
   const questions: (AssessmentMcq & { answer?: string })[] = [];
   for (let i = 0; i < lines.length; i += 5) {
     const number = questions.length + 1;
-    if (number > 20) return { error: "Tệp DOCX có hơn 20 câu. Hãy chia thành các đề từ 1 đến 20 câu." };
+    if (number > limit) return { error: `Đề có hơn ${limit} câu. Hãy chia thành các đề từ 1 đến ${limit} câu.` };
     if (!questionStart.test(lines[i])) {
       return { error: `DOCX – Câu ${number}: bắt đầu bằng “Câu hỏi:” hoặc “Câu ${number}:”.` };
     }
@@ -61,7 +65,21 @@ export function readAssessmentDocx(bytes: Uint8Array) {
       if (match[2].length > 500) return { error: `DOCX – Câu ${number}: lựa chọn ${letter} vượt quá 500 ký tự.` };
       options.push(match[2]);
     }
-    questions.push({ prompt, options });
+    const key = /^Đáp án(?: đúng)?\s*:\s*([A-D])\s*\.?$/iu.exec(lines[i + 5] ?? "");
+    if (key) i++;
+    questions.push({ prompt, options, ...(key && { answer: key[1].toUpperCase() }) });
   }
+  if (questions.some(item => item.answer) && questions.some(item => !item.answer))
+    return { error: `Câu ${questions.findIndex(item => !item.answer) + 1} thiếu dòng “Đáp án: A, B, C hoặc D”.` };
   return { questions };
+}
+
+export async function assessmentPdfText(bytes: Uint8Array) {
+  try {
+    const { getDocumentProxy, extractText } = await import("unpdf");
+    const pdf = await getDocumentProxy(new Uint8Array(bytes));
+    if (pdf.numPages > 80) return "";
+    const { text } = await extractText(pdf);
+    return text.join("\n").slice(0, 400_000);
+  } catch { return ""; }
 }

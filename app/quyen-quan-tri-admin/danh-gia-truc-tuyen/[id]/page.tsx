@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, BarChart3, CalendarDays, ChevronDown, Clock3, CopyPlus, Eye, ExternalLink, Files, ListChecks, Pencil, Repeat, School, Users } from "lucide-react";
+import { ArrowLeft, BarChart3, CalendarDays, ChevronDown, Clock3, CopyPlus, ExternalLink, Files, ListChecks, Pencil, Repeat, School } from "lucide-react";
 import { notFound } from "next/navigation";
 import { assessmentVersion, onlineAssessmentDashboard } from "@/lib/assessment-store";
 import { interestGroups } from "@/lib/assessment-model";
@@ -56,10 +56,6 @@ export default async function OnlineVersion({ params }: {
         <span><Repeat size={17} aria-hidden />{definition.attemptLimit} lượt mặc định</span>
         <span><CalendarDays size={17} aria-hidden />{definition.opensAt == null ? "Không giới hạn giờ mở" : "Mở " + timestamp(definition.opensAt)}</span>
         <span><CalendarDays size={17} aria-hidden />{definition.closesAt == null ? "Không giới hạn giờ đóng" : "Đóng " + timestamp(definition.closesAt)}</span>
-      </div>
-      <div className="review-shortcuts">
-        <a href={`${onlineAdminPath}/${id}/cau-hoi`} className={secondary}><Eye size={17} aria-hidden />Xem câu hỏi và đáp án</a>
-        <a href={`${onlineAdminPath}/${id}/luot-lam-bai`} className={secondary}><Users size={17} aria-hidden />Danh sách người làm bài ({data.people})</a>
       </div>
       <div className="assessment-admin-links review-actions">
         {(version.state === "draft" || version.state === "closed") && <AdminAssessmentForm operation="state" id={id} label="Lưu trữ" archive

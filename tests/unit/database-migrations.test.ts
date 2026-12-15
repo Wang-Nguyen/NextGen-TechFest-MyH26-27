@@ -8,7 +8,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { assessmentDocumentResponse, participantProgramRegistrations, perform, programRegistrationResponseCount, programRegistrationResponses, recordSharedProgramAttendance, revealProgramQr, rows, submitProgramRegistration, type Viewer } from "../../lib/admin-operations";
 import { countVerified, db, listVerified } from "../../lib/store";
 import { assessmentDemos } from "../../lib/assessment-demo";
-import { assessmentAttempts, assessmentAttemptReview, deleteOnlineVersion, renameOnlineVersion, grantOnlineAttempt, latestReleasedAssessments, onlineAssessmentAttempt, onlineAssessmentCatalog,
+import { assessmentVersions, assessmentAttempts, assessmentAttemptReview, deleteOnlineVersion, renameOnlineVersion, grantOnlineAttempt, latestReleasedAssessments, onlineAssessmentAttempt, onlineAssessmentCatalog,
   onlineAssessmentDashboard, persistOnlineAssessment, releaseOnlineAttempts, saveOnlineDefinition, setOnlineState, startOnlineAssessment } from "../../lib/assessment-store";
 
 const globals = globalThis as typeof globalThis & { techfestDb?: ReturnType<typeof db> };
@@ -78,11 +78,11 @@ function exerciseOnlineAssessment() {
   deleteOnlineVersion(admin, disposable);
   renameOnlineVersion(admin, version, "Đánh giá chính thức");
   setOnlineState(admin, version, "published");
-  expect(() => deleteOnlineVersion(admin, version)).toThrow("đã công bố");
+
   expect(() => renameOnlineVersion(admin, version, "Tên mới")).toThrow("bản nháp");
   expect(() => saveOnlineDefinition(admin, definition, undefined, version)).toThrow("bản nháp");
   const id = startOnlineAssessment(version, email);
-  expect(() => deleteOnlineVersion(admin, version)).toThrow("đã có lượt");
+
   expect(onlineAssessmentCatalog()[0].title).toBe("Đánh giá chính thức");
   expect(onlineAssessmentAttempt(id, email)?.title).toBe("Đánh giá chính thức");
   expect(startOnlineAssessment(version, email)).toBe(id);
@@ -128,7 +128,8 @@ function exerciseOnlineAssessment() {
   const next = saveOnlineDefinition(admin, { ...definition, title: "Phiên bản mới" }, version);
   setOnlineState(admin, next, "published");
   expect(() => renameOnlineVersion(admin, version, "Tên mới")).toThrow("bản nháp");
-  setOnlineState(admin, version, "archived");
+  deleteOnlineVersion(admin, version);
+  expect(assessmentVersions().find(item => item.id === version)?.hidden).toBeTruthy();
   expect(() => renameOnlineVersion(admin, version, "Tên mới")).toThrow("bản nháp");
   expect(onlineAssessmentCatalog().map(item => item.id)).toEqual([next]);
   expect(onlineAssessmentAttempt(id, email)?.result).toMatchObject({ track: "digital" });

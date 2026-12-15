@@ -12,7 +12,7 @@ export default async function OnlineAssessmentAdmin() {
   if (!viewer) notFound();
   const versions = assessmentVersions().map(row => ({
     id: String(row.id), title: String(row.title), version: Number(row.version),
-    deletable: row.published_at == null && (row.state === "draft" || row.state === "archived"),
+    published: row.published_at != null, hidden: Boolean(Number(row.hidden)),
     track: row.track === "digital" ? "Năng lực số" : "Nghề nghiệp", state: String(row.state),
   }));
   const demo = <AdminAssessmentForm operation="demo" label="Tạo hai bộ đề mẫu"

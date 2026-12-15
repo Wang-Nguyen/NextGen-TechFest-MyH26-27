@@ -661,6 +661,8 @@ function Tests({ v }: { v: Viewer }) {
         {banks.map(r => <tr key={r.id}><td>{r.title}</td><td>{trackLabel(r.track)}</td><td>{r.version}</td>
           <td>{r.published_at ? "Đang công bố" : r.status === "approved" ? "Đã duyệt" : "Chờ duyệt"}</td>
           <td><div className="assessment-actions">
+            {r.status === "approved" && <Link title="Thiết lập tự chấm" aria-label="Thiết lập tự chấm"
+              href={`${adminPath}/danh-gia-truc-tuyen/ngan-hang/${r.id}`}><ClipboardCheck size={18} aria-hidden /></Link>}
             {Number(r.has_document) === 1 && <a title="Tải PDF" aria-label="Tải PDF" href={`${adminPath}/bai-danh-gia/${r.id}/tai-ve`}>
               <Download size={18} aria-hidden />
             </a>}

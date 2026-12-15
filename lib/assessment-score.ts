@@ -3,7 +3,7 @@ import { digitalGroups, interestGroups, skillGroups, defaultLevels, type Assessm
 const percent = (value: number) => value >= 1 ? 100 : Math.min(99, Math.round(value * 100));
 const equal = (a: string[], b: string[]) => a.length === b.length && a.every((item, i) => item === b[i]);
 
-function digitalCredit(question: Question, answer: string[]) {
+export function digitalCredit(question: Question, answer: string[]) {
   if (question.type === "ordering") return Number(equal(answer, question.answer));
   if (question.scoring === "partial") {
     const correct = answer.filter(id => question.answer.includes(id)).length;
@@ -19,6 +19,14 @@ function summarize(scores: Record<string, { achieved: number; possible: number }
 }
 
 export function scoreAssessment(definition: AssessmentDefinition, answers: Answers) {
+  if (definition.questions[0]?.group === "document") {
+    const correct = definition.questions.filter(question => digitalCredit(question, answers[question.id] ?? []) === 1).length;
+    const count = definition.questions.length;
+    const total = percent(correct / count);
+    const result = { total, correct, count, groups: { document: total } as Record<string, number | null> };
+    return definition.track === "digital" ? { ...result, track: "digital" as const, level: "Trắc nghiệm" } :
+      { ...result, track: "career" as const, holland: "", skills: {} as Record<string, number | null> };
+  }
   const source = definition.track === "digital" ? digitalGroups : interestGroups;
   const groups = Object.fromEntries(Object.keys(source).map(key => [key, { achieved: 0, possible: 0 }]));
   const skills: Record<string, { achieved: number; possible: number }> =
@@ -60,7 +68,17 @@ export function scoreAssessment(definition: AssessmentDefinition, answers: Answe
   const hasInterest = Object.values(groupScores).some(score => score !== null && score > 0);
   const top = Object.keys(interestGroups).filter(group => hasInterest && groupScores[group] !== null)
     .sort((a, b) => groups[b].achieved / groups[b].possible - groups[a].achieved / groups[a].possible).slice(0, 3);
-  return { track: "career" as const, holland: top.join(""), groups: groupScores, skills: summarize(skills) };
+  const possible = definition.questions.reduce((sum, question) => sum + (question.scoring === "rubric" ? question.weight : 0), 0);
+  const earned = Object.values(skills).reduce((sum, group) => sum + group.achieved, 0);
+  return { track: "career" as const, holland: top.join(""), groups: groupScores, skills: summarize(skills),
+    total: possible ? percent(earned / possible) : null };
 }
 
 export type AssessmentResult = ReturnType<typeof scoreAssessment>;
+
+export function scoreLabel(result: AssessmentResult) {
+  if ("correct" in result) return `${result.total}/100 · Đúng ${result.correct}/${result.count} câu`;
+  if (result.track === "digital") return `${result.total}/100 · ${result.level}`;
+  return [result.total != null && `Kỹ năng ${result.total}/100`, result.holland && `Mã Holland ${result.holland}`]
+    .filter(Boolean).join(" · ") || "Chưa đủ dữ liệu sở thích";
+}

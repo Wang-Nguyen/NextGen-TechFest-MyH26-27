@@ -87,6 +87,15 @@ function definitionFor(row: NonNullable<Row>) {
   return parse<AssessmentDefinition>(row.definition);
 }
 
+// Older career submissions stored the group scores but no overall skill score.
+function savedResult(row: NonNullable<Row>, definition: AssessmentDefinition) {
+  const result = parse<AssessmentResult>(row.result);
+  if (result.track === "career" && result.total === undefined) {
+    return { ...result, total: scoreAssessment(definition, parse<DraftState>(row.draft).answers).total };
+  }
+  return result;
+}
+
 function listItem(row: NonNullable<Row>) {
   const definition = definitionFor(row);
   return {
@@ -109,6 +118,7 @@ export function onlineAssessmentInfo(id: string, email?: string) {
   const extra = email ? Number(one("SELECT extra FROM ops_assessment_grants WHERE version_id=? AND email=?", id, email)?.extra ?? 0) : 0;
   return {
     ...listItem(row), instructions: def.instructions, timed: def.timed,
+    document: def.questions[0]?.group === "document",
     opensAt: def.opensAt, closesAt: def.closesAt, state: String(row.state), serverNow: Date.now(),
     remaining: Math.max(0, def.attemptLimit + extra - attempts.length),
     attempts: attempts.map(attempt => ({ id: String(attempt.id), status: statusOf(attempt) })),
@@ -186,7 +196,7 @@ export function onlineAssessmentAttempt(id: string, email: string): OnlineAttemp
     revision: Number(row.revision), count: def.questions.length, answered: Object.keys(draft.answers).length,
     submittedAt: row.submitted_at === null ? null : Number(row.submitted_at),
   };
-  if (status === "released") return { ...base, result: parse<AssessmentResult>(row.result), recommendations: def.recommendations, activityLinks: def.activityLinks };
+  if (status === "released") return { ...base, result: savedResult(row, def), recommendations: def.recommendations, activityLinks: def.activityLinks };
   if (status !== "active") return base;
   const byId = new Map(def.questions.map(question => [question.id, publicQuestion(question)]));
   const order = parse<DisplayOrder>(row.display_order);
@@ -234,13 +244,13 @@ export function onlineAssessmentHistory(email: string) {
 }
 
 export function latestReleasedAssessments(email: string) {
-  return all(`SELECT id,released_at,result,definition FROM (
-      SELECT a.id,a.released_at,a.result,v.definition,
+  return all(`SELECT id,released_at,result,definition,draft FROM (
+      SELECT a.id,a.released_at,a.result,v.definition,a.draft,
         ROW_NUMBER() OVER (PARTITION BY v.track ORDER BY a.released_at DESC,a.id) AS placement
       FROM ops_assessment_attempts a JOIN ops_assessment_versions v ON v.id=a.version_id
       WHERE a.email=? AND a.released_at IS NOT NULL
     ) ranked WHERE placement=1 ORDER BY released_at DESC,id`, email).map(row => ({
-    id: String(row.id), releasedAt: Number(row.released_at), result: parse<AssessmentResult>(row.result),
+    id: String(row.id), releasedAt: Number(row.released_at), result: savedResult(row, definitionFor(row)),
     recommendations: definitionFor(row).recommendations, activityLinks: definitionFor(row).activityLinks,
   }));
 }
@@ -356,8 +366,13 @@ export function renameOnlineVersion(actor: Actor, id: string, title: string) {
 export function deleteOnlineVersion(actor: Actor, id: string) {
   rule(actor.role === "administrator" || actor.role === "super", "Chỉ quản trị viên được xóa bộ đề.");
   withWrite(() => {
-    rule(!one("SELECT id FROM ops_assessment_attempts WHERE version_id=? LIMIT 1", id),
-      "Đề đã có lượt làm bài. Hãy đóng và lưu trữ để giữ kết quả.");
+    const version = one("SELECT state,published_at FROM ops_assessment_versions WHERE id=?", id);
+    rule(version, "Không tìm thấy bộ đề.");
+    if (version.published_at != null || one("SELECT id FROM ops_assessment_attempts WHERE version_id=? LIMIT 1", id)) {
+      write("UPDATE ops_assessment_versions SET state='archived' WHERE id=?", id);
+      recordAudit(actor, "assessment.hide", id);
+      return;
+    }
     write("DELETE FROM ops_assessment_question_use WHERE version_id=?", id);
     write("DELETE FROM ops_assessment_grants WHERE version_id=?", id);
     rule(write("DELETE FROM ops_assessment_versions WHERE id=? AND published_at IS NULL AND state IN ('draft','archived')", id).changes,
@@ -367,15 +382,18 @@ export function deleteOnlineVersion(actor: Actor, id: string) {
 }
 
 export function assessmentAttemptReview(versionId: string, id: string) {
-  const row = one("SELECT * FROM ops_assessment_attempts WHERE version_id=? AND id=?", versionId, id);
+  const row = one(`SELECT a.*,v.definition FROM ops_assessment_attempts a JOIN ops_assessment_versions v ON v.id=a.version_id
+    WHERE a.version_id=? AND a.id=?`, versionId, id);
   if (!row) return;
   return { email: String(row.email), started: Number(row.started_at), submitted: row.submitted_at, released: row.released_at,
     order: parse<DisplayOrder>(row.display_order), answers: parse<DraftState>(row.draft).answers,
-    result: row.result ? parse<AssessmentResult>(row.result) : undefined };
+    result: row.result ? savedResult(row, definitionFor(row)) : undefined };
 }
 
 export function assessmentVersions() {
-  return all("SELECT id,title,track,state,version,published_at FROM ops_assessment_versions ORDER BY created_at DESC,id");
+  return all(`SELECT id,title,track,state,version,published_at,
+    CASE WHEN EXISTS (SELECT 1 FROM ops_audit WHERE target=v.id AND action='assessment.hide') THEN 1 ELSE 0 END AS hidden
+    FROM ops_assessment_versions v ORDER BY created_at DESC,id`);
 }
 
 export function assessmentVersion(id: string) {
@@ -391,14 +409,19 @@ export function assessmentAttempts(versionId: string, search = "", state = "", l
   const filter = state === "active" ? "AND submitted_at IS NULL" : state === "submitted" ? "AND submitted_at IS NOT NULL AND released_at IS NULL" :
     state === "released" ? "AND released_at IS NOT NULL" : "";
   const like = `%${search.toLowerCase().replace(/[!%_]/g, "!$&")}%`;
-  const where = `FROM ops_assessment_attempts WHERE version_id=? AND LOWER(email) LIKE ? ESCAPE '!' ${filter}`;
-  const total = Number(one(`SELECT COUNT(*) AS count ${where}`, versionId, like)?.count);
+  const where = `FROM ops_assessment_attempts a JOIN registrations r ON r.email=a.email WHERE a.version_id=?
+    AND (LOWER(a.email) LIKE ? ESCAPE '!' OR LOWER(r.last_name || ' ' || r.first_name) LIKE ? ESCAPE '!') ${filter}`;
+  const total = Number(one(`SELECT COUNT(*) AS count ${where}`, versionId, like, like)?.count);
   const pageNumber = Math.min(Number.isSafeInteger(page) ? Math.max(1, page) : 1, Math.max(1, Math.ceil(total / limit)));
   const now = Date.now();
-  return { total, page: pageNumber, rows: all(`SELECT id,email,started_at,deadline_at,submitted_at,released_at,result,draft ${where}
-    ORDER BY started_at DESC,id LIMIT ? OFFSET ?`, versionId, like, limit, (pageNumber - 1) * limit)
-    .map(row => ({ id: row.id, email: row.email, started_at: row.started_at, deadline_at: row.deadline_at, submitted_at: row.submitted_at,
-      released_at: row.released_at, result: row.result, draft: row.draft, status: statusOf(row, now) })) };
+  const version = one("SELECT definition FROM ops_assessment_versions WHERE id=?", versionId);
+  const definition = version && definitionFor(version);
+  return { total, page: pageNumber, rows: all(`SELECT a.id,a.email,r.first_name,r.last_name,a.started_at,a.deadline_at,a.submitted_at,a.released_at,a.result,a.draft ${where}
+    ORDER BY a.started_at DESC,a.id LIMIT ? OFFSET ?`, versionId, like, like, limit, (pageNumber - 1) * limit)
+    .map(row => ({ id: row.id, email: row.email, name: [row.last_name, row.first_name].filter(Boolean).join(" "),
+      started_at: row.started_at, deadline_at: row.deadline_at, submitted_at: row.submitted_at,
+      released_at: row.released_at, result: row.result && definition ? JSON.stringify(savedResult(row, definition)) : null,
+      draft: row.draft, status: statusOf(row, now) })) };
 }
 
 export function onlineAssessmentDashboard(versionId: string, deliveryMode: string) {
