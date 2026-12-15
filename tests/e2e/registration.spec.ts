@@ -16,9 +16,13 @@ const googleButton = "Đăng nhập với Google";
 const microsoftAuthorization = /^https:\/\/login\.microsoftonline\.com\/[^/]+\/oauth2\/v2\.0\/authorize\?/;
 const googleAuthorization = /^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?/;
 
-test("takes both online assessments and releases results into the private profile", async ({ browser, page, baseURL }) => {
-  test.setTimeout(180_000);
+test("takes both online assessments and releases results into the private profile", async ({ browser, page, request, baseURL }) => {
+  test.setTimeout(360_000);
   const admin = "/quyen-quan-tri-admin/danh-gia-truc-tuyen";
+  const sample = admin + "/8cb0b180-33a1-4194-8808-e86da6c88060";
+  for (const path of ["cau-hoi", "luot-lam-bai", "luot-lam-bai/" + randomUUID()]) {
+    expect((await request.get(sample + "/" + path)).status()).toBe(404);
+  }
   await page.goto("/quyen-quan-tri-admin");
   await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
   await page.getByRole("button", { name: microsoftButton }).click();
@@ -43,7 +47,14 @@ test("takes both online assessments and releases results into the private profil
   await page.getByRole("checkbox", { name: /AI đưa ra một trích dẫn/ }).check();
   await page.getByRole("button", { name: "Lưu", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Bản nháp từ ngân hàng" })).toBeVisible({ timeout: 20_000 });
+  await page.getByText("Đổi tên", { exact: true }).click();
+  await page.getByLabel("Tên bộ đề", { exact: true }).fill("Đề thử nghiệm");
+  await page.getByRole("button", { name: "Lưu", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Đề thử nghiệm" })).toBeVisible();
   await page.goto(admin);
+  await page.getByRole("button", { name: "Xóa bộ đề" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Xác nhận" }).click();
+  await expect(page.getByRole("link", { name: "Đề thử nghiệm" })).toHaveCount(0);
   await page.getByRole("button", { name: "Tạo hai bộ đề mẫu" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Xác nhận" }).click();
   const assessor = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
@@ -60,7 +71,13 @@ test("takes both online assessments and releases results into the private profil
       const digital = track === "Năng lực số";
       const title = "Bản nháp thẩm định – " + track;
       await page.getByRole("link", { name: title, exact: true }).click();
+      await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+      await page.waitForLoadState("load");
+      await page.getByRole("link", { name: "Xem câu hỏi và đáp án" }).click();
+      await expect(page.locator(".review-questions > li")).toHaveCount(digital ? 30 : 45);
+      await page.getByRole("link", { name: "Quay lại bộ đề" }).click();
       await page.getByRole("button", { name: "Công bố", exact: true }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
       await page.getByRole("dialog").getByRole("button", { name: "Xác nhận" }).click();
       const publicLink = page.getByRole("link", { name: "Xem trang công khai" });
       await expect(publicLink).toBeVisible({ timeout: 20_000 });
@@ -120,10 +137,15 @@ test("takes both online assessments and releases results into the private profil
       await expect(student.getByRole("dialog")).toContainText("câu chưa trả lời");
       await student.getByRole("button", { name: "Xác nhận nộp" }).click();
       await expect(student.getByText("Kết quả đang chờ Ban tổ chức phát hành.")).toBeVisible();
-      await page.reload();
+      await page.getByRole("link", { name: /Danh sách người làm bài/ }).click();
+      await expect(page.locator(".review-choice")).toHaveCount(0);
+      await page.locator(".attempt-person").first().click();
+      await expect(page.locator(".review-choice").first()).toHaveAttribute("data-empty", "false");
+      await expect(page.locator(".review-choice").nth(1)).toContainText("Chưa trả lời");
+      await page.getByRole("link", { name: "Danh sách người làm bài" }).click();
       await page.getByRole("button", { name: "Phát hành tất cả" }).click();
       await page.getByRole("dialog").getByRole("button", { name: "Xác nhận" }).click();
-      await expect(page.locator(".assessment-admin-list summary").filter({ hasText: "Đã phát hành" })).toBeVisible();
+      await expect(page.locator(".attempt-person").filter({ hasText: "Đã phát hành" })).toBeVisible();
       await student.reload();
       await expect(student.locator(".assessment-score-bars > div").first()).toBeVisible();
       const download = page.waitForEvent("download");

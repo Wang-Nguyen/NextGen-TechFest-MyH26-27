@@ -10,6 +10,7 @@ import { bankQuestion, bankQuestions, finalizeOnlineAssessment, grantOnlineAttem
 import type { AssessmentTrack, Question } from "@/lib/assessment-model";
 import { readAssessmentWorkbook } from "@/lib/assessment-workbook";
 import { assessmentAdmin, onlineAdminPath, validAdminId } from "./access";
+import { deleteOnlineVersion, renameOnlineVersion } from "@/lib/assessment-store";
 
 function json(form: FormData, field: string): unknown {
   const value = form.get(field);
@@ -117,6 +118,11 @@ export async function administerAssessment(_previous: { error?: string; message?
     } else {
       if (!id) throw new AssessmentError("Thiếu mã bản ghi.");
       switch (operation) {
+        case "rename":
+          renameOnlineVersion(viewer, id, String(form.get("title") ?? ""));
+          destination = `${onlineAdminPath}/${id}`;
+          break;
+        case "delete-version": deleteOnlineVersion(viewer, id); break;
         case "state": setOnlineState(viewer, id, String(form.get("state"))); break;
         case "release": releaseOnlineAttempts(viewer, id, optionalId(form.get("attemptId"))); break;
         case "expire": finalizeOnlineAssessment(viewer, id); break;
@@ -133,6 +139,7 @@ export async function administerAssessment(_previous: { error?: string; message?
     }
     revalidatePath(onlineAdminPath, "layout");
     revalidatePath("/danh-gia");
+    revalidatePath("/danh-gia/truc-tuyen/[id]", "page");
   } catch (error) {
     return { error: error instanceof AssessmentError ? error.message : "Chưa lưu được thay đổi. Vui lòng thử lại." };
   }

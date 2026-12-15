@@ -8,7 +8,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { assessmentDocumentResponse, participantProgramRegistrations, perform, programRegistrationResponseCount, programRegistrationResponses, recordSharedProgramAttendance, revealProgramQr, rows, submitProgramRegistration, type Viewer } from "../../lib/admin-operations";
 import { countVerified, db, listVerified } from "../../lib/store";
 import { assessmentDemos } from "../../lib/assessment-demo";
-import { assessmentAttempts, grantOnlineAttempt, latestReleasedAssessments, onlineAssessmentAttempt, onlineAssessmentCatalog,
+import { assessmentAttempts, assessmentAttemptReview, deleteOnlineVersion, renameOnlineVersion, grantOnlineAttempt, latestReleasedAssessments, onlineAssessmentAttempt, onlineAssessmentCatalog,
   onlineAssessmentDashboard, persistOnlineAssessment, releaseOnlineAttempts, saveOnlineDefinition, setOnlineState, startOnlineAssessment } from "../../lib/assessment-store";
 
 const globals = globalThis as typeof globalThis & { techfestDb?: ReturnType<typeof db> };
@@ -73,8 +73,16 @@ function exerciseOnlineAssessment() {
   const version = saveOnlineDefinition(admin, definition, undefined, undefined, [], true);
   expect(saveOnlineDefinition(admin, definition, undefined, undefined, [], true)).toBe(version);
   expect(onlineAssessmentCatalog()).toEqual([]);
+  const disposable = saveOnlineDefinition(admin, definition);
+  expect(() => deleteOnlineVersion({ ...admin, role: "operations" }, disposable)).toThrow();
+  deleteOnlineVersion(admin, disposable);
   setOnlineState(admin, version, "published");
   const id = startOnlineAssessment(version, email);
+  expect(() => deleteOnlineVersion(admin, version)).toThrow("đã có lượt");
+  renameOnlineVersion(admin, version, "Đánh giá chính thức");
+  expect(onlineAssessmentCatalog()[0].title).toBe("Đánh giá chính thức");
+  expect(onlineAssessmentAttempt(id, email)?.title).toBe("Đánh giá chính thức");
+  renameOnlineVersion(admin, version, definition.title);
   expect(startOnlineAssessment(version, email)).toBe(id);
   const active = onlineAssessmentAttempt(id, email);
   expect(active?.status).toBe("active");
@@ -89,6 +97,8 @@ function exerciseOnlineAssessment() {
   const draftWithClientScore = { ...draft, total: 100 };
   expect(persistOnlineAssessment(id, email, 0, draftWithClientScore)).toEqual({ revision: 1 });
   expect(onlineAssessmentAttempt(id, email)?.draft).toEqual(draft);
+  expect(assessmentAttemptReview(version, id)?.answers[question.id]).toEqual(question.answer);
+  expect(assessmentAttemptReview(disposable, id)).toBeUndefined();
   expect(persistOnlineAssessment(id, email, 0, { ...draft, position: 0 })).toEqual({ conflict: true, revision: 1 });
   expect(persistOnlineAssessment(id, email, 1, draft, true)).toEqual({ submitted: true, revision: 2 });
   expect(persistOnlineAssessment(id, email, 1, draft, true)).toEqual({ submitted: true, revision: 2 });

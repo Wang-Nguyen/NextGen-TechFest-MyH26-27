@@ -340,6 +340,38 @@ export function grantOnlineAttempt(actor: Actor, versionId: string, attemptId: s
   });
 }
 
+export function renameOnlineVersion(actor: Actor, id: string, title: string) {
+  withWrite(() => {
+    const row = one("SELECT definition FROM ops_assessment_versions WHERE id=?", id);
+    rule(row, "Không tìm thấy bộ đề.");
+    const name = title.trim();
+    rule(name && name.length <= 160, "Tên bộ đề cần từ 1 đến 160 ký tự.");
+    write("UPDATE ops_assessment_versions SET title=?,definition=? WHERE id=?", name,
+      JSON.stringify({ ...definitionFor(row), title: name }), id);
+    recordAudit(actor, "assessment.rename", id);
+  });
+}
+
+export function deleteOnlineVersion(actor: Actor, id: string) {
+  rule(actor.role === "administrator" || actor.role === "super", "Chỉ quản trị viên được xóa bộ đề.");
+  withWrite(() => {
+    rule(!one("SELECT id FROM ops_assessment_attempts WHERE version_id=? LIMIT 1", id),
+      "Đề đã có lượt làm bài. Hãy đóng và lưu trữ để giữ kết quả.");
+    write("DELETE FROM ops_assessment_question_use WHERE version_id=?", id);
+    write("DELETE FROM ops_assessment_grants WHERE version_id=?", id);
+    rule(write("DELETE FROM ops_assessment_versions WHERE id=?", id).changes, "Không tìm thấy bộ đề.");
+    recordAudit(actor, "assessment.delete", id);
+  });
+}
+
+export function assessmentAttemptReview(versionId: string, id: string) {
+  const row = one("SELECT * FROM ops_assessment_attempts WHERE version_id=? AND id=?", versionId, id);
+  if (!row) return;
+  return { email: String(row.email), started: Number(row.started_at), submitted: row.submitted_at, released: row.released_at,
+    order: parse<DisplayOrder>(row.display_order), answers: parse<DraftState>(row.draft).answers,
+    result: row.result ? parse<AssessmentResult>(row.result) : undefined };
+}
+
 export function assessmentVersions() {
   return all("SELECT id,title,track,state,version FROM ops_assessment_versions ORDER BY created_at DESC,id");
 }

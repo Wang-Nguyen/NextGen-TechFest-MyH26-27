@@ -1,14 +1,15 @@
 "use client";
 
 import AssessmentSelect from "../assessment-select";
-import { ChevronRight, FileText, Search } from "lucide-react";
+import { Eye, FileText, Search } from "lucide-react";
+import AdminAssessmentForm from "./admin-form";
 import Link from "next/link";
 import { useState } from "react";
 
 const states: Record<string, string> = { draft: "Bản nháp", published: "Đang mở", closed: "Đã đóng", archived: "Lưu trữ" };
 type Version = { id: string; title: string; version: number; track: string; state: string };
 
-export default function VersionList({ versions, base }: { versions: Version[]; base: string }) {
+export default function VersionList({ versions, base, canDelete }: { versions: Version[]; base: string; canDelete: boolean }) {
   const [query, setQuery] = useState("");
   const [state, setState] = useState("");
   const term = query.trim().toLowerCase();
@@ -30,15 +31,17 @@ export default function VersionList({ versions, base }: { versions: Version[]; b
     </div>
     {matches.length ? <ul className="version-list">
       {matches.map(item => <li key={item.id}>
-        <Link href={`${base}/${item.id}`} aria-label={item.title} aria-describedby={`version-${item.id}`}>
+        <Link href={`${base}/${item.id}`} title="Xem và chỉnh sửa bộ đề" aria-label={item.title} aria-describedby={`version-${item.id}`}>
           <span className="version-icon"><FileText size={20} aria-hidden /></span>
           <span className="version-name">{item.title}</span>
           <span className="version-info" id={`version-${item.id}`}>
             <span>{item.track} · Phiên bản {item.version}</span>
             <span className="version-state" data-state={item.state}>{states[item.state]}</span>
           </span>
-          <ChevronRight size={18} aria-hidden />
+          <Eye size={18} aria-hidden />
         </Link>
+        {canDelete && <AdminAssessmentForm operation="delete-version" id={item.id} label="Xóa bộ đề"
+          confirmation={`Xóa vĩnh viễn “${item.title}” (phiên bản ${item.version})? Đề đang công bố sẽ bị gỡ khỏi website. Chỉ xóa được khi chưa có lượt làm bài.`} />}
       </li>)}
     </ul> : <div className="definition-empty">Không tìm thấy bộ đề phù hợp.
       <button className="definition-clear" type="button" onClick={() => { setQuery(""); setState(""); }}>Xóa bộ lọc</button>

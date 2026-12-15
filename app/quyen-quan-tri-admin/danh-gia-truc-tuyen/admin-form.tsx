@@ -1,16 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { Archive, ArrowLeft, CopyPlus, Save, Upload } from "lucide-react";
+import { Archive, ArrowLeft, CopyPlus, Save, Upload, Trash2, Send, UserPlus, CircleStop } from "lucide-react";
 import { adminPath } from "@/lib/admin-path";
-import { startTransition, useActionState, useRef, useState, type ReactNode } from "react";
+import { startTransition, useActionState, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { administerAssessment } from "./actions";
+
+const subscribe = () => () => {};
 
 export default function AdminAssessmentForm({ operation, id, label, children, confirmation, primary = false, archive = false }: {
   primary?: boolean; archive?: boolean;
   operation: string; id?: string; label: string; children?: ReactNode; confirmation?: string;
 }) {
   const bank = operation === "bank" || operation === "import";
+  const ready = useSyncExternalStore(subscribe, () => true, () => false);
   const [revision, setRevision] = useState(0);
   const [state, action, pending] = useActionState(async (previous: Parameters<typeof administerAssessment>[0], data: FormData) => {
     const result = await administerAssessment(previous, data);
@@ -20,6 +23,7 @@ export default function AdminAssessmentForm({ operation, id, label, children, co
   const dialog = useRef<HTMLDialogElement>(null);
   const confirmed = useRef(false);
   const editor = operation === "definition";
+  const remove = operation === "delete-version";
   return <form action={action} className={editor ? "ops-form definition-form" : "ops-form"}
     onSubmit={event => {
       if (editor || bank) {
@@ -42,14 +46,19 @@ export default function AdminAssessmentForm({ operation, id, label, children, co
       {editor && <Link href={`${adminPath}/danh-gia-truc-tuyen`} className="festival-button outlined admin-button-refined">
         <ArrowLeft size={16} aria-hidden />Quay lại
       </Link>}
-      <button className={editor || bank || primary ? "festival-button filled admin-button-refined" :
-        operation === "demo" || operation === "state" ? "festival-button outlined admin-button-refined" : "festival-button outlined admin-button-compact"}
-        type="submit" disabled={pending}>
-        {(editor || operation === "bank") && <Save size={16} aria-hidden />}
+      <button className={remove ? "version-delete" : editor || bank || primary || operation === "rename" ? "festival-button filled admin-button-refined" :
+        "festival-button outlined admin-button-refined"}
+        aria-label={remove ? label : undefined} title={remove ? label : undefined}
+        type="submit" disabled={pending || (!!confirmation && !ready)}>
+        {(editor || operation === "bank" || operation === "rename") && <Save size={16} aria-hidden />}
+        {remove && <Trash2 size={18} aria-hidden />}
+        {operation === "release" && <Send size={16} aria-hidden />}
+        {operation === "grant" && <UserPlus size={16} aria-hidden />}
+        {operation === "state" && !archive && !primary && <CircleStop size={16} aria-hidden />}
         {(operation === "import" || primary) && <Upload size={16} aria-hidden />}
         {archive && <Archive size={16} aria-hidden />}
         {operation === "demo" && <CopyPlus size={16} aria-hidden />}
-        {pending ? "Đang lưu…" : label}
+        {!remove && (pending ? "Đang lưu…" : label)}
       </button>
       {state.error && <p className="form-error ops-wrap" role="alert">{state.error}</p>}
       {state.message && <p className="ops-success" role="status">{state.message}</p>}
@@ -58,7 +67,7 @@ export default function AdminAssessmentForm({ operation, id, label, children, co
       <h2>{label}</h2><p>{confirmation}</p>
       <div className="ops-confirm-actions">
         <button type="button" className="festival-button outlined" onClick={() => dialog.current?.close()}>Quay lại</button>
-        <button type="button" className="festival-button filled" onClick={event => {
+        <button type="button" className="festival-button filled" data-tone={remove ? "danger" : undefined} onClick={event => {
           confirmed.current = true;
           dialog.current?.close();
           event.currentTarget.form?.requestSubmit();
