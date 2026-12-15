@@ -1,5 +1,7 @@
 "use client";
 
+import DeleteDialog from "./delete-dialog";
+
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
@@ -232,15 +234,13 @@ export default function MediaLibrary({ files, manager, editor }: { files: Item[]
         </footer>
       </form>
     </Modal>}
-    {deleting.length > 0 && <Modal title="Xác nhận xóa tệp" close={() => { if (!busy) ask([]); }}>
-      <div className="ml-warning">Xóa vĩnh viễn {deleting.length === 1 ? "“" + files.find(f => f.id === deleting[0])?.name + "”" : deleting.length + " tệp đã chọn"}?
-        Các liên kết đến tệp trong bài viết sẽ ngừng hoạt động.{message}</div>
-      <footer><button className="festival-button outlined ml-clear" disabled={busy} onClick={() => ask([])}>Hủy</button>
-        <button className="festival-button outlined ml-danger" disabled={busy} onClick={() => {
-          const data = new FormData();
-          deleting.forEach(id => data.append("selectedId", id));
-          submit("media-delete-many", data);
-        }}>Xác nhận xóa</button></footer>
-    </Modal>}
+    {deleting.length > 0 && <DeleteDialog title="Xác nhận xóa tệp" busy={busy} onCancel={() => ask([])}
+      message={<>Xóa vĩnh viễn <strong>{deleting.length === 1 ? "“" + files.find(f => f.id === deleting[0])?.name + "”" : deleting.length + " tệp đã chọn"}</strong>?
+        <div>Các liên kết đến tệp trong bài viết sẽ ngừng hoạt động.</div>{message}</>}
+      onConfirm={() => {
+        const data = new FormData();
+        deleting.forEach(id => data.append("selectedId", id));
+        submit("media-delete-many", data);
+      }} />}
   </div>;
 }

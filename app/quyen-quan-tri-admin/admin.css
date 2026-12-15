@@ -879,6 +879,109 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
   .festival-button.admin-button-refined,
   .admin-content .ops-submit .festival-button.admin-button-refined { min-height: 44px; }
 }
+dialog.delete-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  width: min(28rem, calc(100% - 28px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--admin-line);
+  border-radius: 20px;
+  background: var(--admin-surface);
+  color: var(--admin-ink);
+  box-shadow: 0 24px 80px #10193638;
+  font: inherit;
+  font-size: 1rem;
+  text-align: left;
+  white-space: normal;
+  text-transform: none;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
+.delete-dialog::backdrop { background: #0f193e75; backdrop-filter: blur(3px); }
+.delete-dialog .delete-heading {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 18px 0 22px;
+}
+.delete-dialog .delete-heading > span {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--admin-danger-bg);
+  color: light-dark(#c6223c, #ffa7b3);
+}
+.admin-content .delete-dialog .delete-heading h2 {
+  margin: 0;
+  color: var(--admin-ink);
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: normal;
+}
+.delete-dialog .delete-message {
+  padding: 14px 22px 20px;
+  font-size: .94rem;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--admin-muted);
+}
+.delete-message strong { color: var(--admin-ink); }
+.delete-message > div { margin-top: 4px; }
+.delete-dialog .delete-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 15px 22px;
+  background: var(--admin-field-bg);
+  border-top: 1px solid var(--admin-line);
+}
+.admin-content .delete-dialog button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid var(--admin-field-line);
+  border-radius: 10px;
+  padding: 0 18px;
+  min-height: 42px;
+  background: var(--admin-overlay);
+  color: var(--admin-ink);
+  font: inherit;
+  font-size: .88rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.admin-content .delete-dialog .delete-heading button {
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--admin-muted);
+}
+.admin-content .delete-dialog button:hover:not(:disabled) { background: var(--admin-hover); }
+.admin-content .delete-dialog .delete-actions button:last-child {
+  background: #c4223b;
+  border-color: transparent;
+  color: white;
+}
+.admin-content .delete-dialog .delete-actions button:last-child:hover:not(:disabled) { background: #a31830; }
+.admin-content .delete-dialog button:disabled { opacity: .65; cursor: wait; }
+.admin-content .delete-dialog button:focus-visible { outline: 2px solid var(--admin-blue); outline-offset: 2px; }
+@media (max-width: 480px) {
+  .delete-dialog :is(.delete-heading, .delete-message, .delete-actions) { padding-inline: 16px; }
+  .admin-content .delete-dialog .delete-actions button { flex: 1 0 auto; padding-inline: 12px; min-height: 44px; }
+}
+
 .ops-confirm-dialog {
   position: fixed;
   inset: 0;

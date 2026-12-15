@@ -1,5 +1,7 @@
 "use client";
 
+import DeleteDialog from "./delete-dialog";
+
 import { createContext, startTransition, useActionState, useContext, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -102,7 +104,9 @@ export default function OperationForm({ module, operation, label, children, reco
     </button>
     {showResult && state.message && (!editorial || !state.field) && <p className={state.ok ? "ops-success" : "form-error"}
       role={state.ok ? "status" : "alert"}>{state.message}</p>}
-    {confirmation && <dialog className="ops-confirm-dialog" ref={dialog}
+    {confirmation && (operation.includes("delete") || operation === "program-clear" ?
+      <DeleteDialog dialog={dialog} title={label} {...confirmation} onConfirm={form => { if (form) submitForm(form); }} /> :
+      <dialog className="ops-confirm-dialog" ref={dialog}
       aria-labelledby={dialogId + "-title"} aria-describedby={dialogId + "-message"}>
       <h2 id={dialogId + "-title"}>{label}</h2>
       <p id={dialogId + "-message"}>{confirmation.message}</p>
@@ -117,7 +121,7 @@ export default function OperationForm({ module, operation, label, children, reco
             if (form) submitForm(form);
           }}>{icon}{confirmation.actionLabel}</button>
       </div>
-    </dialog>}
+    </dialog>)}
   </div>;
   return <form className={`ops-form${editorial ? " ops-editor-form" : children ? "" : " ops-quick-form"}`}
     action={action} onSubmit={manageValues || confirmation ? submit : undefined} aria-busy={pending}>

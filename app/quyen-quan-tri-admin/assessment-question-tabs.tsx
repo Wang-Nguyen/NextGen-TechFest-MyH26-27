@@ -1,7 +1,9 @@
 "use client";
 
+import { RemoveDraftItem } from "./delete-dialog";
+
 import AssessmentSelect from "./assessment-select";
-import { FileUp, ListChecks, Plus, Trash2 } from "lucide-react";
+import { FileUp, ListChecks, Plus } from "lucide-react";
 import { useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import { assessmentChoices } from "@/lib/admin-import-columns";
 import AdminImportFile from "./admin-import-file";
@@ -64,10 +66,8 @@ export default function AssessmentQuestionTabs() {
               {assessmentChoices.map(letter => <option key={letter}>{letter}</option>)}
             </AssessmentSelect>
           </OperationField>
-          <button className="festival-button outlined admin-button-refined" type="button" disabled={questions.length === 1}
-            aria-label={`Xóa câu ${index + 1}`} onClick={() => setQuestions(items => items.filter(item => item !== question))}>
-            <Trash2 size={16} aria-hidden="true" /> Xóa câu
-          </button>
+          <RemoveDraftItem label={`Xóa câu ${index + 1}`} showText disabled={questions.length === 1}
+            onRemove={() => setQuestions(items => items.filter(item => item !== question))} />
         </div>
       </fieldset>)}
       <button className="festival-button outlined admin-button-refined assessment-add-question" type="button"

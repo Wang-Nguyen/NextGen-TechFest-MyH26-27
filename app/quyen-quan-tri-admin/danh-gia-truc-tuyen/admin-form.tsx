@@ -1,5 +1,7 @@
 "use client";
 
+import DeleteDialog from "../delete-dialog";
+
 import Link from "next/link";
 import { Archive, ArrowLeft, CopyPlus, Save, Upload, Trash2, Send, UserPlus, CircleStop } from "lucide-react";
 import { adminPath } from "@/lib/admin-path";
@@ -63,7 +65,12 @@ export default function AdminAssessmentForm({ operation, id, label, children, co
       {state.error && <p className="form-error ops-wrap" role="alert">{state.error}</p>}
       {state.message && <p className="ops-success" role="status">{state.message}</p>}
     </div>
-    {confirmation && <dialog ref={dialog} className="ops-confirm-dialog" aria-label={label}>
+    {confirmation && (remove || operation === "delete-question" ?
+      <DeleteDialog dialog={dialog} title={label} message={confirmation} onConfirm={form => {
+        confirmed.current = true;
+        form?.requestSubmit();
+      }} /> :
+      <dialog ref={dialog} className="ops-confirm-dialog" aria-label={label}>
       <h2>{label}</h2><p>{confirmation}</p>
       <div className="ops-confirm-actions">
         <button type="button" className="festival-button outlined" onClick={() => dialog.current?.close()}>Quay lại</button>
@@ -73,6 +80,6 @@ export default function AdminAssessmentForm({ operation, id, label, children, co
           event.currentTarget.form?.requestSubmit();
         }}>Xác nhận</button>
       </div>
-    </dialog>}
+    </dialog>)}
   </form>;
 }

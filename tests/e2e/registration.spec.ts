@@ -766,6 +766,25 @@ test("manages multiple Medias files, filters, resources and stable links", async
   await cards.locator(".ml-card").click();
   await expect(dialog.getByLabel("Đường dẫn tệp tin")).toHaveValue(url);
   await page.screenshot({ path: testInfo.outputPath("detail.png") });
+  await dialog.getByRole("button", { name: "Xóa tệp", exact: true }).click();
+  const deletion = page.getByRole("dialog", { name: "Xác nhận xóa tệp" });
+  await expect(deletion.getByRole("button", { name: "Hủy" })).toBeFocused();
+  await expect(deletion).toContainText("Các liên kết đến tệp");
+  const initialSize = page.viewportSize()!;
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ ...initialSize, width });
+    await expect(deletion).toBeInViewport();
+    expect(await deletion.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+    await deletion.screenshot({ path: testInfo.outputPath(`delete-${width}.png`) });
+  }
+  await page.setViewportSize(initialSize);
+  await page.keyboard.press("Escape");
+  await expect(deletion).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Xóa tệp", exact: true }).click();
+  await deletion.getByRole("button", { name: "Hủy" }).click();
+  await expect(deletion).toHaveCount(0);
+  await expect(dialog.getByLabel("Đường dẫn tệp tin")).toHaveValue(url);
   await dialog.getByRole("button", {name:"Đóng",exact:true}).click();
   await page.getByLabel("Định dạng", {exact: true}).selectOption("");
   await cards.first().locator(".ml-check").click();

@@ -1,7 +1,9 @@
 "use client";
 
+import { RemoveDraftItem } from "./delete-dialog";
+
 import { useRef, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { isRegistrationQuestionType, maxRegistrationQuestionLength, maxRegistrationQuestions, type RegistrationQuestion, type RegistrationQuestionType } from "@/lib/program-editorial";
 import { OperationField, OperationFieldError } from "./operation-field-error";
 
@@ -72,8 +74,8 @@ export default function ProgramRegistrationEditor({ initialMode, initialUrl, ini
             onChange={event => update(question.key, { required: event.target.checked })} />
             {question.type === "checkbox" ? "Bắt buộc tích" : "Bắt buộc trả lời"}
           </label>
-          <button type="button" className="ops-remove" aria-label={`Xóa câu hỏi ${index + 1}`}
-            onClick={() => setQuestions(current => current.filter(item => item.key !== question.key))}><Trash2 size={17} /></button>
+          <RemoveDraftItem label={`Xóa câu hỏi ${index + 1}`}
+            onRemove={() => setQuestions(current => current.filter(item => item.key !== question.key))} />
         </div>
       </fieldset>)}
     </div>}

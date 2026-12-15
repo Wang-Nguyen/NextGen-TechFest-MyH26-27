@@ -1,7 +1,9 @@
 "use client";
 
+import { RemoveDraftItem } from "./delete-dialog";
+
 import { useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { programSchedule, type ScheduleItem } from "@/lib/program-editorial";
 import ProgramPicker from "./program-picker";
 import ProgramTimeInput from "./program-time-input";
@@ -98,8 +100,8 @@ export function ScheduleEditor({ value, contest }: { value?: string; contest: bo
           onChange={event => update(item.key, "location", event.target.value)} />
           <OperationFieldError name={row + ".location"} />
         </label>
-        <button type="button" className="ops-remove" onClick={() => setItems(items => items.filter(row => row.key !== item.key))}
-          aria-label={`Xóa ${name} ${index + 1}`}><Trash2 size={17} /></button>
+        <RemoveDraftItem label={`Xóa ${name} ${index + 1}`}
+            onRemove={() => setItems(items => items.filter(row => row.key !== item.key))} />
       </fieldset>;
     })}
   </div>;
