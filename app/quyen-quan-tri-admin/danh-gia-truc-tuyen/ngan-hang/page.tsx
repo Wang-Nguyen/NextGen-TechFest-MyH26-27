@@ -17,14 +17,14 @@ export default async function DocumentBank() {
   return <>
     <header className="version-heading">
       <div className="assessment-page-heading">
-        <Link href={onlineAdminPath} className="ops-program-back"><ArrowLeft size={16} aria-hidden />Bộ đề trực tuyến</Link>
+        <Link href={onlineAdminPath} className="ops-program-back"><ArrowLeft size={16} aria-hidden />Ngân hàng bộ đề</Link>
         <h1 className="definition-title">Ngân hàng câu hỏi</h1>
       </div>
       <Link href={`${adminPath}/bai-danh-gia/tao`} className="festival-button filled admin-button-refined"><Plus size={16} aria-hidden />Tạo đề tài liệu</Link>
     </header>
     <section className="ops-block bank-panel">
       <div className="bank-heading"><h2>Bộ đề từ tài liệu <span>{documents.length}</span></h2></div>
-      <p className="supporting">Chọn tên đề để kiểm tra câu hỏi, bổ sung đáp án và tạo bản nháp trực tuyến tự chấm.</p>
+      <p className="supporting">Chọn tên đề để kiểm tra câu hỏi, bổ sung đáp án và thiết lập tự chấm.</p>
       {documents.length ? <div className="table-scroll"><table className="review-table">
         <thead><tr><th>STT</th><th>Tên bộ đề</th><th>Loại bài</th><th>Nội dung</th><th>Đáp án</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
         <tbody>{documents.map((item, index) => {

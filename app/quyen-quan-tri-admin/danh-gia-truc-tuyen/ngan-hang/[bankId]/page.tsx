@@ -32,7 +32,7 @@ export default async function PrepareDocument({ params }: { params: Promise<{ ba
       {doc.status !== "approved" ? <p className="definition-empty">Đề đang chờ duyệt. Hãy duyệt đề tài liệu trước khi tạo bản trực tuyến.</p> :
         <AdminAssessmentForm operation="document" id={bankId} label="Tạo bản nháp tự chấm" primary>
           <div className="ops-grid ops-grid-two">
-            <label className="ops-field">Tên đề trực tuyến<input name="title" defaultValue={String(doc.title)} maxLength={160} required /></label>
+            <label className="ops-field">Tên bộ đề<input name="title" defaultValue={String(doc.title)} maxLength={160} required /></label>
             <label className="ops-field">Thời lượng (phút)<input name="minutes" type="number" min={1} max={180} defaultValue={JSON.parse(String(doc.settings ?? "{}")).minutes ?? 25} required /></label>
           </div>
           {items ? <>

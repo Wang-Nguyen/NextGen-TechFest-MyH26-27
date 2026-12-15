@@ -640,7 +640,7 @@ function Tests({ v }: { v: Viewer }) {
     ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=b.id AND log.action LIKE 'tests.%'),b.rowid) DESC,b.rowid DESC`):[];
   return <>
     {manage && <Block title="Bài đánh giá" icon={FileText}
-      action={<div className="admin-row-actions"><Link className="festival-button filled admin-button-compact" href={`${adminPath}/danh-gia-truc-tuyen`}>Quản lý đề trực tuyến</Link>
+      action={<div className="admin-row-actions"><Link className="festival-button filled admin-button-compact" href={`${adminPath}/danh-gia-truc-tuyen`}>Ngân hàng bộ đề</Link>
         <Link className="festival-button outlined admin-button-compact" href={`${adminPath}/bai-danh-gia/tao`}>Tạo bộ đề tài liệu</Link>
         <Link className="festival-button outlined admin-button-compact" href="/danh-gia#bai-danh-gia">Xem trang công khai <ArrowUpRight size={16} aria-hidden="true" /></Link></div>}>
       <AssessmentTable className="assessment-bank-table" label="Bài đánh giá"

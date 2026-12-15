@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { assessmentDemos } from "../../lib/assessment-demo";
 import { DatabaseSync } from "node:sqlite";
 import { expect, test, type Page } from "@playwright/test";
 import decodeQr from "jsqr";
@@ -27,7 +28,7 @@ test("opens the document assessment editor from the button beside the question b
     await page.goto(path + "/danh-gia-truc-tuyen");
     const actions = page.locator(".version-heading .assessment-admin-links");
     await expect(actions.getByRole("link", { name: "Ngân hàng câu hỏi" })).toBeVisible();
-    await actions.getByRole("link", { name: "Tạo bộ đề", exact: true }).click();
+    await actions.getByRole("link", { name: "Tạo bộ đề tài liệu", exact: true }).click();
     await expect(page).toHaveURL(/\/bai-danh-gia\/tao$/);
     await expect(page.getByRole("heading", { name: "Tạo bộ đề tài liệu" })).toBeVisible();
     await expect(page.getByRole("tab", { name: "Tải file lên" })).toBeVisible();
@@ -36,6 +37,7 @@ test("opens the document assessment editor from the button beside the question b
     await expect(page.getByLabel("Thời điểm mở đề")).toBeEditable();
     await expect(page.getByRole("link", { name: "Tạo bộ đề trực tuyến" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Bộ đề trực tuyến", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Ngân hàng bộ đề", exact: true })).toHaveAttribute("href", /danh-gia-truc-tuyen$/);
     await expect(page.getByLabel("Xáo trộn thứ tự đáp án")).toBeChecked();
     await page.locator(".assessment-page-heading").screenshot({ path: testInfo.outputPath(`heading-${width}.png`) });
   }
@@ -64,25 +66,36 @@ test("takes both online assessments and releases results into the private profil
   await page.getByRole("link", { name: "Tạo bài đánh giá", exact: true }).click();
   await expect(page).toHaveURL(/bai-danh-gia[/]tao/);
   await page.goto("/quyen-quan-tri-admin/danh-gia-truc-tuyen/tao");
-  await page.getByLabel("Tên bộ đề").fill("Bản nháp từ ngân hàng");
-  await page.getByRole("radio", { name: "Nghề nghiệp" }).check();
-  await expect(page.getByLabel("Tên bộ đề")).toHaveValue("Bản nháp từ ngân hàng");
-  await page.getByRole("radio", { name: "Năng lực số" }).check();
-  await page.getByLabel("Mục đích").fill("Kiểm tra tạo đề bằng câu hỏi đã nhập.");
-  await page.getByLabel("Hướng dẫn").fill("Chọn một phương án cho mỗi câu.");
+  await expect(page).toHaveURL(/bai-danh-gia[/]tao/);
+  await page.getByRole("link", { name: "Ngân hàng bộ đề", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Ngân hàng bộ đề" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tạo hai bộ đề mẫu" })).toHaveCount(0);
+  const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  try {
+    const seed = database.prepare(`INSERT INTO ops_assessment_versions(id,family,version,title,track,definition,state,author,created_at)
+      VALUES(?,?,1,?,?,?,'draft',?,?)`);
+    for (const demo of [...assessmentDemos, { ...assessmentDemos[0], title: "Bản nháp từ ngân hàng" }]) {
+      const id = randomUUID();
+      seed.run(id, id, demo.title, demo.track, JSON.stringify(demo), adminEmail, Date.now());
+    }
+  } finally {
+    database.close();
+  }
+  await page.reload();
+  const draft = page.getByRole("link", { name: "Bản nháp từ ngân hàng", exact: true });
+  await page.goto((await draft.getAttribute("href"))!);
+  await page.getByRole("link", { name: "Sửa bản nháp" }).click();
   await page.getByRole("checkbox", { name: /AI đưa ra một trích dẫn/ }).check();
   await page.getByRole("button", { name: "Lưu", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Bản nháp từ ngân hàng" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: "Bản nháp từ ngân hàng" })).toBeVisible();
   await page.getByText("Đổi tên", { exact: true }).click();
   await page.getByLabel("Tên bộ đề", { exact: true }).fill("Đề thử nghiệm");
   await page.getByRole("button", { name: "Lưu", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Đề thử nghiệm" })).toBeVisible();
   await page.goto(admin);
-  await page.getByRole("button", { name: "Xóa bộ đề" }).click();
+  await page.getByRole("row").filter({ hasText: "Đề thử nghiệm" }).getByRole("button", { name: "Xóa bộ đề" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Xác nhận" }).click();
   await expect(page.getByRole("link", { name: "Đề thử nghiệm" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Tạo hai bộ đề mẫu" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Xác nhận" }).click();
   const assessor = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
   const student = await assessor.newPage();
   const errors: string[] = [];
@@ -1423,8 +1436,8 @@ test("authors multiple-choice assessments and keeps inputs when switching tabs",
   } finally {
     database.close();
   }
-  await page.goto("/quyen-quan-tri-admin/danh-gia-truc-tuyen/ngan-hang");
-  const link = page.getByRole("link", { name: new RegExp(title) });
+  await page.getByRole("link", { name: "Ngân hàng bộ đề", exact: true }).click();
+  const link = page.getByRole("link", { name: title, exact: true });
   const href = await link.getAttribute("href");
   await page.goto(href!);
   await expect(page.locator('select[name="key"]')).toHaveCount(12);

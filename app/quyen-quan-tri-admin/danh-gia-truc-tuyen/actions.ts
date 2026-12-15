@@ -4,7 +4,6 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import sharp from "sharp";
-import { assessmentDemos } from "@/lib/assessment-demo";
 import { assessmentBankStatus, rows } from "@/lib/admin-operations";
 import { documentDefinition } from "@/lib/assessment-document";
 import { AssessmentError } from "@/lib/assessment-validation";
@@ -74,9 +73,7 @@ export async function administerAssessment(_previous: { error?: string; message?
   let destination: string | undefined;
   try {
     const id = optionalId(form.get("id"));
-    if (operation === "demo") {
-      for (const demo of assessmentDemos) saveOnlineDefinition(viewer, demo, undefined, undefined, [], true);
-    } else if (operation === "document") {
+    if (operation === "document") {
       if (!id) throw new AssessmentError("Chọn đề tài liệu.");
       const [doc] = rows(`SELECT b.track,b.settings,b.opens_at,b.closes_at FROM ops_banks b WHERE b.id=? AND (${assessmentBankStatus})='approved'`, id);
       if (!doc || (doc.track !== "digital" && doc.track !== "career")) throw new AssessmentError("Đề tài liệu chưa được duyệt hoặc đã bị xóa.");
@@ -89,6 +86,7 @@ export async function administerAssessment(_previous: { error?: string; message?
         closesAt: doc.closes_at == null ? undefined : Number(doc.closes_at),
       })}`;
     } else if (operation === "definition") {
+      if (!id) throw new AssessmentError("Hãy tạo bộ đề từ tài liệu.");
       const content = json(form, "definition");
       if (!content || typeof content !== "object" || Array.isArray(content)) throw new AssessmentError("Cấu hình bộ đề không hợp lệ.");
       const bankIds = form.getAll("questionId").map(value => {
@@ -100,7 +98,7 @@ export async function administerAssessment(_previous: { error?: string; message?
         minutes: Number(form.get("minutes")), attemptLimit: Number(form.get("attemptLimit")), timed: form.has("timed"),
         shuffleQuestions: form.has("shuffleQuestions"), shuffleOptions: form.has("shuffleOptions"),
         opensAt: schedule(form.get("opensAt")), closesAt: schedule(form.get("closesAt")),
-      }, optionalId(form.get("source")), id, bankIds);
+      }, undefined, id, bankIds);
       destination = `${onlineAdminPath}/${saved}`;
     } else if (operation === "bank" || operation === "import") {
       const track = form.get("track");
@@ -158,7 +156,7 @@ export async function administerAssessment(_previous: { error?: string; message?
     return { error: error instanceof AssessmentError ? error.message : "Chưa lưu được thay đổi. Vui lòng thử lại." };
   }
   if (destination) redirect(destination);
-  return { message: operation === "demo" ? "Hai bộ đề mẫu đã có trong danh sách." : "Đã lưu thay đổi." };
+  return { message: "Đã lưu thay đổi." };
 }
 
 export async function selectAssessmentQuestions(track: AssessmentTrack, search: string, page: number) {

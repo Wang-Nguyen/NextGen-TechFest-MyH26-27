@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, BarChart3, CalendarDays, ChevronDown, Clock3, CopyPlus, ExternalLink, Files, ListChecks, Pencil, Repeat, School } from "lucide-react";
+import { ArrowLeft, BarChart3, CalendarDays, ChevronDown, Clock3, ExternalLink, Files, ListChecks, Pencil, Repeat, School } from "lucide-react";
 import { notFound } from "next/navigation";
 import { assessmentVersion, onlineAssessmentDashboard } from "@/lib/assessment-store";
 import { interestGroups } from "@/lib/assessment-model";
@@ -29,7 +29,7 @@ export default async function OnlineVersion({ params }: {
   const secondary = "festival-button outlined admin-button-refined";
   return <>
     <header className="assessment-page-heading">
-      <Link href={onlineAdminPath} className="ops-program-back"><ArrowLeft size={16} aria-hidden />Bộ đề trực tuyến</Link>
+      <Link href={onlineAdminPath} className="ops-program-back"><ArrowLeft size={16} aria-hidden />Ngân hàng bộ đề</Link>
       <div className="review-title">
         <h1 className="definition-title">{definition.title}</h1>
         <span className="version-state" data-state={version.state}>{states[version.state]}</span>
@@ -46,7 +46,6 @@ export default async function OnlineVersion({ params }: {
         <h2><Files size={19} aria-hidden />Phiên bản {version.version}</h2>
         <div className="assessment-admin-links">
           {version.state === "draft" && <Link className={secondary} href={`${onlineAdminPath}/tao?sua=${id}`}><Pencil size={16} aria-hidden />Sửa bản nháp</Link>}
-          <Link className={secondary} href={`${onlineAdminPath}/tao?tu=${id}`}><CopyPlus size={16} aria-hidden />Tạo phiên bản mới</Link>
           {version.state === "published" && <Link className={secondary} href={`/danh-gia/truc-tuyen/${id}`}><ExternalLink size={16} aria-hidden />Xem trang công khai</Link>}
         </div>
       </div>

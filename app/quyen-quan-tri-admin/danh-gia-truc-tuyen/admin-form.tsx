@@ -3,7 +3,7 @@
 import DeleteDialog from "../delete-dialog";
 
 import Link from "next/link";
-import { Archive, ArrowLeft, CopyPlus, Save, Upload, Trash2, Send, UserPlus, CircleStop } from "lucide-react";
+import { Archive, ArrowLeft, Save, Upload, Trash2, Send, UserPlus, CircleStop } from "lucide-react";
 import { adminPath } from "@/lib/admin-path";
 import { startTransition, useActionState, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { administerAssessment } from "./actions";
@@ -59,7 +59,6 @@ export default function AdminAssessmentForm({ operation, id, label, children, co
         {operation === "state" && !archive && !primary && <CircleStop size={16} aria-hidden />}
         {(operation === "import" || primary) && <Upload size={16} aria-hidden />}
         {archive && <Archive size={16} aria-hidden />}
-        {operation === "demo" && <CopyPlus size={16} aria-hidden />}
         {!remove && !iconOnly && (pending ? "Đang lưu…" : label)}
       </button>
       {state.error && <p className="form-error ops-wrap" role="alert">{state.error}</p>}
