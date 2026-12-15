@@ -71,7 +71,10 @@ test("takes both online assessments and releases results into the private profil
       const player = student.getByRole("region", { name: "Câu hỏi đang làm" });
       const navigator = student.getByRole("navigation", { name: "Chuyển câu hỏi" });
       const jump = (question: number) => navigator.getByRole("button", { name: new RegExp("^Câu " + question + ",") }).click();
+      const firstNumber = navigator.getByRole("button").first();
+      await expect(firstNumber).toHaveCSS("background-color", "rgb(255, 255, 255)");
       await player.getByRole("radio").first().check();
+      await expect(firstNumber).toHaveCSS("background-color", "rgb(209, 250, 229)");
       await player.getByRole("button", { name: "Đánh dấu" }).click();
       await player.getByRole("button", { name: "Câu tiếp theo" }).click();
       await player.getByRole("button", { name: "Câu trước" }).click();
@@ -79,6 +82,7 @@ test("takes both online assessments and releases results into the private profil
       await expect(student.getByText("Đã lưu", { exact: true })).toBeVisible();
       await student.reload();
       await expect(player.getByRole("radio").first()).toBeChecked();
+      await expect(firstNumber).toHaveCSS("background-color", "rgb(209, 250, 229)");
       if (digital) {
         const other = await assessor.newPage();
         await other.goto(student.url());

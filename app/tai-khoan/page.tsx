@@ -170,12 +170,14 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
               <summary>{assessment.result.track === "digital" ? "Năng lực số" : "Nghề nghiệp nền tảng"} · {festivalDate.format(assessment.releasedAt)}</summary>
               <AssessmentResult value={assessment.result} recommendations={assessment.recommendations} activityLinks={assessment.activityLinks} />
             </details>)}
-            {assessmentHistory.length ? <ul>{assessmentHistory.map(attempt => <li key={attempt.id}>
-              <Link href={`/danh-gia/lam-bai/${attempt.id}`}>{attempt.title}</Link>
-              {" · "}{attempt.status === "released" ? `Phát hành ${festivalDate.format(attempt.releasedAt!)}`
-                : attempt.status === "active" ? "Đang làm" : attempt.status === "expired" ? "Đã hết thời gian" : "Chờ phát hành"}
+            {assessmentHistory.length ? <ul className="profile-attempts">{assessmentHistory.map(attempt => <li key={attempt.id}>
+              <Link href={`/danh-gia/lam-bai/${attempt.id}`} aria-label={attempt.title}>
+                {attempt.title}<ChevronRight size={18} aria-hidden />
+                <span data-status={attempt.status}>{attempt.status === "released" ? `Phát hành ${festivalDate.format(attempt.releasedAt!)}`
+                  : attempt.status === "active" ? "Đang làm" : attempt.status === "expired" ? "Đã hết thời gian" : "Chờ phát hành"}</span>
+              </Link>
             </li>)}</ul> : <p>Chưa có lượt đánh giá trực tuyến.</p>}
-            <Link href="/danh-gia#bai-danh-gia">Xem các bài đánh giá</Link>
+            <Link className="festival-button outlined profile-assessment-link" href="/danh-gia#bai-danh-gia">Xem các bài đánh giá <ArrowRight size={16} aria-hidden /></Link>
           </section>
           <section className="profile-card profile-details" aria-labelledby="profile-details-title">
             <div className="profile-section-head">

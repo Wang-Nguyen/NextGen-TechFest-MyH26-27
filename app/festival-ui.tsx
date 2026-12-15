@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUpRight, CalendarDays, ChevronRight, Compass, Monitor, Trophy } from "lucide-react";
+import { ArrowDown, ArrowUpRight, CalendarDays, ChevronRight, Clock3, Compass, ListChecks, Monitor, Trophy } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -68,14 +68,20 @@ export function AssessmentCards({ heading, published, online = [], showSearch = 
   online?: { id: string; title: string; track: "digital" | "career"; count: number; minutes: number }[];
 }) {
   const icons = { monitor: Monitor, compass: Compass };
-  const items = [...online.map(item => ({ ...item, availableOnline: true })), ...published.map(item => ({ ...item, availableOnline: false }))].map(bank => {
+  const items = [...online.map(item => ({ ...item, availableOnline: true as const })), ...published.map(item => ({ ...item, availableOnline: false as const }))].map(bank => {
     const category = assessments[bank.track === "digital" ? 0 : 1];
     const Icon = icons[category.icon];
     return { id: bank.id, searchText: `${bank.title} ${category.title}`,
       content: <article className="tile assessment-card" data-assessment={category.type}>
-        <div className="icon-box"><Icon size={20} aria-hidden="true" /></div>
+        <div className="assessment-category"><span className="icon-box"><Icon size={20} aria-hidden /></span>{category.title}</div>
         <h3><Link href={`/danh-gia/${bank.availableOnline ? "truc-tuyen" : "bai"}/${bank.id}`}>{bank.title}</Link></h3>
-        <p>{category.title}{bank.availableOnline && "count" in bank && "minutes" in bank && ` · ${bank.count} câu · ${bank.minutes} phút`}</p>
+        <div className="assessment-summary">
+          {bank.availableOnline ? <>
+            <span><ListChecks size={16} aria-hidden />{bank.count} câu</span>
+            <span><Clock3 size={16} aria-hidden />{bank.minutes} phút</span>
+          </> : <span>Đề tài liệu</span>}
+          <ChevronRight size={20} aria-hidden />
+        </div>
       </article> };
   });
   return <>

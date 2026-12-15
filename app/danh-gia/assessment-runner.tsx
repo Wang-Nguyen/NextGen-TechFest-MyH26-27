@@ -1,6 +1,6 @@
 "use client";
 
-import { Flag, GripVertical, ChevronLeft, ChevronRight, Wrench, FlaskConical, Palette, Users, ClipboardList } from "lucide-react";
+import { Flag, GripVertical, ChevronLeft, ChevronRight, Wrench, FlaskConical, Palette, Users, ClipboardList, Send, LayoutGrid } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { acceptsMultiple, isAnswer, likertLabels, type DraftState, type PublicQuestion } from "@/lib/assessment-model";
@@ -252,7 +252,11 @@ export default function AssessmentRunner({ attempt, questions, initial }: {
           </footer>
         </section>
         <aside className="tile assessment-navigator">
-          <h2>Danh sách câu hỏi</h2>
+          <h2><LayoutGrid size={20} aria-hidden />Danh sách câu hỏi</h2>
+          <div className="question-key">
+            <span>Đã trả lời ({answered})</span>
+            <span>Chưa trả lời ({questions.length - answered})</span>
+          </div>
           <nav aria-label="Chuyển câu hỏi">{questions.map((item, index) => {
             const marked = draft.flags.includes(item.id);
             const done = Boolean(draft.answers[item.id]);
@@ -266,7 +270,7 @@ export default function AssessmentRunner({ attempt, questions, initial }: {
           {status === "error" && <button className="festival-button outlined" type="button" onClick={() => void send(left === 0, left === 0)}>Thử lại</button>}
           {status === "conflict" && <button className="festival-button outlined" type="button" onClick={() => window.location.reload()}>Tải lại bài làm</button>}
           <button className="festival-button filled" disabled={sending || status === "conflict" || left === 0} type="button" onClick={() => confirm.current?.showModal()}>
-            Nộp bài
+            <Send size={17} aria-hidden /> Nộp bài
           </button>
         </aside>
       </div>

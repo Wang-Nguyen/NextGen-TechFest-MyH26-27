@@ -32,7 +32,22 @@
 .program-directory .assessment-card h3, .assessment-category-grid .assessment-card h3 { font-size: 1.06rem; overflow-wrap: anywhere; }
 .program-directory .assessment-card .icon-box, .assessment-category-grid .assessment-card .icon-box { width: 35px; height: 35px; margin-bottom: 7px; }
 .program-directory .assessment-card p, .assessment-category-grid .assessment-card p { margin-block: 6px 0; font-size: .875rem; }
-.program-directory .assessment-card h3 a { color: inherit; text-underline-offset: 3px; }
+.program-directory .tile.assessment-card { position: relative; display: flex; flex-direction: column; gap: 14px; padding: 20px; }
+.program-directory .assessment-card h3 { margin: 0; line-height: 1.45; font-size: 1.14rem; }
+.program-directory .assessment-card h3 a { color: inherit; text-decoration: none; }
+.program-directory .assessment-card h3 a::after { content: ""; position: absolute; inset: 0; border-radius: 18px; }
+.program-directory .assessment-card:is(:hover, :focus-within) { border-color: var(--page-accent); }
+.assessment-category, .assessment-summary, .assessment-summary span { display: flex; align-items: center; gap: 7px; }
+.assessment-category { color: var(--page-accent); font-weight: 600; font-size: .88rem; }
+.program-directory .assessment-category .icon-box { margin: 0; flex: none; }
+.assessment-summary { flex-wrap: wrap; gap: 8px 16px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--page-edge); font-size: .89rem; color: var(--page-muted); }
+.assessment-summary > svg { margin-left: auto; color: var(--page-accent); }
+#bai-danh-gia .program-directory-grid:has(.assessment-card) { max-width: none; }
+@media (min-width: 840px) {
+  #bai-danh-gia .program-directory-item:only-child { grid-column: 1 / -1; }
+  #bai-danh-gia .program-directory-item:only-child .assessment-card { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 24px; }
+  #bai-danh-gia .program-directory-item:only-child .assessment-summary { grid-area: 1 / 2 / 3; margin: 0; padding: 0; border: 0; }
+}
 .home-contests .program-directory-footer { color: #f9f5ff; }
 .home-contests .program-directory-footer p, .home-contests .program-directory-heading .home-section-link { color: #e9d9f6; }
 

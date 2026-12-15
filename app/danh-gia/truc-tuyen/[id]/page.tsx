@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BookOpen, Layers, Check, ListChecks, Clock3, CalendarDays, Repeat2 } from "lucide-react";
 import { notFound } from "next/navigation";
 import { currentParticipant } from "@/lib/participant-access";
 import { onlineAssessmentInfo } from "@/lib/assessment-store";
@@ -27,12 +28,12 @@ export default async function OnlineAssessmentIntro({ params }: { params: Promis
     </InteriorHero>
     <section className="section container assessment-intro">
       <div className="tile">
-        <h2>Hướng dẫn làm bài</h2><p>{info.instructions}</p>
+        <h2><BookOpen size={21} aria-hidden />Hướng dẫn làm bài</h2><p>{info.instructions}</p>
         <dl className="assessment-facts">
-          <div><dt>Số câu</dt><dd>{info.count}</dd></div>
-          <div><dt>Thời lượng</dt><dd>{info.minutes} phút{!info.timed && " dự kiến"}</dd></div>
-          <div><dt>Trạng thái</dt><dd>{closed ? "Đã đóng" : notYet ? `Mở lúc ${displayDate.format(info.opensAt)}` : "Đang mở"}</dd></div>
-          {participant && <div><dt>Lượt chưa sử dụng</dt><dd>{info.remaining}</dd></div>}
+          <div><dt><ListChecks aria-hidden />Số câu</dt><dd>{info.count}</dd></div>
+          <div><dt><Clock3 aria-hidden />Thời lượng</dt><dd>{info.minutes} phút{!info.timed && " dự kiến"}</dd></div>
+          <div><dt><CalendarDays aria-hidden />Trạng thái</dt><dd data-open={!closed && !notYet}>{closed ? "Đã đóng" : notYet ? `Mở lúc ${displayDate.format(info.opensAt)}` : "Đang mở"}</dd></div>
+          {participant && <div><dt><Repeat2 aria-hidden />Lượt còn lại</dt><dd>{info.remaining}</dd></div>}
         </dl>
         <div className="action-row">
           {active ? <Link href={`/danh-gia/lam-bai/${active.id}`} className="festival-button filled">
@@ -43,7 +44,9 @@ export default async function OnlineAssessmentIntro({ params }: { params: Promis
         {!!info.attempts.length && <ul className="assessment-attempt-links">{info.attempts.filter(attempt => attempt !== active).map((attempt, index) =>
           <li key={attempt.id}><Link href={`/danh-gia/lam-bai/${attempt.id}`}>Bài làm {info.attempts.length - index} · {attempt.status === "released" ? "Đã phát hành" : "Chờ phát hành"}</Link></li>)}</ul>}
       </div>
-      <div className="tile"><h2>Nhóm được đánh giá</h2><ul>{Object.values(groups).map(group => <li key={group}>{group}</li>)}</ul></div>
+      <div className="tile"><h2><Layers size={21} aria-hidden />Nhóm được đánh giá</h2>
+        <ul className="assessment-groups">{Object.values(groups).map(group => <li key={group}><Check size={16} aria-hidden />{group}</li>)}</ul>
+      </div>
     </section>
   </main>;
 }
