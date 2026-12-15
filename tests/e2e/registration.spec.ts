@@ -1267,6 +1267,79 @@ test("downloads import templates from assessment and enrolment screens", async (
   expect((await readSheet(await response.body(), 1))[0]).toEqual(["STT", "Họ và tên", "Mã số học sinh/sinh viên", "Ngày tháng năm sinh", "Ghi chú"]);
 });
 
+test("records on-site assessment progress with only the relevant fields", async ({ page }, testInfo) => {
+  test.setTimeout(150_000);
+  const path = "/quyen-quan-tri-admin";
+  await page.goto(path);
+  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
+  await page.getByRole("button", { name: microsoftButton }).click();
+  await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
+  await page.goto(path + "?m=tests");
+  const id = randomUUID();
+  const code = "TF-" + id.slice(0, 8);
+  const email = id + "@example.com";
+  const db = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  db.exec("PRAGMA busy_timeout=5000");
+  try {
+    db.prepare("INSERT INTO ops_sites VALUES(?,'Ngày hội kiểm tra','Hội trường','2099-06-03',3,'published')").run(id);
+    db.prepare("INSERT INTO ops_schools VALUES(?,?)").run(id, "Trường " + id);
+    db.prepare("INSERT INTO ops_groups VALUES(?,?,?,1,'approved')").run(id, id, id);
+    db.prepare(`INSERT INTO registrations(email,first_name,last_name,birth_date,phone,student_id,verified_at,delivery_mode)
+      VALUES(?,'An','Lê','2000-01-01','+84901234567',?,1,'preview')`).run(email, code);
+    db.prepare("INSERT INTO ops_roster VALUES(?,?,?,?,?,1)").run(id, id, id, email, code);
+    await page.reload();
+    const form = page.locator(".assessment-progress-form");
+    const member = form.getByLabel("Người đã check-in");
+    const save = form.getByRole("button", { name: "Lưu", exact: true });
+    const score = form.locator('[name="score"]');
+    const answers = form.locator("textarea");
+    await expect(save).toBeDisabled();
+    await member.selectOption(id);
+    await expect(score).toHaveCount(0);
+    await expect(answers).toHaveCount(0);
+    await form.getByText("Thiết bị", { exact: true }).click();
+    await expect(form.getByLabel("Trạng thái")).toHaveValue("done");
+    await score.fill("95");
+    await form.getByRole("button", { name: "Đặt lại" }).click();
+    await expect(member).toHaveValue("");
+    await member.selectOption(id);
+    await save.click();
+    const row = page.getByRole("row").filter({ hasText: code });
+    await expect(row).toContainText("Phiếu giấy chờ nhập");
+    await member.selectOption(id);
+    await expect(form.getByText("Đã lưu tiến độ tại điểm.")).toHaveCount(0);
+    await score.fill("88");
+    await form.screenshot({ path: testInfo.outputPath("progress.png") });
+    await save.click();
+    await expect(row).toContainText("Hoàn tất");
+    await member.selectOption(id);
+    await expect(form.getByLabel("Bài đánh giá")).toHaveValue("career");
+    await form.getByLabel("Trạng thái").selectOption("done");
+    await expect(score).toHaveCount(0);
+    await answers.fill("A\n\nB");
+    await expect(save).toBeDisabled();
+    await expect(form.getByText(/Kiểm tra dòng 2/)).toBeVisible();
+    await answers.fill(Array(12).fill("A").join("\n"));
+    await page.setViewportSize({ width: 375, height: 840 });
+    expect(await form.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await form.screenshot({ path: testInfo.outputPath("progress-mobile.png"), animations: "disabled" });
+    await save.click();
+    await expect(row.getByText("Hoàn tất", { exact: true })).toHaveCount(2);
+    expect(db.prepare("SELECT score FROM ops_progress WHERE member_id=? AND track='digital'").get(id)?.score).toBe(88);
+  } finally {
+    db.prepare("DELETE FROM ops_career_paper_answers WHERE history_id IN (SELECT id FROM ops_progress_history WHERE member_id=?)").run(id);
+    db.prepare("DELETE FROM ops_progress_history WHERE member_id=?").run(id);
+    db.prepare("DELETE FROM ops_progress WHERE member_id=?").run(id);
+    db.prepare("DELETE FROM ops_roster WHERE id=?").run(id);
+    db.prepare("DELETE FROM ops_groups WHERE id=?").run(id);
+    db.prepare("DELETE FROM ops_schools WHERE id=?").run(id);
+    db.prepare("DELETE FROM ops_site_versions WHERE site_id=?").run(id);
+    db.prepare("DELETE FROM ops_sites WHERE id=?").run(id);
+    db.prepare("DELETE FROM registrations WHERE email=?").run(email);
+    db.close();
+  }
+});
+
 test("previews the school roster table and saves only after confirmation", async ({ page }) => {
   const path = "/quyen-quan-tri-admin";
   await page.goto(path);

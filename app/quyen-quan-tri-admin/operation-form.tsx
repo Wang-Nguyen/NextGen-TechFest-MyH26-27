@@ -3,7 +3,7 @@
 import { createContext, startTransition, useActionState, useContext, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRightLeft, ClipboardCheck, FolderPlus, MailPlus, Save, School, Send, Ticket, UserCheck, UserPlus, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRightLeft, ClipboardCheck, FolderPlus, MailPlus, RotateCcw, Save, School, Send, Ticket, UserCheck, UserPlus, X, type LucideIcon } from "lucide-react";
 import { operate } from "./operations-actions";
 import type { Module } from "@/lib/admin-operations";
 import { OperationErrorContext } from "./operation-field-error";
@@ -38,6 +38,7 @@ export default function OperationForm({ module, operation, label, children, reco
   const [showFieldError, setShowFieldError] = useState(false);
   const [showResult, setShowResult] = useState(true);
   const ActionIcon = module === "participants" && operation === "add" ? MailPlus : operationIcons[operation] ?? Save;
+  const CancelIcon = operation === "progress" ? RotateCcw : ArrowLeft;
   const icon = buttonIcon ?? <ActionIcon size={16} aria-hidden="true" />;
   const [state, action, pending] = useActionState(async (previous: Result, form: FormData): Promise<Result> => {
     const result = await operate(module, previous, form);
@@ -91,7 +92,7 @@ export default function OperationForm({ module, operation, label, children, reco
       </Link>
       : <button className="festival-button outlined admin-button-refined ops-back-action" type="button" disabled={pending}
         onClick={event => cancel(event.currentTarget)}>
-        <ArrowLeft size={16} aria-hidden="true" /> {cancelLabel}
+        <CancelIcon size={16} aria-hidden="true" /> {cancelLabel}
       </button>)}
     <button className={`festival-button filled${iconOnly ? " admin-icon-action" : buttonIcon ? "" : " admin-button-refined"}`}
       aria-label={iconOnly ? label : undefined} title={iconOnly ? label : undefined} aria-busy={iconOnly && pending || undefined}
@@ -125,6 +126,10 @@ export default function OperationForm({ module, operation, label, children, reco
     {version !== undefined && <input type="hidden" name="version" value={version} />}
     {actionHeading ? actions : null}
     <fieldset className="ops-form-controls" key={revision} disabled={pending} onChange={event => {
+      if (operation === "progress") {
+        setShowResult(false);
+        setShowFieldError(false);
+      }
       const input = event.target;
       if (input instanceof HTMLElement && (input.closest(".ops-field")?.querySelector("[data-operation-field-error]") ||
         ["coverSource", "removeCover"].includes(input.getAttribute("name") || ""))) {

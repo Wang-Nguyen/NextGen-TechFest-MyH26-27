@@ -815,10 +815,34 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
   .ops-program-scanner > .ops-submit > .festival-button { width: 100%; }
 }
 .ops-submit > :is(.form-error, .ops-success) { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
-.ops-assessment-group { min-inline-size: 0; margin: 0; padding: 14px; border: 1px solid var(--admin-line); border-radius: 12px; background: var(--admin-surface); }
-.ops-assessment-group > legend { padding-inline: 6px; color: var(--admin-ink); font-size: .9rem; font-weight: 700; }
-.ops-assessment-result { display: grid; gap: 12px; }
-.ops-assessment-result > .ops-field:first-of-type { max-width: min(100%, 28rem); }
+.assessment-progress-form .ops-grid { gap: 16px; }
+.assessment-progress-form .ops-field { min-width: 0; }
+.assessment-progress-form select { width: 100%; text-overflow: ellipsis; }
+.progress-source {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-self: start;
+  margin: 0; padding: 0; border: 0; min-inline-size: 0; font-size: .88rem; font-weight: 650;
+}
+.progress-source legend { margin-bottom: 5px; padding: 0; }
+.progress-source label {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; border: 1px solid var(--admin-line); border-radius: 9px;
+  color: var(--admin-muted); cursor: pointer;
+}
+.progress-source input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.progress-source label:hover { background: var(--admin-hover); }
+.progress-source label:has(:checked) { background: var(--admin-icon-bg); border-color: var(--admin-blue); color: var(--admin-blue); }
+.progress-source label:has(:focus-visible) { outline: 2px solid var(--admin-blue); outline-offset: 2px; }
+.progress-score { max-width: 28rem; }
+.progress-answers > span { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+.progress-note {
+  display: flex; align-items: flex-start; gap: 9px; margin: 0; padding: 12px 14px;
+  border-radius: 10px; font-size: .87rem; line-height: 1.5; background: var(--admin-field-bg); color: var(--admin-muted);
+}
+.progress-note svg { flex: none; margin-top: 2px; color: var(--admin-blue); }
+.admin-content .assessment-progress-form .ops-submit .festival-button { min-height: 44px; min-width: 110px; border-radius: 10px; }
+@media (max-width: 560px) {
+  .assessment-progress-form .ops-submit .festival-button { flex: 1; }
+}
 .ops-slot-editor { container-type: inline-size; }
 .ops-slot-editor .ops-grid { grid-template-columns: minmax(0, 1fr); gap: 10px 12px; align-items: start; }
 .ops-slot-editor .ops-field { line-height: 1.4; }

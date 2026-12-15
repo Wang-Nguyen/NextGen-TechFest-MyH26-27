@@ -1689,6 +1689,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
     if (module === "tests" && operation === "bank-publish") return "Đã công bố bài đánh giá.";
     if (module === "tests" && operation === "bank-unpublish") return "Đã gỡ bài đánh giá khỏi website.";
     if (module === "tests" && operation === "bank-delete") return "Đã xóa bài đánh giá.";
+    if (module === "tests" && operation === "progress") return "Đã lưu tiến độ tại điểm.";
     if (module === "schools" && operation === "delete") return "Đã xóa đoàn.";
     if (module === "schools" && operation === "school-delete") return "Đã xóa trường hoặc đơn vị.";
     if (operation === "end") return "Đã kết thúc chương trình.";
