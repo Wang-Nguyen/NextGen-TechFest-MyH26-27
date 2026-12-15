@@ -1,4 +1,4 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ArrowRight, Monitor } from "lucide-react";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -32,8 +32,10 @@ export default async function AssessmentCreationPage() {
           </Link>
           <h1 className="definition-title">{documentAssessmentCreation.label}</h1>
         </div>
-        <Link className="festival-button filled admin-button-refined" href={assessmentCreation.href}>
+        <Link className="assessment-online-link" href={assessmentCreation.href}>
+          <Monitor size={17} aria-hidden="true" />
           Tạo bộ đề trực tuyến
+          <ArrowRight size={16} aria-hidden="true" />
         </Link>
       </div>
       <AssessmentCreationForm viewer={viewer} />

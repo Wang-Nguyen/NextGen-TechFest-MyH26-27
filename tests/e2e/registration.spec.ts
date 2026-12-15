@@ -16,7 +16,7 @@ const googleButton = "Đăng nhập với Google";
 const microsoftAuthorization = /^https:\/\/login\.microsoftonline\.com\/[^/]+\/oauth2\/v2\.0\/authorize\?/;
 const googleAuthorization = /^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?/;
 
-test("opens the document assessment editor from the button beside the question bank", async ({ page }) => {
+test("opens the document assessment editor from the button beside the question bank", async ({ page }, testInfo) => {
   const path = "/quyen-quan-tri-admin";
   await page.goto(path);
   await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
@@ -34,6 +34,11 @@ test("opens the document assessment editor from the button beside the question b
     await expect(page.getByLabel("Tên bộ đề")).toBeEditable();
     await expect(page.getByLabel("Mục đích đánh giá")).toBeEditable();
     await expect(page.getByLabel("Thời điểm mở đề")).toBeEditable();
+    const online = page.getByRole("link", { name: "Tạo bộ đề trực tuyến", exact: true });
+    await expect(online).toHaveAttribute("href", /danh-gia-truc-tuyen\/tao$/);
+    await page.locator(".assessment-page-heading").screenshot({ path: testInfo.outputPath(`heading-${width}.png`) });
+    await online.click();
+    await expect(page.getByRole("heading", { name: "Tạo bộ đề trực tuyến", exact: true })).toBeVisible();
   }
 });
 
