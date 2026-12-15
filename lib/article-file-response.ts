@@ -12,6 +12,11 @@ export function articleFileResponse(request: Request, id: string, viewer?: Viewe
   if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id)) return new Response(null, { status: 404 });
   const file = articleFileInfo(id, viewer);
   if (!file) return new Response(null, { status: 404 });
+  return fileResponse(request, file, file.kind === "video", (start, length) => articleFileBytes(id, start, length, viewer));
+}
+
+export function fileResponse(request: Request, file: { size: number; name: string; mime: string }, inline: boolean,
+  read: (start: number, length: number) => Uint8Array | undefined) {
   const rangeHeader = request.headers.get("range");
   const range = rangeHeader ? byteRange(rangeHeader, file.size) : undefined;
   const responseHeaders = new Headers({
@@ -19,7 +24,7 @@ export function articleFileResponse(request: Request, id: string, viewer?: Viewe
     "Cache-Control": "private, no-store",
     "Content-Type": file.mime,
     "X-Content-Type-Options": "nosniff",
-    "Content-Disposition": (file.kind === "video" ? "inline" : "attachment") + "; filename*=UTF-8''" +
+    "Content-Disposition": (inline ? "inline" : "attachment") + "; filename*=UTF-8''" +
       encodeURIComponent(file.name.toWellFormed()).replace(/['()*]/g, c => "%" + c.charCodeAt(0).toString(16)),
   });
   if (rangeHeader && !range) {
@@ -31,6 +36,6 @@ export function articleFileResponse(request: Request, id: string, viewer?: Viewe
   if (range) responseHeaders.set("Content-Range", `bytes ${range.start}-${range.end}/${file.size}`);
   const status = range ? 206 : 200;
   if (request.method === "HEAD") return new Response(null, { status, headers: responseHeaders });
-  const bytes = articleFileBytes(id, range?.start ?? 0, length, viewer);
+  const bytes = read(range?.start ?? 0, length);
   return bytes ? new Response(new Uint8Array(bytes), { status, headers: responseHeaders }) : new Response(null, { status: 404 });
 }

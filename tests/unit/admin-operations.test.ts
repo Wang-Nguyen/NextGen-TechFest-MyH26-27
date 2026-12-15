@@ -10,7 +10,7 @@ import { readAssessmentMcq } from "../../lib/assessment-mcq";
 import { documentDefinition } from "../../lib/assessment-document";
 import { assessmentAttemptReview, onlineAssessmentAttempt, persistOnlineAssessment, saveOnlineDefinition, setOnlineState, startOnlineAssessment } from "../../lib/assessment-store";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { articleLibraryImage, articleLibraryImages, articleCategories, articleCategoryIds, participantPasses, perform, programRegistrationCode, publishedArticle, publishedAssessment, publishedAssessments, publishedCategoryArticles, publishedSites, publishedTracks, publicResults, recordProgramAttendance, recordSharedProgramAttendance, revealProgramQr, rows, submitProgramRegistration, type Module, type Viewer } from "../../lib/admin-operations";
+import { libraryFileBytes, libraryFiles, articleCategories, articleCategoryIds, participantPasses, perform, programRegistrationCode, publishedArticle, publishedAssessment, publishedAssessments, publishedCategoryArticles, publishedSites, publishedTracks, publicResults, recordProgramAttendance, recordSharedProgramAttendance, revealProgramQr, rows, submitProgramRegistration, type Module, type Viewer } from "../../lib/admin-operations";
 import { programAttendancePayload } from "../../lib/program-attendance-code";
 import { reportTable } from "../../lib/admin-reports";
 import { readArticleDocument } from "../../lib/article-document";
@@ -673,6 +673,27 @@ describe("articles", () => {
     ] }] }),
   };
 
+  it("preserves legacy WebP files and rejects partial batches or unauthorized edits", async () => {
+    const id = "00000000-0000-0000-0000-000000000001";
+    const bytes = await sharp({ create: { width: 5, height: 5, channels: 3, background: "blue" } }).webp().toBuffer();
+    database.prepare("INSERT INTO ops_media_library(id,name,author,created_at,content) VALUES(?,?,?,?,?)")
+      .run(id, "legacy.png", admin.id, Date.now(), bytes);
+    expect(libraryFiles()[0]).toMatchObject({ id, format: "WEBP", resource: false, mime: "image/webp" });
+    const editor: Viewer = { ...admin, id: "editor", role: "editor" };
+    await expect(operate("content", "media-edit", { id, name: "new" }, editor)).rejects.toThrow();
+    await operate("content", "media-edit", { id, name: "new", resource: "on" });
+    expect(libraryFiles(true)[0]).toMatchObject({ id, name: "new", format: "WEBP" });
+    expect(Buffer.from(libraryFileBytes(id, 0, bytes.length)!)).toEqual(bytes);
+    const form = new FormData();
+    form.set("operation", "media-upload");
+    form.append("mediaFile", new File(["%PDF-1.4"], "valid.pdf"));
+    form.append("mediaFile", new File(["invalid"], "invalid.mp4"));
+    await expect(perform(admin, "content", form, "smtp")).rejects.toMatchObject({ field: "mediaFile" });
+    expect(libraryFiles()).toHaveLength(1);
+    await operate("content", "media-delete", { id });
+    expect(rows("SELECT media_id FROM ops_media_details")).toHaveLength(0);
+  });
+
   it("keeps library images in article content and rejects invalid uploads", async () => {
     const editor: Viewer = { ...admin, id: "editor", role: "editor" };
     const upload = (bytes: Uint8Array<ArrayBuffer>) => operate("content", "media-upload", {
@@ -680,8 +701,8 @@ describe("articles", () => {
     }, editor);
     await expect(upload(new Uint8Array([1, 2]))).rejects.toMatchObject({ field: "mediaFile" });
     await upload(new Uint8Array(await sharp({ create: { width: 5, height: 5, channels: 3, background: "blue" } }).png().toBuffer()));
-    const [image] = articleLibraryImages();
-    expect((await sharp(articleLibraryImage(image.id)).metadata()).format).toBe("webp");
+    const [image] = libraryFiles();
+    expect((await sharp(libraryFileBytes(image.id, 0, image.size)).metadata()).format).toBe("png");
     const src = "/media-bai-viet/thu-vien/" + image.id;
     const doc = JSON.parse(article.body);
     doc.content.push({ type: "image", attrs: { src, alt: "Ảnh" } });

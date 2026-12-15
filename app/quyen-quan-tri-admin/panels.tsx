@@ -5,7 +5,7 @@ import Form from "next/form";
 import { Activity, Archive, ArrowLeft, ArrowUpRight, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, CircleX, ClipboardCheck, ClipboardList, Clock3, Download, Eye, FileText, FolderOpen, FolderTree, History, ImageIcon, Inbox, LockKeyhole, Pencil, QrCode, Save, Search, Send, Square, Ticket, Trash2, Trophy, Upload, UserMinus, UserRound, UsersRound, X, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import DefinitionEditor from "./danh-gia-truc-tuyen/tao/editor";
-import { articleLibraryImages, articleCategoryIds, assessmentBankStatus, availableScopeTargets, can, canExportSupport, canManageProgramAttendance, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, programRegistrationResponseCount, programRegistrationResponses, publishedSites, rosterFor, rows, roles, schoolsFor, schoolScope, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
+import { libraryFiles, articleCategoryIds, assessmentBankStatus, availableScopeTargets, can, canExportSupport, canManageProgramAttendance, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, programRegistrationResponseCount, programRegistrationResponses, publishedSites, rosterFor, rows, roles, schoolsFor, schoolScope, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
 import { parseReportDates, reportDateParams, reportTable, reportTitles, type ReportKind } from "@/lib/admin-reports";
 import ReportDownloadList from "./report-download-list";
 import AssessmentProgress from "./assessment-progress";
@@ -40,7 +40,7 @@ import IntegerInput from "./integer-input";
 import { registrationNamePattern } from "@/lib/registration";
 import { programResponseTable } from "@/lib/program-response-table";
 import { adminListPageSize, pageWindow } from "@/lib/admin-pagination";
-import { adminNavigation, type AdminModule } from "./admin-navigation";
+import type { AdminModule } from "./admin-navigation";
 import ArticleBody from "../article-body";
 import AssessmentQuestionList from "../assessment-question-list";
 import RegistrationQrDialog from "../registration-qr-dialog";
@@ -1474,9 +1474,7 @@ export default function Panel({ v, module, page, query, category, article, autho
     case "tests": return <Tests v={v} />;
     case "contests": return <Contests v={v}/>;
     case "news-categories": return <NewsCategories v={v} query={query} addingCategory={addingCategory} />;
-    case "media": return <Block title="Thư viện ảnh" icon={adminNavigation.media.icon}>
-      <MediaLibrary images={articleLibraryImages()} canUpload={ops(v) || v.role === "editor"} />
-    </Block>;
+    case "media": return <MediaLibrary files={libraryFiles()} manager={ops(v)} editor={v.role === "editor" ? v.id : undefined} />;
     case "content": return <Content v={v} category={category} article={article} query={query} state={report} />;
     case "news-review": return <NewsReview v={v} article={article} query={query} category={category} author={author} state={report} />;
     case "reports": return <Reports v={v} chosen={report} from={reportFrom} to={reportTo} />;

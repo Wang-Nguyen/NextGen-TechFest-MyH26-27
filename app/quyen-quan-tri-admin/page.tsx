@@ -112,7 +112,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </Link>)}
         </div>}
       </section>}
-      {params.m && current !== "staff" && current !== "participants" && current !== "news-review" && !articleEditorRoute && <div className="admin-page-intro ops-module-intro" data-color={color}>
+      {params.m && current !== "staff" && current !== "participants" && current !== "news-review" && current !== "media" && !articleEditorRoute && <div className="admin-page-intro ops-module-intro" data-color={color}>
         <div className="admin-intro-copy">
           <span className="admin-intro-icon"><IntroIcon size={22} aria-hidden="true" /></span>
           <div><h1>{intro?.title || title}</h1>

@@ -711,6 +711,62 @@ test("manages news categories separately from articles", async ({ page }, testIn
   await expect(renamedLink).toHaveCount(0);
 });
 
+test("manages multiple Medias files, filters, resources and stable links", async ({ page, request }, testInfo) => {
+  await page.goto("/quyen-quan-tri-admin");
+  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
+  await page.getByRole("button", { name: microsoftButton }).click();
+  await page.getByRole("navigation", { name: "Chức năng quản trị" }).getByRole("link", { name: "Medias" }).click();
+  const prefix = randomUUID().slice(0, 8);
+  const buffer = await readFile("public/techfest/google-g.png");
+  await page.getByRole("button", { name: "Tải Lên Tệp Tin Mới" }).click();
+  await page.getByLabel("Chọn tệp", { exact: true }).setInputFiles([
+    ...Array.from({length: 6}, (_, i) => ({ name: prefix + i + ".png", mimeType: "image/png", buffer })),
+    { name: prefix + ".pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%%EOF") },
+  ]);
+  await page.getByRole("button", { name: "Tải lên 7 tệp" }).click();
+  const cards = page.locator(".library-grid article").filter({ hasText: prefix });
+  await expect(cards).toHaveCount(7);
+  await page.setViewportSize({width: 1536, height: 850});
+  await expect(cards.locator("img").first()).toHaveJSProperty("complete", true);
+  await expect.poll(() => cards.locator("img").first().evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await page.screenshot({ path: testInfo.outputPath("grid.png") });
+  const dates = page.getByLabel("Ngày upload", { exact: true });
+  await dates.selectOption("day");
+  await page.getByLabel("Ngày cụ thể", {exact: true}).fill("2000-01-01");
+  await expect(cards).toHaveCount(0);
+  await dates.selectOption("range");
+  await page.getByLabel("Từ ngày", {exact: true}).fill("2000-01-01");
+  await page.getByLabel("Đến ngày", {exact: true}).fill("2099-01-01");
+  await expect(cards).toHaveCount(7);
+  await dates.selectOption("");
+  await page.getByRole("button", {name:/Chọn tất cả trang này/}).click();
+  await page.getByRole("button", {name:"Bỏ chọn", exact:true}).click();
+  await page.getByLabel("Định dạng", {exact: true}).selectOption("PDF");
+  await expect(cards).toHaveCount(1);
+  await cards.locator(".ml-card").click();
+  const dialog = page.getByRole("dialog", { name: "Chi tiết tệp" });
+  const url = await dialog.getByLabel("Đường dẫn tệp tin").inputValue();
+  expect((await request.get(url)).headers()["content-type"]).toBe("application/pdf");
+  await dialog.getByLabel(/Tên tệp tin/).fill(prefix + "-renamed");
+  await dialog.getByRole("checkbox").check();
+  await dialog.getByRole("button", {name: "Lưu Thay Đổi"}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(cards).toContainText("Tài nguyên");
+  expect(await (await request.get("/trung-tam-tai-nguyen")).text()).toContain(prefix + "-renamed");
+  await page.setViewportSize({width: 375,height: 850});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+  await cards.locator(".ml-card").click();
+  await expect(dialog.getByLabel("Đường dẫn tệp tin")).toHaveValue(url);
+  await page.screenshot({ path: testInfo.outputPath("detail.png") });
+  await dialog.getByRole("button", {name:"Đóng",exact:true}).click();
+  await page.getByLabel("Định dạng", {exact: true}).selectOption("");
+  await cards.first().locator(".ml-check").click();
+  await cards.last().locator(".ml-check").click();
+  await page.getByRole("button", {name:"Xoá đã chọn (2)"}).click();
+  await page.getByRole("button", {name:"Xác nhận xoá"}).click();
+  await expect(cards).toHaveCount(5);
+});
+
 test("copies a public Medias image into a new article", async ({ page, context, request }) => {
   const path = "/quyen-quan-tri-admin";
   await page.goto(path);
@@ -718,25 +774,28 @@ test("copies a public Medias image into a new article", async ({ page, context, 
   await page.getByRole("button", { name: microsoftButton }).click();
   await page.getByRole("navigation", { name: "Chức năng quản trị" }).getByRole("link", { name: "Medias" }).click();
   const name = `media-${randomUUID()}.png`;
-  await page.getByLabel("Chọn ảnh công khai").setInputFiles({
+  await page.getByRole("button", { name: "Tải Lên Tệp Tin Mới" }).click();
+  await page.getByLabel("Chọn tệp", { exact: true }).setInputFiles({
     name, mimeType: "image/png", buffer: await readFile("public/techfest/google-g.png"),
   });
-  await page.getByRole("button", { name: "Tải ảnh lên", exact: true }).click();
+  await page.getByRole("button", { name: "Tải lên 1 tệp", exact: true }).click();
   const card = page.locator(".library-grid article").filter({ hasText: name });
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await card.getByRole("button", { name: "Sao chép đường dẫn" }).click();
-  await expect(page.getByText(`Đã sao chép đường dẫn ảnh ${name}.`)).toBeVisible();
+  await card.locator(".ml-card").click();
+  await expect(page.getByRole("dialog").getByRole("img", {name})).toBeVisible();
+  await page.getByRole("button", { name: "Sao chép đường dẫn" }).click();
+  await expect(page.getByText("Đã sao chép đường dẫn tệp.")).toBeVisible();
   const src = await page.evaluate(() => navigator.clipboard.readText());
-  expect(src.startsWith("/media-bai-viet/thu-vien/")).toBe(true);
+  expect(new URL(src).pathname.startsWith("/media-bai-viet/thu-vien/")).toBe(true);
   const response = await request.get(src);
-  expect(response.headers()["content-type"]).toBe("image/webp");
+  expect(response.headers()["content-type"]).toBe("image/png");
   await page.goto(path + "?m=content&bai=tao");
   await page.getByRole("button", { name: "Chèn ảnh", exact: true }).click();
   await page.getByRole("button", { name: /Liên kết HTTPS/ }).click();
   await page.getByLabel(/Liên kết HTTPS hoặc đường dẫn/).fill(src);
   await page.getByLabel("Mô tả ảnh", { exact: true }).fill(name);
   await page.getByRole("button", { name: "Chèn vào bài" }).click();
-  await expect(page.frameLocator(".tox-edit-area iframe").getByRole("img", { name })).toHaveAttribute("src", src);
+  await expect(page.frameLocator(".tox-edit-area iframe").getByRole("img", { name })).toHaveAttribute("src", new URL(src).pathname);
 });
 
 test("authors can upload inline images without exposing unpublished articles", async ({ page }) => {

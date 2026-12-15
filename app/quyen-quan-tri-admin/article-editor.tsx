@@ -7,7 +7,7 @@ import { Editor as TinyMCE } from "@tinymce/tinymce-react";
 import type { Editor } from "tinymce";
 import { generateHTML, generateJSON } from "@tiptap/react";
 import { adminPath } from "@/lib/admin-path";
-import { articleAttachmentId, articleAttachmentIds, articleAttachmentPath, articleImageMaxBytes, articleImageUrl,
+import { articleAttachmentId, articleAttachmentIds, articleAttachmentPath, articleLibraryImagePath, articleImageMaxBytes, articleImageUrl,
   maxArticleUploads, readArticleDocument } from "@/lib/article-document";
 import { OperationField, OperationFieldError } from "./operation-field-error";
 import { articleSlug, type ArticleFormat } from "@/lib/article-editorial";
@@ -183,7 +183,8 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
     if (!alt) { setImageError("Nhập mô tả ảnh."); return; }
 
     if (imageSource === "link") {
-      const src = articleImageUrl(imageUrl.trim());
+      const input = imageUrl.trim();
+      const src = articleImageUrl(input.startsWith(location.origin + articleLibraryImagePath) ? input.slice(location.origin.length) : input);
       if (!src) { setImageError("Nhập liên kết HTTPS hoặc đường dẫn ảnh từ Medias."); return; }
       insertImages(instance, [{ src, alt }]);
     } else {

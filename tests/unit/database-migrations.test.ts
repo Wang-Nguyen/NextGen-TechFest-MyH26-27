@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { assessmentDocumentResponse, participantProgramRegistrations, perform, programRegistrationResponseCount, programRegistrationResponses, recordSharedProgramAttendance, revealProgramQr, rows, submitProgramRegistration, type Viewer } from "../../lib/admin-operations";
+import { libraryFiles, libraryFileBytes, assessmentDocumentResponse, participantProgramRegistrations, perform, programRegistrationResponseCount, programRegistrationResponses, recordSharedProgramAttendance, revealProgramQr, rows, submitProgramRegistration, type Viewer } from "../../lib/admin-operations";
 import { countVerified, db, listVerified } from "../../lib/store";
 import { assessmentDemos } from "../../lib/assessment-demo";
 import { assessmentVersions, assessmentAttempts, assessmentAttemptReview, deleteOnlineVersion, renameOnlineVersion, grantOnlineAttempt, latestReleasedAssessments, onlineAssessmentAttempt, onlineAssessmentCatalog,
@@ -253,6 +253,16 @@ it.skipIf(!postgresTestUrl)("imports SQLite and restores missing PostgreSQL admi
           { form_version: expect.stringMatching(/^[a-f0-9]{64}$/) },
         ]);
         const admin: Viewer = { id: "administrator", role: "administrator", name: "Admin", scope: null };
+        await connection.query("DROP TABLE ops_media_details");
+        await migratePostgres(connection, sqlitePath);
+        const media = new FormData();
+        media.set("operation", "media-upload");
+        media.set("resource", "on");
+        media.append("mediaFile", new File(["%PDF-1.4"], "check.pdf", { type: "application/pdf" }));
+        await perform(admin, "content", media, "smtp");
+        const [file] = libraryFiles(true);
+        expect(file).toMatchObject({ format: "PDF", size: 8, resource: true });
+        expect(Buffer.from(libraryFileBytes(file.id, 1, 3)!).toString()).toBe("PDF");
         exerciseOnlineAssessment();
         const pdf = "%PDF-1.4\n%%EOF";
         const draft = new FormData();

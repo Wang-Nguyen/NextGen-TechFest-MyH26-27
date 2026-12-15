@@ -255,6 +255,10 @@ function storage() {
     CREATE TABLE IF NOT EXISTS ops_media_library(
       id TEXT PRIMARY KEY, name TEXT NOT NULL, author TEXT NOT NULL, created_at INTEGER NOT NULL, content BLOB NOT NULL
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS ops_media_details(
+      media_id TEXT PRIMARY KEY REFERENCES ops_media_library(id) ON DELETE CASCADE,
+      mime TEXT NOT NULL, format TEXT NOT NULL, resource INTEGER NOT NULL DEFAULT 0
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS ops_staff (
       id TEXT PRIMARY KEY, username TEXT NOT NULL COLLATE NOCASE UNIQUE, label TEXT NOT NULL,
       password_hash TEXT NOT NULL, role TEXT NOT NULL, scope TEXT, active INTEGER NOT NULL DEFAULT 1
@@ -600,7 +604,7 @@ function normalizeSchedule(value: string, firstDay = "", lastDay = firstDay) {
 
 async function readProgramImage(value: FormDataEntryValue | null, field = "coverFile") {
   if (!(value instanceof File) || (!value.name && value.size === 0)) return null;
-  const label = field === "mediaFile" ? "Ảnh" : field === "body" ? "Ảnh trong bài" : "Ảnh bìa";
+  const label = field === "body" ? "Ảnh trong bài" : "Ảnh bìa";
   requireRule(value.size > 0, `${label} đang rỗng.`, field);
   requireRule(value.size <= articleImageMaxBytes, `${label} tối đa 750 KB.`, field);
   const bytes = Buffer.from(await value.arrayBuffer());
@@ -789,6 +793,40 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
   const operation = text("operation", 40);
   const id = randomUUID();
   requireRule(can(viewer, module));
+  const uploads: { name: string; mime: string; format: string; bytes: Buffer }[] = [];
+  if (module === "content" && operation === "media-upload") {
+    requireRule(globalOperator(viewer) || viewer.role === "editor");
+    const files = form.getAll("mediaFile");
+    requireRule(files.length > 0 && files.length <= 24, "Chọn từ 1 đến 24 tệp.", "mediaFile");
+    let total = 0;
+    for (const file of files) {
+      requireRule(file instanceof File && file.size > 0, "Tệp rỗng.", "mediaFile");
+      total += file.size;
+      requireRule(total <= 24000000, "Tổng dung lượng vượt quá 24 MB.", "mediaFile");
+      const name = file.name.split(/[\\/]/).pop()?.replace(/[\x00-\x1F\x7F]/g, "").trim().slice(-160);
+      const format = name?.match(/\.([a-z0-9]+)$/i)?.[1].toUpperCase();
+      requireRule(name && format, "Tên tệp cần có phần mở rộng.", "mediaFile");
+      const kind = format === "JPG" ? "jpeg" : format.toLowerCase();
+      if (["jpeg","png","gif","webp"].includes(kind)) {
+        requireRule(file.size <= 8000000, "Ảnh tối đa 8 MB.", "mediaFile");
+        try {
+          const image = sharp(Buffer.from(await file.arrayBuffer()), { animated: true, limitInputPixels: 40000000, failOn: "warning" });
+          const info = await image.metadata();
+          if (info.format !== kind || file.type && file.type !== "image/" + kind) throw new Error();
+          const bytes = await image.rotate().toBuffer();
+          if (bytes.length > 8000000) throw new Error();
+          uploads.push({ name, format, mime: "image/" + kind, bytes });
+        } catch {
+          throw new RuleError(`Không đọc được ${name}. Kiểm tra định dạng và dung lượng ảnh.`, "mediaFile");
+        }
+      } else {
+        const type = format === "MP4" ? "video" : "document";
+        const data = await readArticleFile(file, type);
+        requireRule(data, articleFileError(type), "mediaFile");
+        uploads.push({ ...data, format });
+      }
+    }
+  }
   const articleSave = module === "content" && richArticle && ["draft", "edit"].includes(operation);
   const file = articleSave ? form.get("articleFile") : null;
   let articleFile: Awaited<ReturnType<typeof readArticleFile>>;
@@ -1463,18 +1501,34 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         break;
       }
       case "content/media-upload": {
-        requireRule(globalOperator(viewer) || viewer.role === "editor");
-        const media = await readProgramImage(form.get("mediaFile"), "mediaFile");
-        requireRule(media, "Chọn ảnh JPG, PNG hoặc WebP tối đa 750 KB.", "mediaFile");
-        const file = form.get("mediaFile") as File;
-        const name = file.name.split(/[\\/]/).pop()?.replace(/[\x00-\x1F\x7F]/g, "").trim().slice(0, 160) || "Ảnh chưa đặt tên";
-        run("INSERT INTO ops_media_library(id,name,author,created_at,content) VALUES(?,?,?,?,?)", id, name, viewer.id, Date.now(), media.bytes);
+        for (const [index, file] of uploads.entries()) {
+          const key = index ? randomUUID() : id;
+          run("INSERT INTO ops_media_library(id,name,author,created_at,content) VALUES(?,?,?,?,?)", key, file.name, viewer.id, Date.now(), file.bytes);
+          run("INSERT INTO ops_media_details(media_id,mime,format,resource) VALUES(?,?,?,?)", key, file.mime, file.format, Number(form.has("resource")));
+          if (index) audit(viewer, "content.media-upload", key);
+        }
         break;
       }
-      case "content/media-delete": {
-        requireRule(globalOperator(viewer));
+      case "content/media-edit": {
         target = text("id", 64);
-        requireRule(run("DELETE FROM ops_media_library WHERE id=?", target).changes, "Ảnh không còn tồn tại. Hãy tải lại danh sách.");
+        const row = one("SELECT author FROM ops_media_library WHERE id=?", target);
+        requireRule(row && (globalOperator(viewer) || (viewer.role === "editor" && row.author === viewer.id)));
+        const name = text("name");
+        requireRule(!/[\\/\x00-\x1f\x7f]/.test(name), "Tên tệp không hợp lệ.");
+        run("UPDATE ops_media_library SET name=? WHERE id=?", name, target);
+        run(`INSERT INTO ops_media_details(media_id,mime,format,resource) VALUES(?,'image/webp','WEBP',?)
+          ON CONFLICT(media_id) DO UPDATE SET resource=excluded.resource`, target, Number(form.has("resource")));
+        break;
+      }
+      case "content/media-delete":
+      case "content/media-delete-many": {
+        requireRule(globalOperator(viewer));
+        const ids = operation === "media-delete" ? [text("id", 64)] : selectedContentIds();
+        for (const key of ids) {
+          requireRule(run("DELETE FROM ops_media_library WHERE id=?", key).changes, "Tệp không còn tồn tại. Hãy tải lại danh sách.");
+          if (key !== ids[0]) audit(viewer, "content.media-delete", key);
+        }
+        target = ids[0];
         break;
       }
       case "content/draft": {
@@ -1722,8 +1776,9 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
     audit(viewer, `${module}.${operation}`, auditTarget ?? target);
     connection.exec("COMMIT");
     if (module === "content" && operation === "category-delete-many") return `Đã xóa ${target} danh mục.`;
-    if (module === "content" && operation === "media-upload") return "Đã tải ảnh lên Medias.";
-    if (module === "content" && operation === "media-delete") return "Đã xóa ảnh khỏi Medias.";
+    if (module === "content" && operation === "media-upload") return `Đã tải lên ${uploads.length} tệp.`;
+    if (module === "content" && operation === "media-edit") return "Đã lưu thay đổi.";
+    if (module === "content" && operation.startsWith("media-delete")) return "Đã xóa tệp khỏi Medias.";
     if (module === "content" && operation === "delete-many") return `Đã xóa ${target} bài viết.`;
     if (module === "participants" && operation === "delete") return "Đã xóa tài khoản người tham gia.";
     if (module === "attendance" && operation === "program-clear") return "Đã xóa bản ghi điểm danh.";
@@ -2402,15 +2457,28 @@ export function articleInlineImage(id: string, viewer?: Viewer) {
   if (canReadArticleMedia(article, viewer)) return article?.content as unknown as Uint8Array | undefined;
 }
 
-export function articleLibraryImages() {
-  return rows("SELECT id,name,author,created_at FROM ops_media_library ORDER BY created_at DESC,id DESC")
-    .map(row => ({ id: String(row.id), name: String(row.name), author: String(row.author), createdAt: Number(row.created_at) }));
+const mediaInfo = `SELECT m.id,m.name,m.author,m.created_at,LENGTH(m.content) AS size,
+  COALESCE(d.mime,'image/webp') AS mime,COALESCE(d.format,'WEBP') AS format,d.resource
+  FROM ops_media_library m LEFT JOIN ops_media_details d ON m.id=d.media_id`;
+
+export function libraryFiles(resourcesOnly = false) {
+  return rows(mediaInfo + (resourcesOnly ? " WHERE d.resource=1" : "") + " ORDER BY m.created_at DESC,m.id DESC")
+    .map(row => ({ id: String(row.id), name: String(row.name), author: String(row.author), createdAt: Number(row.created_at),
+      size: Number(row.size), format: String(row.format), mime: String(row.mime), resource: Boolean(row.resource) }));
 }
 
-export function articleLibraryImage(id: string) {
-  if (!/^[a-f0-9-]{36}$/i.test(id)) return;
-  return one("SELECT content FROM ops_media_library WHERE id=?", id)?.content as Uint8Array | undefined;
+export function libraryFileInfo(id: string) {
+  const row = one(mediaInfo + " WHERE m.id=?", id);
+  if (!row) return;
+  const format = String(row.format).toLowerCase();
+  const name = String(row.name);
+  return { name: name.toLowerCase().endsWith("." + format) ? name : name + "." + format, mime: String(row.mime), size: Number(row.size) };
 }
+
+export function libraryFileBytes(id: string, start: number, length: number) {
+  return one("SELECT SUBSTR(content,?,?) AS content FROM ops_media_library WHERE id=?", start + 1, length, id)?.content as Uint8Array | undefined;
+}
+
 export function publicResults() {
   const now = Date.now();
   return rows(`SELECT e.alias,t.title,e.result,e.finalist,RANK() OVER(PARTITION BY e.track_id ORDER BY e.result DESC) AS rank,
