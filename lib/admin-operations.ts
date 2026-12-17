@@ -5,8 +5,8 @@ import sharp from "sharp";
 import { articleAttachmentId, articleAttachmentIds, articleAttachmentPath, articleImageMaxBytes, articleImageUrl, encodeArticleDocument, maxArticleUploads, readArticleDocument } from "./article-document";
 import { articleFormat, parseArticleDate } from "./article-editorial";
 import { articleFileError, readArticleFile } from "./article-file-server";
-import { assessmentChoices, assessmentLetters, assessmentImportColumns, enrolmentImportColumns } from "./admin-import-columns";
-import { readAdminWorkbook } from "./admin-workbook";
+import { assessmentChoices, assessmentLetters, assessmentImportColumns, enrolmentImportColumns, legacyEnrolmentColumns } from "./admin-import-columns";
+import { readAdminWorkbook, type WorkbookLayout } from "./admin-workbook";
 import { encodeAssessmentMcq } from "./assessment-mcq";
 import { assessmentPdfText, parseAssessmentText, readAssessmentDocx } from "./assessment-docx";
 import { adminCredentials, administratorEmail, adminSessionKind, clearParticipantAccountAccess, db, hash, newToken, participantSearch, revokeAdminSessions, sessionDuration, type AdminSessionKind } from "./store";
@@ -1830,21 +1830,26 @@ export function operationError(error: unknown) {
   return { message: "Chưa lưu được thay đổi. Hãy kiểm tra thông tin và thử lại." };
 }
 
-async function importRows(file: File, columns: readonly string[], limit: number, field: string) {
-  try { return await readAdminWorkbook(file, columns, limit); }
+async function importRows(file: File, layouts: WorkbookLayout[], limit: number, field: string) {
+  try { return await readAdminWorkbook(file, layouts, limit); }
   catch (error) { throw new RuleError(error instanceof Error ? error.message : "Không đọc được tệp XLSX.", field); }
 }
 
 const enrolmentIdPattern = /^[A-Z0-9][A-Z0-9._/-]{0,31}$/;
 
 export async function readEnrolmentWorkbook(file: File) {
-  const rows = await importRows(file, enrolmentImportColumns, 100, "studentsFile");
+  const rows = await importRows(file, [
+    { columns: enrolmentImportColumns, headerLine: 5 },
+    { columns: enrolmentImportColumns, headerLine: 1 },
+    { columns: legacyEnrolmentColumns, headerLine: 1 },
+  ], 100, "studentsFile");
   const seen = new Set<string>();
-  return rows.map(({ cells, line }) => {
-    const code = cells[2];
+  return rows.map(({ cells, columns, line }, index) => {
+    const legacy = columns === legacyEnrolmentColumns;
+    const code = cells[legacy ? 2 : 3];
     const value = typeof code === "string" ? code.trim().toUpperCase()
       : typeof code === "number" && Number.isSafeInteger(code) ? String(code) : "";
-    requireRule(enrolmentIdPattern.test(value) && cells.slice(enrolmentImportColumns.length).every(cell => cell == null),
+    requireRule(enrolmentIdPattern.test(value) && cells.slice(columns.length).every(cell => cell == null),
       `Dòng ${line}: điền mã số học sinh/sinh viên và giữ đúng các cột của file mẫu.`, "studentsFile");
     requireRule(!seen.has(value), `Dòng ${line}: mã số học sinh/sinh viên bị trùng.`, "studentsFile");
     seen.add(value);
@@ -1856,11 +1861,13 @@ export async function readEnrolmentWorkbook(file: File) {
       return String(cell).trim();
     };
     return {
-      number: text(cells[0]) || String(line - 1),
+      number: text(cells[0]) || String(index + 1),
       name: text(cells[1]),
       studentId: value,
-      birthDate: text(cells[3]),
-      note: text(cells[4]),
+      birthDate: text(cells[legacy ? 3 : 2]),
+      phone: legacy ? "" : text(cells[4]),
+      email: legacy ? "" : text(cells[5]),
+      note: text(cells[legacy ? 4 : 6]),
     };
   });
 }
@@ -1887,7 +1894,7 @@ async function readAssessmentFile(file: FormDataEntryValue | null) {
     "Chọn tệp DOCX hoặc PDF hợp lệ, tối đa 4 MB.", "assessmentFile");
   const extension = file.name.split(".").at(-1)?.toLowerCase();
   if (extension === "xlsx") {
-    const rows = await importRows(file, assessmentImportColumns, 20, "assessmentFile");
+    const rows = await importRows(file, [{ columns: assessmentImportColumns, headerLine: 1 }], 20, "assessmentFile");
     return { mcq: rows.map(({ cells, line }) => validatedAssessmentQuestion(cells, `Dòng ${line}`, "assessmentFile")) };
   }
   const bytes = Buffer.from(await file.arrayBuffer());

@@ -1543,7 +1543,7 @@ test("downloads import templates from assessment and enrolment screens", async (
   expect(response.headers()["content-disposition"]).toMatch(/\.xlsx"/);
   expect(await response.body()).toEqual(await readFile("lib/templates/Mau_cap_suat_techfest.xlsx"));
   const { readSheet } = await import("read-excel-file/node");
-  expect((await readSheet(await response.body(), 1))[0]).toEqual(["STT", "Họ và tên", "Mã số học sinh/sinh viên", "Ngày tháng năm sinh", "Ghi chú"]);
+  expect((await readSheet(await response.body(), 1))[4]).toEqual(["STT", "Họ và tên", "Ngày tháng năm sinh", "Mã số học sinh/sinh viên", "Số điện thoại", "Email", "Ghi chú"]);
 });
 
 test("records on-site assessment progress with only the relevant fields", async ({ page }, testInfo) => {
@@ -1651,8 +1651,8 @@ test("previews the school roster table and saves only after confirmation", async
       VALUES(?,'An','Lê','2000-01-01','+84901234567',?,1,'preview')`).run(email, code);
     const { default: writeXlsxFile } = await import("write-excel-file/node");
     const rows = [
-      ["STT", "Họ và tên", "Mã số học sinh/sinh viên", "Ngày tháng năm sinh", "Ghi chú"],
-      ["1", "Lê An", code, "01/01/2000", ""],
+      ["Chương trình"], [], [], [], ["STT", "Họ và tên", "Ngày tháng năm sinh", "Mã số học sinh/sinh viên", "Số điện thoại", "Email", "Ghi chú"],
+      ["1", "Lê An", "01/01/2000", code, "0901234567", email, ""],
     ];
     const buffer = await writeXlsxFile(rows.map(row => row.map(value => ({ type: String, value })))).toBuffer();
     await page.goto(path + "?m=schools#cap-suat-hoc-sinh");
@@ -1669,9 +1669,9 @@ test("previews the school roster table and saves only after confirmation", async
     await upload.setInputFiles({ name: "cap-suat.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer });
     await expect(count).toBeVisible();
     await expect(preview.getByRole("columnheader")).toHaveText([
-      "STT", "Họ và tên", "Mã số học sinh/sinh viên", "Ngày tháng năm sinh", "Ghi chú",
+      "STT", "Họ và tên", "Ngày tháng năm sinh", "Mã số học sinh/sinh viên", "Số điện thoại", "Email", "Ghi chú",
     ]);
-    await expect(preview.getByRole("row").nth(1).getByRole("cell")).toHaveText(["1", "Lê An", code, "01/01/2000", ""]);
+    await expect(preview.getByRole("row").nth(1).getByRole("cell")).toHaveText(["1", "Lê An", "01/01/2000", code, "0901234567", email, ""]);
     expect(roster.all(id)).toHaveLength(0);
     await section.getByRole("button", { name: "Quay lại" }).click();
     await page.getByRole("button", { name: "Bỏ thay đổi", exact: true }).click();

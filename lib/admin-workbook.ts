@@ -34,18 +34,27 @@ function validateWorkbook(bytes: Buffer) {
   if (position !== end) throw invalid();
 }
 
-export async function readAdminWorkbook(file: File, columns: readonly string[], maxRows: number) {
+export type WorkbookLayout = { columns: readonly string[]; headerLine: number };
+
+export async function readAdminWorkbook(file: File, layouts: WorkbookLayout[], maxRows: number) {
   if (!/\.xlsx$/i.test(file.name) || !file.size || file.size > adminWorkbookMaxBytes) {
     throw new Error("Chọn tệp XLSX tối đa 1 MB.");
   }
   const bytes = Buffer.from(await file.arrayBuffer());
   validateWorkbook(bytes);
-  const [header, ...sheet] = await readSheet(bytes, 1).catch(() => { throw new Error("Không đọc được tệp XLSX."); });
-  if (!header || header.slice(columns.length).some(cell => cell != null) ||
-    columns.some((name, i) => name !== String(header[i] ?? "").trim())) {
+  const sheet = await readSheet(bytes, 1).catch(() => { throw new Error("Không đọc được tệp XLSX."); });
+  const layout = layouts.find(({ columns, headerLine }) => {
+    const header = sheet[headerLine - 1];
+    return header && header.slice(columns.length).every(cell => cell == null) &&
+      columns.every((name, i) => name === String(header[i] ?? "").trim());
+  });
+  if (!layout) {
     throw new Error("Các cột chưa đúng cấu trúc. Hãy tải và điền file mẫu.");
   }
-  const rows = sheet.map((cells, index) => ({ cells, line: index + 2 })).filter(row => row.cells.some(cell => cell != null));
+  const { columns, headerLine } = layout;
+  const rows = sheet.slice(headerLine)
+    .map((cells, index) => ({ cells, columns, line: headerLine + index + 1 }))
+    .filter(row => row.cells.some(cell => cell != null));
   if (!rows.length || rows.length > maxRows) throw new Error(`Điền từ 1 đến ${maxRows} dòng dữ liệu.`);
   return rows;
 }

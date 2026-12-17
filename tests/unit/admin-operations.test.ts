@@ -5,7 +5,7 @@ import type { DatabaseSync } from "node:sqlite";
 import sharp from "sharp";
 import { strToU8, zipSync } from "fflate";
 import writeXlsxFile from "write-excel-file/node";
-import { assessmentImportColumns, enrolmentImportColumns } from "../../lib/admin-import-columns";
+import { assessmentImportColumns, enrolmentImportColumns, legacyEnrolmentColumns } from "../../lib/admin-import-columns";
 import { readAssessmentMcq } from "../../lib/assessment-mcq";
 import { documentDefinition } from "../../lib/assessment-document";
 import { assessmentAttemptReview, onlineAssessmentAttempt, persistOnlineAssessment, saveOnlineDefinition, setOnlineState, startOnlineAssessment } from "../../lib/assessment-store";
@@ -223,13 +223,15 @@ it("imports Excel enrolment atomically and preserves leading zeros in student co
   addEvent();
   addParticipant("student@example.com", "00123");
   addParticipant("other@example.com", "00456");
-  const invalid = await workbook(enrolmentImportColumns, [
+  const invalid = await workbook(legacyEnrolmentColumns, [
     ["1", "Lê An", "00123", "01/01/2000", ""], ["2", "Người chưa đăng ký", "UNKNOWN", "", ""],
   ]);
   await expect(operate("schools", "enrol", { group: "group", studentsFile: invalid })).rejects.toThrow("chưa xác nhận");
   expect(rows("SELECT email FROM ops_roster")).toHaveLength(0);
-  const file = await workbook(enrolmentImportColumns, [
-    ["1", "Lê An", "00123", "01/01/2000", ""], ["2", "Lê An", "00456", "01/01/2000", "Đoàn A"],
+  const file = await workbook(["Chương trình"], [
+    [], [], [], [...enrolmentImportColumns],
+    ["1", "Lê An", "01/01/2000", "00123", "0901234567", "student@example.com", ""],
+    ["2", "Lê An", "01/01/2000", "00456", "", "", "Đoàn A"],
   ]);
   await operate("schools", "enrol", { group: "group", studentsFile: file });
   expect(rows("SELECT email FROM ops_roster ORDER BY email").map(row => row.email)).toEqual(["other@example.com", "student@example.com"]);
