@@ -27,8 +27,8 @@ export default async function AssessmentCreationPage() {
       <AssessmentNavigation />
       <div className="assessment-page-heading">
         <div>
-          <Link className="ops-program-back" href={listPath}>
-            <ArrowLeft size={17} aria-hidden="true" /> Danh sách bài đánh giá
+          <Link className="festival-button outlined admin-button-compact" href={listPath} style={{ marginBottom: 8 }}>
+            <ArrowLeft size={17} aria-hidden="true" /> Trở lại
           </Link>
           <h1 className="definition-title">{documentAssessmentCreation.label}</h1>
         </div>
