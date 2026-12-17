@@ -1,7 +1,9 @@
+import PageNews from "./page-news";
+import { categoryPage } from "@/lib/page-categories";
 import { NewsCategories } from "./site-news";
 import { ArrowDown, ArrowRight, ArrowUpRight, CalendarDays, Check, Compass, School, Trophy } from "lucide-react";
 import Link from "next/link";
-import { articleCategories, publishedAssessments, publishedContent, publishedSites, publishedTracks, registeredProgramIds } from "@/lib/admin-operations";
+import { articleCategories, pageNews, publishedAssessments, publishedContent, publishedSites, publishedTracks, registeredProgramIds } from "@/lib/admin-operations";
 import { articleExcerpt } from "@/lib/article-document";
 import { articlePublicPath } from "@/lib/article-editorial";
 import { guides, schoolSection, zones } from "@/lib/festival";
@@ -45,8 +47,10 @@ export default async function Home() {
     [zones.length, "Cụm trải nghiệm"],
     [assessments.length, "Bài đánh giá năng lực"],
   ] as const;
-  const announcements = publishedContent({ home: true }).slice(0, 3);
-  const categories = announcements.length ? [] : articleCategories().slice(0, 6);
+  const news = pageNews("/");
+  const pinned = new Set(news?.items.map(item => item.id));
+  const announcements = publishedContent({ home: true }).filter(item => !pinned.has(item.id)).slice(0, 3);
+  const categories = announcements.length ? [] : articleCategories().filter(category => !categoryPage(category.name)).slice(0, 6);
   const resources = announcements.length ? announcements.map(notice => ({
     href: articlePublicPath(notice.id, notice.slug),
     label: (Number(notice.featured) ? "Nổi bật · " : "") + announcementDate.format(Number(notice.published_at)),
@@ -122,6 +126,8 @@ export default async function Home() {
         </div>
       </div>
     </section>
+
+    <PageNews news={news} />
 
     <section id="lich-techfest" className="section home-calendar">
       <div className="container">

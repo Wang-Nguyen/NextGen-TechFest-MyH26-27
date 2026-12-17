@@ -75,7 +75,7 @@ export function ArticlePlacement({ placement }: { placement: "news" | "home" | "
   return <fieldset className="article-placement">
     <legend>Nơi hiển thị bài viết</legend>
     <label><input type="radio" name="articlePlacement" value="news" defaultChecked={placement === "news"} />
-      <FileText size={16} aria-hidden="true" /><span><strong>Chỉ mục Tin tức</strong><small>Hiển thị trong danh sách tin và chuyên mục.</small></span></label>
+      <FileText size={16} aria-hidden="true" /><span><strong>Chỉ mục Tin tức</strong><small>Hiển thị trong Tin tức và trên các trang được chọn ở phần phân loại.</small></span></label>
     <label><input type="radio" name="articlePlacement" value="home" defaultChecked={placement === "home"} />
       <House size={16} aria-hidden="true" /><span><strong>Tin tức và trang chủ</strong><small>Hiển thị trong mục Tin tức và trên trang chủ.</small></span></label>
     <label><input type="radio" name="articlePlacement" value="all" defaultChecked={placement === "all"} />

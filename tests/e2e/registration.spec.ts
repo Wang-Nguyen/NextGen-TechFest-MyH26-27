@@ -704,9 +704,15 @@ test("manages news categories separately from articles", async ({ page }, testIn
   await page.getByRole("textbox", { name: "Tên danh mục" }).fill(title);
   await page.getByRole("button", { name: "Lưu danh mục" }).click();
   const table = page.getByRole("table", { name: "Danh sách danh mục tin tức" });
+  for (const name of ["Trang chủ", "Giới thiệu", "Ngày hội", "Cuộc thi", "Đánh giá năng lực", "Hướng dẫn"]) {
+    const fixed = table.getByRole("row").filter({ has: page.getByRole("link", { name, exact: true }) });
+    await expect(fixed.getByTitle("Danh mục bắt buộc")).toBeVisible();
+    await expect(fixed.getByRole("checkbox")).toHaveCount(0);
+    await expect(fixed.getByRole("button", { name: "Xóa danh mục" })).toHaveCount(0);
+  }
   const row = table.getByRole("row").filter({ has: page.getByRole("link", { name: title, exact: true }) });
   await expect(table.getByRole("columnheader")).toHaveText(["", "STT", "Tên danh mục", "Bài viết", "Thao tác"]);
-  await expect(row.getByRole("cell").nth(1)).toHaveText("1");
+  await expect(row.getByRole("cell").nth(1)).toHaveText("7");
   await expect(row.getByRole("checkbox", { name: `Chọn ${title}` })).toBeVisible();
   await expect(row).toBeVisible();
   await expect(row.getByRole("cell", { name: "0", exact: true })).toBeVisible();
@@ -786,6 +792,13 @@ test("manages news categories separately from articles", async ({ page }, testIn
   await expect(confirmDelete).toContainText(`Xóa 1 danh mục đã chọn`);
   await confirmDelete.getByRole("button", { name: "Xác nhận xóa" }).click();
   await expect(renamedLink).toHaveCount(0);
+  await page.goto(path + "?m=news-categories");
+  await table.getByRole("link", { name: "Giới thiệu", exact: true }).click();
+  await page.getByRole("link", { name: "Tạo bài viết", exact: true }).click();
+  const picker = page.getByRole("group", { name: "Phân loại bài viết" });
+  await expect(picker.getByRole("checkbox", { name: "Giới thiệu", exact: true })).toBeChecked();
+  await expect(picker.getByTitle("Danh mục bắt buộc")).toHaveCount(7);
+  await expect(page.getByRole("radio", { name: /Chỉ mục Tin tức/ })).toBeChecked();
 });
 
 test("manages multiple Medias files, filters, resources and stable links", async ({ page, request }, testInfo) => {

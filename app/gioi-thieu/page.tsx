@@ -1,7 +1,10 @@
+import PageNews from "../page-news";
+import { pageNews } from "@/lib/admin-operations";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { InteriorHero, SectionTitle, ZoneCards } from "../festival-ui";
 
+export const dynamic = "force-dynamic";
 export const metadata = { title: "Giới thiệu" };
 
 export default function About() {
@@ -11,6 +14,7 @@ export default function About() {
       cover={{ src: "/techfest/techfest-stage-workshop.webp", alt: "Học sinh cùng thực hành tại khu trải nghiệm công nghệ" }}>
       <Link href="/ngay-hoi" className="festival-button filled">Khám phá ngày hội <ArrowRight size={18} aria-hidden="true" /></Link>
     </InteriorHero>
+    <PageNews news={pageNews("/gioi-thieu")} />
     <section className="section container">
       <SectionTitle title="Học qua trải nghiệm thực hành" text="Học sinh thử các nhiệm vụ công nghệ, làm hai bài đánh giá cá nhân và tìm hiểu các hướng nghề cùng mentor." />
       <ZoneCards />

@@ -1,3 +1,4 @@
+import { categoryPage, pageCategories } from "@/lib/page-categories";
 import { adminPath } from "@/lib/admin-path";
 import Image from "next/image";
 import Link from "next/link";
@@ -927,11 +928,18 @@ function articlesForReview(v: Viewer) {
   Number(v.role === "approver"),v.id);
 }
 
+const categoryOrder = Object.keys(pageCategories);
+function pageOrder(name: string) {
+  const path = categoryPage(name);
+  return path ? categoryOrder.indexOf(path) : categoryOrder.length;
+}
+
 function managedArticleCategories() {
   return rows(`SELECT c.id,c.name FROM ops_article_categories c
     ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log
       WHERE log.target=c.id AND log.action LIKE 'content.category-%'),c.rowid) DESC,c.rowid DESC`)
-    .map(row => ({ id: s(row.id), name: s(row.name) }));
+    .map(row => ({ id: s(row.id), name: s(row.name) }))
+    .sort((a, b) => pageOrder(a.name) - pageOrder(b.name));
 }
 
 const uncategorizedArticles = { id: "chua-phan-muc", name: "Chưa phân mục" };
@@ -948,6 +956,10 @@ function articleAdminPath(categoryId?: string, articleId?: string, query?: strin
 
 function newsSearchText(value: string) {
   return value.toLocaleLowerCase("vi").normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d").replace(/\s+/g, " ").trim();
+}
+
+function CategoryStar() {
+  return <span className="category-star" aria-hidden="true" title="Danh mục bắt buộc">★</span>;
 }
 
 function NewsCategories({ v, query = "", addingCategory }: { v: Viewer; query?: string; addingCategory?: boolean }) {
@@ -972,6 +984,7 @@ function NewsCategories({ v, query = "", addingCategory }: { v: Viewer; query?: 
       </OperationForm>
     </Block>}
     <div className="admin-directory-panel news-category-directory">
+      <p className="supporting"><CategoryStar /> Danh mục bắt buộc, không thể đổi tên hoặc xóa.</p>
       <NewsSelectionTable key={query} itemName="danh mục" label="Danh sách danh mục tin tức" className="admin-directory-table news-category-table"
         filters={
           <Form action={adminPath} role="search" className="admin-directory-input news-category-toolbar">
@@ -984,16 +997,18 @@ function NewsCategories({ v, query = "", addingCategory }: { v: Viewer; query?: 
         operation={mayManage ? "category-delete-many" : undefined} columns={["Tên danh mục", "Bài viết", "Thao tác"]}
         rows={matches.map(item => {
           const href = articleAdminPath(item.id);
+          const required = Boolean(categoryPage(item.name));
+          const editable = !required && item.id !== uncategorizedArticles.id;
           const articleCount = counts.get(item.id) ?? 0;
           const categoryDeleteMessage = articleCount > 0
             ? `Hiện danh mục “${item.name}” đang có ${articleCount} bài viết. Bạn có chắc chắn muốn xóa danh mục này không? Các bài viết vẫn được giữ lại.`
             : `Xóa danh mục “${item.name}”? Các bài viết vẫn có trong danh sách bài viết.`;
-          return { id: item.id, label: item.name, selectable: item.id !== uncategorizedArticles.id, cells: <>
+          return { id: item.id, label: item.name, selectable: editable, cells: <>
             <th className="news-category-title" scope="row" role="rowheader"><Link className="news-category-name" href={href}>
-              <FolderOpen size={17} aria-hidden="true" /><span>{item.name}</span></Link></th>
+              <FolderOpen size={17} aria-hidden="true" /><span>{item.name}{required && <CategoryStar />}</span></Link></th>
             <td className="news-category-count" role="cell">{articleCount.toLocaleString("vi-VN")}</td>
             <td className="admin-details-cell" role="cell">
-              {mayManage && item.id !== uncategorizedArticles.id ? <div className="admin-row-actions news-category-actions">
+              {mayManage && editable ? <div className="admin-row-actions news-category-actions">
                 <RowDetailsDialog title={item.name} label={`Quản lý danh mục ${item.name}`}
                   icon={<FolderOpen size={16} aria-hidden="true" />}>
                   <div className="news-category-dialog-content">
@@ -1154,7 +1169,7 @@ function NewsReview({ v, state, article, query = "", category, author }: ReviewF
         <label className="admin-directory-input admin-role-filter"><FolderTree size={17} aria-hidden="true" />
           <select name="muc" aria-label="Danh mục bài duyệt" defaultValue={activeCategory ?? ""}>
             <option value="">Tất cả danh mục</option>
-            {categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+            {categories.map(item => <option key={item.id} value={item.id}>{item.name}{categoryPage(item.name) ? " ★" : ""}</option>)}
           </select><ChevronDown className="admin-select-chevron" size={15} aria-hidden="true" />
         </label>
         <label className="admin-directory-input admin-role-filter"><UserRound size={17} aria-hidden="true" />
@@ -1227,7 +1242,8 @@ function Content({ v, category, article, query = "", state }: {
     row.status === "published" || row.status === "archived";
   const mayEdit = (row: DataRow) => !wasPublic(row) &&
     (administrator || (mayWrite && row.status === "draft" && row.author === v.id));
-  const placement = !selected || Number(selected.sitewide) === 1 ? "all" : Number(selected.show_on_home ?? 1) === 1 ? "home" : "news";
+  const placement = !selected ? (categoryPage(activeCategory?.name ?? "") ? "news" : "all")
+    : Number(selected.sitewide) === 1 ? "all" : Number(selected.show_on_home ?? 1) === 1 ? "home" : "news";
   const newPost = article === "tao" && mayWrite;
   const edit = newPost || (selected && mayEdit(selected));
   const editorOpen = Boolean(edit || selected);
@@ -1258,8 +1274,10 @@ function Content({ v, category, article, query = "", state }: {
           categories={<div className="article-compose-card article-category-picker" role="group" aria-labelledby="article-category-heading">
             <h2 className="article-card-heading" id="article-category-heading"><FolderTree size={17} aria-hidden="true" /> Phân loại bài viết</h2>
             {categories.length > 0 ? categories.map(item => <label className="check-option" key={item.id}>
-              <input type="checkbox" name="category" value={item.id} defaultChecked={newPost ? item.id === filter : selectedCategories.includes(item.id)} /> {item.name}
+              <input type="checkbox" name="category" value={item.id} defaultChecked={newPost ? item.id === filter : selectedCategories.includes(item.id)} />
+              <span>{item.name}{categoryPage(item.name) && <CategoryStar />}</span>
             </label>) : <p className="article-category-empty">Chưa có danh mục. {ops(v) && <Link href={`${newsCategoryPath}&them=danh-muc`}>Tạo danh mục</Link>}</p>}
+            <p className="supporting"><CategoryStar /> Chọn danh mục bắt buộc để đưa tin lên trang tương ứng. Tin trên Trang chủ nằm dưới ba cụm trải nghiệm. Các trang khác hiển thị tin ngay dưới banner.</p>
             <OperationFieldError name="category" />
           </div>} />
       </OperationForm> : <Block title={s(selected?.title)} icon={FileText}
@@ -1291,7 +1309,7 @@ function Content({ v, category, article, query = "", state }: {
               <FolderOpen size={17} aria-hidden="true" />
               <select name="muc" aria-label="Danh mục bài viết" defaultValue={filter ?? ""}>
                 <option value="">Tất cả danh mục</option>
-                {categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+                {categories.map(item => <option key={item.id} value={item.id}>{item.name}{categoryPage(item.name) ? " ★" : ""}</option>)}
                 <option value={uncategorizedArticles.id}>{uncategorizedArticles.name}</option>
               </select>
               <ChevronDown className="admin-select-chevron" size={15} aria-hidden="true" />

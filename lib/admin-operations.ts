@@ -5,6 +5,7 @@ import sharp from "sharp";
 import { articleAttachmentId, articleAttachmentIds, articleAttachmentPath, articleImageMaxBytes, articleImageUrl, encodeArticleDocument, maxArticleUploads, readArticleDocument } from "./article-document";
 import { articleFormat, parseArticleDate } from "./article-editorial";
 import { articleFileError, readArticleFile } from "./article-file-server";
+import { categoryKey, categoryPage, pageCategories, type NewsPage } from "./page-categories";
 import { assessmentChoices, assessmentLetters, assessmentImportColumns, enrolmentImportColumns, legacyEnrolmentColumns } from "./admin-import-columns";
 import { readAdminWorkbook, type WorkbookLayout } from "./admin-workbook";
 import { encodeAssessmentMcq } from "./assessment-mcq";
@@ -62,9 +63,25 @@ export function isAdministrator(viewer: Viewer | undefined): viewer is Viewer & 
 }
 
 let initialized: ReturnType<typeof db> | undefined;
+
+function initializePageCategories(connection: ReturnType<typeof db>) {
+  const names = Object.values(pageCategories);
+  connection.prepare(`INSERT INTO ops_article_categories(id,name,name_key)
+    VALUES ${names.map(() => "(?,?,?)").join(",")} ON CONFLICT(name_key) DO NOTHING`)
+    .run(...names.flatMap(name => [randomUUID(), name, categoryKey(name)]));
+  initialized = connection;
+  return connection;
+}
+
+function requireCustomCategory(id: string) {
+  const category = articleCategory(id);
+  requireRule(category && !categoryPage(category.name), "Không thể đổi tên hoặc xóa danh mục bắt buộc.");
+}
+
 function storage() {
   const connection = db();
-  if (initialized === connection || process.env.TECHFEST_DATABASE_URL) return connection;
+  if (initialized === connection) return connection;
+  if (process.env.TECHFEST_DATABASE_URL) return initializePageCategories(connection);
   connection.exec(`
     CREATE TABLE IF NOT EXISTS ops_sites(
       id TEXT PRIMARY KEY, label TEXT NOT NULL, venue TEXT NOT NULL, day TEXT NOT NULL,
@@ -356,8 +373,7 @@ function storage() {
     }
   }
   connection.exec("DROP INDEX IF EXISTS ops_banks_published_track");
-  initialized = connection;
-  return connection;
+  return initializePageCategories(connection);
 }
 
 type Row = Record<string, string | number | null>;
@@ -1505,10 +1521,11 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       case "content/category-edit": {
         requireRule(globalOperator(viewer));
         const name = text("categoryName",80).normalize("NFC").replace(/\s+/g," ");
-        const key = name.toLocaleLowerCase("vi");
+        const key = categoryKey(name);
         if (operation === "category-add") run("INSERT INTO ops_article_categories VALUES(?,?,?)",id,name,key);
         else {
           target = text("id",64);
+          requireCustomCategory(target);
           requireRule(run("UPDATE ops_article_categories SET name=?,name_key=? WHERE id=?",name,key,target).changes,
             "Chuyên mục không còn tồn tại.");
         }
@@ -1520,6 +1537,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         const bulk = operation === "category-delete-many";
         const ids = bulk ? selectedContentIds() : [text("id",64)];
         for (const id of ids) {
+          requireCustomCategory(id);
           requireRule(run("DELETE FROM ops_article_categories WHERE id=?", id).changes,"Có danh mục không còn tồn tại. Hãy tải lại danh sách.");
           if (bulk) audit(viewer, "content.category-delete", id);
         }
@@ -2450,6 +2468,15 @@ export function articleCategory(id: string) {
   return one("SELECT id,name FROM ops_article_categories WHERE id=?", id) as { id: string; name: string } | undefined;
 }
 
+export function pageNews(path: NewsPage) {
+  const name = pageCategories[path];
+  const category = one("SELECT id FROM ops_article_categories WHERE name_key=?", categoryKey(name));
+  if (!category) return null;
+  const id = String(category.id);
+  const items = publishedCategoryArticles(id, 3);
+  return items.length ? { id, name, items } : null;
+}
+
 export function publishedCategoryArticles(categoryId: string, limit?: number) {
   return rows(`SELECT a.id,a.title,a.body,COALESCE(p.display_at,a.published_at) AS published_at,c.alt AS cover_alt,e.slug,e.excerpt
     FROM ops_content a
@@ -2458,7 +2485,7 @@ export function publishedCategoryArticles(categoryId: string, limit?: number) {
     LEFT JOIN ops_article_editorial e ON e.article_id=a.id
     LEFT JOIN ops_article_presentation p ON p.article_id=a.id
     WHERE a.status='published' AND l.category_id=?
-    ORDER BY COALESCE(p.display_at,a.published_at) DESC,a.id${limit === undefined ? "" : " LIMIT ?"}`,
+    ORDER BY COALESCE(e.featured,0) DESC,COALESCE(p.display_at,a.published_at) DESC,a.id${limit === undefined ? "" : " LIMIT ?"}`,
   ...(limit === undefined ? [categoryId] : [categoryId, limit]));
 }
 

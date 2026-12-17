@@ -77,6 +77,8 @@
 .news-breadcrumb a { color: var(--page-accent); text-underline-offset: 3px; }
 .news-breadcrumb svg, .news-meta svg, .news-related svg { flex: none; }
 
+.page-news { --page-accent: #6136a6; --page-soft: #f5f2fb; --page-muted: #625973; --page-edge: #e4deef; }
+.page-news .site-news-heading { margin-bottom: 0; }
 .news-feed { padding-block: clamp(24px, 4vw, 48px); }
 .news-section-title {
   margin: 0;

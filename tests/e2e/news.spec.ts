@@ -3,6 +3,35 @@ import { DatabaseSync } from "node:sqlite";
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
 
+test("places published page news below the home experiences or the interior banner", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto("/");
+  const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  database.exec("PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON");
+  const id = randomUUID();
+  const title = "Tin kiểm thử " + id;
+  try {
+    database.prepare("INSERT INTO ops_content(id,title,body,author,status,published_at) VALUES(?,?,?,'test','published',?)")
+      .run(id, title, "Thông báo của Ban tổ chức.", Date.now());
+    database.prepare("INSERT INTO ops_article_presentation(article_id,sitewide) VALUES(?,1)").run(id);
+    for (const [path, name] of [["/", "Trang chủ"], ["/gioi-thieu", "Giới thiệu"], ["/ngay-hoi", "Ngày hội"],
+      ["/cuoc-thi", "Cuộc thi"], ["/danh-gia", "Đánh giá năng lực"], ["/huong-dan", "Hướng dẫn"]]) {
+      database.prepare("INSERT INTO ops_article_category_links SELECT ?,id FROM ops_article_categories WHERE name=?").run(id, name);
+      await page.goto(path);
+      const section = page.locator(path === "/" ? "#trai-nghiem + .page-news" : ".interior-hero + .page-news");
+      await expect(section.getByRole("link", { name: title })).toBeVisible();
+      await expect(page.getByRole("heading", { name: title })).toHaveCount(1);
+      await expect(section.getByRole("link", { name: "Xem tất cả tin" })).toHaveAttribute("href", /tin-tuc\/chuyen-muc/);
+    }
+    database.prepare("UPDATE ops_content SET status='draft' WHERE id=?").run(id);
+    await page.reload();
+    await expect(page.locator(".page-news")).toHaveCount(0);
+  } finally {
+    database.prepare("DELETE FROM ops_content WHERE id=?").run(id);
+    database.close();
+  }
+});
+
 test("puts Trường học first under news on desktop and mobile", async ({ page }) => {
   for (const width of [1280, 375]) {
     await page.setViewportSize({ width, height: 850 });

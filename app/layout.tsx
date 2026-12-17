@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import { currentParticipant } from "@/lib/participant-access";
 import SiteNews from "./site-news";
 import { articlePublicPath } from "@/lib/article-editorial";
-import { articleCategories, sitewideNews } from "@/lib/admin-operations";
+import { categoryPage } from "@/lib/page-categories";
+import { articleCategories, articleCategoryIds, sitewideNews } from "@/lib/admin-operations";
 import "@fontsource/be-vietnam-pro/400.css";
 import "@fontsource/be-vietnam-pro/500.css";
 import "@fontsource/be-vietnam-pro/600.css";
@@ -29,14 +30,19 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const signedIn = Boolean(await currentParticipant());
-  const categories = articleCategories();
+  const allCategories = articleCategories();
+  const categories = allCategories.filter(category => !categoryPage(category.name));
+  const news = sitewideNews();
+  const links = articleCategoryIds(news.map(item => String(item.id)));
+  const pages = new Map(allCategories.map(category => [category.id, categoryPage(category.name)]));
   return (
     <html lang="vi">
       <body>
         <a className="skip-link" href="#noi-dung">Đến nội dung chính</a>
         <SiteHeader key={signedIn ? "participant" : "guest"} signedIn={signedIn} categories={categories} />
         <div id="noi-dung" className="site-content" tabIndex={-1}>{children}</div>
-        <SiteNews categories={categories} items={sitewideNews().map(item => ({
+        <SiteNews categories={categories} items={news.map(item => ({
+          pages: (links.get(String(item.id)) ?? []).flatMap(id => pages.get(id) ?? []),
           href: articlePublicPath(item.id, item.slug), title: String(item.title), category: String(item.category ?? ""),
           featured: Boolean(Number(item.featured)), date: new Date(Number(item.published_at)).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }),
         }))} />

@@ -738,11 +738,28 @@ describe("articles", () => {
     expect(rows("SELECT body FROM ops_content")[0].body).toContain(src);
   });
 
-  it("publishes a formatted article in several categories and retains it when one category is deleted", async () => {
-    await operate("content","category-add",{ categoryName: "Ngày hội" });
-    await operate("content","category-add",{ categoryName: "Cuộc thi" });
-    await expect(operate("content","category-add",{ categoryName: "CUỘC THI" })).rejects.toThrow("UNIQUE");
+  it("protects the six page categories from renaming and individual or bulk removal", async () => {
     const categories = articleCategories();
+    expect(categories.map(item => item.name).sort()).toEqual(
+      ["Trang chủ", "Giới thiệu", "Ngày hội", "Cuộc thi", "Đánh giá năng lực", "Hướng dẫn"].sort());
+    await operate("content", "category-add", { categoryName: "Bản tin" });
+    const custom = articleCategories().find(item => item.name === "Bản tin")!;
+    for (const { id } of categories) {
+      await expect(operate("content", "category-edit", { id, categoryName: "Thay tên" })).rejects.toThrow("bắt buộc");
+      await expect(operate("content", "category-delete", { id })).rejects.toThrow("bắt buộc");
+      const form = new FormData();
+      form.set("operation", "category-delete-many");
+      form.append("selectedId", custom.id);
+      form.append("selectedId", id);
+      await expect(perform(admin, "content", form, "smtp")).rejects.toThrow("bắt buộc");
+    }
+    expect(articleCategories()).toHaveLength(7);
+  });
+
+  it("publishes a formatted article in several categories and retains it when one category is deleted", async () => {
+    await operate("content","category-add",{ categoryName: "Bản tin" });
+    await expect(operate("content","category-add",{ categoryName: "BẢN TIN" })).rejects.toThrow("UNIQUE");
+    const categories = ["Bản tin", "Cuộc thi"].map(name => articleCategories().find(item => item.name === name)!);
     // The editor uses repeated inputs named category.
     const form = new FormData();
     form.set("operation","draft");

@@ -59,7 +59,7 @@ export default function NewsSelectionTable({ label, className, columns, rows, em
         </OperationForm>
       </div> : <span className="admin-result-count" role="status">{rows.length} {itemName}</span>}
     </div>}
-    <PaginatedTable label={label} tableLabel={label} tableRole="table" tableClassName={`news-selection-table ${className}`}
+    <PaginatedTable pageSize={itemName === "danh mục" ? 12 : undefined} label={label} tableLabel={label} tableRole="table" tableClassName={`news-selection-table ${className}`}
       headers={<tr>
         {operation && <th scope="col" className="news-select-cell" aria-label="Chọn mục">{allowed.length > 0 &&
           <input ref={header} type="checkbox" aria-label="Chọn tất cả kết quả" checked={allSelected} onChange={toggleAll} />}</th>}

@@ -5,12 +5,12 @@ import { usePathname } from "next/navigation";
 import { ArrowUpRight, Flame } from "lucide-react";
 import { adminPath } from "@/lib/admin-path";
 
-type Item = { href: string; title: string; category: string; featured: boolean; date: string };
+type Item = { pages: string[]; href: string; title: string; category: string; featured: boolean; date: string };
 
 export default function SiteNews({ items, categories }: { items: Item[]; categories: { id: string; name: string }[] }) {
   const path = usePathname();
   if (path === "/" || path === "/tin-tuc" || path.startsWith(adminPath)) return null;
-  const visible = items.filter(item => item.href !== path).slice(0, 3);
+  const visible = items.filter(item => item.href !== path && !item.pages.includes(path)).slice(0, 3);
 
   return <section className="site-news" aria-labelledby="site-news-title">
     <div className="container">

@@ -1293,6 +1293,7 @@ dialog.delete-dialog {
 .news-category-table th:nth-last-child(-n+2) { white-space: nowrap; padding-inline: 8px; }
 .news-category-table th:last-child { padding-inline-end: clamp(8px, 1.6vw, 18px); }
 .news-category-table .news-category-title { background: transparent; color: var(--admin-ink); text-transform: none; letter-spacing: normal; text-align: start; font-size: .84rem; }
+.category-star { color: light-dark(#a46100, #ffd475); margin-inline-start: .3em; }
 .news-category-name { display: inline-flex; align-items: center; gap: 9px; font-weight: 700; color: var(--admin-ink); text-underline-offset: 3px; }
 .news-category-name svg { flex: none; color: var(--admin-blue); }
 .admin-row-actions.news-category-actions { justify-content: flex-end; align-items: center; flex-wrap: nowrap; }
