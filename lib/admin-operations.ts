@@ -877,6 +877,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
   try {
     let target: string = id;
     let auditTarget: string | undefined;
+    let enrolmentMessage: string | undefined;
     let replacedContestCover = false;
     switch (`${module}/${operation}`) {
       case "events/cancel-publication":
@@ -1099,25 +1100,37 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         requireRule(group.closed_at === null, "Đoàn đã đóng cấp suất.");
         const entered = text("students", 26_000, false);
         requireRule(!importedStudents || !entered, "Chỉ dùng một cách nhập danh sách.", "students");
-        const identities = (importedStudents?.map(student => student.studentId) ?? entered.split(/[\s,;]+/).filter(Boolean))
+        const identities = (importedStudents?.map(student => student.email || student.studentId) ?? entered.split(/[\s,;]+/).filter(Boolean))
           .map(value => value.includes("@") ? value.toLowerCase() : value.toUpperCase());
         requireRule(identities.length > 0 && identities.length <= 100 &&
           identities.every(value => value.includes("@") ? isValidEmail(value) : enrolmentIdPattern.test(value)),
           "Nhập tối đa 100 mã số học sinh hoặc email hợp lệ.", importedStudents ? "studentsFile" : "students");
         requireRule(new Set(identities).size === identities.length, "Danh sách có mã số học sinh hoặc email bị trùng.");
         const existing = one("SELECT COUNT(*) AS n FROM ops_roster WHERE site_id=?", group.site_id);
-        requireRule(Number(existing?.n) + identities.length <= Number(group.capacity), "Điểm tổ chức không còn đủ sức chứa.");
+        const byEmail = Boolean(importedStudents?.[0]?.email);
+        let issued = 0;
         for (const identity of identities) {
-          const lookup = identity.includes("@") ? "email=? AND student_id=''" : "student_id=?";
+          const lookup = byEmail ? "email=?" : identity.includes("@") ? "email=? AND student_id=''" : "student_id=?";
           const account = one(`SELECT email FROM registrations WHERE ${lookup}
             AND verified_at IS NOT NULL AND delivery_mode=? AND deleted_at IS NULL AND locked_at IS NULL`, identity, mode);
+          if (byEmail && !account) continue;
           requireRule(account, "Có tài khoản không hợp lệ, chưa xác nhận hoặc đang bị khóa. Danh sách chưa được cấp suất.");
           const membership = one("SELECT school_id FROM ops_school_members WHERE email=?",account.email);
           requireRule(membership ? membership.school_id === group.school_id : globalOperator(viewer), "Có tài khoản chưa được xác minh thuộc trường này.");
+          const hasPass = one("SELECT id FROM ops_roster WHERE site_id=? AND email=?", group.site_id, account.email);
+          if (byEmail && hasPass) continue;
+          requireRule(!hasPass, "Có tài khoản đã có suất tại điểm này. Không thêm danh sách.");
+          requireRule(Number(existing?.n) + issued < Number(group.capacity), "Điểm tổ chức không còn đủ sức chứa.");
           if (!membership) run("INSERT INTO ops_school_members VALUES(?,?)", account.email, group.school_id);
-          requireRule(!one("SELECT id FROM ops_roster WHERE site_id=? AND email=?", group.site_id, account.email), "Có tài khoản đã có suất tại điểm này. Không thêm danh sách.");
           run("INSERT INTO ops_roster(id,group_id,site_id,email,code) VALUES(?,?,?,?,?)",
             randomUUID(), target, group.site_id, account.email, "TF-" + randomBytes(9).toString("hex").toUpperCase());
+          issued++;
+        }
+        if (byEmail) {
+          requireRule(issued > 0, "Không có suất mới. Các email chưa khớp tài khoản đủ điều kiện hoặc đã có suất.", "studentsFile");
+          const skipped = identities.length - issued;
+          enrolmentMessage = `Đã cấp ${issued} suất.` + (skipped
+            ? ` Bỏ qua ${skipped} email chưa khớp tài khoản đủ điều kiện hoặc đã có suất.` : "");
         }
         break;
       }
@@ -1794,6 +1807,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
     if ((image && !articleSave) || replacedContestCover) pruneUnusedProgramImages();
     audit(viewer, `${module}.${operation}`, auditTarget ?? target);
     connection.exec("COMMIT");
+    if (enrolmentMessage) return enrolmentMessage;
     if (module === "content" && operation === "category-delete-many") return `Đã xóa ${target} danh mục.`;
     if (module === "content" && operation === "media-upload") return `Đã tải lên ${uploads.length} tệp.`;
     if (module === "content" && operation === "media-edit") return "Đã lưu thay đổi.";
@@ -1849,10 +1863,14 @@ export async function readEnrolmentWorkbook(file: File) {
     const code = cells[legacy ? 2 : 3];
     const value = typeof code === "string" ? code.trim().toUpperCase()
       : typeof code === "number" && Number.isSafeInteger(code) ? String(code) : "";
-    requireRule(enrolmentIdPattern.test(value) && cells.slice(columns.length).every(cell => cell == null),
-      `Dòng ${line}: điền mã số học sinh/sinh viên và giữ đúng các cột của file mẫu.`, "studentsFile");
-    requireRule(!seen.has(value), `Dòng ${line}: mã số học sinh/sinh viên bị trùng.`, "studentsFile");
-    seen.add(value);
+    const email = legacy ? "" : String(cells[5] ?? "").trim().toLowerCase();
+    requireRule(cells.slice(columns.length).every(cell => cell == null),
+      `Dòng ${line}: giữ đúng các cột của file mẫu.`, "studentsFile");
+    requireRule(legacy ? enrolmentIdPattern.test(value) : isValidEmail(email),
+      `Dòng ${line}: điền ${legacy ? "mã số học sinh/sinh viên" : "email đăng ký"} hợp lệ.`, "studentsFile");
+    const identity = legacy ? value : email;
+    requireRule(!seen.has(identity), `Dòng ${line}: ${legacy ? "mã số học sinh/sinh viên" : "email"} bị trùng.`, "studentsFile");
+    seen.add(identity);
     const text = (cell: unknown) => {
       if (cell == null) return "";
       if (cell instanceof Date && Number.isFinite(cell.getTime())) {
@@ -1863,10 +1881,10 @@ export async function readEnrolmentWorkbook(file: File) {
     return {
       number: text(cells[0]) || String(index + 1),
       name: text(cells[1]),
-      studentId: value,
+      studentId: legacy ? value : text(code),
       birthDate: text(cells[legacy ? 3 : 2]),
       phone: legacy ? "" : text(cells[4]),
-      email: legacy ? "" : text(cells[5]),
+      email,
       note: text(cells[legacy ? 4 : 6]),
     };
   });

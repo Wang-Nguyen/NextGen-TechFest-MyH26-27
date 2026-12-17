@@ -377,10 +377,15 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
       await page.reload();
       const pass = page.getByRole("article").filter({ has: page.getByRole("heading", { name: label }) });
       await expect(events.getByRole("article")).toHaveCount(1);
-      await pass.getByRole("button", { name: /^QR suất đã cấp/ }).click();
+      await expect(pass.getByRole("button", { name: /QR/ })).toHaveCount(1);
+      await pass.getByRole("button", { name: /^QR cấp suất/ }).click();
       const passDialog = page.getByRole("dialog", { name: "Mã QR suất tham gia" });
       await expect(passDialog.getByText(code, { exact: true })).toBeVisible();
-      await expect(passDialog.getByRole("img", { name: `Mã QR suất tham gia ${label}` })).toBeVisible();
+      const passImage = passDialog.getByRole("img", { name: `Mã QR suất tham gia ${label}` });
+      await expect(passImage).toBeVisible();
+      const passUrl = await passImage.getAttribute("src");
+      const decoded = await sharp(Buffer.from(passUrl!.split(",")[1], "base64")).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      expect(decodeQr(new Uint8ClampedArray(decoded.data), decoded.info.width, decoded.info.height)?.data).toBe(code);
       await page.keyboard.press("Escape");
       await expect(passDialog).not.toBeVisible();
       await page.setViewportSize(desktop);
@@ -1652,7 +1657,7 @@ test("previews the school roster table and saves only after confirmation", async
     const { default: writeXlsxFile } = await import("write-excel-file/node");
     const rows = [
       ["Chương trình"], [], [], [], ["STT", "Họ và tên", "Ngày tháng năm sinh", "Mã số học sinh/sinh viên", "Số điện thoại", "Email", "Ghi chú"],
-      ["1", "Lê An", "01/01/2000", code, "0901234567", email, ""],
+      ["1", "Lê An", "01/01/2000", "", "0901234567", email, ""],
     ];
     const buffer = await writeXlsxFile(rows.map(row => row.map(value => ({ type: String, value })))).toBuffer();
     await page.goto(path + "?m=schools#cap-suat-hoc-sinh");
@@ -1671,7 +1676,7 @@ test("previews the school roster table and saves only after confirmation", async
     await expect(preview.getByRole("columnheader")).toHaveText([
       "STT", "Họ và tên", "Ngày tháng năm sinh", "Mã số học sinh/sinh viên", "Số điện thoại", "Email", "Ghi chú",
     ]);
-    await expect(preview.getByRole("row").nth(1).getByRole("cell")).toHaveText(["1", "Lê An", "01/01/2000", code, "0901234567", email, ""]);
+    await expect(preview.getByRole("row").nth(1).getByRole("cell")).toHaveText(["1", "Lê An", "01/01/2000", "", "0901234567", email, ""]);
     expect(roster.all(id)).toHaveLength(0);
     await section.getByRole("button", { name: "Quay lại" }).click();
     await page.getByRole("button", { name: "Bỏ thay đổi", exact: true }).click();

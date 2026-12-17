@@ -231,10 +231,36 @@ it("imports Excel enrolment atomically and preserves leading zeros in student co
   const file = await workbook(["Chương trình"], [
     [], [], [], [...enrolmentImportColumns],
     ["1", "Lê An", "01/01/2000", "00123", "0901234567", "student@example.com", ""],
-    ["2", "Lê An", "01/01/2000", "00456", "", "", "Đoàn A"],
+    ["2", "Lê An", "01/01/2000", "00456", "", "other@example.com", "Đoàn A"],
   ]);
   await operate("schools", "enrol", { group: "group", studentsFile: file });
   expect(rows("SELECT email FROM ops_roster ORDER BY email").map(row => row.email)).toEqual(["other@example.com", "student@example.com"]);
+});
+
+it("issues one program pass per verified roster email even without a matching student ID", async () => {
+  addEvent();
+  addParticipant("an@example.com", "001");
+  addParticipant("binh@example.com", "");
+  addParticipant("other@example.com", "002");
+  addParticipant("locked@example.com", "003", true);
+  const file = await workbook(["Ngày hội"], [[], [], [], [...enrolmentImportColumns],
+    ["1", "An", "", "", "", " An@Example.com ", ""],
+    ["2", "Bình", "", "002", "", "binh@example.com", ""],
+    ["3", "", "", "002", "", "missing@example.com", ""],
+    ["4", "", "", "", "", "locked@example.com", ""],
+  ]);
+  const submit = () => operate("schools", "enrol", { group: "group", studentsFile: file });
+  await expect(submit()).resolves.toContain("Đã cấp 2 suất. Bỏ qua 2");
+  const [pass] = participantPasses("an@example.com");
+  expect(pass).toMatchObject({ site_id: "site", code: expect.stringMatching(/^TF-[A-F0-9]{18}$/) });
+  expect(participantPasses("binh@example.com")[0].code).not.toBe(pass.code);
+  expect(participantPasses("other@example.com")).toHaveLength(0);
+  expect(participantPasses("locked@example.com")).toHaveLength(0);
+  await expect(submit()).rejects.toThrow("Không có suất mới");
+  expect(participantPasses("an@example.com")).toEqual([pass]);
+  await operate("attendance", "check", { site: "site", code: pass.code! });
+  expect(participantPasses("an@example.com")[0].checked_at).toBeGreaterThan(0);
+  expect(participantPasses("binh@example.com")[0].checked_at).toBeNull();
 });
 
 function addStaff(id: string, role: "mentor" | "judge", scope: string | null, active = true) {
