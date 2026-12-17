@@ -1,4 +1,6 @@
 import { assessmentSchema } from "./assessment-schema.cjs";
+import { bookingSchema } from "./booking-schema.cjs";
+import { experienceSchema } from "./experience-schema.cjs";
 import { activitySchema } from "./activity-schema.cjs";
 import { adminPath } from "./admin-path";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -322,6 +324,8 @@ function storage() {
   `);
   connection.exec(assessmentSchema());
   connection.exec(activitySchema());
+  connection.exec(experienceSchema());
+  connection.exec(bookingSchema());
   const hasSitewide = () => connection.prepare("PRAGMA table_info(ops_article_presentation)").all()
     .some(column => column.name === "sitewide");
   if (!hasSitewide()) {

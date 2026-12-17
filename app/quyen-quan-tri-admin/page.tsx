@@ -124,7 +124,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </Link>}
       </div>}
       {params.m && (current ? <div className="admin-panel-body" data-color={color}>
-        <Panel v={viewer} module={current} page={Number(params.trang)} query={typeof params.q === "string" ? params.q.trim().slice(0, 254) : ""}
+        <Panel filters={Object.fromEntries(Object.entries(params).filter(([,value])=>typeof value==="string")) as Record<string,string>} v={viewer} module={current} page={Number(params.trang)} query={typeof params.q === "string" ? params.q.trim().slice(0, 254) : ""}
           category={params.muc} article={params.bai} author={params["tac-gia"]} report={params.loai} reportFrom={params.tu} reportTo={params.den}
           addingUnit={creatingUnit} addingCategory={creatingCategory} />
       </div> :

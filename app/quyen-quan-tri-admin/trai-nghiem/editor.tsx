@@ -1,0 +1,338 @@
+"use client";
+import { useActionState, useRef, useState, useTransition } from "react";
+import { ClipboardPenLine, Eye } from "lucide-react";
+import { manage, openWork } from "./actions";
+import type { Task, Notice } from "@/lib/experience-model";
+import { stamp, stages } from "@/lib/experience-model";
+import Gallery from "../../trai-nghiem/gallery";
+import RowDetailsDialog from "../row-details-dialog";
+
+type Option = { id: string; label: string };
+function Feedback({ notice }: { notice: Notice }) {
+  return notice.error ? (
+    <p role="alert">{notice.error}</p>
+  ) : notice.success ? (
+    <p role="status">{notice.success}</p>
+  ) : null;
+}
+export function QuizDraft() {
+  const [notice, action, busy] = useActionState(manage.bind(null, "quiz", "digital"), {});
+  return (
+    <form action={action}>
+      <button disabled={busy}>Tạo đề AI Quest · 20 câu / 12 phút</button>
+      <Feedback notice={notice} />
+    </form>
+  );
+}
+export function Settings({
+  task,
+  assigned,
+  sites,
+  mentors,
+  quizzes,
+}: {
+  task: Task;
+  assigned: string[];
+  sites: Option[];
+  mentors: Option[];
+  quizzes: Option[];
+}) {
+  const [notice, action, busy] = useActionState(manage.bind(null, "config", task.id), {});
+  const c = task.config,
+    quiz = task.id === "digital";
+  return (
+    <RowDetailsDialog title={task.title} label="Cấu hình" showText>
+      <form className="xp xp-stack" action={action}>
+        <input type="hidden" name="revision" value={task.revision} />
+        <label>
+          <input type="checkbox" name="open" defaultChecked={c.open} /> Mở đăng ký
+        </label>
+        <label>
+          Hướng dẫn nhiệm vụ
+          <textarea required name="instruction" defaultValue={c.instruction} />
+        </label>
+        <label>
+          Điều kiện tham gia
+          <select name="site" defaultValue={task.site}>
+            <option value="">Mọi tài khoản đã xác thực</option>
+            {sites.map((s) => (
+              <option key={s.id} value={s.id}>
+                Có suất tại {s.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Địa điểm
+          <input name="venue" defaultValue={c.venue} />
+        </label>
+        <label>
+          Số suất · 0 là không giới hạn
+          <input type="number" name="capacity" min={0} required defaultValue={c.capacity} />
+        </label>
+        <label>
+          Hạn đăng ký
+          <input type="datetime-local" name="deadline" defaultValue={c.deadline} />
+        </label>
+        {quiz && (
+          <label>
+            Đề năng lực số đang mở
+            <select name="quiz" defaultValue={task.quiz}>
+              <option value="">Chưa liên kết</option>
+              {quizzes.map((q) => (
+                <option key={q.id} value={q.id}>
+                  {q.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <fieldset className="xp-stack" hidden={quiz}>
+          <label>
+            Mở làm bài
+            <input type="datetime-local" name="start" defaultValue={c.start} />
+          </label>
+          <label>
+            Hạn nộp
+            <input type="datetime-local" name="end" defaultValue={c.end} />
+          </label>
+          <label>
+            Hình thức
+            <select name="mode" defaultValue={c.mode}>
+              <option value="solo">Cá nhân</option>
+              <option value="team">Theo đội</option>
+              <option value="both">Cả hai</option>
+            </select>
+          </label>
+          <label>
+            <input name="links" type="checkbox" defaultChecked={c.links} /> Cho phép nộp liên kết HTTPS
+          </label>
+          <label>
+            Số ảnh tối đa
+            <input type="number" name="count" min={1} max={20} defaultValue={c.count} />
+          </label>
+          <label>
+            Dung lượng mỗi ảnh (MB)
+            <input type="number" name="mb" min={1} max={10} defaultValue={c.mb} />
+          </label>
+          <label>
+            Tiêu chí và điểm tối đa, mỗi dòng một mục
+            <textarea name="criteria" rows={5} defaultValue={c.criteria.map((p) => p.join(": ")).join("\n")} />
+          </label>
+          <label>
+            Tổng hợp điểm sau khi tất cả Mentor hoàn tất
+            <select name="rule" defaultValue={c.rule}>
+              <option value="average">Trung bình</option>
+              <option value="max">Cao nhất</option>
+              <option value="min">Thấp nhất</option>
+            </select>
+          </label>
+          <strong>Phân công Mentor</strong>
+          <small>Chưa mở đăng nhập riêng cho Mentor. Để trống phân công nếu quản trị viên trực tiếp chấm.</small>
+          <small>Danh sách theo điểm đã lưu. Lưu điểm tổ chức trước khi chọn Mentor theo phạm vi.</small>
+          {mentors.map((m) => (
+            <label key={m.id}>
+              <input type="checkbox" name="mentor" value={m.id} defaultChecked={assigned.includes(m.id)} /> {m.label}
+            </label>
+          ))}
+        </fieldset>
+        <Feedback notice={notice} />
+        <button className="xp-main" disabled={busy}>
+          {busy ? "Đang lưu…" : "Lưu cấu hình"}
+        </button>
+      </form>
+    </RowDetailsDialog>
+  );
+}
+
+type Detail = Awaited<ReturnType<typeof openWork>>;
+export function ReviewButton({ id, student, stage }: { id: string; student: string; stage: string }) {
+  const canGrade = ["sent", "grading", "graded"].includes(stage);
+  const Icon = canGrade ? ClipboardPenLine : Eye;
+  const label = canGrade ? "Chấm điểm" : "Xem bài";
+  const ref = useRef<HTMLDialogElement>(null);
+  const [data, setData] = useState<Detail>(),
+    [error, setError] = useState("");
+  const [loading, start] = useTransition();
+  async function load() {
+    try {
+      setData(await openWork(id));
+      setError("");
+    } catch {
+      setData(undefined);
+      setError("Không thể mở bài. Hãy kiểm tra quyền và tải lại.");
+    }
+  }
+  const [scores, setScores] = useState<Record<number, number>>({});
+  const [notice, action, busy] = useActionState(async (_: Notice, f: FormData) => {
+    const n = await manage("grade", id, {}, f);
+    await load();
+    setScores({});
+    return n;
+  }, {});
+  const last = data?.reviews.find((r) => r.actor === data.actor && r.version === data.work.version)?.detail;
+  return (
+    <>
+      <button
+        type="button"
+        className="xp-mark-button"
+        title={label}
+        aria-label={label + " · " + student}
+        aria-haspopup="dialog"
+        onClick={() => {
+          ref.current?.showModal();
+          setScores({});
+          start(load);
+        }}
+      >
+        <Icon size={19} aria-hidden />
+      </button>
+      <dialog className="xp-modal xp-review xp" aria-label="Xem và chấm bài" ref={ref}>
+        <div className="xp-bar">
+          <strong>{student}</strong>
+          <button type="button" onClick={() => ref.current?.close()}>
+            Đóng
+          </button>
+        </div>
+        {loading ? (
+          <p>Đang tải bài…</p>
+        ) : error ? (
+          <p role="alert">{error}</p>
+        ) : (
+          data && (
+            <div className="xp-split">
+              <section className="xp-stack">
+                <h2>{data.task.title}</h2>
+                <p>{data.task.config.instruction}</p>
+                <strong>{data.work.released ? "Đã công bố kết quả" : stages[data.work.state]}</strong>
+                {!data.entries.length && <p>Chưa có bài nộp.</p>}
+                {data.entries.map((entry, i) => (
+                  <details key={entry.version} open={!i}>
+                    <summary>
+                      Lần nộp {entry.version} · {stamp(entry.submitted)}
+                    </summary>
+                    <p>{entry.note}</p>
+                    {entry.link && (
+                      <a href={entry.link} target="_blank" rel="noreferrer">
+                        Mở sản phẩm ↗
+                      </a>
+                    )}
+                    <Gallery photos={entry.photos} staff download={data.manager} />
+                  </details>
+                ))}
+                <details>
+                  <summary>Lịch sử chấm ({data.reviews.length})</summary>
+                  {data.reviews.map((r, i) => (
+                    <article key={i}>
+                      <strong>
+                        {stamp(r.recorded)} · {r.actor} · Bản {r.version}
+                      </strong>
+                      <p>
+                        {r.action === "revise" ? "Bổ sung" : r.action === "save" ? "Lưu điểm" : "Hoàn tất"} ·{" "}
+                        {r.detail.scores.join(" + ")} = {r.detail.total}
+                      </p>
+                      <p>{r.detail.feedback}</p>
+                      <p>Nội bộ · {r.detail.internal}</p>
+                      {data.task.group === "B" && (
+                        <p>
+                          {r.detail.outcome} · {r.detail.seconds}s · {r.detail.accuracy}% · {r.detail.tries} lượt
+                        </p>
+                      )}
+                    </article>
+                  ))}
+                </details>
+              </section>
+              <section>
+                <Feedback notice={notice} />
+                {!data.work.released && ["sent", "grading", "graded"].includes(data.work.state) && (
+                  <form key={data.work.revision} action={action} className="xp-stack">
+                    <input type="hidden" name="revision" value={data.work.revision} />
+                    <input type="hidden" name="configRevision" value={data.task.revision} />
+                    <h3>{data.work.team ? "Chấm điểm đội" : "Chấm điểm cá nhân"}</h3>
+                    {data.task.config.criteria.map(([label, max], i) => (
+                      <label key={label}>
+                        {label} / {max}
+                        <input
+                          name={"score" + i}
+                          type="number"
+                          min={0}
+                          max={max}
+                          required
+                          defaultValue={last?.scores[i]}
+                          onChange={(e) => setScores({ ...scores, [i]: Number(e.target.value) })}
+                        />
+                      </label>
+                    ))}
+                    <strong>
+                      Tổng điểm ·{" "}
+                      {data.task.config.criteria.reduce((sum, _, i) => sum + (scores[i] ?? last?.scores[i] ?? 0), 0)}
+                    </strong>
+                    {data.task.group === "B" && (
+                      <>
+                        <label>
+                          Thời gian (giây)
+                          <input type="number" min={0} name="seconds" required defaultValue={last?.seconds} />
+                        </label>
+                        <label>
+                          Độ chính xác (%)
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            name="accuracy"
+                            required
+                            defaultValue={last?.accuracy}
+                          />
+                        </label>
+                        <label>
+                          Số lượt
+                          <input type="number" min={1} name="tries" required defaultValue={last?.tries} />
+                        </label>
+                      </>
+                    )}
+                    <label>
+                      Kết quả thực hiện
+                      <input name="outcome" defaultValue={last?.outcome} />
+                    </label>
+                    <label>
+                      Nhận xét gửi người tham gia
+                      <textarea name="feedback" defaultValue={last?.feedback} />
+                    </label>
+                    <label>
+                      Ghi chú nội bộ
+                      <textarea name="internal" defaultValue={last?.internal} />
+                    </label>
+                    <div className="xp-bar">
+                      <button disabled={busy} name="intent" value="revise" formNoValidate>
+                        Yêu cầu bổ sung
+                      </button>
+                      <button disabled={busy} name="intent" value="save">
+                        Lưu điểm
+                      </button>
+                      <button disabled={busy} name="intent" value="finish" className="xp-main">
+                        Hoàn tất chấm điểm
+                      </button>
+                      {data.manager && data.work.state === "graded" && (
+                        <button
+                          disabled={busy}
+                          name="intent"
+                          value="release"
+                          formNoValidate
+                          onClick={(e) => {
+                            if (!confirm("Công bố kết quả và khóa điểm?")) e.preventDefault();
+                          }}
+                        >
+                          Công bố kết quả
+                        </button>
+                      )}
+                    </div>
+                  </form>
+                )}
+              </section>
+            </div>
+          )
+        )}
+      </dialog>
+    </>
+  );
+}

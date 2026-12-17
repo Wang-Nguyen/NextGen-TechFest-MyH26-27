@@ -1,0 +1,34 @@
+name: Daily program reminders
+
+on:
+  schedule:
+    - cron: "15 1 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  send-reminders:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Send tomorrow's program reminders (08:15 Vietnam time)
+        env:
+          TECHFEST_APP_URL: ${{ secrets.TECHFEST_APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$TECHFEST_APP_URL" || -z "$CRON_SECRET" ]]; then
+            echo "Set the TECHFEST_APP_URL and CRON_SECRET repository secrets."
+            exit 1
+          fi
+          for attempt in 1 2 3; do
+            if curl --fail-with-body --silent --show-error \
+              --request GET \
+              --header "Authorization: Bearer ${CRON_SECRET}" \
+              "${TECHFEST_APP_URL%/}/api/cron/program-reminders"; then
+              exit 0
+            fi
+            if [[ "$attempt" -lt 3 ]]; then sleep 10; fi
+          done
+          exit 1

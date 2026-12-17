@@ -294,6 +294,10 @@ function recordLimitedAction(identity: string, scope: string, now: number, inter
   }
 }
 
+export function allowExperience(email:string, scope:"register"|"upload"|"save") {
+  return Boolean(recordLimitedAction(email,"experience-"+scope,Date.now(),60000,scope==="upload"?50:24,3000));
+}
+
 export function allowEmailRetry(tokenHash: string) {
   db().prepare(`
     UPDATE registrations SET requested_at = NULL, verification_hash = NULL, verification_expires_at = NULL, pending_password_hash = NULL

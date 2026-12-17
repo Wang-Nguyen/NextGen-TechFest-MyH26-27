@@ -49,7 +49,7 @@ export default function RegistrationQrDialog({ image, title, code, issuedPass = 
     <button ref={trigger} className={`registration-qr-trigger${loadProgramImages ? " registration-qr-trigger-icon" : ""}`}
       type="button" aria-haspopup="dialog" aria-controls={`${id}-dialog`} title={loadProgramImages ? label : undefined}
       aria-label={`${label} · ${title}`} onClick={show}>
-      <QrCode size={16} aria-hidden="true" /> {!loadProgramImages && label}
+      <QrCode size={16} aria-hidden="true" />{!loadProgramImages && label}
     </button>
     <dialog ref={dialog} className="registration-qr-dialog" id={`${id}-dialog`} aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-help`} onClose={() => trigger.current?.focus()}

@@ -28,6 +28,8 @@ Dự án dùng **Next.js 16 (App Router), React và TypeScript**. Mặc định 
 - **Ngày hội và cuộc thi.** `/ngay-hoi` và `/cuoc-thi` hiển thị các chương trình đã công bố, ưu tiên chương trình mới công bố. Ban tổ chức chọn biểu mẫu ngoài hoặc tạo biểu mẫu trên TechFest với câu trả lời dạng văn bản ngắn, đoạn văn và ô tích. Hạng mục có thể nhận đăng ký cá nhân, theo đội hoặc cả hai. Biểu mẫu theo đội thu thông tin liên hệ của đội, đội trưởng và các thành viên theo số lượng được cấu hình.
 - **Vận hành tại điểm.** Ban tổ chức cấu hình điểm, cụm và khung giờ, duyệt đoàn trường, cấp suất cho người đã xác nhận email, rồi check-in bằng mã tham gia hoặc đầu đọc QR hoạt động ở chế độ bàn phím.
 - **Hồ sơ và đối soát.** Cổng quản trị hỗ trợ ghi nhận đánh giá số và nghề, phát hành hồ sơ năng lực, phân công giám khảo, nhập điểm và công bố kết quả theo mã hồ sơ. Báo cáo CSV có bản tổng hợp và danh sách hỗ trợ theo quyền truy cập.
+- **Đặt lịch Mentor.** Website có trang `/dat-lich` để xem hồ sơ Mentor và đặt khung giờ. Ban điều hành quản lý Mentor, khung giờ, danh sách người đặt và tải file Excel gồm một sheet tổng hợp cùng một sheet riêng cho từng Mentor tại mục **Đặt lịch Mentor**.
+- **Nhắc lịch ngày hội.** Workflow `Daily program reminders` gọi `GET /api/cron/program-reminders` mỗi ngày lúc 08:15 giờ Việt Nam. Tạo GitHub Actions repository secrets `TECHFEST_APP_URL` (origin website, ví dụ `https://techfest.example.org`) và `CRON_SECRET` (cùng giá trị với biến môi trường `CRON_SECRET` trên website). Hệ thống gửi email trước một ngày cho tài khoản đã đăng ký ngày hội, kèm ngày giờ, địa điểm, mô tả và hoạt động đầu tiên; bản ghi gửi giúp không lặp thư khi cron chạy lại. Có thể chạy thử workflow bằng **Run workflow**.
 
 ### Đường dẫn website
 
@@ -94,6 +96,7 @@ Chế độ `preview` hoạt động khi chạy `npm run dev` với `APP_URL` l�
 | `MAIL_MODE` | Mẫu `.env.example` dùng `smtp` | Chọn `preview`, `smtp`, `brevo`, `resend` hoặc `mailjet`. Xem bảng [Gửi email](#gửi-email) để biết biến đi kèm. |
 | `SMTP_URL` | URL `smtp://` hoặc `smtps://` | Host, cổng và thông tin xác thực do nhà cung cấp SMTP cấp. Dùng cùng `MAIL_FROM`. |
 | `MAIL_FROM` | Ví dụ `no-reply@example.org` | Địa chỉ gửi thư thật. Resend dùng giá trị này khi `RESEND_MAIL_FROM` để trống. |
+| `CRON_SECRET` | Chuỗi bí mật tự đặt | Bearer token cho endpoint gửi nhắc lịch hằng ngày. Không đưa giá trị này vào mã nguồn hoặc URL cron. |
 | `BREVO_API_KEY`, `RESEND_API_KEY` | Khóa API của nhà cung cấp | Chỉ đặt khóa dành cho dịch vụ đang dùng. Lưu trên máy chủ hoặc trong Railway Variables. |
 | `MAILJET_API_KEY`, `MAILJET_SECRET_KEY` | API Key và Secret Key của Mailjet | Dùng khi `MAIL_MODE=mailjet`. Lưu trên máy chủ hoặc trong Railway Variables. |
 | `RESEND_MAIL_FROM` | Tùy chọn | Địa chỉ gửi Resend, ưu tiên hơn `MAIL_FROM`, cần thuộc miền gửi đã được xác minh. |

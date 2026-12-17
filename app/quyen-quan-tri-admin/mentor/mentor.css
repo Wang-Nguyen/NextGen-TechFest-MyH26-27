@@ -1,0 +1,18 @@
+.mentor-admin {display:grid;gap:18px;min-width:0}
+.mentor-admin section {background:var(--admin-surface,Canvas);border:1px solid var(--admin-border,#dee4ef);border-radius:16px;padding:20px;min-width:0}
+.mentor-admin h2 {font-size:1.1rem;margin:0}
+.mentor-admin h3 {font-size:1rem;margin:24px 0 0}
+.mentor-admin details,.mentor-admin td,.mentor-admin th {border-top:1px solid var(--admin-border,#dee4ef);padding:14px 4px;text-align:left}
+.mentor-admin details:first-of-type,.mentor-scroll {margin-top:16px}
+.mentor-admin summary {cursor:pointer;font-weight:600;color:var(--admin-blue);overflow-wrap:anywhere}
+.mentor-admin summary svg {vertical-align:middle}
+.mentor-admin-photo {display:block;width:88px;height:88px;object-fit:cover;border-radius:50%;margin:14px 0}
+.mentor-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:14px;align-items:end;margin:16px 0}
+.mentor-fields .wide {grid-column:1/-1}
+.mentor-fields label {display:grid;gap:6px;font-weight:600;min-width:0}
+.mentor-fields :is(input,textarea),.mentor-admin button:not(.admin-primary) {border-radius:9px;border:1px solid var(--admin-border,#c5d2eb);padding:10px;font:inherit;font-weight:400;min-width:0;background:transparent;color:inherit}
+.mentor-admin button {cursor:pointer}
+.mentor-line {display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-block:6px}
+.mentor-scroll {overflow:auto}
+.mentor-admin table {width:100%;border-collapse:collapse;font-size:.9rem}
+.mentor-admin :is(th,td) {padding-inline:12px;white-space:nowrap}

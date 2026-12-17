@@ -1,0 +1,111 @@
+import { unzipSync, strFromU8 } from "fflate";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { DatabaseSync } from "node:sqlite";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { manageMentor, mentorList, mentorSlots, reserve, publicSlots } from "../../lib/booking";
+import { bookingWorkbook } from "../../lib/mentor-workbook";
+import { rows } from "../../lib/admin-operations";
+import { db } from "../../lib/store";
+import type { Viewer } from "../../lib/admin-operations";
+
+const globals = globalThis as typeof globalThis & { techfestDb?: ReturnType<typeof db> };
+const admin: Viewer = { id: "administrator", name: "Admin", role: "administrator", scope: null };
+const other: Viewer = { id: "editor", name: "Editor", role: "editor", scope: null };
+const now = Date.UTC(2026, 11, 1, 0);
+let directory: string;
+let database: DatabaseSync;
+
+beforeEach(() => {
+  directory = mkdtempSync(join(tmpdir(), "techfest-booking-"));
+  vi.stubEnv("DATABASE_PATH", join(directory, "fixture.sqlite"));
+  vi.stubEnv("TECHFEST_DATABASE_URL", "");
+  vi.stubEnv("NODE_ENV", "development");
+  vi.stubEnv("APP_URL", "http://127.0.0.1:3000");
+  vi.stubEnv("MAIL_MODE", "preview");
+  vi.spyOn(Date, "now").mockReturnValue(now);
+  database = db() as DatabaseSync;
+  rows("SELECT 1");
+  database.prepare(`INSERT INTO registrations(email,first_name,last_name,birth_date,phone,student_id,verified_at,
+    delivery_mode) VALUES('student@example.com','An','Lê','2000-01-01','+84901234567','',1,'preview')`).run();
+});
+
+afterEach(() => {
+  database.close();
+  delete globals.techfestDb;
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  rmSync(directory, { recursive: true });
+});
+
+function createMentor(name: string, specialty: string) {
+  const form = new FormData();
+  form.set("action", "create");
+  form.set("name", name);
+  form.set("specialty", specialty);
+  form.set("bio", `${name} giới thiệu chuyên môn.`);
+  expect(manageMentor(admin, form, Buffer.from("photo").toString("base64"))).toBe(true);
+  return mentorList().find(mentor => mentor.name === name)!.id as string;
+}
+
+function createSlot(mentor: string, start: string, end: string) {
+  const form = new FormData();
+  form.set("action", "slot");
+  form.set("id", mentor);
+  form.set("day", "2026-12-18");
+  form.set("start", start);
+  form.set("end", end);
+  form.set("venue", "Trung tâm TechFest");
+  return manageMentor(admin, form);
+}
+
+describe("Mentor booking", () => {
+  it("only permits the program operator to create mentor profiles", () => {
+    const form = new FormData();
+    form.set("action", "create");
+    form.set("name", "Không được phép");
+    expect(manageMentor(other, form, "photo")).toBe(false);
+    expect(mentorList()).toEqual([]);
+  });
+
+  it("creates non-overlapping slots and prevents duplicate or overlapping bookings", () => {
+    const mentor = createMentor("Mentor An", "Robot sáng tạo");
+    const secondMentor = createMentor("Mentor Bình", "Năng lực số");
+    expect(createSlot(mentor, "09:00", "10:00")).toBe(true);
+    expect(createSlot(mentor, "09:30", "10:30")).toBe(false);
+    expect(createSlot(mentor, "10:00", "11:00")).toBe(true);
+    expect(createSlot(secondMentor, "09:30", "10:30")).toBe(true);
+
+    const slots = rows("SELECT id,mentor FROM ops_mentor_slots ORDER BY starts,mentor");
+    const first = slots.find(slot => slot.mentor === mentor)!;
+    const overlap = slots.find(slot => slot.mentor === secondMentor)!;
+    expect(reserve(String(first.id), "student@example.com")).toBe(true);
+    expect(reserve(String(first.id), "student@example.com")).toBe(false);
+    expect(reserve(String(overlap.id), "student@example.com")).toBe(false);
+    expect(publicSlots("student@example.com").find(slot => slot.id === first.id)).toMatchObject({ mine: 1, can_cancel: 1 });
+    expect(reserve(String(first.id), "student@example.com", true)).toBe(true);
+    expect(mentorSlots().filter(slot => slot.participant)).toEqual([]);
+  });
+
+  it("exports an aggregate workbook and a sheet for each mentor", async () => {
+    const firstMentor = createMentor("Mentor An", "Robot sáng tạo");
+    const secondMentor = createMentor("Mentor Bình", "Năng lực số");
+    expect(createSlot(firstMentor, "09:00", "10:00")).toBe(true);
+    expect(createSlot(secondMentor, "10:00", "11:00")).toBe(true);
+    const [slot] = rows("SELECT id FROM ops_mentor_slots WHERE mentor=?", firstMentor);
+    expect(reserve(String(slot.id), "student@example.com")).toBe(true);
+
+    const workbook = await bookingWorkbook();
+    const archive = unzipSync(workbook);
+    const metadata = strFromU8(archive["xl/workbook.xml"]!);
+    expect(metadata.match(/<sheet\b/g)).toHaveLength(3);
+    expect(metadata).toContain("Tổng hợp");
+    expect(metadata).toContain("Mentor An");
+    expect(metadata).toContain("Mentor Bình");
+    const strings = strFromU8(archive["xl/sharedStrings.xml"]!);
+    expect(strings).toContain("student@example.com");
+    expect(strFromU8(archive["xl/worksheets/sheet2.xml"]!)).toContain("<row r=\"2\">");
+    expect(strFromU8(archive["xl/worksheets/sheet3.xml"]!)).not.toContain("<row r=\"2\">");
+  });
+});

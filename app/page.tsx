@@ -1,4 +1,5 @@
 import NewsRows from "./news-rows";
+import Experiences from "./trai-nghiem/catalog";
 import PageNews from "./page-news";
 import { categoryPage } from "@/lib/page-categories";
 import { NewsCategories } from "./site-news";
@@ -129,6 +130,7 @@ export default async function Home() {
     </section>
 
     <PageNews news={news} />
+    <Experiences user={participant} compact />
 
     <section id="lich-techfest" className="section home-calendar">
       <div className="container">

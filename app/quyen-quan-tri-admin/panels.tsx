@@ -9,6 +9,7 @@ import DefinitionEditor from "./danh-gia-truc-tuyen/tao/editor";
 import { libraryFiles, articleCategoryIds, assessmentBankStatus, availableScopeTargets, can, canExportSupport, canManageProgramAttendance, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, programRegistrationResponseCount, programRegistrationResponses, publishedSites, rosterFor, rows, roles, schoolsFor, schoolScope, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
 import { parseReportDates, reportDateParams, reportTable, reportTitles, type ReportKind } from "@/lib/admin-reports";
 import ReportDownloadList from "./report-download-list";
+import ExperiencePanel from "./trai-nghiem/panel";
 import AssessmentProgress from "./assessment-progress";
 import AssessmentTable from "./assessment-table";
 import NewsSelectionTable from "./news-selection-table";
@@ -50,13 +51,16 @@ import CreateBlock from "./create-block";
 import { PaginatedItems, PaginatedTable } from "./paginated-list";
 import MediaLibrary from "./media-library";
 
+import MentorPanel from "./mentor/panel";
 export const moduleTitles = {
+  mentor: "Đặt lịch Mentor",
   events: "Ngày hội", schools: "Trường và Đơn vị", tests: "Đánh giá năng lực",
   contests: "Cuộc thi", "news-categories": "Danh mục tin tức", content: "Bài viết", media: "Medias", "news-review": "Duyệt Tin", reports: "Báo cáo",
   participants: "Tài khoản người tham gia", staff: "Tài khoản Quản trị", audit: "Nhật ký",
 } satisfies Record<AdminModule, string>;
 
 export function canViewAdminModule(v: Viewer, module: AdminModule) {
+  if (module === "mentor") return ops(v);
   if (module === "news-review") return ops(v) || v.role === "approver";
   return can(v, module === "news-categories" || module === "media" ? "content" : module) || (module === "events" && can(v, "attendance"));
 }
@@ -633,13 +637,14 @@ export function AssessmentCreationForm({ viewer }: { viewer: Viewer }) {
   </OperationForm>;
 }
 
-function Tests({ v }: { v: Viewer }) {
+function Tests({ v,filters }: { v: Viewer; filters:Record<string,string> }) {
   const manage = ops(v);
   const data = v.role === "school" ? [] : rosterFor(v).filter(r => r.checked_at);
   const banks=manage?rows(`SELECT b.id,b.track,b.title,b.version,${assessmentBankStatus} AS status,b.author,b.questions,b.published_at,k.answers,
     CASE WHEN b.document IS NULL THEN 0 ELSE 1 END as has_document FROM ops_banks b LEFT JOIN ops_bank_answer_keys k ON k.bank_id=b.id
     ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=b.id AND log.action LIKE 'tests.%'),b.rowid) DESC,b.rowid DESC`):[];
   return <>
+    <Block title="Hoạt động trải nghiệm"><ExperiencePanel v={v} f={filters}/></Block>
     {manage && <Block title="Bài đánh giá" icon={FileText}
       action={<div className="admin-row-actions"><Link className="festival-button filled admin-button-compact" href={`${adminPath}/danh-gia-truc-tuyen`}>Ngân hàng bộ đề</Link>
         <Link className="festival-button outlined admin-button-compact" href={`${adminPath}/bai-danh-gia/tao`}>Tạo bộ đề tài liệu</Link>
@@ -1493,14 +1498,15 @@ function Audit({v}:{v:Viewer}) {
   </Table></Block>;
 }
 
-export default function Panel({ v, module, page, query, category, article, author, report, reportFrom, reportTo, addingUnit, addingCategory }: {
-  v: Viewer; module: AdminModule; page: number; query?: string; category?: string; article?: string; author?: string; report?: string;
+export default function Panel({ filters={}, v, module, page, query, category, article, author, report, reportFrom, reportTo, addingUnit, addingCategory }: {
+  filters?:Record<string,string>; v: Viewer; module: AdminModule; page: number; query?: string; category?: string; article?: string; author?: string; report?: string;
   addingUnit?: boolean; addingCategory?: boolean; reportFrom?: string; reportTo?: string;
 }) {
   switch(module) {
+    case "mentor": return ops(v) ? <MentorPanel filters={filters}/> : null;
     case "events": return <Events v={v}/>;
     case "schools": return <Schools v={v} addingUnit={addingUnit} />;
-    case "tests": return <Tests v={v} />;
+    case "tests": return <Tests v={v} filters={filters}/>;
     case "contests": return <Contests v={v}/>;
     case "news-categories": return <NewsCategories v={v} query={query} addingCategory={addingCategory} />;
     case "media": return <MediaLibrary files={libraryFiles()} manager={ops(v)} editor={v.role === "editor" ? v.id : undefined} />;

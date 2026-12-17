@@ -6,7 +6,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default defineConfig(
-  globalIgnores([".data/**", ".next/**", "next-env.d.ts", "playwright-report/**", "test-results/**"]),
+  globalIgnores([".data/**", ".next/**", "public/tinymce/**", "next-env.d.ts", "playwright-report/**", "test-results/**"]),
   {
     files: ["**/*.{js,cjs,mjs}"],
     extends: [js.configs.recommended],

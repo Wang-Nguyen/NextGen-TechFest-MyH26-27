@@ -125,7 +125,7 @@ async function sendAccountEmail(delivery: AccountMailDelivery, email: string, to
   return deliverAccountMessage(delivery, message, html);
 }
 
-async function deliverAccountMessage(delivery: AccountMailDelivery, message: {
+export async function deliverAccountMessage(delivery: AccountMailDelivery, message: {
   from: string; to: string; subject: string; text: string;
 }, html?: string) {
   if (delivery.transport !== "preview") {

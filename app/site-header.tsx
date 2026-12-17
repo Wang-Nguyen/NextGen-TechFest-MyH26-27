@@ -9,7 +9,7 @@ import SiteLogo from "./site-logo";
 
 const links = [
   ["/gioi-thieu", "Giới thiệu"], ["/ngay-hoi", "Ngày hội"], ["/cuoc-thi", "Cuộc thi"],
-  ["/danh-gia", "Đánh giá năng lực"], ["/tin-tuc", "Tin tức"], ["/huong-dan", "Hướng dẫn"],
+  ["/danh-gia", "Đánh giá năng lực"], ["/dat-lich", "Đặt lịch"], ["/tin-tuc", "Tin tức"], ["/huong-dan", "Hướng dẫn"],
 ] as const;
 
 const profileLinks = [

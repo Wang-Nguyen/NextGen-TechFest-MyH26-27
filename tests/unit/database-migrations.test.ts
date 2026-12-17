@@ -1,3 +1,6 @@
+import sharp from "sharp";
+import { register, upload, submit, evidence, mine } from "../../lib/experience";
+import { listPeople, activityStats } from "../../lib/experience-list";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -226,6 +229,8 @@ it.skipIf(!postgresTestUrl)("imports SQLite and restores missing PostgreSQL admi
         await connection.query(`ALTER TABLE ops_article_categories DROP COLUMN rowid;
           ALTER TABLE ops_program_registrations DROP COLUMN form_version;
           ALTER TABLE ops_banks DROP COLUMN document, DROP COLUMN published_at;
+          DROP TABLE ops_experience_marks,ops_experience_photos,ops_experience_versions,ops_experience_images,
+            ops_experience_members,ops_experience_work,ops_experience_mentors,ops_experiences;
           DROP TABLE ops_activity_visits,ops_activity_qr,ops_personal_qr;
           DROP TABLE ops_program_guest_attendance;
           DROP TABLE ops_program_qr;
@@ -233,8 +238,10 @@ it.skipIf(!postgresTestUrl)("imports SQLite and restores missing PostgreSQL admi
         delete globals.techfestDb;
         expect(rows("SELECT id FROM ops_article_categories ORDER BY rowid DESC")).toHaveLength(7);
         delete globals.techfestDb;
-        expect(rows("SELECT version FROM techfest_schema")).toEqual([{ version: 20 }]);
+        expect(rows("SELECT version FROM techfest_schema")).toEqual([{ version: 22 }]);
         await connection.query(`CREATE UNIQUE INDEX ops_banks_published_track ON ops_banks(track) WHERE published_at IS NOT NULL;
+          DROP TABLE ops_experience_marks,ops_experience_photos,ops_experience_versions,ops_experience_images,
+            ops_experience_members,ops_experience_work,ops_experience_mentors,ops_experiences;
           DROP TABLE ops_activity_visits,ops_activity_qr,ops_personal_qr;
           DROP TABLE ops_assessment_question_use,ops_assessment_attempts,ops_assessment_grants,
             ops_assessment_questions,ops_assessment_media,ops_assessment_versions;
@@ -291,6 +298,17 @@ it.skipIf(!postgresTestUrl)("imports SQLite and restores missing PostgreSQL admi
         expect(participantActivities("events", "second", participant.email)[0].scannedAt).toEqual(expect.any(Number));
         expect(recordSharedProgramAttendance("check-out", qr.checkOutToken, participant.email, "smtp")).toMatchObject({ repeated: false });
         expect(revealProgramQr(admin, "events", "second")).toEqual(qr);
+        const work=register(participant.email,"poster","","smtp",0);
+        const proof=await sharp({create:{width:25,height:15,channels:3,background:"red"}}).png().toBuffer();
+        const image=await upload(participant.email,work,new File([new Uint8Array(proof)],"proof.png",{type:"image/png"}));
+        const form=new FormData();
+        form.set("intent","submit");form.set("revision","0");form.set("image",image);
+        submit(participant.email,work,form);
+        delete globals.techfestDb;
+        expect(mine(participant.email)[0].state).toBe("sent");
+        expect(activityStats()[0].waiting).toBe(1);
+        expect(listPeople(admin,{xp:"poster"}).total).toBe(1);
+        expect(evidence(image,false,undefined,admin).length).toBeGreaterThan(0);
       } finally {
         await connection.end();
       }

@@ -7,6 +7,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import QRCode from "qrcode";
+import {mine} from "@/lib/experience";
+import MyExperiences from "../trai-nghiem/profile";
 import ProfileQr from "./profile-qr";
 import { assessmentVisits, guestPrograms, participantActivities, personalQrPayload, participantPasses, participantProgramRegistrations } from "@/lib/admin-operations";
 import { accessAuthPath, accessContext, accessDestination, type AccessQuery } from "@/lib/access-context";
@@ -91,6 +93,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
   const birthday = new Date(profile.birthDate + "T00:00:00+07:00");
   const gender = profile.gender === "male" ? "Nam" : profile.gender === "female" ? "Nữ" : "Chưa cung cấp";
   const programRegistrations = [...participantProgramRegistrations(participant.email), ...guestPrograms(participant.email)];
+  const experiences=mine(participant.email);
   const visits = assessmentVisits(participant.email);
   const personalQr = await QRCode.toDataURL(personalQrPayload(participant.email), { width: 256, margin: 4 });
   const assessmentHistory = onlineAssessmentHistory(participant.email);
@@ -132,6 +135,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
               <span className="profile-icon"><ClipboardList size={21} aria-hidden="true" /></span>
               <h2 id="profile-programs-title">Chương trình đã đăng ký</h2>
             </div>
+            <MyExperiences works={experiences}/>
             {visits.length > 0 && <section className="profile-program-group">
               <h3><BookOpenCheck size={17} aria-hidden /> Đánh giá năng lực</h3>
               {visits.map(visit => <article key={visit.id} className="profile-pass">
@@ -139,7 +143,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
                 <p className="profile-pass-date">Đã điểm danh · {festivalDate.format(Number(visit.scanned_at))}</p>
               </article>)}
             </section>}
-            {visits.length === 0 && passes.length === 0 && eventSignups.length === 0 && contests.length === 0 && <div className="profile-empty">
+            {experiences.length===0 && visits.length === 0 && passes.length === 0 && eventSignups.length === 0 && contests.length === 0 && <div className="profile-empty">
               <span className="profile-icon"><Ticket size={24} aria-hidden="true" /></span>
               <h3>Bạn chưa đăng ký chương trình nào</h3>
               <div className="profile-empty-links">
@@ -196,6 +200,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
               <span className="profile-icon"><BookOpenCheck size={20} aria-hidden="true" /></span>
               <h2 id="assessment-history-title">Hồ sơ năng lực số và nghề nghiệp</h2>
             </div>
+            <MyExperiences works={experiences} results/>
             {releasedAssessments.map(assessment => <details key={assessment.id} className="profile-assessment-result">
               <summary>{assessment.result.track === "digital" ? "Năng lực số" : "Nghề nghiệp nền tảng"} · {festivalDate.format(assessment.releasedAt)}</summary>
               <AssessmentResult value={assessment.result} recommendations={assessment.recommendations} activityLinks={assessment.activityLinks} />

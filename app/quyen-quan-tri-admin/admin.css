@@ -1603,7 +1603,7 @@ dialog.delete-dialog {
 }
 .assessment-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
 .admin-content .assessment-actions > .ops-form { margin: 0; min-width: 0; flex: none; }
-.admin-content .assessment-actions :is(a, button.admin-details-trigger, .ops-submit > button.festival-button.admin-icon-action) {
+.admin-content .assessment-actions :is(a, button.registration-qr-trigger-icon, button.admin-details-trigger, .ops-submit > button.festival-button.admin-icon-action) {
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -1618,7 +1618,7 @@ dialog.delete-dialog {
   background: var(--admin-overlay);
   box-shadow: none;
 }
-.admin-content .assessment-actions :is(a, button.admin-details-trigger, .ops-submit > button.festival-button.admin-icon-action):hover {
+.admin-content .assessment-actions :is(a, button.registration-qr-trigger-icon, button.admin-details-trigger, .ops-submit > button.festival-button.admin-icon-action):hover {
   background: light-dark(#eaf1ff, #283750);
   border-color: currentColor;
 }
@@ -1632,7 +1632,7 @@ dialog.delete-dialog {
   border-color: currentColor;
 }
 @media (pointer: coarse) {
-  .admin-content .assessment-actions :is(a, button.admin-details-trigger, .ops-submit > button.festival-button.admin-icon-action) {
+  .admin-content .assessment-actions :is(a, button.registration-qr-trigger-icon, button.admin-details-trigger, .ops-submit > button.festival-button.admin-icon-action) {
     width: 44px;
     height: 44px;
   }

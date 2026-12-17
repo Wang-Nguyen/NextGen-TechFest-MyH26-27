@@ -862,3 +862,126 @@ it("exports separate datasets for each assessment and protects student support r
   expect(reportTable(admin,"ho-tro")?.records[0][0]).toBe("TF-TEST");
   expect(reportTable({ id: "audit", name: "Audit", role: "auditor", scope: null },"ho-tro")).toBeUndefined();
 });
+
+import { configure,register,submit,upload,evidence,history,grade,mine,reviews,taskById } from "../../lib/experience";
+import { listPeople,missingRoster } from "../../lib/experience-list";
+import { allScope } from "../../lib/admin-scope";
+const fields=(data:Record<string,string>)=>{
+  const f=new FormData();
+  for(const [k,value] of Object.entries(data))f.set(k,value);
+  return f;
+};
+it("keeps experience revisions private, rejects stale scores and publishes only finalized marks",async()=>{
+  const email="xp@example.com",other="other@example.com";
+  addParticipant(email,"XP1");addParticipant(other,"XP2");
+  const mentor:Viewer={...judge,id:"xp1",role:"mentor",scope:allScope};
+  const second={...mentor,id:"xp2"};
+  const cfg=fields({revision:"0",instruction:"Gửi ảnh",mode:"solo",rule:"average",criteria:"Nội dung: 100",capacity:"1",count:"3",mb:"2",open:"on"});
+  for(const id of ["xp1","xp2"]){
+    database.prepare("INSERT INTO ops_staff VALUES(?,?,?,?,?,?,1)").run(id,id,id,"none","mentor",allScope);
+    cfg.append("mentor",id);
+  }
+  configure(admin,"prompt",cfg);
+  const id=register(email,"prompt","","smtp",1);
+  expect(register(email,"prompt","","smtp",1)).toBe(id);
+  expect(()=>register(other,"prompt","","smtp",1)).toThrow("Hết suất");
+  expect(listPeople(mentor,{xp:"prompt",find:"XP1"}).total).toBe(1);
+  expect(()=>listPeople(mentor,{xp:"poster"})).toThrow();
+  const png=await sharp({create:{width:12,height:10,channels:3,background:"blue"}}).png().toBuffer();
+  const file=new File([new Uint8Array(png)],"test.png",{type:"image/png"});
+  await expect(upload(other,id,file)).rejects.toThrow();
+  await expect(upload(email,id,new File(["bad"],"x.png",{type:"image/png"}))).rejects.toThrow();
+  const image=await upload(email,id,file);
+  const form=fields({note:"Bản một",revision:"0",image,intent:"draft"});
+  submit(email,id,form);
+  expect(()=>evidence(image,false,other)).toThrow();
+  expect(()=>evidence(image,false,undefined,mentor)).toThrow();
+  form.set("revision","1");form.set("intent","submit");
+  submit(email,id,form);
+  expect(()=>submit(email,id,form)).toThrow();
+  expect(evidence(image,false,undefined,mentor).length).toBeGreaterThan(1);
+  expect(()=>evidence(image,false,undefined,judge)).toThrow();
+  grade(mentor,id,fields({revision:"2",intent:"revise",feedback:"Chụp lại"}));
+  expect(mine(email)[0].request).toBe("Chụp lại");
+  form.set("revision","3");form.set("note","Bản hai");
+  submit(email,id,form);
+  expect(history(id).map(r=>r.note)).toEqual(["Bản hai","Bản một"]);
+  const marks=fields({revision:"4",intent:"finish",score0:"101",internal:"Bí mật",feedback:"Tốt"});
+  expect(()=>grade(mentor,id,marks)).toThrow();
+  marks.set("score0","70");grade(mentor,id,marks);
+  expect(()=>grade(second,id,marks)).toThrow("thay đổi");
+  marks.set("revision","5");marks.set("score0","90");grade(second,id,marks);
+  expect(mine(email)[0].result).toBeNull();
+  expect(reviews(id)).toHaveLength(3);
+  const release=fields({intent:"release",revision:"6"});
+  expect(()=>grade(second,id,release)).toThrow();
+  grade(admin,id,release);
+  expect(mine(email)[0].result?.score).toBe(80);
+  expect(JSON.stringify(mine(email))).not.toContain("Bí mật");
+  expect(()=>grade(admin,id,release)).toThrow();
+  expect(taskById("prompt").config.count).toBe(3);
+});
+it("counts required roster members before voluntary registration",()=>{
+  addEvent();addParticipant("xp@example.com","XP1");
+  database.exec("INSERT INTO ops_roster VALUES('xp','group','site','xp@example.com','TF-XP1',NULL)");
+  expect(missingRoster(admin,{})).toMatchObject({pending:1,total:1});
+  database.exec("INSERT INTO ops_progress VALUES('xp','digital','done','online',88)");
+  expect(missingRoster(admin,{}).pending).toBe(0);
+  expect(missingRoster(admin,{missing:"career"}).pending).toBe(1);
+});
+
+it("links an existing team to one submission, protects captain rights and separates the team result",async()=>{
+  const email="captain@example.com",member="member@example.com";
+  addParticipant(email,"XP1");addParticipant(member,"XP2");addContest();
+  const data=[{label:"Hình thức dự thi",answer:"Theo đội"},{label:"Tên đội",answer:"Robotics"},
+    {label:"Đội trưởng",answer:"Email — "+email},{label:"Thành viên 2",answer:"Email — "+member+"\nLớp hoặc ngành — 11A"}];
+  database.prepare("INSERT INTO ops_program_registrations(track_id,email,participant_name,answers,submitted_at,registration_code) VALUES('track',?,'An',?,1,'team-ref')").run(email,JSON.stringify(data));
+  const cfg=fields({revision:"0",instruction:"Gửi ảnh",mode:"team",rule:"average",criteria:"Kết quả: 100",capacity:"2",count:"3",mb:"2",open:"on",links:"on"});
+  configure(admin,"race",cfg);
+  expect(()=>register(member,"race","team-ref","smtp",1)).toThrow();
+  const work=register(email,"race","team-ref","smtp",1);
+  expect(listPeople(admin,{xp:"race",find:"11A"}).total).toBe(1);
+  const form=fields({intent:"submit",link:"https://example.com",revision:"0"});
+  expect(()=>submit(member,work,form)).toThrow();
+  form.set("link","javascript:alert(1)");
+  expect(()=>submit(email,work,form)).toThrow();
+  form.set("link","https://example.com");
+  submit(email,work,form);
+  const marks=fields({intent:"save",revision:"1",score0:"95",tries:"2",accuracy:"95",seconds:"16"});
+  grade(admin,work,marks);
+  expect(()=>grade(admin,work,fields({intent:"release",revision:"2"}))).toThrow();
+  marks.set("intent","finish");marks.set("revision","2");grade(admin,work,marks);
+  grade(admin,work,fields({intent:"release",revision:"3"}));
+  expect(mine(member)[0]).toMatchObject({owner:false,team:"Robotics",result:{score:95}});
+  expect(rows("SELECT * FROM ops_progress")).toHaveLength(0);
+});
+
+it("blocks closed dates, missing passes and locked accounts",()=>{
+  addEvent();
+  addParticipant("xp@example.com","XP1");
+  addParticipant("locked@example.com","XP2",true);
+  const cfg=fields({revision:"0",instruction:"Gửi ảnh",mode:"solo",rule:"average",criteria:"Kết quả: 100",capacity:"2",count:"3",mb:"2",open:"on",site:"site"});
+  configure(admin,"privacy",cfg);
+  expect(()=>register("xp@example.com","privacy","","smtp",1)).toThrow("suất");
+  expect(()=>register("locked@example.com","story","","smtp",0)).toThrow();
+  cfg.set("site","");cfg.set("deadline","2005-01-01T00:00");cfg.set("revision","1");
+  configure(admin,"privacy",cfg);
+  expect(()=>register("xp@example.com","privacy","","smtp",2)).toThrow("Hết hạn");
+});
+
+import { assessmentDemos as experienceQuestions } from "../../lib/assessment-demo";
+import { saveOnlineDefinition as saveQuiz, setOnlineState as publishQuiz, startOnlineAssessment as beginQuiz, persistOnlineAssessment as submitQuiz } from "../../lib/assessment-store";
+it("routes AI Quest through the timed online assessment store",()=>{
+  const email="xp@example.com";
+  addParticipant(email,"XP1");
+  const base=experienceQuestions.find(x=>x.track==="digital")!;
+  const quiz=saveQuiz(admin,{...base,title:"AI Quest",minutes:12,questions:base.questions.slice(0,20)});
+  publishQuiz(admin,quiz,"published");
+  configure(admin,"digital",fields({revision:"0",instruction:"20 câu",mode:"solo",rule:"average",criteria:"Kết quả: 100",capacity:"0",count:"1",mb:"2",open:"on",quiz}));
+  register(email,"digital","","smtp",1);
+  const attempt=beginQuiz(quiz,email);
+  expect(mine(email)[0].state).toBe("active");
+  submitQuiz(attempt,email,0,{answers:{},flags:[],position:0},true);
+  expect(mine(email)[0].state).toBe("graded");
+  expect(listPeople(admin,{xp:"digital"}).data[0].cells[9]).toBe("0");
+});

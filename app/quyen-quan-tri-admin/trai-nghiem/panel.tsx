@@ -1,0 +1,280 @@
+import Link from "next/link";
+import { adminPath } from "@/lib/admin-path";
+import { globalOperator, rows, type Viewer } from "@/lib/admin-operations";
+import { allScope } from "@/lib/admin-scope";
+import { catalog, mentors, quizOptions } from "@/lib/experience";
+import { clusters, stages, registrationStatus } from "@/lib/experience-model";
+import { listPeople, headings, activityStats, missingRoster, pageOf, size, type Filters } from "@/lib/experience-list";
+import { QuizDraft, Settings, ReviewButton } from "./editor";
+import "../../trai-nghiem/experience.css";
+
+function search(f: Filters) {
+  const query = new URLSearchParams({ m: "tests" });
+  for (const key of ["xp", "find", "mentor", "from", "to", "stage", "result", "group", "missing", "xpPage"])
+    if (f[key]) query.set(key, f[key]!);
+  return query.toString();
+}
+const url = (f: Filters) => adminPath + "?" + search(f) + "#experiences";
+function Pages({ f, total }: { f: Filters; total: number }) {
+  const page = pageOf(f);
+  return (
+    <nav aria-label="Trang hoạt động" className="xp-bar">
+      {page > 1 && <Link href={url({ ...f, xpPage: String(page - 1) })}>← Trước</Link>}
+      Trang {page}/{Math.max(1, Math.ceil(total / size))} · {total} dòng
+      {page * size < total && <Link href={url({ ...f, xpPage: String(page + 1) })}>Sau →</Link>}
+    </nav>
+  );
+}
+function Table({ columns, children }: { columns: string[]; children: React.ReactNode }) {
+  return (
+    <div className="table-scroll">
+      <table className="assessment-table xp-table">
+        <thead>
+          <tr>
+            {columns.map((c) => (
+              <th key={c} scope="col">
+                {c}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  );
+}
+export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
+  const manager = globalOperator(v);
+  const overview = manager || v.role === "school" || v.role === "coordinator";
+  const page = pageOf(f),
+    offset = (page - 1) * size;
+  const links = (
+    <div className="xp-bar">
+      {(manager || v.role === "mentor") && <Link href={url({})}>Danh sách hoạt động</Link>}
+      {overview && (
+        <>
+          <Link href={url({ missing: "digital" })}>Thiếu bài năng lực số</Link>
+          <Link href={url({ missing: "career" })}>Thiếu bài nghề nghiệp</Link>
+        </>
+      )}
+    </div>
+  );
+  if (overview && (f.missing || !manager)) {
+    const result = missingRoster(v, f);
+    return (
+      <div id="experiences" className="xp xp-stack">
+        {links}
+        <h3>
+          {f.missing === "career" ? "Nghề nghiệp" : "Năng lực số"} · {result.total - result.pending}/{result.total} suất
+          đã hoàn thành ({result.total ? Math.round((100 * (result.total - result.pending)) / result.total) : 0}%)
+        </h3>
+        <Table columns={["Mã tham gia", "Học sinh còn thiếu bài", "Trường", "Ngày hội"]}>
+          {result.data.map((p) => (
+            <tr key={p.code}>
+              <td>{p.code}</td>
+              <td>{p.name}</td>
+              <td>{p.school}</td>
+              <td>{p.site}</td>
+            </tr>
+          ))}
+        </Table>
+        <Pages f={f} total={result.pending} />
+      </div>
+    );
+  }
+  const assignedIds = new Set(
+    manager
+      ? []
+      : rows(
+          `SELECT a.activity FROM ops_experience_mentors a JOIN ops_experiences t ON a.activity=t.id
+    JOIN ops_staff s ON s.id=a.mentor WHERE s.id=? AND s.active=1 AND s.role='mentor'
+    AND (s.scope=? OR s.scope=t.site_id OR EXISTS(SELECT 1 FROM ops_zone_sites z WHERE z.zone_id=s.scope AND z.site_id=t.site_id))`,
+          v.id,
+          allScope,
+        ).map((r) => r.activity),
+  );
+  const all = catalog().filter((t) => manager || (v.role === "mentor" && assignedIds.has(t.id)));
+  const selected = all.find((t) => t.id === f.xp);
+  const assignments = rows(
+    "SELECT a.activity,s.id,s.label FROM ops_experience_mentors a JOIN ops_staff s ON a.mentor=s.id ORDER BY s.label",
+  ).filter((r) => all.some((t) => t.id === r.activity) && (!selected || r.activity === selected.id));
+  const filter = (
+    <form className="xp-bar" action={adminPath + "#experiences"}>
+      <input type="hidden" name="m" value="tests" />
+      <input
+        aria-label="Tìm hoạt động hoặc người tham gia"
+        name="find"
+        defaultValue={f.find}
+        placeholder={selected ? "Tên, mã, trường, lớp, đội" : "Tên hoạt động"}
+      />
+      <select name="mentor" aria-label="Lọc Mentor" defaultValue={f.mentor}>
+        <option value="">Tất cả Mentor</option>
+        {Array.from(new Map(assignments.map((m) => [String(m.id), m.label]))).map(([id, name]) => (
+          <option key={id} value={id}>
+            {name}
+          </option>
+        ))}
+      </select>
+      {selected ? (
+        <>
+          <input type="hidden" name="xp" value={selected.id} />
+          <select name="stage" aria-label="Trạng thái bài" defaultValue={f.stage}>
+            <option value="">Tất cả trạng thái</option>
+            {Object.entries(stages).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <select name="result" aria-label="Công bố" defaultValue={f.result}>
+            <option value="">Mọi kết quả</option>
+            <option value="published">Đã công bố</option>
+            <option value="pending">Chưa công bố</option>
+          </select>
+          <label>
+            Đăng ký từ
+            <input type="date" name="from" defaultValue={f.from} />
+          </label>
+          <label>
+            Đến
+            <input type="date" name="to" defaultValue={f.to} />
+          </label>
+        </>
+      ) : (
+        <>
+          <select name="group" aria-label="Lọc cụm" defaultValue={f.group}>
+            <option value="">Cả ba cụm</option>
+            {Object.keys(clusters).map((g) => (
+              <option value={g} key={g}>
+                Cụm {g}
+              </option>
+            ))}
+          </select>
+          <select name="stage" defaultValue={f.stage} aria-label="Đăng ký">
+            <option value="">Mọi trạng thái</option>
+            {["Đang mở", "Chưa mở", "Hết hạn đăng ký", "Hết suất", "Đã kết thúc"].map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+        </>
+      )}
+      <button>Lọc</button>
+    </form>
+  );
+  if (selected) {
+    const { total, data } = listPeople(v, f);
+    return (
+      <div id="experiences" className="xp xp-stack xp-participants">
+        {links}
+        <h3>{selected.title} · Danh sách người tham gia</h3>
+        {filter}
+        <a href={adminPath + "/trai-nghiem/xlsx?" + search(f)}>Xuất Excel theo bộ lọc</a>
+        <Table columns={["STT", ...headings, "Thao tác"]}>
+          {data.map((r, i) => (
+            <tr key={r.id + "-" + r.cells[0]}>
+              <td>{offset + i + 1}</td>
+              {r.cells.map((x, j) => (
+                <td key={j}>{x}</td>
+              ))}
+              <td>
+                {selected.id === "digital" ? (
+                  <Link href={adminPath + "/danh-gia-truc-tuyen/" + selected.quiz + "/luot-lam-bai"}>Lượt làm bài</Link>
+                ) : (
+                  <ReviewButton id={r.id} stage={r.stage} student={r.cells.slice(0, 5).join(" · ")} />
+                )}
+              </td>
+            </tr>
+          ))}
+        </Table>
+        {!total && <p>Chưa có người tham gia phù hợp.</p>}
+        <Pages f={f} total={total} />
+      </div>
+    );
+  }
+  const stats = new Map(activityStats().map((r) => [r.activity, r]));
+  const sites = manager
+    ? rows("SELECT id,label FROM ops_sites WHERE id NOT IN (SELECT site_id FROM ops_removed_sites) ORDER BY label").map(
+        (r) => ({ id: String(r.id), label: String(r.label) }),
+      )
+    : [];
+  const quizzes = manager ? quizOptions().map((q) => ({ id: q.id, label: q.title })) : [];
+  const items = all
+    .map((t) => ({
+      t,
+      stat: stats.get(t.id),
+      assigned: assignments.filter((a) => a.activity === t.id),
+      status:
+        t.id === "digital" && !quizzes.some((q) => q.id === t.quiz)
+          ? "Chưa mở"
+          : registrationStatus(t, Number(stats.get(t.id)?.people || 0)),
+    }))
+    .filter(
+      ({ t, assigned, status }) =>
+        (!f.find || t.title.toLowerCase().includes(f.find.toLowerCase())) &&
+        (!f.stage || status === f.stage) &&
+        (!f.group || t.group === f.group) &&
+        (!f.mentor || assigned.some((m) => m.id === f.mentor)),
+    );
+  const pool = new Map(
+    [...new Set(items.map((x) => x.t.site))].map((site) => [
+      site,
+      manager ? mentors(site).map((m) => ({ id: String(m.id), label: String(m.label) })) : [],
+    ]),
+  );
+  return (
+    <div id="experiences" className="xp xp-stack">
+      {links}
+      {manager && <QuizDraft />}
+      {filter}
+      <Table
+        columns={[
+          "STT",
+          "Hoạt động",
+          "Cụm",
+          "Chấm",
+          "Đăng ký",
+          "Chưa làm",
+          "Đã nộp",
+          "Chờ chấm",
+          "Đã chấm",
+          "Hoàn thành",
+          "Mentor",
+          "Trạng thái",
+          "Thao tác",
+        ]}
+      >
+        {items.slice(offset, offset + size).map(({ t, stat, assigned, status }, i) => (
+          <tr key={t.id}>
+            <td>{offset + i + 1}</td>
+            <td>
+              <Link href={url({ xp: t.id })}>{t.title}</Link>
+            </td>
+            <td>{t.group}</td>
+            <td>{t.id === "digital" ? "Tự động" : "Mentor"}</td>
+            {["people", "untouched", "submitted", "waiting", "graded"].map((k) => (
+              <td key={k}>{stat?.[k] ?? 0}</td>
+            ))}
+            <td>{stat ? Math.round((Number(stat.complete) * 100) / Number(stat.people)) : 0}%</td>
+            <td>{assigned.map((m) => m.label).join(", ") || "—"}</td>
+            <td>{status}</td>
+            <td>
+              {manager ? (
+                <Settings
+                  task={t}
+                  mentors={pool.get(t.site)!}
+                  sites={sites}
+                  assigned={assigned.map((m) => String(m.id))}
+                  quizzes={quizzes}
+                />
+              ) : (
+                <Link href={url({ xp: t.id })}>Xem danh sách</Link>
+              )}
+            </td>
+          </tr>
+        ))}
+      </Table>
+      {!items.length && <p>Chưa có hoạt động phù hợp.</p>}
+      <Pages f={f} total={items.length} />
+    </div>
+  );
+}
