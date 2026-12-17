@@ -1,3 +1,5 @@
+import { schoolSection } from "./festival";
+
 export const pageCategories = {
   "/": "Trang chủ",
   "/gioi-thieu": "Giới thiệu",
@@ -5,6 +7,7 @@ export const pageCategories = {
   "/cuoc-thi": "Cuộc thi",
   "/danh-gia": "Đánh giá năng lực",
   "/huong-dan": "Hướng dẫn",
+  [schoolSection.href]: schoolSection.label,
 } as const;
 
 export type NewsPage = keyof typeof pageCategories;

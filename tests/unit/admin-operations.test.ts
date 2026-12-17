@@ -738,10 +738,10 @@ describe("articles", () => {
     expect(rows("SELECT body FROM ops_content")[0].body).toContain(src);
   });
 
-  it("protects the six page categories from renaming and individual or bulk removal", async () => {
+  it("protects the seven page categories from renaming and individual or bulk removal", async () => {
     const categories = articleCategories();
     expect(categories.map(item => item.name).sort()).toEqual(
-      ["Trang chủ", "Giới thiệu", "Ngày hội", "Cuộc thi", "Đánh giá năng lực", "Hướng dẫn"].sort());
+      ["Trang chủ", "Giới thiệu", "Ngày hội", "Cuộc thi", "Đánh giá năng lực", "Hướng dẫn", "Trường học"].sort());
     await operate("content", "category-add", { categoryName: "Bản tin" });
     const custom = articleCategories().find(item => item.name === "Bản tin")!;
     for (const { id } of categories) {
@@ -753,7 +753,7 @@ describe("articles", () => {
       form.append("selectedId", id);
       await expect(perform(admin, "content", form, "smtp")).rejects.toThrow("bắt buộc");
     }
-    expect(articleCategories()).toHaveLength(7);
+    expect(articleCategories()).toHaveLength(8);
   });
 
   it("publishes a formatted article in several categories and retains it when one category is deleted", async () => {

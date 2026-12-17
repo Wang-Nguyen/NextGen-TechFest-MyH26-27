@@ -15,7 +15,7 @@ test("places published page news below the home experiences or the interior bann
       .run(id, title, "Thông báo của Ban tổ chức.", Date.now());
     database.prepare("INSERT INTO ops_article_presentation(article_id,sitewide) VALUES(?,1)").run(id);
     for (const [path, name] of [["/", "Trang chủ"], ["/gioi-thieu", "Giới thiệu"], ["/ngay-hoi", "Ngày hội"],
-      ["/cuoc-thi", "Cuộc thi"], ["/danh-gia", "Đánh giá năng lực"], ["/huong-dan", "Hướng dẫn"]]) {
+      ["/cuoc-thi", "Cuộc thi"], ["/danh-gia", "Đánh giá năng lực"], ["/huong-dan", "Hướng dẫn"], ["/cong-truong", "Trường học"]]) {
       database.prepare("INSERT INTO ops_article_category_links SELECT ?,id FROM ops_article_categories WHERE name=?").run(id, name);
       await page.goto(path);
       const section = page.locator(path === "/" ? "#trai-nghiem + .page-news" : ".interior-hero + .page-news");
@@ -46,7 +46,7 @@ test("puts Trường học first under news on desktop and mobile", async ({ pag
     await page.setViewportSize({ width, height: 850 });
     await page.goto("/tin-tuc");
     const sections = page.getByRole("navigation", { name: "Chuyên mục tin tức" });
-    await expect(sections.getByRole("link", { name: "Trường học", exact: true })).toHaveCount(0);
+    await expect(sections.getByRole("link", { name: "Trường học", exact: true })).toHaveAttribute("href", /^\/tin-tuc\/chuyen-muc\//);
     await expect(sections.getByRole("link").first()).toHaveText("Tất cả tin");
     if (width === 375) await page.getByRole("button", { name: "Mở điều hướng" }).click();
 
@@ -99,7 +99,7 @@ test("lists published news by date and keeps portrait covers in proportion", asy
     const sections = page.getByRole("navigation", { name: "Chuyên mục tin tức" });
     await sections.getByRole("link", { name: "Thông báo thử nghiệm" }).click();
     await expect(page).toHaveURL(`/tin-tuc/chuyen-muc/${ids.category}`);
-    await expect(sections.getByRole("link", { name: "Trường học", exact: true })).toHaveCount(0);
+    await expect(sections.getByRole("link", { name: "Trường học", exact: true })).toHaveAttribute("href", /^\/tin-tuc\/chuyen-muc\//);
     const entries = page.locator(".news-list-item");
     await expect(entries.getByRole("heading")).toHaveText([titles.newest, titles.older]);
     const thumbnail = entries.first().locator("img");

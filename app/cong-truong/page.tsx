@@ -1,8 +1,11 @@
 import { ArrowDown, ClipboardList, School, UsersRound } from "lucide-react";
 import Link from "next/link";
+import PageNews from "../page-news";
+import { pageNews } from "@/lib/admin-operations";
 import { schoolSection } from "@/lib/festival";
 import { InteriorHero, SectionTitle } from "../festival-ui";
 
+export const dynamic = "force-dynamic";
 export const metadata = { title: schoolSection.label };
 
 const tasks = [
@@ -16,6 +19,7 @@ export default function Schools() {
     <InteriorHero category={schoolSection.label} title="Dành cho giáo viên và nhà trường" description="Chuẩn bị đăng ký đoàn, phân nhóm học sinh và đối soát tiến độ hai bài đánh giá tại ngày hội." image="team">
       <Link href="#quy-trinh-truong" className="festival-button filled">Xem quy trình <ArrowDown size={17} aria-hidden="true" /></Link>
     </InteriorHero>
+    <PageNews news={pageNews(schoolSection.href)} />
     <section className="section container" id="quy-trinh-truong"><SectionTitle title="Quy trình phối hợp với nhà trường" />
       <div className="card-grid three school-tasks">{tasks.map(([Icon, name, text]) => <article key={name} className="tile"><span className="icon-box"><Icon aria-hidden="true" /></span><h3>{name}</h3><p>{text}</p></article>)}</div>
     </section>

@@ -230,7 +230,7 @@ it.skipIf(!postgresTestUrl)("imports SQLite and restores missing PostgreSQL admi
           DROP TABLE ops_program_qr;
           UPDATE techfest_schema SET version=14`);
         delete globals.techfestDb;
-        expect(rows("SELECT id FROM ops_article_categories ORDER BY rowid DESC")).toHaveLength(6);
+        expect(rows("SELECT id FROM ops_article_categories ORDER BY rowid DESC")).toHaveLength(7);
         delete globals.techfestDb;
         expect(rows("SELECT version FROM techfest_schema")).toEqual([{ version: 19 }]);
         await connection.query(`CREATE UNIQUE INDEX ops_banks_published_track ON ops_banks(track) WHERE published_at IS NOT NULL;
