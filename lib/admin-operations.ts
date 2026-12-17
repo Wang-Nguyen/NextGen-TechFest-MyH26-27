@@ -2431,7 +2431,7 @@ export function publishedProgramImage(id: string) {
     )`).get(id,now,url,now,now,url) as { mime:string; content:Uint8Array } | undefined;
 }
 export function sitewideNews() {
-  return rows(`SELECT a.id,a.title,e.slug,e.featured,COALESCE(p.display_at,a.published_at) AS published_at,
+  return rows(`SELECT a.id,a.title,a.body,e.excerpt,e.slug,e.featured,COALESCE(p.display_at,a.published_at) AS published_at,
     (SELECT c.name FROM ops_article_category_links l JOIN ops_article_categories c ON c.id=l.category_id
       WHERE l.article_id=a.id ORDER BY c.name_key,c.id LIMIT 1) AS category
     FROM ops_content a JOIN ops_article_presentation p ON p.article_id=a.id

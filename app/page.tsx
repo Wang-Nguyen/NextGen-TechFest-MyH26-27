@@ -1,3 +1,4 @@
+import NewsRows from "./news-rows";
 import PageNews from "./page-news";
 import { categoryPage } from "@/lib/page-categories";
 import { NewsCategories } from "./site-news";
@@ -161,17 +162,7 @@ export default async function Home() {
       </div>
       {!announcements.length && <NewsCategories categories={categories} />}
       <div className="home-resources-grid">
-        <div className="home-resource-list">{resources.map(resource =>
-          <article className="home-resource" key={resource.href}>
-            <Link href={resource.href}>
-              <div>
-                <p className="home-resource-label">{resource.label}</p>
-                <h3>{resource.title}</h3>
-                <p className="home-notice-excerpt">{resource.description}</p>
-              </div>
-              <ArrowUpRight size={20} aria-hidden="true" />
-            </Link>
-          </article>)}</div>
+        <div className="home-resource-list"><NewsRows items={resources} /></div>
         <aside className="home-audience" aria-label="Dành cho nhà trường">
           <h3>Đồng hành cùng học sinh</h3>
           <Link href="/cong-truong"><School size={22} aria-hidden="true" /><span>Hướng dẫn cho nhà trường</span><ArrowUpRight size={17} aria-hidden="true" /></Link>

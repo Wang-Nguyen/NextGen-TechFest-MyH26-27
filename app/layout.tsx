@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { currentParticipant } from "@/lib/participant-access";
 import SiteNews from "./site-news";
+import { articleExcerpt } from "@/lib/article-document";
 import { articlePublicPath } from "@/lib/article-editorial";
 import { categoryPage } from "@/lib/page-categories";
 import { articleCategories, articleCategoryIds, sitewideNews } from "@/lib/admin-operations";
@@ -44,6 +45,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <SiteNews categories={categories} items={news.map(item => ({
           pages: (links.get(String(item.id)) ?? []).flatMap(id => pages.get(id) ?? []),
           href: articlePublicPath(item.id, item.slug), title: String(item.title), category: String(item.category ?? ""),
+          description: String(item.excerpt || articleExcerpt(String(item.body), 170)),
           featured: Boolean(Number(item.featured)), date: new Date(Number(item.published_at)).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }),
         }))} />
         <SiteFooter />

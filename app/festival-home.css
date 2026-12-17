@@ -304,18 +304,6 @@
 .home-assessment .tile[data-assessment="nghe"] .icon-box { background: #e3f2ef; color: #155f52; }
 
 .home-resources-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: clamp(20px, 3.7vw, 53px); align-items: start; }
-.home-resource-list { border-top: 1px solid #ded4e9; }
-.home-resource { border-bottom: 1px solid #ded4e9; }
-.home-resource a { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 15px 13px; color: var(--festival-type); text-decoration: none; }
-.home-resource a:hover { background: #f8f4fc; }
-.home-resource a:hover h3 { text-decoration: underline; text-underline-offset: 3px; }
-.home-resource a > div { min-width: 0; }
-.home-resource a > svg { flex: none; color: var(--festival-purple); }
-.home-resource h3 { margin: 3px 0 5px; font-size: clamp(1rem, 1.6vw, 1.16rem); overflow-wrap: anywhere; }
-.home-resource p { margin: 0; }
-.home-resource-label { color: var(--festival-purple); font-size: .78rem; font-weight: 750; }
-.home-notice-excerpt { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.home-resource .home-notice-excerpt { color: #5c526a; font-size: .9rem; line-height: 1.52; }
 .home-audience { display: grid; gap: 8px; padding: clamp(15px, 2.3vw, 27px); border-radius: 16px; border: 1px solid #e2d8ed; background: #f5effa; }
 .home-audience h3 { margin: 0 0 6px; font-size: 1.12rem; }
 .home-audience a { display: flex; align-items: center; gap: 10px; padding: 11px 12px; min-height: 55px; border-radius: 10px; border: 1px solid #e5d9f1; background: #fff; color: #432e76; font-size: .88rem; font-weight: 700; text-decoration: none; }

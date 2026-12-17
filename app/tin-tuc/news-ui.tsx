@@ -1,5 +1,5 @@
-import { ChevronRight, FileText } from "lucide-react";
-import Image from "next/image";
+import { ArrowUpRight, ChevronRight } from "lucide-react";
+import NewsRows from "../news-rows";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { articleExcerpt } from "@/lib/article-document";
@@ -31,43 +31,28 @@ export function NewsMasthead({ title, categories, activeId }: {
       {activeId && <NewsBreadcrumb><span aria-current="page">{title}</span></NewsBreadcrumb>}
       <h1>{title}</h1>
       {!activeId && <p>Thông báo và tài liệu chính thức từ Ban tổ chức TechFest.</p>}
-      <nav className="news-sections" aria-label="Chuyên mục tin tức">
+      <nav className="news-sections site-news-categories" aria-label="Chuyên mục tin tức">
         <Link href="/tin-tuc" aria-current={!activeId ? "page" : undefined}>Tất cả tin</Link>
         {categories.map(category => <Link key={category.id} href={`/tin-tuc/chuyen-muc/${category.id}`}
-          aria-current={category.id === activeId ? "page" : undefined}>{category.name}</Link>)}
-        <Link href="/tin-tuc#tai-lieu">Tài liệu</Link>
+          aria-current={category.id === activeId ? "page" : undefined}>{category.name}<ArrowUpRight size={15} aria-hidden /></Link>)}
+        <Link href="/tin-tuc#tai-lieu">Tài liệu<ArrowUpRight size={15} aria-hidden /></Link>
       </nav>
     </div>
   </header>;
 }
 
-export function NewsList({ items, categoryLabels, empty }: {
-  items: NewsItem[]; categoryLabels?: Map<string, string>; empty: string;
+export function NewsList({ items, categoryLabels, category, empty }: {
+  items: NewsItem[]; categoryLabels?: Map<string, string>; category?: string; empty: string;
 }) {
   if (!items.length) return <p className="news-empty">{empty}</p>;
 
-  return <div className="news-list">
-    {items.map((item, index) => {
-      const id = String(item.id);
-      const excerpt = String(item.excerpt || articleExcerpt(String(item.body), 170));
-      const category = categoryLabels?.get(id);
-      return <article className="news-list-item" id={`thong-bao-${id}`} key={id}>
-        <Link className="news-list-link" href={articlePublicPath(id, item.slug)} aria-labelledby={`tin-${id}-title`}>
-          <span className="news-thumbnail" aria-hidden="true">
-            {item.cover_alt ? <Image src={`/media-bai-viet/${id}`} alt="" width={320} height={200}
-              loading={index === 0 ? "eager" : "lazy"} unoptimized />
-              : <FileText size={26} />}
-          </span>
-          <div className="news-list-copy">
-            <p className="news-meta">
-              {category && <span className="news-category-label">{category}</span>}
-              <NewsDate value={item.published_at} />
-            </p>
-            <h3 id={`tin-${id}-title`}>{item.title}</h3>
-            {excerpt && <p className="news-excerpt">{excerpt}</p>}
-          </div>
-        </Link>
-      </article>;
-    })}
-  </div>;
+  return <NewsRows items={items.map(item => {
+    const id = String(item.id);
+    const label = category ?? categoryLabels?.get(id);
+    return {
+      id, href: articlePublicPath(id, item.slug), title: item.title,
+      label: <>{label && `${label} · `}<NewsDate value={item.published_at} /></>,
+      description: String(item.excerpt || articleExcerpt(String(item.body), 170)),
+    };
+  })} />;
 }

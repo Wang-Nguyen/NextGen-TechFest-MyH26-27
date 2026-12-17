@@ -26,9 +26,13 @@ test("places published page news below the home experiences or the interior bann
     for (const width of [1280, 375]) {
       await page.setViewportSize({ width, height: 850 });
       const news = page.locator(".page-news");
-      const thumbnail = (await news.locator(".news-thumbnail").first().boundingBox())!;
-      expect(thumbnail.width).toBeLessThanOrEqual(width === 375 ? 84 : 128);
-      expect(thumbnail.height).toBeLessThanOrEqual(80);
+      const row = news.locator(".news-list-item").first();
+      await expect(row.locator("img")).toHaveCount(0);
+      await expect(row.locator(".news-row-label")).toContainText("Trường học");
+      await expect(row.locator(".news-row-excerpt")).toHaveText("Thông báo của Ban tổ chức.");
+      const arrow = (await row.locator("svg").boundingBox())!;
+      const heading = (await row.getByRole("heading").boundingBox())!;
+      expect(arrow.x).toBeGreaterThan(heading.x + heading.width);
       expect(await news.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
       await news.screenshot({ path: testInfo.outputPath(`news-${width}.png`), animations: "disabled" });
     }
@@ -102,9 +106,9 @@ test("lists published news by date and keeps portrait covers in proportion", asy
     await expect(sections.getByRole("link", { name: "Trường học", exact: true })).toHaveAttribute("href", /^\/tin-tuc\/chuyen-muc\//);
     const entries = page.locator(".news-list-item");
     await expect(entries.getByRole("heading")).toHaveText([titles.newest, titles.older]);
-    const thumbnail = entries.first().locator("img");
-    await thumbnail.evaluate(img => (img as HTMLImageElement).decode());
-    expect(await entries.first().locator(".news-thumbnail").evaluate(el => el.clientHeight)).toBeLessThan(100);
+    await expect(entries.locator("img")).toHaveCount(0);
+    await expect(entries.first().locator(".news-row-label")).toContainText("Thông báo thử nghiệm");
+    await expect(entries.first().locator(".news-row-excerpt")).toContainText("Nội dung giới thiệu");
 
     await entries.first().getByRole("link", { name: titles.newest }).click();
     await expect(page.getByRole("heading", { level: 1, name: titles.newest })).toBeVisible();

@@ -22,7 +22,7 @@ export default async function NewsCategory({ params }: Props) {
     <NewsMasthead title={category.name} categories={articleCategories()} activeId={id} />
     <section className="container news-wrap news-feed">
       <h2 className="news-section-title">Tin mới trong chuyên mục</h2>
-      <NewsList items={articles} empty="Chuyên mục này chưa có bài viết được xuất bản." />
+      <NewsList items={articles} category={category.name} empty="Chuyên mục này chưa có bài viết được xuất bản." />
     </section>
   </main>;
 }

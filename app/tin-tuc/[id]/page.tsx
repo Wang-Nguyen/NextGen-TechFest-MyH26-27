@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowUpRight, CalendarDays } from "lucide-react";
+import { CalendarDays } from "lucide-react";
 import { articleCategories, articleCategoryIds, publishedArticle, publishedCategoryArticles } from "@/lib/admin-operations";
 import { programId } from "@/lib/access-context";
 import { articleExcerpt } from "@/lib/article-document";
@@ -10,7 +10,7 @@ import { articlePublicPath, articleRouteId } from "@/lib/article-editorial";
 import { articleFileLink } from "@/lib/article-file";
 import { appUrl } from "@/lib/mail";
 import ArticleBody from "../../article-body";
-import { NewsBreadcrumb, NewsDate } from "../news-ui";
+import { NewsBreadcrumb, NewsDate, NewsList } from "../news-ui";
 import "../../article.css";
 
 type Props = { params: Promise<{ id: string }> };
@@ -49,12 +49,7 @@ export default async function NewsArticle({ params }: Props) {
     </article>
     {related.length > 0 && <section className="container news-article news-related" aria-labelledby="news-related-title">
       <h2 id="news-related-title" className="news-section-title">Cùng chuyên mục</h2>
-      <ul>
-        {related.map(item => <li key={String(item.id)}>
-          <Link href={articlePublicPath(item.id, item.slug)}>{item.title}<ArrowUpRight size={16} aria-hidden="true" /></Link>
-          <NewsDate value={item.published_at} />
-        </li>)}
-      </ul>
+      <NewsList items={related} category={primary?.name} empty="" />
     </section>}
   </main>;
 }
