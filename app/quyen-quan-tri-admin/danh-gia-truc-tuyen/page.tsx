@@ -3,6 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { assessmentVersions } from "@/lib/assessment-store";
 import { assessmentAdmin, onlineAdminPath } from "./access";
+import { assessmentDemos } from "@/lib/assessment-demo";
+import RowDetailsDialog from "../row-details-dialog";
+import AdminAssessmentForm from "./admin-form";
 import VersionList from "./version-list";
 import { assessmentBankStatus, hasAdminAccess, rows } from "@/lib/admin-operations";
 import { documentAssessmentCreation } from "../admin-navigation";
@@ -29,6 +32,21 @@ export default async function OnlineAssessmentAdmin() {
         <Link className="festival-button outlined admin-button-refined" href={`${onlineAdminPath}/ngan-hang`}>
           <ListChecks size={17} aria-hidden />Ngân hàng câu hỏi
         </Link>
+        <RowDetailsDialog title="Tạo bộ đề mẫu" label="Tạo bộ đề mẫu" showText icon={<Plus size={17} aria-hidden />}>
+          <AdminAssessmentForm operation="sample" label="Tạo bản nháp">
+            <label className="ops-field">Chọn bộ đề mẫu
+              <select name="track" required>
+                {assessmentDemos.map(sample => <option key={sample.track} value={sample.track}>
+                  {sample.track === "digital" ? "Năng lực số" : "Nghề nghiệp nền tảng"} · {sample.questions.length} câu
+                </option>)}
+              </select>
+            </label>
+            <label className="ops-field">Tên bộ đề
+              <input name="title" maxLength={160} placeholder="Để trống để dùng tên mẫu" />
+            </label>
+            <p className="supporting">Bạn có thể chỉnh sửa câu hỏi và cài đặt trước khi công bố.</p>
+          </AdminAssessmentForm>
+        </RowDetailsDialog>
         <Link className="festival-button filled admin-button-refined" href={documentAssessmentCreation.href}>
           <Plus size={17} aria-hidden />Tạo bộ đề tài liệu
         </Link>
@@ -39,7 +57,7 @@ export default async function OnlineAssessmentAdmin() {
     </section> : <section className="ops-block version-empty">
       <span className="version-icon"><Files size={30} strokeWidth={1.7} aria-hidden /></span>
       <h2>Chưa có bộ đề</h2>
-      <p>Chọn “Tạo bộ đề tài liệu” để tải tệp lên hoặc soạn câu hỏi trắc nghiệm.</p>
+      <p>Chọn một bộ đề mẫu, tải tệp lên hoặc tự soạn câu hỏi trắc nghiệm.</p>
     </section>}
   </>;
 }

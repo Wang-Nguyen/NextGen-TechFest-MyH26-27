@@ -25,10 +25,11 @@ export default function AdminAssessmentForm({ operation, id, label, children, co
   const dialog = useRef<HTMLDialogElement>(null);
   const confirmed = useRef(false);
   const editor = operation === "definition";
+  const sample = operation === "sample";
   const remove = operation === "delete-version";
   return <form action={action} className={editor ? "ops-form definition-form" : "ops-form"}
     onSubmit={event => {
-      if (editor || bank || operation === "document") {
+      if (editor || sample || bank || operation === "document") {
         // Preserve entered values and selected files on validation errors.
         event.preventDefault();
         const data = new FormData(event.currentTarget);
@@ -48,11 +49,11 @@ export default function AdminAssessmentForm({ operation, id, label, children, co
       {editor && <Link href={`${adminPath}/danh-gia-truc-tuyen`} className="festival-button outlined admin-button-refined ops-back-action">
         <ArrowLeft size={16} aria-hidden />Quay lại
       </Link>}
-      <button className={remove ? "version-delete" : iconOnly ? "review-action" : editor || bank || primary || operation === "rename" ? "festival-button filled admin-button-refined" :
+      <button className={remove ? "version-delete" : iconOnly ? "review-action" : editor || sample || bank || primary || operation === "rename" ? "festival-button filled admin-button-refined" :
         "festival-button outlined admin-button-refined"}
         aria-label={remove || iconOnly ? label : undefined} title={remove || iconOnly ? label : undefined}
         type="submit" disabled={pending || (!!confirmation && !ready)}>
-        {(editor || operation === "bank" || operation === "rename") && <Save size={16} aria-hidden />}
+        {(editor || sample || operation === "bank" || operation === "rename") && <Save size={16} aria-hidden />}
         {remove && <Trash2 size={18} aria-hidden />}
         {operation === "release" && <Send size={16} aria-hidden />}
         {operation === "grant" && <UserPlus size={16} aria-hidden />}

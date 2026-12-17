@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import sharp from "sharp";
 import { assessmentBankStatus, rows } from "@/lib/admin-operations";
+import { assessmentDemos } from "@/lib/assessment-demo";
 import { documentDefinition } from "@/lib/assessment-document";
 import { AssessmentError } from "@/lib/assessment-validation";
 import { bankQuestion, bankQuestions, finalizeOnlineAssessment, grantOnlineAttempt, releaseOnlineAttempts, removeBankQuestion, saveBankQuestions, saveOnlineDefinition, setOnlineState } from "@/lib/assessment-store";
@@ -73,7 +74,12 @@ export async function administerAssessment(_previous: { error?: string; message?
   let destination: string | undefined;
   try {
     const id = optionalId(form.get("id"));
-    if (operation === "document") {
+    if (operation === "sample") {
+      const sample = assessmentDemos.find(item => item.track === form.get("track"));
+      if (!sample || id) throw new AssessmentError("Chọn bộ đề mẫu hợp lệ.");
+      const title = String(form.get("title") ?? "").trim() || sample.title;
+      destination = `${onlineAdminPath}/${saveOnlineDefinition(viewer, { ...sample, title })}`;
+    } else if (operation === "document") {
       if (!id) throw new AssessmentError("Chọn đề tài liệu.");
       const [doc] = rows(`SELECT b.track,b.settings,b.opens_at,b.closes_at FROM ops_banks b WHERE b.id=? AND (${assessmentBankStatus})='approved'`, id);
       if (!doc || (doc.track !== "digital" && doc.track !== "career")) throw new AssessmentError("Đề tài liệu chưa được duyệt hoặc đã bị xóa.");

@@ -28,6 +28,12 @@ test("opens the document assessment editor from the button beside the question b
     await page.goto(path + "/danh-gia-truc-tuyen");
     const actions = page.locator(".version-heading .assessment-admin-links");
     await expect(actions.getByRole("link", { name: "Ngân hàng câu hỏi" })).toBeVisible();
+    await actions.getByRole("button", { name: "Tạo bộ đề mẫu" }).click();
+    const dialog = page.getByRole("dialog", { name: "Tạo bộ đề mẫu" });
+    await expect(dialog.getByRole("combobox")).toBeVisible();
+    await expect(dialog.getByRole("option")).toHaveCount(2);
+    await expect(page.locator("html")).toHaveJSProperty("scrollWidth", width);
+    await dialog.getByRole("button", { name: "Đóng chi tiết" }).click();
     await actions.getByRole("link", { name: "Tạo bộ đề tài liệu", exact: true }).click();
     await expect(page).toHaveURL(/\/bai-danh-gia\/tao$/);
     await expect(page.getByRole("heading", { name: "Tạo bộ đề tài liệu" })).toBeVisible();
@@ -40,6 +46,34 @@ test("opens the document assessment editor from the button beside the question b
     await expect(page.getByRole("link", { name: "Ngân hàng bộ đề", exact: true })).toHaveAttribute("href", /danh-gia-truc-tuyen$/);
     await expect(page.getByLabel("Xáo trộn thứ tự đáp án")).toBeChecked();
     await page.locator(".assessment-page-heading").screenshot({ path: testInfo.outputPath(`heading-${width}.png`) });
+  }
+});
+
+test("creates independent editable drafts from either assessment sample", async ({ page }) => {
+  const path = "/quyen-quan-tri-admin";
+  await page.goto(path);
+  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
+  await page.getByRole("button", { name: microsoftButton }).click();
+  await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
+  const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  try {
+    for (const sample of assessmentDemos) {
+      await page.goto(path + "/danh-gia-truc-tuyen");
+      await page.getByRole("button", { name: "Tạo bộ đề mẫu" }).click();
+      const dialog = page.getByRole("dialog", { name: "Tạo bộ đề mẫu" });
+      const title = "Đề mẫu " + randomUUID();
+      await dialog.getByRole("combobox").selectOption(sample.track);
+      await dialog.getByLabel("Tên bộ đề").fill(title);
+      await dialog.getByRole("button", { name: "Tạo bản nháp" }).click();
+      await expect(page.getByRole("heading", { name: title })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Sửa bản nháp" })).toBeVisible();
+      const record = database.prepare("SELECT state,track,definition FROM ops_assessment_versions WHERE title=?").get(title);
+      expect(record).toMatchObject({ state: "draft", track: sample.track });
+      expect(JSON.parse(String(record?.definition)).questions).toHaveLength(sample.questions.length);
+      database.prepare("DELETE FROM ops_assessment_versions WHERE title=? AND state='draft'").run(title);
+    }
+  } finally {
+    database.close();
   }
 });
 
