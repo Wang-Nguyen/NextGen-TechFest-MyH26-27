@@ -46,6 +46,10 @@ export default function AdminAssessmentForm({ operation, id, label, children, co
     {id && <input type="hidden" name="id" value={id} />}
     {bank ? <fieldset className="ops-form-controls" key={revision} disabled={pending}>{children}</fieldset> : children}
     <div className="ops-submit">
+      {sample && <button type="button" className="festival-button outlined admin-button-refined ops-back-action"
+        disabled={pending} onClick={event => event.currentTarget.closest("dialog")?.close()}>
+        <ArrowLeft size={16} aria-hidden />Trở lại
+      </button>}
       {editor && <Link href={`${adminPath}/danh-gia-truc-tuyen`} className="festival-button outlined admin-button-refined ops-back-action">
         <ArrowLeft size={16} aria-hidden />Quay lại
       </Link>}

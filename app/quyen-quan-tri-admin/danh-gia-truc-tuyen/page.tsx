@@ -33,7 +33,7 @@ export default async function OnlineAssessmentAdmin() {
           <ListChecks size={17} aria-hidden />Ngân hàng câu hỏi
         </Link>
         <RowDetailsDialog title="Tạo bộ đề mẫu" label="Tạo bộ đề mẫu" showText icon={<Plus size={17} aria-hidden />}>
-          <AdminAssessmentForm operation="sample" label="Tạo bản nháp">
+          <AdminAssessmentForm operation="sample" label="Lưu">
             <label className="ops-field">Chọn bộ đề mẫu
               <select name="track" required>
                 {assessmentDemos.map(sample => <option key={sample.track} value={sample.track}>
@@ -44,7 +44,7 @@ export default async function OnlineAssessmentAdmin() {
             <label className="ops-field">Tên bộ đề
               <input name="title" maxLength={160} placeholder="Để trống để dùng tên mẫu" />
             </label>
-            <p className="supporting">Bạn có thể chỉnh sửa câu hỏi và cài đặt trước khi công bố.</p>
+            <p className="supporting">Bộ đề sẽ được lưu dưới dạng bản nháp. Bạn có thể chỉnh sửa trước khi công bố.</p>
           </AdminAssessmentForm>
         </RowDetailsDialog>
         <Link className="festival-button filled admin-button-refined" href={documentAssessmentCreation.href}>
