@@ -19,9 +19,10 @@ export function mentorList(){
   return rows("SELECT id,name,specialty,bio,visible FROM ops_mentors ORDER BY name,id");
 }
 export function mentorSlots(){
-  return rows(`SELECT s.*,m.name,r.first_name,r.last_name,r.phone FROM ops_mentor_slots s
+  return rows(`SELECT s.*,m.name,r.first_name,r.last_name,r.phone,
+    CASE WHEN s.participant IS NULL AND s.starts>? THEN 1 ELSE 0 END AS is_open FROM ops_mentor_slots s
     JOIN ops_mentors m ON m.id=s.mentor LEFT JOIN registrations r ON r.email=s.participant
-    ORDER BY s.starts,m.name`);
+    ORDER BY s.starts,m.name`, Date.now());
 }
 export function publicSlots(email:string){
   return rows(`SELECT s.id,s.mentor,s.starts,s.ends,s.venue,
@@ -69,6 +70,10 @@ export function manageMentor(viewer:Viewer, form:FormData,photo=""){
       if(!venue||venue.length>300||!(starts>Date.now()&&ends>starts)||!rows("SELECT id FROM ops_mentors WHERE id=?",id).length) return false;
       if(rows("SELECT 1 FROM ops_mentor_slots WHERE mentor=? AND starts<? AND ends>?",id,ends,starts).length) return false;
       conn.prepare("INSERT INTO ops_mentor_slots(id,mentor,starts,ends,venue) VALUES(?,?,?,?,?)").run(randomUUID(),id,starts,ends,venue);
+    }else if(action==="delete"){
+      if(rows("SELECT 1 FROM ops_mentor_slots WHERE mentor=? AND participant IS NOT NULL LIMIT 1",id).length) return false;
+      conn.prepare("DELETE FROM ops_mentor_slots WHERE mentor=? AND participant IS NULL").run(id);
+      if(!conn.prepare("DELETE FROM ops_mentors WHERE id=?").run(id).changes) return false;
     }else if(action==="remove"){
       if(!conn.prepare("DELETE FROM ops_mentor_slots WHERE id=? AND participant IS NULL").run(id).changes) return false;
     }else if(action==="hide"||action==="show"){

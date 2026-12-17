@@ -30,5 +30,6 @@ export async function save(form:FormData){
   }
   const saved=manageMentor(viewer,form,photo);
   if(saved) revalidatePath("/dat-lich");
+  if(action==="delete") redirect(`${fallback}&result=${saved?"deleted":"delete-failed"}`);
   redirect(destination(saved?"ok":"invalid"));
 }

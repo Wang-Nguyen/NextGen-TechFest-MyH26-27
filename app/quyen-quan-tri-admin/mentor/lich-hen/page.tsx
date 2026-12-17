@@ -24,7 +24,7 @@ export default async function MentorBookingsPage() {
         <Link className="ops-program-back" href={`${adminPath}?m=mentor`}><ArrowLeft size={17} aria-hidden="true"/>Quản lý Mentor</Link>
         <div className="mentor-route-title">
           <span className="mentor-route-icon"><CalendarCheck size={22} aria-hidden="true"/></span>
-          <div><h1>Lịch hẹn đã đăng ký</h1><p>Theo dõi thông tin liên hệ và địa điểm của các buổi tư vấn.</p></div>
+          <div><h1>Lịch đăng ký Mentor</h1><p>Theo dõi thông tin liên hệ và địa điểm của các buổi tư vấn.</p></div>
           <a className="admin-primary" href={`${adminPath}/mentor/xlsx`}><Download size={17} aria-hidden="true"/>Xuất Excel</a>
         </div>
       </header>

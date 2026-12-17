@@ -17,6 +17,56 @@ const googleButton = "Đăng nhập với Google";
 const microsoftAuthorization = /^https:\/\/login\.microsoftonline\.com\/[^/]+\/oauth2\/v2\.0\/authorize\?/;
 const googleAuthorization = /^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?/;
 
+test("manages mentors from the directory and opens registrations separately", async ({ page }, testInfo) => {
+  const expect = test.expect.configure({ timeout: 30000 });
+  const admin = "/quyen-quan-tri-admin";
+  const directory = admin + "?m=mentor";
+  await page.goto(admin);
+  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
+  await page.getByRole("button", { name: microsoftButton }).click();
+  await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
+  await page.goto(directory);
+  await page.getByRole("link", { name: "Lịch đăng ký", exact: true }).click();
+  await expect(page).toHaveURL(admin + "/mentor/lich-hen");
+  await page.goto(directory);
+  await page.getByRole("link", { name: "Thêm Mentor" }).click();
+  await expect(page).toHaveURL(admin + "/mentor/tao");
+  const name = "Mentor An " + randomUUID().slice(0, 6);
+  await page.fill(".mentor-form [name=name]", name);
+  await page.fill("[name=specialty]", "Khởi nghiệp");
+  await page.fill("[name=bio]", "Hỗ trợ phát triển sản phẩm.");
+  await page.setInputFiles("[name=photo]", {
+    name: "avatar.png", mimeType: "image/png",
+    buffer: await sharp({ create: { width: 40, height: 40, channels: 3, background: "#4268ad" } }).png().toBuffer(),
+  });
+  await page.getByRole("button", { name: "Tạo hồ sơ Mentor" }).click();
+  const row = page.getByRole("row").filter({ hasText: name });
+  await expect(row).toBeVisible();
+  await expect(row.locator("img")).toHaveJSProperty("naturalWidth", 320);
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 850 });
+    await expect(page.getByRole("link", { name: "Xem " + name })).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await page.screenshot({ path: testInfo.outputPath(`mentor-${width}.png`), animations: "disabled" });
+  }
+  await row.getByTitle("Xem hồ sơ").click();
+  await expect(page.locator(".mentor-read-bio")).toBeVisible();
+  await page.goto(directory);
+  await row.getByTitle("Sửa hồ sơ và lịch").click();
+  await expect(page.locator(".mentor-form [name=name]")).toHaveValue(name);
+  await page.fill("[name=specialty]", "Thiết kế sản phẩm");
+  await page.getByRole("button", { name: "Lưu hồ sơ" }).click();
+  await expect(page.locator(".mentor-notice")).toContainText("Đã lưu");
+  await page.goto("/dat-lich");
+  const card = page.locator(".booking-mentor-card").filter({ hasText: name });
+  await expect(card).toContainText("Thiết kế sản phẩm");
+  expect((await card.boundingBox())!.width).toBeLessThanOrEqual(360);
+  await page.goto(directory);
+  page.once("dialog", dialog => dialog.accept());
+  await row.getByRole("button", { name: "Xóa " + name }).click();
+  await expect(row).toHaveCount(0);
+});
+
 test("opens the document assessment editor from the button beside the question bank", async ({ page }, testInfo) => {
   const path = "/quyen-quan-tri-admin";
   await page.goto(path);

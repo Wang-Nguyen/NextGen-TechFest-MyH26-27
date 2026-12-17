@@ -1,9 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, CalendarCheck, CalendarPlus, UserRound, UsersRound } from "lucide-react";
+import { Eye, Pencil, CalendarCheck, CalendarPlus, UserRound, UsersRound } from "lucide-react";
 import { adminPath } from "@/lib/admin-path";
 import { mentorList, mentorSlots } from "@/lib/booking";
-import { save } from "./actions";
+import { DeleteMentor } from "./delete-mentor";
 import "./mentor.css";
 
 export default function MentorPanel({ filters }: { filters: Record<string, string> }) {
@@ -12,8 +12,10 @@ export default function MentorPanel({ filters }: { filters: Record<string, strin
   const booked = slots.filter(slot => slot.participant);
   const visible = mentors.filter(mentor => mentor.visible);
   return <div className="mentor-admin">
-    {filters.result && <p className="mentor-notice" role="status">
-      {filters.result === "ok" ? "Đã lưu thay đổi." :
+    {filters.result && <p className={`mentor-notice${filters.result === "delete-failed" ? " is-error" : ""}`} role="status">
+       {filters.result === "deleted" ? "Đã xóa hồ sơ Mentor và các khung giờ trống." :
+        filters.result === "delete-failed" ? "Không thể xóa hồ sơ. Kiểm tra lại lịch đăng ký hoặc ẩn hồ sơ trong mục sửa." :
+        filters.result === "ok" ? "Đã lưu thay đổi." :
         filters.result === "photo" ? "Chọn ảnh JPG, PNG hoặc WebP tối đa 5 MB." :
           "Chưa lưu được. Kiểm tra thông tin, giờ bắt đầu, giờ kết thúc và các lịch đã có."}
     </p>}
@@ -30,48 +32,35 @@ export default function MentorPanel({ filters }: { filters: Record<string, strin
       {!mentors.length ? <div className="mentor-empty">
         <span className="mentor-empty-icon"><UsersRound size={23} aria-hidden="true" /></span>
         <div><strong>Chưa có Mentor nào</strong><p>Dùng nút “Thêm Mentor” phía trên để tạo hồ sơ đầu tiên.</p></div>
-      </div> : <div className="mentor-card-grid">
-        {mentors.map(mentor => {
-          const ownSlots = slots.filter(slot => slot.mentor === mentor.id);
-          const openSlots = ownSlots.filter(slot => !slot.participant);
-          const detailPath = `${adminPath}/mentor/${encodeURIComponent(String(mentor.id))}`;
-          return <article className="mentor-card" key={mentor.id}>
-            <div className="mentor-card-main">
-              <Image className="mentor-admin-photo" src={`/dat-lich/anh/${encodeURIComponent(String(mentor.id))}`}
-                alt={`Ảnh Mentor ${mentor.name}`} width={72} height={72} unoptimized/>
-              <div className="mentor-card-copy">
-                <span className={`mentor-status${mentor.visible ? " is-visible" : ""}`}>
-                  <i aria-hidden="true"/>{mentor.visible ? "Đang hiển thị" : "Đã ẩn"}
-                </span>
-                <h3>{mentor.name}</h3>
-                <p>{mentor.specialty}</p>
-              </div>
-            </div>
-            <p className="mentor-card-bio">{mentor.bio}</p>
-            <div className="mentor-card-meta">
-              <span>{openSlots.length} giờ trống</span><span>{ownSlots.length - openSlots.length} đã đặt</span>
-            </div>
-            <footer>
-              <Link className="mentor-card-link" href={detailPath}>Quản lý hồ sơ & lịch <ArrowRight size={16} aria-hidden="true"/></Link>
-              <form action={save}>
-                <input type="hidden" name="id" value={String(mentor.id)}/>
-                <input type="hidden" name="returnTo" value={detailPath}/>
-                <button className="mentor-visibility-button" name="action" value={mentor.visible ? "hide" : "show"}>
-                  {mentor.visible ? "Ẩn hồ sơ" : "Hiện hồ sơ"}
-                </button>
-              </form>
-            </footer>
-          </article>;
-        })}
+      </div> : <div className="mentor-booking-table-scroll" role="region" aria-label="Danh sách Mentor" tabIndex={0}>
+        <table className="mentor-booking-table mentor-list">
+          <thead><tr>
+            {["Mentor", "Chuyên môn", "Trạng thái", "Giờ trống", "Đã đặt", "Thao tác"].map(label =>
+              <th key={label} scope="col">{label}</th>)}
+          </tr></thead>
+          <tbody>{mentors.map(mentor => {
+            const id = String(mentor.id);
+            const path = `${adminPath}/mentor/${encodeURIComponent(id)}`;
+            const own = slots.filter(slot => slot.mentor === mentor.id);
+            const reserved = own.filter(slot => slot.participant).length;
+            return <tr key={id}>
+              <td><div className="mentor-identity">
+                <Image src={`${path}/anh`} alt="" width={38} height={38} unoptimized/>
+                <strong>{mentor.name}</strong>
+              </div></td>
+              <td>{mentor.specialty}</td>
+              <td><span className="admin-status" data-active={!!mentor.visible}>{mentor.visible ? "Đang hiển thị" : "Đã ẩn"}</span></td>
+              <td>{own.filter(slot => slot.is_open).length}</td>
+              <td>{reserved}</td>
+              <td><div className="mentor-row-actions">
+                <Link href={`${path}?view=1`} title="Xem hồ sơ" aria-label={`Xem ${mentor.name}`}><Eye size={17}/></Link>
+                <Link href={path} title="Sửa hồ sơ và lịch" aria-label={`Sửa ${mentor.name}`}><Pencil size={16}/></Link>
+                <DeleteMentor id={id} name={String(mentor.name)} booked={reserved > 0}/>
+              </div></td>
+            </tr>;
+          })}</tbody>
+        </table>
       </div>}
-    </section>
-
-    <section className="mentor-bookings-teaser">
-      <span className="mentor-bookings-icon"><CalendarCheck size={22} aria-hidden="true"/></span>
-      <div><h2>Lịch hẹn đã đăng ký</h2><p>{booked.length ? `${booked.length} lịch hẹn cần theo dõi.` : "Chưa có người tham gia đặt lịch."}</p></div>
-      <Link className="festival-button outlined" href={`${adminPath}/mentor/lich-hen`}>
-        Xem danh sách<ArrowRight size={16} aria-hidden="true"/>
-      </Link>
     </section>
   </div>;
 }

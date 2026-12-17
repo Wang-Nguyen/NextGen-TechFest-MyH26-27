@@ -121,7 +121,14 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             {intro && <p className="supporting">{intro.text}</p>}
           </div>
         </div>
-        {createAction && <Link className="admin-primary ops-create-link" href={createAction.href}>
+        {current === "mentor" && createAction ? <div className="admin-overview-actions mentor-header-actions">
+          <Link className="admin-primary admin-overview-secondary" href={`${adminPath}/mentor/lich-hen`}>
+            <CalendarDays size={17} aria-hidden="true"/>Lịch đăng ký
+          </Link>
+          <Link className="admin-primary" href={createAction.href}>
+            <Plus size={17} aria-hidden="true"/>{createAction.label}
+          </Link>
+        </div> : createAction && <Link className="admin-primary ops-create-link" href={createAction.href}>
           <Plus size={16} aria-hidden="true" />{createAction.label}
         </Link>}
       </div>}

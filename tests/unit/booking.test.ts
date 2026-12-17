@@ -88,6 +88,24 @@ describe("Mentor booking", () => {
     expect(mentorSlots().filter(slot => slot.participant)).toEqual([]);
   });
 
+  it("deletes only unbooked profiles and their slots with operator permission", () => {
+    const id = createMentor("Mentor An", "Robot");
+    expect(createSlot(id, "09:00", "10:00")).toBe(true);
+    expect(createSlot(id, "10:00", "11:00")).toBe(true);
+    const form = new FormData();
+    form.set("action", "delete");
+    form.set("id", id);
+    expect(manageMentor(other, form)).toBe(false);
+    const slot = String(mentorSlots()[0].id);
+    expect(reserve(slot, "student@example.com")).toBe(true);
+    expect(manageMentor(admin, form)).toBe(false);
+    expect(mentorSlots()).toHaveLength(2);
+    expect(reserve(slot, "student@example.com", true)).toBe(true);
+    expect(manageMentor(admin, form)).toBe(true);
+    expect(mentorSlots()).toHaveLength(0);
+    expect(mentorList()).toHaveLength(0);
+  });
+
   it("exports an aggregate workbook and a sheet for each mentor", async () => {
     const firstMentor = createMentor("Mentor An", "Robot sáng tạo");
     const secondMentor = createMentor("Mentor Bình", "Năng lực số");
