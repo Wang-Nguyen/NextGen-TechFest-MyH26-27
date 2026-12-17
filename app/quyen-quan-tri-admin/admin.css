@@ -1153,7 +1153,37 @@ dialog.delete-dialog {
   border: 1px solid var(--admin-line);
   border-radius: 10px;
 }
-.assessment-question-card legend { padding-inline: 5px; font-weight: 700; }
+.assessment-question-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.assessment-question-heading label { font-weight: 700; }
+.assessment-question-heading span {
+  color: var(--admin-muted);
+  font-size: .9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.assessment-question-heading button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--admin-field-bg);
+  color: var(--admin-blue);
+  font-size: .86rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.assessment-question-heading button:hover { background: var(--admin-hover); }
+.assessment-question-body:not([hidden]) { display: grid; gap: 10px; min-width: 0; }
 .assessment-answer-row { display: flex; align-items: end; gap: 8px; }
 .assessment-answer-row > .ops-field { flex: 1; min-width: 0; }
 .assessment-add-answer {

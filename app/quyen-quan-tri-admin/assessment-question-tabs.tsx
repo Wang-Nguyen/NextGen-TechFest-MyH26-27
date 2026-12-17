@@ -3,7 +3,7 @@
 import { RemoveDraftItem } from "./delete-dialog";
 
 import AssessmentSelect from "./assessment-select";
-import { FileUp, ListChecks, Plus, X } from "lucide-react";
+import { ChevronDown, ChevronUp, FileUp, ListChecks, Plus, X } from "lucide-react";
 import { useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { assessmentChoices, assessmentLetters } from "@/lib/admin-import-columns";
 import AdminImportFile from "./admin-import-file";
@@ -50,14 +50,10 @@ export default function AssessmentQuestionTabs() {
       hidden={active !== 1} disabled={active !== 1}>
       <p className="supporting">Bài năng lực số cần 20 câu, bài năng lực nghề nghiệp cần 12 câu.</p>
       <OperationFieldError name="manualQuestions" />
-      {questions.map((question, index) => <fieldset key={question} className="assessment-question-card">
-        <legend>Câu {index + 1}</legend>
-        <OperationField><span>Câu hỏi</span><textarea name="mcqPrompt" rows={2} maxLength={500} required /></OperationField>
-        <QuestionAnswers index={index}>
+      {questions.map((question, index) => <QuestionCard key={question} index={index}>
           <RemoveDraftItem label={`Xóa câu ${index + 1}`} showText disabled={questions.length === 1}
             onRemove={() => setQuestions(items => items.filter(item => item !== question))} />
-        </QuestionAnswers>
-      </fieldset>)}
+      </QuestionCard>)}
       <button className="festival-button outlined admin-button-refined assessment-add-question" type="button"
         disabled={questions.length >= 20} onClick={() => {
           const question = nextQuestion.current++;
@@ -67,6 +63,31 @@ export default function AssessmentQuestionTabs() {
       </button>
     </fieldset>
   </div>;
+}
+
+function QuestionCard({ index, children }: { index: number; children: ReactNode }) {
+  const id = useId();
+  const [collapsed, setCollapsed] = useState(false);
+  const [prompt, setPrompt] = useState("");
+  const Chevron = collapsed ? ChevronDown : ChevronUp;
+  return <fieldset className="assessment-question-card" aria-labelledby={`${id}-title`}
+    onInvalidCapture={() => setCollapsed(false)}>
+    <div className="assessment-question-heading">
+      <label id={`${id}-title`} htmlFor={`${id}-prompt`}>Câu {index + 1}</label>
+      <span>{collapsed && prompt.trim()}</span>
+      <button type="button" aria-expanded={!collapsed} aria-controls={id}
+        onClick={() => setCollapsed(value => !value)}>
+        <Chevron size={16} aria-hidden />{collapsed ? "Mở rộng" : "Thu gọn"}
+      </button>
+    </div>
+    <div id={id} className="assessment-question-body" hidden={collapsed}>
+      <OperationField>
+        <textarea id={`${id}-prompt`} aria-label={`Câu hỏi ${index + 1}`} placeholder="Nhập nội dung câu hỏi"
+          name="mcqPrompt" rows={2} maxLength={500} required value={prompt} onChange={event => setPrompt(event.target.value)} />
+      </OperationField>
+      <QuestionAnswers index={index}>{children}</QuestionAnswers>
+    </div>
+  </fieldset>;
 }
 
 function QuestionAnswers({ index, children }: { index: number; children: ReactNode }) {

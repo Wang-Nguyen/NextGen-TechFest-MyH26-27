@@ -1464,12 +1464,15 @@ test("authors multiple-choice assessments and keeps inputs when switching tabs",
   });
   await manual.click();
   await expect(first.getByLabel("Câu hỏi")).toHaveValue("Câu hỏi 1");
+  await first.getByRole("button", { name: "Thu gọn" }).click();
+  await page.getByRole("button", { name: "Lưu", exact: true }).click();
+  await expect(first.getByRole("textbox", { name: "Đáp án A" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
   for (let index = 1; index <= 12; index++) {
     if (index > 1) await page.getByRole("button", { name: "Thêm câu hỏi" }).click();
     const card = page.getByRole("group", { name: `Câu ${index}`, exact: true });
     await card.getByLabel("Câu hỏi").fill(`Câu hỏi ${index}`);
-    for (const letter of ["A", "B", "C", "D"]) await card.getByLabel(`Đáp án ${letter}`, { exact: true }).fill(`Nội dung ${letter}`);
+    for (const letter of ["A", "B", "C", "D"]) await card.getByRole("textbox", { name: `Đáp án ${letter}` }).fill(`Nội dung ${letter}`);
     if (index === 1) {
       await card.getByRole("button", { name: "Thêm đáp án" }).click();
       await card.getByLabel("Đáp án E", { exact: true }).fill("Nội dung E");
@@ -1480,7 +1483,20 @@ test("authors multiple-choice assessments and keeps inputs when switching tabs",
       await card.screenshot({ path: testInfo.outputPath("answers.png"), animations: "disabled" });
     }
     await card.getByLabel("Đáp án đúng").selectOption(index === 1 ? "E" : "C");
+    await card.getByRole("button", { name: "Thu gọn" }).click();
+    await expect(card.getByRole("textbox")).toHaveCount(0);
+    await expect(card.getByText(`Câu hỏi ${index}`, { exact: true }).filter({ visible: true })).toHaveCount(1);
+    if (index === 2) {
+      await first.getByRole("button", { name: "Mở rộng" }).click();
+      await expect(first.getByLabel("Câu hỏi")).toHaveValue("Câu hỏi 1");
+      await expect(first.getByLabel("Đáp án E", { exact: true })).toHaveValue("Nội dung E");
+      await expect(first.getByLabel("Đáp án đúng")).toHaveValue("E");
+      await expect(card.getByRole("button", { name: "Mở rộng" })).toBeVisible();
+      await first.getByRole("button", { name: "Thu gọn" }).click();
+    }
   }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+  await first.screenshot({ path: testInfo.outputPath("collapsed.png") });
   await page.getByRole("button", { name: "Lưu", exact: true }).click();
   const assessment = page.getByRole("row").filter({ hasText: title });
   await expect(assessment).toContainText("Đã duyệt");
