@@ -64,7 +64,7 @@ export function programRegistrationStatus(info: Record<string, string>, fallback
   return "open";
 }
 
-export type ScheduleItem = { day: string; time: string; title: string; location: string };
+export type ScheduleItem = { activityId?: string; day: string; time: string; title: string; location: string };
 export const firstProgramYear = 1900;
 export const lastProgramYear = 2100;
 export const maxProgramCapacity = 3_000_000;
@@ -82,6 +82,7 @@ export function programSchedule(value = ""): ScheduleItem[] {
     const entries: unknown = JSON.parse(value);
     if (!Array.isArray(entries)) throw new Error("Lịch chương trình chưa hợp lệ.");
     return entries.map(entry => ({
+      ...(typeof entry?.activityId === "string" ? { activityId: entry.activityId } : {}),
       day: String(entry?.day ?? "").trim(),
       time: String(entry?.time ?? "").trim(),
       title: String(entry?.title ?? "").trim(),

@@ -8,7 +8,7 @@ import "../program-registration-qr.css";
 type Result = { ok: boolean; title?: string; message: string };
 
 export default function SharedAttendanceResult({ direction, action, initialMessage }: {
-  direction: "check-in" | "check-out";
+  direction: "check-in" | "check-out" | "activity";
   action?: () => Promise<Result>;
   initialMessage?: string;
 }) {
@@ -26,8 +26,8 @@ export default function SharedAttendanceResult({ direction, action, initialMessa
     }
   }, [initialMessage, submit]);
 
-  const label = direction === "check-in" ? "Check-in" : "Check-out";
-  const heading = result ? `${label} ${result.ok ? "thành công" : "thất bại"}` : `Đang ghi nhận ${direction}…`;
+  const label = direction === "activity" ? "Quét hoạt động" : direction === "check-in" ? "Check-in" : "Check-out";
+  const heading = result ? `${label} ${result.ok ? "thành công" : "thất bại"}` : `Đang ghi nhận ${label}…`;
   return <>
     <p className="section container"><Link href="/tai-khoan" className="festival-button outlined">Về tài khoản</Link></p>
     <dialog ref={dialog} className="registration-qr-dialog" aria-labelledby="shared-attendance-title">

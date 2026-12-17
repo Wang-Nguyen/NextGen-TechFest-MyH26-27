@@ -171,3 +171,11 @@ img.profile-avatar { object-fit: cover; }
 }
 .profile-assessment-result + .profile-assessment-result { margin-block-start: 8px; }
 .profile-assessment-result > summary { cursor: pointer; padding-block: 4px; }
+
+.profile-qr-button { grid-column: 1 / -1; }
+.profile-activities { margin-top: 12px; border-top: 1px solid var(--profile-edge); font-size: .9rem; }
+.profile-activities summary { cursor: pointer; padding-top: 12px; color: var(--profile-accent); font-weight: 700; }
+.profile-activities ol { margin: 0; padding-left: 20px; }
+.profile-activities li { padding-top: 12px; overflow-wrap: anywhere; }
+.profile-activities li > span:first-of-type { display: block; margin: 3px 0 6px; color: var(--profile-muted); }
+.profile-banner-actions .registration-qr-dialog { color: var(--festival-type); }

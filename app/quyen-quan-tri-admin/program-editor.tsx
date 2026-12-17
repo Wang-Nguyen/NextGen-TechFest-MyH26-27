@@ -57,10 +57,10 @@ export function ProgramEditor({ sections }: { sections: { title: string; icon: R
   </div>;
 }
 
-const emptyItem = { day: "", time: "", title: "", location: "" };
+const emptyItem = { activityId: "", day: "", time: "", title: "", location: "" };
 
 export function ScheduleEditor({ value, contest }: { value?: string; contest: boolean }) {
-  const [items, setItems] = useState(() => programSchedule(value).map((item, key) => ({ ...item, key })));
+  const [items, setItems] = useState(() => programSchedule(value).map((item, key) => ({ ...item, activityId: item.activityId ?? `legacy-${key}`, key })));
   const nextKey = useRef(items.length);
   const name = contest ? "mốc thi" : "hoạt động";
   const scheduleName = contest ? "rounds" : "agenda";
@@ -80,9 +80,10 @@ export function ScheduleEditor({ value, contest }: { value?: string; contest: bo
     </div>
     <p className="supporting">{contest ? "Thêm các mốc chính như sơ loại, chung kết và công bố kết quả. Có thể điền giờ khi đã xác nhận." :
       "Thêm các hoạt động như check-in, khai mạc, trải nghiệm. Để trống ngày nếu hoạt động diễn ra vào ngày bắt đầu."}</p>
+    <p className="supporting">Mỗi mục có một mã QR riêng trong “Mã QR chương trình” sau khi công bố. Người tham gia quét lần lượt theo lịch sau khi check-in.</p>
     <OperationFieldError name={scheduleName} />
     <input type="hidden" name={scheduleName} value={JSON.stringify(submittedItems
-      .map(({ day, time, title, location }) => ({ day, time, title, location })))} />
+      .map(({ activityId, day, time, title, location }) => ({ activityId, day, time, title, location })))} />
     {items.map((item, index) => {
       const row = `${scheduleName}.${submittedItems.indexOf(item)}`;
       const populated = Boolean(hasContent(item));

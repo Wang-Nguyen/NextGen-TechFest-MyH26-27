@@ -19,7 +19,7 @@ export default function ProgramQrScanner({ kind, id }: { kind: ProgramKind; id: 
     const currentScan = scanSession.current;
     const path = await resolveProgramAttendanceScan(kind, id, payload);
     if (scanSession.current !== currentScan || !dialog.current?.open) return;
-    if (!path) return "Hãy quét mã check-in hoặc check-out đang hoạt động của chương trình này.";
+    if (!path) return "Hãy quét mã hoạt động, check-in hoặc check-out đang hoạt động của chương trình này.";
     dialog.current.close();
     router.push(path);
   }, [kind, id, router]);
@@ -36,7 +36,7 @@ export default function ProgramQrScanner({ kind, id }: { kind: ProgramKind; id: 
         <header className="registration-qr-dialog-heading">
           <div>
             <h2 id={titleId}>Quét QR điểm danh</h2>
-            <p>Đưa mã check-in hoặc check-out của Ban tổ chức vào khung hình.</p>
+            <p>Đưa mã hoạt động, check-in hoặc check-out của Ban tổ chức vào khung hình.</p>
           </div>
           <button type="button" aria-label="Đóng camera" onClick={() => dialog.current?.close()}><X size={20} aria-hidden="true" /></button>
         </header>

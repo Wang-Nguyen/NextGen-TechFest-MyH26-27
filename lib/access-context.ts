@@ -3,7 +3,7 @@ import { sharedAttendancePath, sharedAttendanceTarget } from "./program-attendan
 export type AccessContext =
   | { destination: "du-thi"; track?: string }
   | { destination: "ngay-hoi"; site: string }
-  | { destination: "diem-danh"; direction: "check-in" | "check-out"; token: string };
+  | { destination: "diem-danh"; direction: "check-in" | "check-out" | "activity"; token: string };
 
 export type AccessQuery = { "chuyen-den"?: unknown; "hang-muc"?: unknown; diem?: unknown; "thao-tac"?: unknown; "ma-qr"?: unknown };
 

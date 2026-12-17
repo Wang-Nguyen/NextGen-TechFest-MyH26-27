@@ -5,7 +5,10 @@ import Image from "next/image";
 import { useId, useRef, useState, useTransition } from "react";
 import "./program-registration-qr.css";
 
-type ProgramImages = { image?: string; checkoutImage?: string; message?: string };
+type ProgramImages = {
+  image?: string; checkoutImage?: string; message?: string; assessment?: boolean;
+  activities?: { title: string; day: string; time: string; image: string }[];
+};
 
 export default function RegistrationQrDialog({ image, title, code, issuedPass = false, label = "Hiện QR", loadProgramImages }: {
   image?: string;
@@ -18,13 +21,16 @@ export default function RegistrationQrDialog({ image, title, code, issuedPass = 
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
-  const [checkout, setCheckout] = useState(false);
+  const [selected, setSelected] = useState(-1);
+  const checkout = selected === -2;
   const [images, setImages] = useState<ProgramImages>();
   const [pending, startTransition] = useTransition();
   const checkIn = images?.image ?? image;
   const checkOut = images?.checkoutImage;
   const program = Boolean(loadProgramImages);
-  const source = checkout ? checkOut : checkIn;
+  const activity = images?.activities?.[selected];
+  const source = activity?.image ?? (checkout ? checkOut : checkIn);
+  const direction = activity?.title ?? (images?.assessment ? "điểm danh bài đánh giá" : checkout ? "check-out" : "check-in");
 
   function show() {
     dialog.current?.showModal();
@@ -53,7 +59,7 @@ export default function RegistrationQrDialog({ image, title, code, issuedPass = 
       <div className="registration-qr-dialog-panel">
         <header className="registration-qr-dialog-heading">
           <div>
-            <h2 id={`${id}-title`}>{program ? "Mã QR chương trình" : issuedPass ? "Mã QR suất tham gia" : "Mã QR đăng ký"}</h2>
+            <h2 id={`${id}-title`}>{images?.assessment ? "Mã QR bài đánh giá" : program ? "Mã QR chương trình" : issuedPass ? "Mã QR suất tham gia" : "Mã QR đăng ký"}</h2>
             <p>{title}</p>
           </div>
           <button type="button" autoFocus aria-label="Đóng hộp thoại QR" onClick={() => dialog.current?.close()}>
@@ -62,16 +68,25 @@ export default function RegistrationQrDialog({ image, title, code, issuedPass = 
         </header>
         <div className="registration-qr-dialog-body">
           {checkOut && <div className="registration-qr-switch" role="group" aria-label="Chọn mã điểm danh">
-            <button type="button" aria-pressed={!checkout} onClick={() => setCheckout(false)}>Check-in</button>
-            <button type="button" aria-pressed={checkout} onClick={() => setCheckout(true)}>Check-out</button>
+            <button type="button" aria-pressed={selected === -1} onClick={() => setSelected(-1)}>Check-in</button>
+            <button type="button" aria-pressed={checkout} onClick={() => setSelected(-2)}>Check-out</button>
           </div>}
+          {!!images?.activities?.length && <select className="qr-activity-select" aria-label="Mã QR hoạt động"
+            value={selected < 0 ? -1 : selected} onChange={event => setSelected(Number(event.target.value))}>
+            <option value={-1}>Chọn hoạt động ({images.activities.length})</option>
+            {images.activities.map((item, index) => <option key={index} value={index}>
+              {index + 1}. {item.title} · {item.day.split("-").reverse().join("/")} {item.time}
+            </option>)}
+          </select>}
+          {activity && <strong>{activity.title}</strong>}
           {source && <Image src={source}
-            alt={program ? `Mã QR ${checkout ? "check-out" : "check-in"} ${title}`
+            alt={program ? `Mã QR ${direction} ${title}`
               : `Mã QR ${issuedPass ? "suất tham gia" : "đăng ký"} ${title}`}
             width={256} height={256} unoptimized />}
           {code && <code>{code}</code>}
           <p id={`${id}-help`} role={!source ? (pending ? "status" : "alert") : undefined}>{!source
             ? pending ? "Đang mở mã QR…" : images?.message ?? "Chưa mở được mã QR."
+            : activity || images?.assessment ? "Chiếu mã này để người tham gia quét và ghi nhận tham gia."
             : program ? `Chiếu mã này để người tham gia tự ${checkout ? "check-out" : "check-in"}.`
             : "Xuất trình mã này cho Ban tổ chức khi check-in và check-out."}</p>
         </div>

@@ -12,13 +12,23 @@ type AttendanceResult = { ok: boolean; title?: string; message: string };
 
 export async function resolveProgramAttendanceScan(kind: ProgramKind, id: string, payload: string) {
   if ((kind !== "events" && kind !== "contests") || !programId(id) || typeof payload !== "string" || payload.length > 400) return;
-  const url = URL.parse(payload);
-  if (!url || url.origin !== appUrl().origin || url.username || url.password || url.search || url.hash) return;
-  const match = /^\/diem-danh-chuong-trinh\/([^/]+)\/([^/]+)$/.exec(url.pathname);
-  const target = match && sharedAttendanceTarget(match[1], match[2]);
+  const target = parseScan(payload);
   if (!target || !isProgramQrEnabled(kind, id, target)) return;
   const [program] = kind === "events" ? publishedSites(id) : publishedTracks(id);
   if (program && !program.ended_at) return sharedAttendancePath(target.direction, target.token);
+}
+
+function parseScan(payload: string) {
+  const url = URL.parse(payload);
+  if (!url || url.origin !== appUrl().origin || url.username || url.password || url.search || url.hash) return;
+  const match = /^\/diem-danh-chuong-trinh\/([^/]+)\/([^/]+)$/.exec(url.pathname);
+  return match && sharedAttendanceTarget(match[1], match[2]);
+}
+
+export async function scanFromProfile(payload: string): Promise<AttendanceResult> {
+  const target = typeof payload === "string" && payload.length <= 400 && parseScan(payload);
+  if (!target) return { ok: false, message: "Hãy quét mã chương trình hoặc hoạt động do Ban tổ chức cung cấp." };
+  return submitSharedAttendance(target.direction, target.token);
 }
 
 export async function submitSharedAttendance(direction: string, token: string): Promise<AttendanceResult> {
@@ -27,6 +37,7 @@ export async function submitSharedAttendance(direction: string, token: string): 
   try {
     const result = recordSharedProgramAttendance(direction, token, participant.email, verificationMode());
     revalidatePath("/tai-khoan");
+    if (result.message) return { ok: true, title: result.title, message: result.message };
     return { ok: true, title: result.title,
       message: result.repeated ? `Bạn đã ${direction} trước đó. Thời gian đã ghi nhận được giữ nguyên.` : "Điểm danh của bạn đã được ghi nhận." };
   } catch (error) {

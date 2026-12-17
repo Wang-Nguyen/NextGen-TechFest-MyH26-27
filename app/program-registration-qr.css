@@ -87,3 +87,6 @@
   .registration-qr-content { justify-content: center; text-align: center; }
   .registration-qr-content > div { flex-basis: 100%; }
 }
+
+.registration-qr-dialog-body { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+.qr-activity-select { width: 100%; min-height: 44px; padding: 8px; color: #33224d; border-radius: 9px; border: 1px solid #ded3ef; background: white; font: inherit; }

@@ -2084,7 +2084,7 @@ test("opens registration responses from the program header and paginates the lis
   }
 });
 
-test("schedules a festival and uses its two shared QR codes through participant sign-in", async ({ page, browser, baseURL, request }, testInfo) => {
+test("schedules a festival and uses shared and activity QR codes through participant sign-in", async ({ page, browser, baseURL, request }, testInfo) => {
   test.setTimeout(120_000);
   const admin = "/quyen-quan-tri-admin";
   await page.goto(admin);
@@ -2102,7 +2102,7 @@ test("schedules a festival and uses its two shared QR codes through participant 
       VALUES(?,1,'Ngày hội QR chung','Hội trường','2099-06-03',3)`).run(id);
     database.prepare("INSERT INTO ops_site_editorial VALUES(?,1,?)").run(id, JSON.stringify({
       summary: "Mô tả", description: "Giới thiệu ngày hội", organizer: "TechFest", audience: "Học sinh",
-      agenda: "Lịch trình", participation: "Hướng dẫn tham gia",
+      agenda: "08:00|Cụm A", participation: "Hướng dẫn tham gia",
     }));
     database.prepare("INSERT INTO ops_tracks(id,title,rules,quota) VALUES(?,'Hạng mục kiểm thử','Thể lệ',12)").run(id);
     try {
@@ -2180,6 +2180,10 @@ test("schedules a festival and uses its two shared QR codes through participant 
     const outUrl = await scan();
     expect(inUrl).toContain("/diem-danh-chuong-trinh/check-in/");
     expect(outUrl).toContain("/diem-danh-chuong-trinh/check-out/");
+    await dialog.getByLabel("Mã QR hoạt động").selectOption("0");
+    await expect(dialog.getByRole("img")).toHaveAccessibleName(/Cụm A/);
+    const activityUrl = await scan();
+    expect(activityUrl).toContain("/diem-danh-chuong-trinh/activity/");
     const earlyMessage = "Chưa tới thời gian bắt đầu chương trình.";
     const anonymousScan = await request.get(outUrl, { maxRedirects: 0 });
     expect(anonymousScan.status()).toBe(200);
@@ -2207,6 +2211,19 @@ test("schedules a festival and uses its two shared QR codes through participant 
     database.prepare("UPDATE ops_site_versions SET day='2000-06-03' WHERE site_id=?").run(id);
     await scanFromDetails(inUrl);
     await expect(attendeePage.getByRole("heading", { name: "Check-in thành công" })).toBeVisible();
+    await attendeePage.goto("/tai-khoan");
+    const cameraQr = await QRCode.toDataURL(activityUrl, { width: 384, margin: 4 });
+    await attendeePage.evaluate(value => sessionStorage.setItem("e2e-camera-qr", value), cameraQr);
+    await attendeePage.getByRole("button", { name: "Quét QR", exact: true }).click();
+    const personal = attendeePage.getByRole("dialog", { name: "Quét QR" });
+    await expect(personal.getByRole("img", { name: "Mã QR cá nhân" })).toBeVisible();
+    await personal.screenshot({ path: testInfo.outputPath("personal-qr.png") });
+    await personal.getByRole("button", { name: "Quét QR" }).click();
+    await expect(personal.getByRole("status")).toContainText("hoàn thành chương trình");
+    await personal.getByRole("button", { name: "Đóng" }).click();
+    await attendeePage.getByText("Hoàn thành chương trình · 1/1").click();
+    await expect(attendeePage.locator(".profile-activities")).toContainText("Cụm A");
+    await attendeePage.locator(".profile-pass").first().screenshot({ path: testInfo.outputPath("activity-progress.png") });
     await scanFromDetails(outUrl);
     await expect(attendeePage.getByRole("heading", { name: "Check-out thành công" })).toBeVisible();
     await attendeePage.getByRole("dialog").screenshot({ path: testInfo.outputPath("shared-attendance-success.png") });

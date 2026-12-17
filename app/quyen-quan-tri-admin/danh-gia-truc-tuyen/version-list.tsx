@@ -1,5 +1,7 @@
 "use client";
 
+import RegistrationQrDialog from "../../registration-qr-dialog";
+import { showProgramQr } from "../program-attendance-action";
 import AssessmentSelect from "../assessment-select";
 import { ClipboardList, Eye, Search, Users } from "lucide-react";
 import AdminAssessmentForm from "./admin-form";
@@ -39,6 +41,9 @@ export default function VersionList({ versions, base, canDelete }: { versions: V
         <td>{item.track}</td><td>{item.version}</td>
         <td><span className="version-state" data-state={item.state}>{item.hidden ? "Đã xóa" : states[item.state]}</span></td>
         <td><div className="review-icons">
+          {!item.hidden && (item.state === "published" || item.state === "public") &&
+            <RegistrationQrDialog title={item.title} label="Hiện QR bài đánh giá"
+              loadProgramImages={showProgramQr.bind(null, item.document ? "assessments" : "online", item.id)} />}
           {item.document ? <Link href={`${base}/ngan-hang/${item.id}`} title="Xem đề tài liệu"
             aria-label={`Xem đề tài liệu ${item.title}`}><Eye size={18} aria-hidden /></Link> : <>
             <Link href={`${base}/${item.id}`} title="Xem bộ đề" aria-label={`Xem bộ đề ${item.title}`}><Eye size={18} aria-hidden /></Link>

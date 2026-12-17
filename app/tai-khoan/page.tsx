@@ -7,7 +7,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import QRCode from "qrcode";
-import { participantPasses, participantProgramRegistrations } from "@/lib/admin-operations";
+import ProfileQr from "./profile-qr";
+import { assessmentVisits, guestPrograms, participantActivities, personalQrPayload, participantPasses, participantProgramRegistrations } from "@/lib/admin-operations";
 import { accessAuthPath, accessContext, accessDestination, type AccessQuery } from "@/lib/access-context";
 import { verificationMode } from "@/lib/mail";
 import { latestReleasedAssessments, onlineAssessmentHistory } from "@/lib/assessment-store";
@@ -32,7 +33,25 @@ function AssessmentStatus({ value }: { value: string | null }) {
   return <span className="profile-status" data-state={value === "done" ? "complete" : value === "paper" ? "waiting" : "idle"}>{label}</span>;
 }
 
-function ProgramRegistrationItems({ programs }: { programs: ReturnType<typeof participantProgramRegistrations> }) {
+function ActivityProgress({ email, kind, id }: { email: string; kind: "events" | "contests"; id: string }) {
+  const items = participantActivities(kind, id, email);
+  if (!items.length) return null;
+  const count = items.filter(item => item.scannedAt).length;
+  const next = items.find(item => !item.scannedAt);
+  return <details className="profile-activities">
+    <summary>{next ? "Lịch hoạt động" : "Hoàn thành chương trình"} · {count}/{items.length}</summary>
+    <ol>{items.map(item => <li key={item.activityId}>
+      <strong>{item.title}</strong>
+      <span>{[item.day.split("-").reverse().join("/"), item.time, item.location].filter(Boolean).join(" · ")}</span>
+      <span className="profile-status" data-state={item.scannedAt ? "complete" : item === next ? "waiting" : "idle"}>
+        {item.scannedAt ? "Đã quét · " + new Date(item.scannedAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) :
+          item === next ? "Tiếp theo" : "Chưa quét"}
+      </span>
+    </li>)}</ol>
+  </details>;
+}
+
+function ProgramRegistrationItems({ programs, email }: { email: string; programs: ReturnType<typeof participantProgramRegistrations> }) {
   return programs.map(program => {
     const href = `${program.kind === "event" ? "/ngay-hoi" : "/cuoc-thi"}/${encodeURIComponent(program.id)}`;
     return <article className="profile-pass" key={program.id}>
@@ -50,6 +69,7 @@ function ProgramRegistrationItems({ programs }: { programs: ReturnType<typeof pa
           {program.code && <ProgramRegistrationQr code={program.code} title={program.label} />}
         </div>
       </div>
+      <ActivityProgress email={email} kind={program.kind === "event" ? "events" : "contests"} id={program.id} />
     </article>;
   });
 }
@@ -70,7 +90,9 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
   const initials = [participant.lastName, participant.firstName].map(part => Array.from(part.trim())[0] ?? "").join("").toLocaleUpperCase("vi");
   const birthday = new Date(profile.birthDate + "T00:00:00+07:00");
   const gender = profile.gender === "male" ? "Nam" : profile.gender === "female" ? "Nữ" : "Chưa cung cấp";
-  const programRegistrations = participantProgramRegistrations(participant.email);
+  const programRegistrations = [...participantProgramRegistrations(participant.email), ...guestPrograms(participant.email)];
+  const visits = assessmentVisits(participant.email);
+  const personalQr = await QRCode.toDataURL(personalQrPayload(participant.email), { width: 256, margin: 4 });
   const assessmentHistory = onlineAssessmentHistory(participant.email);
   const releasedAssessments = latestReleasedAssessments(participant.email);
   const eventRegistrations = new Map(programRegistrations.filter(program => program.kind === "event").map(program => [program.id, program]));
@@ -95,6 +117,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
           </div>
         </div>
         <div className="profile-banner-actions">
+          <ProfileQr image={personalQr} name={name} />
           <Link href="/tai-khoan/chinh-sua" className="button profile-edit-link"><Pencil size={16} aria-hidden="true" /> Chỉnh sửa</Link>
           <form action={signOutParticipant}>
             <button type="submit" className="button profile-signout"><LogOut size={16} aria-hidden="true" /> Đăng xuất</button>
@@ -109,7 +132,14 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
               <span className="profile-icon"><ClipboardList size={21} aria-hidden="true" /></span>
               <h2 id="profile-programs-title">Chương trình đã đăng ký</h2>
             </div>
-            {passes.length === 0 && eventSignups.length === 0 && contests.length === 0 && <div className="profile-empty">
+            {visits.length > 0 && <section className="profile-program-group">
+              <h3><BookOpenCheck size={17} aria-hidden /> Đánh giá năng lực</h3>
+              {visits.map(visit => <article key={visit.id} className="profile-pass">
+                <strong>{visit.title}</strong>
+                <p className="profile-pass-date">Đã điểm danh · {festivalDate.format(Number(visit.scanned_at))}</p>
+              </article>)}
+            </section>}
+            {visits.length === 0 && passes.length === 0 && eventSignups.length === 0 && contests.length === 0 && <div className="profile-empty">
               <span className="profile-icon"><Ticket size={24} aria-hidden="true" /></span>
               <h3>Bạn chưa đăng ký chương trình nào</h3>
               <div className="profile-empty-links">
@@ -136,6 +166,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
                         label="QR cấp suất" issuedPass />}
                     </div>
                   </div>
+                  {!pass.cancelled && <ActivityProgress email={participant.email} kind="events" id={pass.site_id} />}
                   <div className="profile-assessments">
                     <h5>Tiến độ đánh giá</h5>
                     <dl>
@@ -149,12 +180,12 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
                     <p>{pass.summary}</p>
                   </section>}
                 </article>)}
-                <ProgramRegistrationItems programs={eventSignups} />
+                <ProgramRegistrationItems email={participant.email} programs={eventSignups} />
               </div>
             </section>}
             {contests.length > 0 && <section className="profile-program-group" aria-labelledby="profile-contests-title">
               <h3 id="profile-contests-title"><Trophy size={17} aria-hidden="true" /> Cuộc thi</h3>
-              <div className="profile-pass-list"><ProgramRegistrationItems programs={contests} /></div>
+              <div className="profile-pass-list"><ProgramRegistrationItems email={participant.email} programs={contests} /></div>
             </section>}
           </section>
         </div>

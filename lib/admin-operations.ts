@@ -1,3 +1,5 @@
+import { assessmentSchema } from "./assessment-schema.cjs";
+import { activitySchema } from "./activity-schema.cjs";
 import { adminPath } from "./admin-path";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { SQLInputValue } from "node:sqlite";
@@ -15,7 +17,7 @@ import { isValidEmail, normalizePhone, readRegistration, type DeliveryMode } fro
 import { normalizeTotpSecret } from "./totp";
 import { allScope } from "./admin-scope";
 import { pageWindow } from "./admin-pagination";
-import { readAttendancePassCode, readProgramAttendanceCode, sharedAttendanceTarget, type SharedAttendanceTarget } from "./program-attendance-code";
+import { readAttendancePassCode, readPersonalCode, readProgramAttendanceCode, sharedAttendanceTarget, type SharedAttendanceTarget } from "./program-attendance-code";
 import { contestTeamRegistration, readTeamRegistration, type TeamRegistration } from "./team-registration";
 import { contestFields, contestFormats, editorialData, eventFields, eventRegistrationDeadline, localProgramDateTime, maxProgramCapacity, missingProgramFields, programRegistrationStatus, programSchedule, programTimePattern, registrationAnswerLimits, registrationQuestions, teamSizeError, validProgramDay, type ProgramKind } from "./program-editorial";
 
@@ -318,6 +320,8 @@ function storage() {
       PRIMARY KEY(qr_id,email)
     ) STRICT;
   `);
+  connection.exec(assessmentSchema());
+  connection.exec(activitySchema());
   const hasSitewide = () => connection.prepare("PRAGMA table_info(ops_article_presentation)").all()
     .some(column => column.name === "sitewide");
   if (!hasSitewide()) {
@@ -518,14 +522,88 @@ function scopeAllowed(viewer: Viewer, site: string, school?: string) {
 const programColumn = { events: "site_id", contests: "track_id" } as const;
 
 export function isProgramQrEnabled(kind: ProgramKind, id: string, target: SharedAttendanceTarget) {
-  const tokenColumn = target.direction === "check-in" ? "check_in_token" : "check_out_token";
-  return Boolean(one(`SELECT 1 FROM ops_program_qr WHERE ${programColumn[kind]}=? AND enabled=1 AND ${tokenColumn}=?`, id, target.token));
+  return enabledSharedAttendanceQr(target)?.[programColumn[kind]] === id;
 }
 
 function ensureProgramQr(kind: ProgramKind, id: string) {
   run(`INSERT INTO ops_program_qr(id,${programColumn[kind]},check_in_token,check_out_token)
     VALUES(?,?,?,?) ON CONFLICT(${programColumn[kind]}) DO NOTHING`,
     randomUUID(), id, randomBytes(24).toString("hex"), randomBytes(24).toString("hex"));
+}
+
+export function personalQrPayload(email: string) {
+  let row = one("SELECT code FROM ops_personal_qr WHERE email=?", email);
+  if (!row) {
+    run("INSERT INTO ops_personal_qr(email,code) VALUES(?,?) ON CONFLICT(email) DO NOTHING", email, randomBytes(16).toString("hex"));
+    row = one("SELECT code FROM ops_personal_qr WHERE email=?", email);
+  }
+  requireRule(row, "Không tìm thấy tài khoản.");
+  return `TF-USER-${row.code}`;
+}
+
+function activityList(kind: ProgramKind, program: Row) {
+  const info = editorialData(program.details);
+  return programSchedule(kind === "events" ? info.agenda : info.rounds)
+    .map((item, index) => ({ ...item, activityId: item.activityId ?? `legacy-${index}`,
+      day: item.day || String(program.day ?? "") }))
+    .filter(item => item.title)
+    .sort((a,b) => `${a.day}T${a.time}`.localeCompare(`${b.day}T${b.time}`));
+}
+
+function ensureActivityCodes(kind: ProgramKind, id: string, program: Row) {
+  const items = activityList(kind, program);
+  if (!items.length) return [];
+  ensureProgramQr(kind, id);
+  const qr = one(`SELECT id FROM ops_program_qr WHERE ${programColumn[kind]}=?`, id);
+  requireRule(qr, "Không tìm thấy QR chương trình.");
+  const tokens = new Map(rows("SELECT activity_id,token FROM ops_activity_qr WHERE qr_id=?", qr.id)
+    .map(row => [row.activity_id, String(row.token)]));
+  return items.map(item => {
+    let token = tokens.get(item.activityId);
+    if (!token) {
+      token = randomBytes(24).toString("hex");
+      run("INSERT INTO ops_activity_qr(token,qr_id,activity_id) VALUES(?,?,?)", token, qr.id, item.activityId);
+    }
+    return { title: item.title, day: item.day, time: item.time, token };
+  });
+}
+
+function openAssessment(id: string, online: boolean) {
+  if (!online) return publishedAssessment(id);
+  const row = one("SELECT title,definition FROM ops_assessment_versions WHERE id=? AND state='published'", id);
+  if (!row) return;
+  const { opensAt, closesAt } = JSON.parse(String(row.definition));
+  if ((!opensAt || Date.now() >= opensAt) && (!closesAt || Date.now() < closesAt)) return row;
+}
+
+export function revealAssessmentQr(viewer: Viewer, id: string, online = false) {
+  requireRule(globalOperator(viewer));
+  requireRule(openAssessment(id, online), "Bài đánh giá chưa mở hoặc đã đóng.");
+  const column = online ? "version_id" : "bank_id";
+  run(`INSERT INTO ops_activity_qr(token,${column},activity_id) VALUES(?,?,'assessment') ON CONFLICT(${column}) DO NOTHING`,
+    randomBytes(24).toString("hex"), id);
+  const qr = one(`SELECT token FROM ops_activity_qr WHERE ${column}=?`, id);
+  requireRule(qr, "Không tìm thấy mã QR bài đánh giá.");
+  return String(qr.token);
+}
+
+export function assessmentVisits(email: string) {
+  return rows(`SELECT COALESCE(b.title,a.title) AS title,COALESCE(b.id,a.id) AS id,v.scanned_at
+    FROM ops_activity_visits v JOIN ops_activity_qr q USING(token)
+    LEFT JOIN ops_banks b ON b.id=q.bank_id LEFT JOIN ops_assessment_versions a ON a.id=q.version_id
+    WHERE v.email=? AND q.qr_id IS NULL ORDER BY v.scanned_at DESC`, email);
+}
+
+function activityProgress(kind: ProgramKind, program: Row, email: string) {
+  const visits = new Map(rows(`SELECT a.activity_id, v.scanned_at FROM ops_program_qr q
+    JOIN ops_activity_qr a ON a.qr_id=q.id JOIN ops_activity_visits v ON v.token=a.token
+    WHERE q.${programColumn[kind]}=? AND v.email=?`, program.id, email).map(row => [row.activity_id, Number(row.scanned_at)]));
+  return activityList(kind, program).map(item => ({ ...item, scannedAt: visits.get(item.activityId) }));
+}
+
+export function participantActivities(kind: ProgramKind, id: string, email: string) {
+  const [program] = kind === "events" ? publishedSites(id) : publishedTracks(id);
+  return program ? activityProgress(kind, program, email) : [];
 }
 
 export function revealProgramQr(viewer: Viewer, kind: ProgramKind, id: string) {
@@ -545,8 +623,9 @@ export function revealProgramQr(viewer: Viewer, kind: ProgramKind, id: string) {
     if (run(`UPDATE ops_program_qr SET enabled=1 WHERE ${column}=? AND enabled=0`, id).changes) {
       audit(viewer, "attendance.program-qr-reveal", id);
     }
+    const activities = ensureActivityCodes(kind, id, program);
     connection.exec("COMMIT");
-    return { checkInToken: String(qr.check_in_token), checkOutToken: String(qr.check_out_token) };
+    return { activities, checkInToken: String(qr.check_in_token), checkOutToken: String(qr.check_out_token) };
   } finally {
     if (connection.isTransaction) connection.exec("ROLLBACK");
   }
@@ -618,8 +697,13 @@ function normalizeSchedule(value: string, firstDay = "", lastDay = firstDay) {
   } catch {
     throw new RuleError("Lịch chương trình chưa hợp lệ.", field);
   }
+  const keys = new Set<string>();
   requireRule(items.length <= 50, "Lịch chương trình tối đa 50 mục.", field);
   for (const [index, item] of items.entries()) {
+    if (!item.activityId || !/^(?:legacy-\d{1,2}|[a-f0-9-]{36})$/.test(item.activityId) || keys.has(item.activityId)) {
+      item.activityId = randomUUID();
+    }
+    keys.add(item.activityId);
     const row = `${field}.${index}`;
     requireRule(item.title && item.title.length <= 250, "Nhập tên dài tối đa 250 ký tự.", row + ".title");
     requireRule(item.location.length <= 120, "Địa điểm hoặc hình thức chỉ dài tối đa 120 ký tự.", row + ".location");
@@ -962,6 +1046,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         requireRule(!info.registrationClose || localProgramDateTime(info.registrationClose) <= eventRegistrationDeadline(day, info.endDay),
           "Hạn đăng ký phải là ngày giờ hợp lệ và nằm trước khi ngày hội kết thúc.", "registrationClose");
         info.agenda = normalizeSchedule(info.agenda, day, info.endDay || day);
+        ensureActivityCodes("events", target, { details: JSON.stringify(info), day });
         run(`INSERT INTO ops_site_editorial SELECT site_id,MAX(version),? FROM ops_site_versions WHERE site_id=? GROUP BY site_id`,
           JSON.stringify(info),target);
         break;
@@ -1188,6 +1273,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         "Điểm danh vừa thay đổi. Hãy làm mới danh sách rồi thử lại.");
         const { registration_code: code, qr_id: qrId } = attendance;
         if (typeof code === "string") run("DELETE FROM ops_program_attendance WHERE registration_code=?", code);
+        if (typeof qrId === "string") run("DELETE FROM ops_activity_visits WHERE email=? AND token IN (SELECT token FROM ops_activity_qr WHERE qr_id=?)", email, qrId);
         if (typeof qrId === "string") run("DELETE FROM ops_program_guest_attendance WHERE qr_id=? AND email=?", qrId, email);
         if (kind === "events") run("UPDATE ops_roster SET checked_at=NULL WHERE site_id=? AND email=?", target, email);
         break;
@@ -1339,7 +1425,9 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         run("INSERT INTO ops_tracks VALUES(?,?,?,?)", id, text("title"), text("rules",5000,false), num("quota",0,1000));
         ensureProgramQr("contests", id);
         run("INSERT INTO ops_track_approvals(track_id,author,deadline) VALUES(?,?,?)",id,viewer.id,deadline);
-        run("INSERT INTO ops_track_editorial(track_id,details) VALUES(?,?)",id,JSON.stringify(contestEditorial(deadline)));
+        const info = contestEditorial(deadline);
+        ensureActivityCodes("contests", id, { details: JSON.stringify(info) });
+        run("INSERT INTO ops_track_editorial(track_id,details) VALUES(?,?)",id,JSON.stringify(info));
         break;
       }
       case "contests/track-edit": {
@@ -1356,6 +1444,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
           ON CONFLICT(track_id) DO UPDATE SET author=excluded.author,deadline=excluded.deadline`,target,viewer.id,deadline);
         const previous = one("SELECT details FROM ops_track_editorial WHERE track_id=?",target);
         const info = contestEditorial(deadline,previous?.details);
+        ensureActivityCodes("contests", target, { details: JSON.stringify(info) });
         run(`INSERT INTO ops_track_editorial(track_id,details) VALUES(?,?)
           ON CONFLICT(track_id) DO UPDATE SET details=excluded.details`,target,JSON.stringify(info));
         replacedContestCover = (editorialData(previous?.details).coverUrl ?? "") !== info.coverUrl;
@@ -2088,6 +2177,10 @@ export function programAttendanceNotice(kind: ProgramKind, id: string) {
 }
 
 function enabledSharedAttendanceQr(target: SharedAttendanceTarget) {
+  if (target.direction === "activity") {
+    return one(`SELECT q.id,q.site_id,q.track_id,a.activity_id FROM ops_activity_qr a
+      JOIN ops_program_qr q ON a.qr_id=q.id WHERE a.token=? AND q.enabled=1`, target.token);
+  }
   const tokenColumn = target.direction === "check-in" ? "check_in_token" : "check_out_token";
   return one(`SELECT id,site_id,track_id FROM ops_program_qr WHERE ${tokenColumn}=? AND enabled=1`, target.token);
 }
@@ -2126,6 +2219,13 @@ function writeProgramAttendance(kind: ProgramKind, id: string, email: string, di
 
 export function recordProgramAttendance(viewer: Viewer, kind: ProgramKind, id: string, payload: string,
   direction: "in" | "out", mode: DeliveryMode) {
+  const personal = readPersonalCode(payload);
+  if (personal) {
+    requireRule(canManageProgramAttendance(viewer, kind, id));
+    const account = one("SELECT email FROM ops_personal_qr WHERE code=?", personal);
+    requireRule(account, "Mã cá nhân không hợp lệ.");
+    return recordStaffProgramAttendance(viewer, kind, id, { email: String(account.email) }, direction, mode);
+  }
   const code = readProgramAttendanceCode(payload);
   if (code) return recordStaffProgramAttendance(viewer, kind, id, { code }, direction, mode);
   const passCode = kind === "events" && readAttendancePassCode(payload);
@@ -2244,12 +2344,27 @@ function recordStaffProgramAttendance(viewer: Viewer, kind: ProgramKind, id: str
   }
 }
 
-export function recordSharedProgramAttendance(direction: string, token: string, email: string, mode: DeliveryMode) {
+export function recordSharedProgramAttendance(direction: string, token: string, email: string, mode: DeliveryMode):
+  { title: string; repeated: boolean; time?: number; message?: string } {
   const target = sharedAttendanceTarget(direction, token);
   requireRule(target, "Mã QR chương trình không hợp lệ.");
   const connection = storage();
   connection.exec("BEGIN IMMEDIATE");
   try {
+    requireRule(one(`SELECT 1 FROM registrations WHERE email=? AND delivery_mode=?
+      AND verified_at IS NOT NULL AND deleted_at IS NULL AND locked_at IS NULL`, email, mode),
+      "Vui lòng đăng nhập lại để điểm danh.");
+    if (target.direction === "activity") {
+      const bank = one("SELECT bank_id,version_id FROM ops_activity_qr WHERE token=? AND qr_id IS NULL", token);
+      if (bank) {
+        const assessment = openAssessment(String(bank.bank_id ?? bank.version_id), Boolean(bank.version_id));
+        requireRule(assessment, "Bài đánh giá chưa mở hoặc đã đóng.");
+        const repeated = !run("INSERT INTO ops_activity_visits(token,email,scanned_at) VALUES(?,?,?) ON CONFLICT(token,email) DO NOTHING",
+          token, email, Date.now()).changes;
+        connection.exec("COMMIT");
+        return { title: String(assessment.title), repeated, message: repeated ? "Bạn đã điểm danh bài đánh giá này." : "Đã ghi nhận tham gia bài đánh giá." };
+      }
+    }
     const arrival = target.direction === "check-in";
     const qr = enabledSharedAttendanceQr(target);
     requireRule(qr, "Mã QR không hợp lệ hoặc chưa được Ban tổ chức công khai.");
@@ -2258,9 +2373,6 @@ export function recordSharedProgramAttendance(direction: string, token: string, 
     const [program] = kind === "events" ? publishedSites(id) : publishedTracks(id);
     requireRule(program && !program.ended_at, "Chương trình chưa công bố, đã kết thúc hoặc không còn khả dụng.");
     requireRule(!isBeforeProgramStart(kind, program), programNotStartedMessage);
-    requireRule(one(`SELECT 1 FROM registrations WHERE email=? AND delivery_mode=?
-      AND verified_at IS NOT NULL AND deleted_at IS NULL AND locked_at IS NULL`, email, mode),
-      "Vui lòng đăng nhập lại để điểm danh.");
     const registration = one(`SELECT r.registration_code,a.checked_in_at,a.checked_out_at
       FROM ops_program_registrations r LEFT JOIN ops_program_attendance a USING(registration_code)
       WHERE r.${programColumn[kind]}=? AND r.email=?`, id, email);
@@ -2268,6 +2380,26 @@ export function recordSharedProgramAttendance(direction: string, token: string, 
     const code = registration?.registration_code;
     const attendance = typeof code === "string" ? registration :
       one("SELECT checked_in_at,checked_out_at FROM ops_program_guest_attendance WHERE qr_id=? AND email=?", qrId, email);
+    if (target.direction === "activity") {
+      const items = activityProgress(kind, program, email);
+      const item = items.find(entry => entry.activityId === qr.activity_id);
+      requireRule(item, "Hoạt động không còn trong lịch chương trình.");
+      const checkedIn = attendance?.checked_in_at ?? (kind === "events" && one("SELECT checked_at FROM ops_roster WHERE email=? AND site_id=?", email, id)?.checked_at);
+      requireRule(checkedIn, "Bạn cần check-in chương trình trước khi quét hoạt động.");
+      const repeated = Boolean(item.scannedAt);
+      if (!repeated) {
+        requireRule(!attendance?.checked_out_at, "Bạn đã check-out khỏi chương trình.");
+        const next = items.find(entry => !entry.scannedAt);
+        requireRule(next === item, `Hãy quét “${next?.title}” trước.`);
+        item.scannedAt = Date.now();
+        run("INSERT INTO ops_activity_visits(token,email,scanned_at) VALUES(?,?,?)", token, email, item.scannedAt);
+      }
+      const next = items.find(entry => !entry.scannedAt);
+      const count = items.filter(entry => entry.scannedAt).length;
+      connection.exec("COMMIT");
+      return { title: String(program.label ?? program.title), repeated,
+        message: `${repeated ? "Đã quét trước đó" : "Đã ghi nhận"} “${item.title}” (${count}/${items.length}). ${next ? `Tiếp theo: ${next.title}.` : "Bạn đã hoàn thành chương trình!"}` };
+    }
     const result = writeProgramAttendance(kind, id, email, arrival ? "in" : "out", attendance,
       typeof code === "string" ? { code } : { qrId }, "Bạn cần check-in trước khi check-out.");
     connection.exec("COMMIT");
@@ -2282,6 +2414,21 @@ export function registeredProgramIds(kind: ProgramKind, email?: string) {
   const column = programColumn[kind];
   return new Set(rows(`SELECT ${column} AS id FROM ops_program_registrations WHERE email=? AND ${column} IS NOT NULL`,
     email).map(row => String(row.id)));
+}
+
+export function guestPrograms(email: string): ReturnType<typeof participantProgramRegistrations> {
+  const result: ReturnType<typeof participantProgramRegistrations> = [];
+  for (const visit of rows(`SELECT q.site_id,q.track_id,g.checked_in_at,g.checked_out_at
+      FROM ops_program_guest_attendance g JOIN ops_program_qr q ON q.id=g.qr_id
+      WHERE g.email=? AND NOT EXISTS (SELECT 1 FROM ops_roster r WHERE r.site_id=q.site_id AND r.email=g.email)
+      ORDER BY g.checked_in_at DESC`, email)) {
+    const id = String(visit.site_id ?? visit.track_id);
+    const [program] = visit.site_id ? publishedSites(id) : publishedTracks(id);
+    if (program) result.push({ id, kind: visit.site_id ? "event" : "contest", label: String(program.label ?? program.title),
+      day: visit.site_id ? String(program.day) : null, code: null, checked_in_at: Number(visit.checked_in_at),
+      checked_out_at: visit.checked_out_at ? Number(visit.checked_out_at) : null });
+  }
+  return result;
 }
 
 export function participantProgramRegistrations(email: string) {

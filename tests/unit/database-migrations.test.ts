@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { libraryFiles, libraryFileBytes, assessmentDocumentResponse, participantProgramRegistrations, perform, programRegistrationResponseCount, programRegistrationResponses, recordSharedProgramAttendance, revealProgramQr, rows, submitProgramRegistration, type Viewer } from "../../lib/admin-operations";
+import { personalQrPayload, participantActivities, libraryFiles, libraryFileBytes, assessmentDocumentResponse, participantProgramRegistrations, perform, programRegistrationResponseCount, programRegistrationResponses, recordSharedProgramAttendance, revealProgramQr, rows, submitProgramRegistration, type Viewer } from "../../lib/admin-operations";
 import { countVerified, db, listVerified } from "../../lib/store";
 import { assessmentDemos } from "../../lib/assessment-demo";
 import { assessmentVersions, assessmentAttempts, assessmentAttemptReview, deleteOnlineVersion, renameOnlineVersion, grantOnlineAttempt, latestReleasedAssessments, onlineAssessmentAttempt, onlineAssessmentCatalog,
@@ -56,7 +56,7 @@ function seedPrograms(database: DatabaseSync) {
       ('first',1,'Ngày hội thứ nhất','Hội trường','2099-06-03',3,1),
       ('second',1,'Ngày hội thứ hai','Hội trường','2099-06-03',3,1);
     INSERT INTO ops_site_editorial(site_id,version,details)
-      VALUES('second',1,'{"registrationMode":"internal","registrationQuestions":"[]"}');
+      VALUES('second',1,'{"registrationMode":"internal","registrationQuestions":"[]","agenda":"08:00|Cụm A"}');
     INSERT INTO ops_tracks(id,title,rules,quota) VALUES('track','Robot','Thể lệ',1);
     INSERT INTO ops_track_approvals(track_id,author,deadline,approved_at) VALUES('track','admin',1,1);
     INSERT INTO ops_track_editorial(track_id,details,published_at) VALUES('track','{}',1);
@@ -226,14 +226,16 @@ it.skipIf(!postgresTestUrl)("imports SQLite and restores missing PostgreSQL admi
         await connection.query(`ALTER TABLE ops_article_categories DROP COLUMN rowid;
           ALTER TABLE ops_program_registrations DROP COLUMN form_version;
           ALTER TABLE ops_banks DROP COLUMN document, DROP COLUMN published_at;
+          DROP TABLE ops_activity_visits,ops_activity_qr,ops_personal_qr;
           DROP TABLE ops_program_guest_attendance;
           DROP TABLE ops_program_qr;
           UPDATE techfest_schema SET version=14`);
         delete globals.techfestDb;
         expect(rows("SELECT id FROM ops_article_categories ORDER BY rowid DESC")).toHaveLength(7);
         delete globals.techfestDb;
-        expect(rows("SELECT version FROM techfest_schema")).toEqual([{ version: 19 }]);
+        expect(rows("SELECT version FROM techfest_schema")).toEqual([{ version: 20 }]);
         await connection.query(`CREATE UNIQUE INDEX ops_banks_published_track ON ops_banks(track) WHERE published_at IS NOT NULL;
+          DROP TABLE ops_activity_visits,ops_activity_qr,ops_personal_qr;
           DROP TABLE ops_assessment_question_use,ops_assessment_attempts,ops_assessment_grants,
             ops_assessment_questions,ops_assessment_media,ops_assessment_versions;
           UPDATE techfest_schema SET version=17`);
@@ -284,6 +286,9 @@ it.skipIf(!postgresTestUrl)("imports SQLite and restores missing PostgreSQL admi
         await connection.query("UPDATE ops_site_versions SET day='2000-06-03' WHERE site_id='second'");
         const qr = revealProgramQr(admin, "events", "second");
         expect(recordSharedProgramAttendance("check-in", qr.checkInToken, participant.email, "smtp")).toMatchObject({ repeated: false });
+        expect(personalQrPayload(participant.email)).toMatch(/^TF-USER-[a-f0-9]{32}$/);
+        expect(recordSharedProgramAttendance("activity", qr.activities[0].token, participant.email, "smtp").message).toContain("hoàn thành");
+        expect(participantActivities("events", "second", participant.email)[0].scannedAt).toEqual(expect.any(Number));
         expect(recordSharedProgramAttendance("check-out", qr.checkOutToken, participant.email, "smtp")).toMatchObject({ repeated: false });
         expect(revealProgramQr(admin, "events", "second")).toEqual(qr);
       } finally {

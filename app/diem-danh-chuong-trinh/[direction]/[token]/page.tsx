@@ -16,7 +16,7 @@ export default async function AttendancePage({ params }: { params: Promise<{ dir
     redirect(accessAuthPath("/dang-nhap", { destination: "diem-danh", ...target }));
   }
   return <main className="festival-page" aria-label="Điểm danh chương trình TechFest">
-    <SharedAttendanceResult direction={direction === "check-out" ? "check-out" : "check-in"}
+    <SharedAttendanceResult direction={target?.direction ?? "check-in"}
       initialMessage={earlyMessage}
       action={target && !earlyMessage ? submitSharedAttendance.bind(null, target.direction, target.token) : undefined} />
   </main>;

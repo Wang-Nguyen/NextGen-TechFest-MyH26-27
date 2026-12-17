@@ -653,6 +653,8 @@ function Tests({ v }: { v: Viewer }) {
             {r.published_at ? "Đang công bố" : r.status === "approved" ? "Đã duyệt" : "Chờ duyệt"}
           </span></td>
           <td><div className="assessment-actions">
+            {Boolean(r.published_at) && <RegistrationQrDialog title={s(r.title)} label="Hiện QR bài đánh giá"
+              loadProgramImages={showProgramQr.bind(null, "assessments", s(r.id))} />}
             {r.status === "approved" && <Link title="Thiết lập tự chấm" aria-label="Thiết lập tự chấm"
               href={`${adminPath}/danh-gia-truc-tuyen/ngan-hang/${r.id}`}><ClipboardCheck size={18} aria-hidden /></Link>}
             {Number(r.has_document) === 1 && <a title="Tải PDF" aria-label="Tải PDF" href={`${adminPath}/bai-danh-gia/${r.id}/tai-ve`}>

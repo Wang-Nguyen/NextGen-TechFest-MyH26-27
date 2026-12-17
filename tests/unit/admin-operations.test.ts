@@ -10,7 +10,7 @@ import { readAssessmentMcq } from "../../lib/assessment-mcq";
 import { documentDefinition } from "../../lib/assessment-document";
 import { assessmentAttemptReview, onlineAssessmentAttempt, persistOnlineAssessment, saveOnlineDefinition, setOnlineState, startOnlineAssessment } from "../../lib/assessment-store";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { libraryFileBytes, libraryFiles, articleCategories, articleCategoryIds, participantPasses, perform, programRegistrationCode, publishedArticle, publishedAssessment, publishedAssessments, publishedCategoryArticles, publishedSites, publishedTracks, publicResults, recordProgramAttendance, recordSharedProgramAttendance, revealProgramQr, rows, submitProgramRegistration, type Module, type Viewer } from "../../lib/admin-operations";
+import { participantActivities, personalQrPayload, revealAssessmentQr, assessmentVisits, libraryFileBytes, libraryFiles, articleCategories, articleCategoryIds, participantPasses, perform, programRegistrationCode, publishedArticle, publishedAssessment, publishedAssessments, publishedCategoryArticles, publishedSites, publishedTracks, publicResults, recordProgramAttendance, recordSharedProgramAttendance, revealProgramQr, rows, submitProgramRegistration, type Module, type Viewer } from "../../lib/admin-operations";
 import { programAttendancePayload } from "../../lib/program-attendance-code";
 import { reportTable } from "../../lib/admin-reports";
 import { readArticleDocument } from "../../lib/article-document";
@@ -329,7 +329,11 @@ describe("festival operations", () => {
     database.exec("UPDATE ops_site_versions SET published_at=4102444800000");
     expect(() => revealProgramQr(admin, "events", "site")).toThrow("chưa kết thúc");
     database.exec("UPDATE ops_site_versions SET published_at=1");
-    expect(revealProgramQr(admin, "events", "site")).toEqual(qr);
+    const revealed = revealProgramQr(admin, "events", "site");
+    expect(revealed).toMatchObject(qr);
+    expect(revealed.activities.map(a => a.title)).toEqual(["Khai mạc", "Trải nghiệm"]);
+    expect(revealProgramQr(admin, "events", "site")).toEqual(revealed);
+    const visit = (index: number) => recordSharedProgramAttendance("activity", revealed.activities[index].token, attendee.email, "smtp");
     const start = Date.parse("2099-06-03T08:30:00+07:00");
     const clock = vi.spyOn(Date, "now").mockReturnValue(start - 1);
     expect(checkIn).toThrow("Chưa tới thời gian bắt đầu chương trình.");
@@ -338,7 +342,16 @@ describe("festival operations", () => {
     clock.mockReturnValue(start);
     expect(checkOut).toThrow("cần check-in");
     expect(() => recordSharedProgramAttendance("check-out", qr.checkInToken, attendee.email, "smtp")).toThrow("không hợp lệ");
+    expect(() => visit(0)).toThrow("check-in");
     const arrival = checkIn();
+    expect(() => visit(1)).toThrow("Khai mạc");
+    expect(visit(0)).toMatchObject({ repeated: false });
+    expect(visit(0)).toMatchObject({ repeated: true });
+    expect(visit(1).message).toContain("hoàn thành chương trình");
+    expect(participantActivities("events", "site", attendee.email).filter(item => item.scannedAt)).toHaveLength(2);
+    const personal = personalQrPayload(attendee.email);
+    expect(personal).not.toContain(attendee.email);
+    expect(recordProgramAttendance(admin, "events", "site", personal, "in", "smtp").message).toContain("check-in");
     expect(checkIn()).toMatchObject({ repeated: true, time: arrival.time });
     expect(submitProgramRegistration("events", "site", "[]", attendee, new FormData()).ok).toBe(true);
     expect(rows("SELECT email FROM ops_program_guest_attendance")).toEqual([]);
@@ -368,6 +381,29 @@ describe("festival operations", () => {
     expect(checkIn).toThrow("Chưa tới thời gian bắt đầu chương trình.");
     clock.mockReturnValue(start);
     expect(checkIn()).toMatchObject({ time: start, title: "Robot" });
+    const scan = (index: number) => recordSharedProgramAttendance("activity", qr.activities[index].token, "an@example.edu.vn", "smtp");
+    expect(scan(0).message).toContain("Chung kết");
+    recordSharedProgramAttendance("check-out", qr.checkOutToken, "an@example.edu.vn", "smtp");
+    expect(() => scan(1)).toThrow("check-out");
+  });
+
+  it("records assessment attendance once without changing scores", () => {
+    addParticipant("an@example.edu.vn", "SV001");
+    database.exec(`INSERT INTO ops_banks(id,track,version,title,questions,author,status,published_at)
+      VALUES('quiz','digital',1,'Số','[]','admin','approved',1)`);
+    const token = revealAssessmentQr(admin, "quiz");
+    const scan = () => recordSharedProgramAttendance("activity", token, "an@example.edu.vn", "smtp");
+    expect(scan().repeated).toBe(false);
+    expect(scan().repeated).toBe(true);
+    expect(assessmentVisits("an@example.edu.vn")).toHaveLength(1);
+    database.exec("UPDATE ops_banks SET published_at=NULL");
+    expect(scan).toThrow("đã đóng");
+    database.exec(`INSERT INTO ops_assessment_versions(id,family,version,title,track,definition,state,author,created_at,published_at)
+      VALUES('web','web',1,'Trực tuyến','digital','{}','published','admin',1,1)`);
+    const onlineToken = revealAssessmentQr(admin, "web", true);
+    expect(recordSharedProgramAttendance("activity", onlineToken, "an@example.edu.vn", "smtp").title).toBe("Trực tuyến");
+    expect(assessmentVisits("an@example.edu.vn")).toHaveLength(2);
+    expect(rows("SELECT id FROM ops_assessment_attempts")).toHaveLength(0);
   });
 
   it("records the new form version after publication and preserves existing responses", () => {
@@ -623,6 +659,24 @@ it("hands an unpublished profile to an active mentor in scope and audits the han
     { target: JSON.stringify({ member: "member", from: "old-mentor", to: "new-mentor" }) },
   ]);
   await expect(operate("tests", "profile-transfer", { id: "member", editor: mentor.id, mentor: "other-mentor" })).rejects.toThrow("chưa phát hành");
+});
+
+it("creates distinct QR codes on save and preserves identity when a schedule is edited", async () => {
+  const event = { label: "Ngày hội", venue: "Hội trường", day: "2099-06-03", capacity: "10" };
+  await operate("events", "save", { ...event, agenda: "09:00|Cụm B\n08:00|Cụm A" });
+  const [saved] = rows("SELECT site_id,details FROM ops_site_editorial");
+  const items = JSON.parse(JSON.parse(String(saved.details)).agenda);
+  const original = rows("SELECT activity_id,token FROM ops_activity_qr ORDER BY activity_id");
+  expect(original).toHaveLength(2);
+  expect(original[0].token).not.toEqual(original[1].token);
+  items[0].title = "Khu A";
+  items[0].time = "10:00";
+  await operate("events", "save", { ...event, id: String(saved.site_id), agenda: JSON.stringify(items) });
+  expect(rows("SELECT activity_id,token FROM ops_activity_qr ORDER BY activity_id")).toEqual(original);
+  database.exec("UPDATE ops_site_versions SET published_at=1");
+  const qr = revealProgramQr(admin, "events", String(saved.site_id));
+  expect(qr.activities.map(a => a.title)).toEqual(["Cụm B", "Khu A"]);
+  expect(qr.activities[1].token).toEqual(original.find(row => row.activity_id === items[0].activityId)?.token);
 });
 
 describe("program covers", () => {
