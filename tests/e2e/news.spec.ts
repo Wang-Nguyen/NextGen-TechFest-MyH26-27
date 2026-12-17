@@ -3,7 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
 
-test("places published page news below the home experiences or the interior banner", async ({ page }) => {
+test("places published page news below the home experiences or the interior banner", async ({ page }, testInfo) => {
   test.setTimeout(120_000);
   await page.goto("/");
   const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
@@ -22,6 +22,15 @@ test("places published page news below the home experiences or the interior bann
       await expect(section.getByRole("link", { name: title })).toBeVisible();
       await expect(page.getByRole("heading", { name: title })).toHaveCount(1);
       await expect(section.getByRole("link", { name: "Xem tất cả tin" })).toHaveAttribute("href", /tin-tuc\/chuyen-muc/);
+    }
+    for (const width of [1280, 375]) {
+      await page.setViewportSize({ width, height: 850 });
+      const news = page.locator(".page-news");
+      const thumbnail = (await news.locator(".news-thumbnail").first().boundingBox())!;
+      expect(thumbnail.width).toBeLessThanOrEqual(width === 375 ? 84 : 128);
+      expect(thumbnail.height).toBeLessThanOrEqual(80);
+      expect(await news.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+      await news.screenshot({ path: testInfo.outputPath(`news-${width}.png`), animations: "disabled" });
     }
     database.prepare("UPDATE ops_content SET status='draft' WHERE id=?").run(id);
     await page.reload();

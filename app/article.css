@@ -78,7 +78,18 @@
 .news-breadcrumb svg, .news-meta svg, .news-related svg { flex: none; }
 
 .page-news { --page-accent: #6136a6; --page-soft: #f5f2fb; --page-muted: #625973; --page-edge: #e4deef; }
+.page-news.news-feed { padding-block: clamp(16px, 2vw, 24px); }
 .page-news .site-news-heading { margin-bottom: 0; }
+.page-news .site-news-heading h2 { font-size: clamp(1.125rem, 1.6vw, 1.375rem); }
+.page-news .site-news-heading a { font-size: .85rem; min-height: 36px; }
+.page-news .news-list-link {
+  grid-template-columns: clamp(80px, 22vw, 128px) minmax(0, 1fr);
+  gap: clamp(12px, 1.4vw, 18px);
+  padding-block: 12px;
+}
+.page-news .news-meta { font-size: .75rem; }
+.page-news .news-list-copy h3 { margin-top: 3px; font-size: clamp(1rem, 1.3vw, 1.125rem); }
+.page-news .news-excerpt { margin-top: 3px; font-size: .875rem; -webkit-line-clamp: 1; }
 .news-feed { padding-block: clamp(24px, 4vw, 48px); }
 .news-section-title {
   margin: 0;
