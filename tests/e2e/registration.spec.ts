@@ -1141,7 +1141,13 @@ test("authors can upload inline images without exposing unpublished articles", a
   const selectAllArticles = table.getByRole("checkbox", { name: "Chọn tất cả kết quả" });
   await selectAllArticles.check();
   await expect(selectAllArticles).toBeChecked();
-  await expect(page.getByText("Đã chọn 1 / 1 bài viết")).toBeVisible();
+  const selected = page.getByText("Đã chọn 1 / 1 bài viết");
+  await expect(selected).toBeVisible();
+  const heading = (await page.getByRole("heading", { name: "Danh sách bài viết", exact: true }).boundingBox())!;
+  const count = (await selected.boundingBox())!;
+  expect(count.x).toBeGreaterThan(heading.x + heading.width);
+  expect(count.y + count.height / 2).toBeCloseTo(heading.y + heading.height / 2, 0);
+  expect((await filters.boundingBox())!.y).toBeGreaterThan(count.y + count.height);
   await page.getByRole("button", { name: "Xóa mục đã chọn" }).click();
   const deleteDialog = page.getByRole("dialog", { name: "Xóa mục đã chọn" });
   await expect(deleteDialog).toContainText("Xóa vĩnh viễn 1 bài viết");

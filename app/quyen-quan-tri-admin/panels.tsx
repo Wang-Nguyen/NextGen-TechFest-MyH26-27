@@ -1295,8 +1295,11 @@ function Content({ v, category, article, query = "", state }: {
       </Block>}
     </div>}
     {!editorOpen && <>
-    <Block title={activeCategory ? `Bài viết trong ${activeCategory.name}` : "Danh sách bài viết"} icon={FileText}>
+    <section className="ops-block">
       <NewsSelectionTable key={JSON.stringify([query, filter, activeState])} label="Danh sách bài viết"
+        heading={<h2 className="ops-block-heading"><span><FileText size={19} aria-hidden /></span>
+          {activeCategory ? `Bài viết trong ${activeCategory.name}` : "Danh sách bài viết"}
+        </h2>}
         filters={
           <Form action={adminPath} className="article-filter-toolbar"
             role="search" aria-label="Lọc bài viết">
@@ -1366,7 +1369,7 @@ function Content({ v, category, article, query = "", state }: {
         })} empty={<div className="news-category-empty"><FileText size={32} aria-hidden="true" />
             <p>{query || filter || activeState ? "Không tìm thấy bài viết phù hợp." : "Chưa có bài viết."}</p>
           </div>} />
-    </Block>
+    </section>
     </>}
   </>;
 }

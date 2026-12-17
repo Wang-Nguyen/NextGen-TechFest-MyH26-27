@@ -1364,6 +1364,7 @@ dialog.delete-dialog {
   color: var(--admin-muted);
   font-size: .83rem;
 }
+.news-selection-toolbar .ops-block-heading { margin: 0; color: var(--admin-ink); overflow-wrap: anywhere; }
 .news-selection-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px 12px; margin-inline-start: auto; }
 .news-selection-actions span { white-space: nowrap; }
 .news-category-directory .news-selection-toolbar { padding: 10px 16px; border-bottom: 1px solid var(--admin-line); }
@@ -1497,7 +1498,7 @@ dialog.delete-dialog {
 .article-title-link { color: var(--admin-ink); font-weight: 700; text-underline-offset: 3px; }
 .article-filter-toolbar {
   --article-filter-height: 44px;
-  flex: 1 1 42rem;
+  margin-bottom: 12px;
   min-width: 0;
   display: grid;
   grid-template-columns: minmax(12rem, 2fr) repeat(2, minmax(0, 1fr)) auto;

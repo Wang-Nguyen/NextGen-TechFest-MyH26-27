@@ -7,13 +7,14 @@ import { PaginatedTable } from "./paginated-list";
 
 type NewsRow = { id: string; label: string; selectable?: boolean; articleCount?: number; cells: ReactNode };
 
-export default function NewsSelectionTable({ label, className, columns, rows, empty, filters, itemName = "bài viết", operation }: {
+export default function NewsSelectionTable({ label, className, columns, rows, empty, filters, heading, itemName = "bài viết", operation }: {
   label: string;
   className: string;
   columns: string[];
   rows: NewsRow[];
   empty: ReactNode;
   filters?: ReactNode;
+  heading?: ReactNode;
   itemName?: "danh mục" | "bài viết";
   operation?: "category-delete-many" | "delete-many";
 }) {
@@ -41,7 +42,7 @@ export default function NewsSelectionTable({ label, className, columns, rows, em
   const toggleAll = () => setChecked(allSelected ? [] : allowed);
   return <div className="news-selection-panel">
     {filters && <div className="news-selection-toolbar">
-      {filters}
+      {heading ?? filters}
       {operation && allowed.length > 0 ? <div className="news-selection-actions">
         <label className="news-selection-mobile"><input ref={mobileHeader} type="checkbox" checked={allSelected}
           onChange={toggleAll} /> Chọn tất cả</label>
@@ -59,6 +60,7 @@ export default function NewsSelectionTable({ label, className, columns, rows, em
         </OperationForm>
       </div> : <span className="admin-result-count" role="status">{rows.length} {itemName}</span>}
     </div>}
+    {heading && filters}
     <PaginatedTable pageSize={itemName === "danh mục" ? 12 : undefined} label={label} tableLabel={label} tableRole="table" tableClassName={`news-selection-table ${className}`}
       headers={<tr>
         {operation && <th scope="col" className="news-select-cell" aria-label="Chọn mục">{allowed.length > 0 &&
