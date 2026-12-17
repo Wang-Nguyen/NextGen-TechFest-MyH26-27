@@ -21,6 +21,7 @@ const numberFormat = new Intl.NumberFormat("vi-VN");
 const percentFormat = new Intl.NumberFormat("vi-VN", { style: "percent", maximumFractionDigits: 1 });
 const shortcutOrder: AdminModule[] = ["events", "contests", "participants", "reports", "news-categories", "content", "media"];
 const moduleIntro: Partial<Record<AdminModule, { title?: string; text: string }>> = {
+  mentor: { title:"Quản lý đặt lịch Mentor", text:"Quản lý hồ sơ, công bố khung giờ và theo dõi các lịch tư vấn đã đăng ký." },
   events: { title:"Quản lý ngày hội", text:"Soạn, xem trước, duyệt và công bố thông tin ngày hội theo phiên bản." },
   schools: { text:"Quản lý người đại diện, xác nhận đoàn và cấp suất tham gia." },
   tests: { text:"Quản lý bài đánh giá và ghi nhận kết quả của người đã check-in tại điểm tổ chức." },
@@ -77,7 +78,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const creatingUnit = current === "schools" && params.them === "don-vi" && globalOperator(viewer);
   const creatingCategory = current === "news-categories" && params.them === "danh-muc" && globalOperator(viewer);
   if (current === "tests" && params.bai === "tao" && globalOperator(viewer)) redirect(assessmentCreation.href);
-  const createAction = (current === "events" || current === "contests") && globalOperator(viewer) ? programCreation[current] :
+  const createAction = current === "mentor" && globalOperator(viewer) ? { label:"Thêm Mentor", href:`${adminPath}/mentor/tao` } :
+    (current === "events" || current === "contests") && globalOperator(viewer) ? programCreation[current] :
     current === "schools" && globalOperator(viewer) && !creatingUnit ? { label: "Thêm đơn vị", href: `${adminPath}?m=schools&them=don-vi#them-don-vi` } :
     current === "news-categories" && globalOperator(viewer) && !creatingCategory
       ? { label: "Thêm danh mục", href: `${adminPath}?m=news-categories&them=danh-muc` } :
