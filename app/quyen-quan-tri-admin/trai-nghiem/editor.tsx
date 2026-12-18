@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useRef, useState, useTransition } from "react";
-import { ClipboardPenLine, Eye, Save } from "lucide-react";
+import { ClipboardPenLine, Eye, Save, Plus, Settings2 } from "lucide-react";
 import { manage, openWork } from "./actions";
 import type { Task, Notice } from "@/lib/experience-model";
 import { stamp, stages } from "@/lib/experience-model";
@@ -18,8 +18,8 @@ function Feedback({ notice }: { notice: Notice }) {
 export function QuizDraft() {
   const [notice, action, busy] = useActionState(manage.bind(null, "quiz", "digital"), {});
   return (
-    <form action={action}>
-      <button disabled={busy}>Tạo đề AI Quest · 20 câu / 12 phút</button>
+    <form action={action} className="xp-quiz">
+      <button disabled={busy}><Plus size={17} aria-hidden/>{busy ? "Đang tạo đề…" : "Tạo đề AI Quest"} <span>20 câu · 12 phút</span></button>
       <Feedback notice={notice} />
     </form>
   );
@@ -41,7 +41,7 @@ export function Settings({
   const c = task.config,
     quiz = task.id === "digital";
   return (
-    <RowDetailsDialog title={task.title} label="Cấu hình" showText>
+    <RowDetailsDialog title={task.title} label="Cấu hình" icon={<Settings2 size={16} aria-hidden/>} showText>
       <form className="xp xp-stack" action={action} data-confirm-save="Lưu cấu hình">
         <input type="hidden" name="revision" value={task.revision} />
         <label>

@@ -1,3 +1,6 @@
+import { BriefcaseBusiness, ChevronLeft, ChevronRight, Download, ListChecks, Monitor, Search, SlidersHorizontal, RotateCcw } from "lucide-react";
+import "./activity-list.css";
+import Form from "next/form";
 import Link from "next/link";
 import { adminPath } from "@/lib/admin-path";
 import { globalOperator, rows, type Viewer } from "@/lib/admin-operations";
@@ -18,10 +21,13 @@ const url = (f: Filters) => adminPath + "?" + search(f) + "#experiences";
 function Pages({ f, total }: { f: Filters; total: number }) {
   const page = pageOf(f);
   return (
-    <nav aria-label="Trang hoạt động" className="xp-bar">
-      {page > 1 && <Link href={url({ ...f, xpPage: String(page - 1) })}>← Trước</Link>}
-      Trang {page}/{Math.max(1, Math.ceil(total / size))} · {total} dòng
-      {page * size < total && <Link href={url({ ...f, xpPage: String(page + 1) })}>Sau →</Link>}
+    <nav aria-label="Trang hoạt động" className="xp-pages">
+      <span>{total ? (page-1)*size+1 : 0}–{Math.min(page*size,total)} trong {total} kết quả</span>
+      <div>
+        {page > 1 && <Link aria-label="Trang trước" href={url({ ...f, xpPage: String(page - 1) })}><ChevronLeft size={17}/></Link>}
+        <strong>Trang {page} / {Math.max(1, Math.ceil(total / size))}</strong>
+        {page * size < total && <Link aria-label="Trang sau" href={url({ ...f, xpPage: String(page + 1) })}><ChevronRight size={17}/></Link>}
+      </div>
     </nav>
   );
 }
@@ -48,15 +54,17 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
   const overview = manager || v.role === "school" || v.role === "coordinator";
   const page = pageOf(f),
     offset = (page - 1) * size;
+  const missing = overview && (f.missing || !manager) ? (f.missing === "career" ? "career" : "digital") : "";
   const links = (
-    <div className="xp-bar">
-      {(manager || v.role === "mentor") && <Link href={url({})}>Danh sách hoạt động</Link>}
-      {overview && (
-        <>
-          <Link href={url({ missing: "digital" })}>Thiếu bài năng lực số</Link>
-          <Link href={url({ missing: "career" })}>Thiếu bài nghề nghiệp</Link>
-        </>
-      )}
+    <div className="xp-tools">
+      <nav className="xp-tabs" aria-label="Chế độ xem hoạt động">
+        {(manager || v.role==="mentor") && <Link href={url({})} aria-current={!missing ? "page" : undefined}><ListChecks size={17}/>Danh sách hoạt động</Link>}
+        {overview && <>
+          <Link href={url({missing:"digital"})} aria-current={missing==="digital" ? "page" : undefined}><Monitor size={16}/>Thiếu bài năng lực số</Link>
+          <Link href={url({missing:"career"})} aria-current={missing==="career" ? "page" : undefined}><BriefcaseBusiness size={16}/>Thiếu bài nghề nghiệp</Link>
+        </>}
+      </nav>
+      {manager && !missing && !f.xp && <QuizDraft/>}
     </div>
   );
   if (overview && (f.missing || !manager)) {
@@ -99,14 +107,15 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
     "SELECT a.activity,s.id,s.label FROM ops_experience_mentors a JOIN ops_staff s ON a.mentor=s.id ORDER BY s.label",
   ).filter((r) => all.some((t) => t.id === r.activity) && (!selected || r.activity === selected.id));
   const filter = (
-    <form className="xp-bar" action={adminPath + "#experiences"}>
+    <Form key={search(f)} className="xp-filters" role="search" aria-label="Bộ lọc hoạt động" action={adminPath + "#experiences"}>
       <input type="hidden" name="m" value="tests" />
-      <input
+      <label className="xp-find"><Search size={17} aria-hidden/>
+      <input type="search"
         aria-label="Tìm hoạt động hoặc người tham gia"
         name="find"
         defaultValue={f.find}
-        placeholder={selected ? "Tên, mã, trường, lớp, đội" : "Tên hoạt động"}
-      />
+        placeholder={selected ? "Tên, mã, trường, lớp, đội" : "Tìm tên hoạt động…"}
+      /></label>
       <select name="mentor" aria-label="Lọc Mentor" defaultValue={f.mentor}>
         <option value="">Tất cả Mentor</option>
         {Array.from(new Map(assignments.map((m) => [String(m.id), m.label]))).map(([id, name]) => (
@@ -158,8 +167,10 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
           </select>
         </>
       )}
-      <button>Lọc</button>
-    </form>
+      <button><SlidersHorizontal size={16}/>Lọc</button>
+      {(f.find || f.mentor || f.stage || f.group || f.result || f.from || f.to) &&
+        <Link className="xp-clear" href={url({xp:selected?.id})}><RotateCcw size={15}/>Xóa lọc</Link>}
+    </Form>
   );
   if (selected) {
     const { total, data } = listPeople(v, f);
@@ -168,7 +179,7 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
         {links}
         <h3>{selected.title} · Danh sách người tham gia</h3>
         {filter}
-        <a href={adminPath + "/trai-nghiem/xlsx?" + search(f)}>Xuất Excel theo bộ lọc</a>
+        <a className="xp-export" href={adminPath + "/trai-nghiem/xlsx?" + search(f)}><Download size={16}/>Xuất Excel theo bộ lọc</a>
         <Table columns={["STT", ...headings, "Thao tác"]}>
           {data.map((r, i) => (
             <tr key={r.id + "-" + r.cells[0]}>
@@ -222,41 +233,26 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
     ]),
   );
   return (
-    <div id="experiences" className="xp xp-stack">
+    <div id="experiences" className="xp xp-stack xp-catalog">
       {links}
-      {manager && <QuizDraft />}
       {filter}
-      <Table
-        columns={[
-          "STT",
-          "Hoạt động",
-          "Cụm",
-          "Chấm",
-          "Đăng ký",
-          "Chưa làm",
-          "Đã nộp",
-          "Chờ chấm",
-          "Đã chấm",
-          "Hoàn thành",
-          "Mentor",
-          "Trạng thái",
-          "Thao tác",
-        ]}
-      >
+      <Table columns={["STT","Hoạt động","Đăng ký","Chưa làm","Đã nộp","Chờ chấm","Đã chấm","Hoàn thành","Mentor","Trạng thái","Thao tác"]}>
         {items.slice(offset, offset + size).map(({ t, stat, assigned, status }, i) => (
           <tr key={t.id}>
-            <td>{offset + i + 1}</td>
+            <td>{offset+i+1}</td>
             <td>
-              <Link href={url({ xp: t.id })}>{t.title}</Link>
+              <Link className="xp-title" href={url({ xp: t.id })}>{t.title}</Link>
+              <div className="xp-meta"><span data-group={t.group}>Cụm {t.group}</span>{t.id==="digital" ? "Chấm tự động" : "Mentor chấm"}</div>
             </td>
-            <td>{t.group}</td>
-            <td>{t.id === "digital" ? "Tự động" : "Mentor"}</td>
-            {["people", "untouched", "submitted", "waiting", "graded"].map((k) => (
-              <td key={k}>{stat?.[k] ?? 0}</td>
+            {Object.entries({people:"Đăng ký",untouched:"Chưa làm",submitted:"Đã nộp",waiting:"Chờ chấm",graded:"Đã chấm"}).map(([k,label])=>(
+              <td key={k} className="xp-count" data-label={label} data-pending={k==="waiting" && !!stat?.waiting}>{stat?.[k] ?? 0}</td>
             ))}
-            <td>{stat ? Math.round((Number(stat.complete) * 100) / Number(stat.people)) : 0}%</td>
-            <td>{assigned.map((m) => m.label).join(", ") || "—"}</td>
-            <td>{status}</td>
+            <td className="xp-rate" data-label="Hoàn thành">
+              <progress aria-label="Hoàn thành" value={Number(stat?.complete||0)} max={Number(stat?.people||1)}/>
+              {Math.round(Number(stat?.complete||0)*100/Number(stat?.people||1))}%
+            </td>
+            <td className="xp-mentors" data-label="Mentor">{assigned.map(m=>m.label).join(", ") || "—"}</td>
+            <td><span className="xp-state" data-open={status==="Đang mở"}>{status}</span></td>
             <td>
               {manager ? (
                 <Settings
@@ -273,7 +269,7 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
           </tr>
         ))}
       </Table>
-      {!items.length && <p>Chưa có hoạt động phù hợp.</p>}
+      {!items.length && <p className="xp-no-match">Không tìm thấy hoạt động phù hợp. Thử thay đổi bộ lọc.</p>}
       <Pages f={f} total={items.length} />
     </div>
   );

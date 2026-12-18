@@ -2526,3 +2526,41 @@ test("staff signs in with TOTP and sees only personal Mentor tools", async ({pag
   await expect(page).not.toHaveURL(path+"/mentor/lich-hen");
   expect((await page.request.get(path+"/mentor/xlsx")).status()).toBe(403);
 });
+
+test("booking guide and activity controls adapt to the viewport", async ({page},info)=>{
+  const path="/quyen-quan-tri-admin";
+  await page.goto("/dat-lich");
+  const guide=page.locator(".booking-how");
+  await expect(guide.locator("li")).toHaveCount(3);
+  for(const width of [1500,375]){
+    await page.setViewportSize({width,height:900});
+    await guide.screenshot({path:info.outputPath("guide-"+width+".png")});
+    expect(await guide.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  }
+  await page.setViewportSize({width:1500,height:900});
+  await page.goto(path);
+  await mockSignIn(page,{email:adminEmail,objectId:adminObjectId});
+  await page.getByRole("button",{name:microsoftButton}).click();
+  await expect(page.getByRole("heading",{name:"Tổng quan"})).toBeVisible({timeout:30000});
+  await page.goto(path+"?m=tests#experiences");
+  const panel=page.locator("#experiences");
+  await expect(panel.locator(".xp-title")).toHaveCount(10);
+  for(const width of [1500,1300,960,375]){
+    await page.setViewportSize({width,height:900});
+    await panel.scrollIntoViewIfNeeded();
+    await panel.screenshot({path:info.outputPath("activities-"+width+".png")});
+    expect(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  }
+  await panel.getByRole("link",{name:"Trang sau"}).click();
+  await expect(panel.locator(".xp-pages")).toContainText("Trang 2");
+  await panel.getByRole("searchbox").fill("Prompt Lab");
+  await panel.getByRole("button",{name:"Lọc",exact:true}).click();
+  await expect(panel.locator(".xp-title")).toHaveCount(1);
+  await panel.getByRole("button",{name:"Cấu hình"}).click();
+  await expect(page.getByRole("dialog",{name:"Prompt Lab"})).toBeVisible();
+  await page.keyboard.press("Escape");
+  await panel.getByRole("link",{name:"Xóa lọc"}).click();
+  await expect(panel.locator(".xp-title")).toHaveCount(10);
+  await panel.getByRole("link",{name:"Thiếu bài năng lực số"}).click();
+  await expect(panel.locator("h3")).toContainText("Năng lực số");
+});

@@ -84,9 +84,16 @@ export default async function BookingPage({ searchParams }: { searchParams: Prom
       <section className="booking-how">
         <h2>Cách đặt lịch</h2>
         <ol>
-          <li><UserRoundSearch/><div><strong>1. Chọn Mentor</strong><p>Tìm theo tên hoặc lĩnh vực bạn quan tâm.</p></div></li>
-          <li><CalendarDays/><div><strong>2. Xem lịch tư vấn</strong><p>Kiểm tra thời gian và địa điểm trên hồ sơ Mentor.</p></div></li>
-          <li><CalendarCheck/><div><strong>3. Xác nhận đặt lịch</strong><p>Đăng nhập, chọn giờ và xác nhận để lưu lịch hẹn.</p></div></li>
+          {[
+            { Icon: UserRoundSearch, title: "Chọn Mentor", text: "Tìm theo tên hoặc chuyên môn." },
+            { Icon: CalendarDays, title: "Xem lịch tư vấn", text: "Xem giờ trống và địa điểm tư vấn." },
+            { Icon: CalendarCheck, title: "Xác nhận đặt lịch", text: "Đăng nhập, chọn giờ và xác nhận." },
+          ].map(({ Icon, title, text }, index) => (
+            <li key={title}>
+              <span className="booking-step-icon"><Icon size={23} aria-hidden /></span>
+              <div><small>Bước {index + 1}</small><h3>{title}</h3><p>{text}</p></div>
+            </li>
+          ))}
         </ol>
       </section>
     </div>

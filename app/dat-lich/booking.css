@@ -80,13 +80,19 @@ label.booking-slot-option:hover, .booking-slot-option:has(:checked) { background
 .booking-empty > svg { color: #5144cc; background: #efeeff; padding: 14px; width: 64px; height: 64px; border-radius: 20px; margin-bottom: 14px; }
 .booking-empty p { margin: 10px auto 0; max-width: 510px; }
 .booking-empty button { margin-top: 16px; background: #efeeff; border: none; color: #4338b9; border-radius: 10px; padding: 12px 18px; }
-.booking-how ol { display: grid; grid-template-columns: repeat(3,1fr); gap: 28px; list-style: none; padding: 22px 0 0; }
-.booking-how li { display: flex; gap: 14px; }
-.booking-how svg { width: 44px; height: 44px; padding: 10px; border: 1px solid #deddf4; border-radius: 14px; background: white; color: #5043cc; }
-.booking-how p { margin-top: 6px; font-size: .89rem; }
+.booking-how ol { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; list-style:none; padding:18px 0 0; }
+.booking-how li { --accent:#5144cf; --tint:#efedff; display:flex; align-items:flex-start; gap:15px; padding:clamp(16px,1.65vw,24px); border:1px solid #e0e4f3; border-radius:18px; background:white; box-shadow:0 4px 14px #20296706; }
+.booking-how li:nth-child(2) { --accent:#2459bd; --tint:#eaf2ff; }
+.booking-how li:nth-child(3) { --accent:#08715e; --tint:#e1f7f0; }
+.booking-step-icon { display:grid; place-items:center; width:46px; height:46px; flex:none; border-radius:14px; background:var(--tint); color:var(--accent); }
+.booking-how small { display:block; color:var(--accent); font-size:.7rem; font-weight:750; text-transform:uppercase; letter-spacing:.08em; }
+.booking-how h3 { margin-top:4px; font-size:1.03rem; line-height:1.35; letter-spacing:-.02em; }
+.booking-how p { margin-top:6px; font-size:.89rem; line-height:1.55; }
 @media(max-width: 900px) {
   .booking-art { margin-right: 0; scale: .84; }
-  .booking-how ol { grid-template-columns: 1fr; gap: 18px; }
+  .booking-how ol { grid-template-columns:1fr; gap:10px; padding-top:14px; }
+  .booking-how li { padding:16px; }
+  .booking-how p { margin-top:3px; }
 }
 @media(max-width: 720px) {
   .booking-hero-inner { padding-block: 30px; }
