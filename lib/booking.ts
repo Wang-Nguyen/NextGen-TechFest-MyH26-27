@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { rows, audit, globalOperator, type Viewer } from "./admin-operations";
+import { rows, audit, hasAdminAccess, publishedSites, type Viewer } from "./admin-operations";
+import { editorialData, programSchedule, validProgramDay } from "./program-editorial";
 import { db } from "./store";
 import { verificationMode } from "./mail";
 
@@ -18,11 +19,33 @@ function transaction<T>(fn:()=>T) {
 export function mentorList(){
   return rows("SELECT id,name,specialty,bio,visible FROM ops_mentors ORDER BY name,id");
 }
-export function mentorSlots(){
+export function ownMentor(viewer: Viewer) {
+  return rows(`SELECT m.id,m.name,m.specialty,m.bio,m.visible FROM ops_mentors m
+    JOIN ops_mentor_owners o ON o.mentor=m.id WHERE o.account=?`, viewer.id)[0];
+}
+export function consultationDays() {
+  const days = new Set<string>();
+  for (const site of publishedSites()) {
+    if (site.ended_at) continue;
+    const info = editorialData(site.details);
+    const first = String(site.day);
+    const last = info.endDay || first;
+    if (validProgramDay(first) && validProgramDay(last)) {
+      for (let time = Date.parse(first); time <= Date.parse(last); time += 86400000) {
+        days.add(new Date(time).toISOString().slice(0,10));
+      }
+    }
+    for (const item of programSchedule(info.agenda)) {
+      if (item.day) days.add(item.day);
+    }
+  }
+  return [...days].filter(day => validProgramDay(day) && Date.parse(day+"T23:59:59+07:00") > Date.now()).sort();
+}
+export function mentorSlots(mentorId?:string){
   return rows(`SELECT s.*,m.name,r.first_name,r.last_name,r.phone,
     CASE WHEN s.participant IS NULL AND s.starts>? THEN 1 ELSE 0 END AS is_open FROM ops_mentor_slots s
     JOIN ops_mentors m ON m.id=s.mentor LEFT JOIN registrations r ON r.email=s.participant
-    ORDER BY s.starts,m.name`, Date.now());
+    ${mentorId === undefined ? "" : "WHERE s.mentor=?"} ORDER BY s.starts,m.name`, Date.now(), ...(mentorId === undefined ? [] : [mentorId]));
 }
 export function publicSlots(email:string){
   return rows(`SELECT s.id,s.mentor,s.starts,s.ends,s.venue,
@@ -48,20 +71,33 @@ export function reserve(id:string,email:string,cancel=false){
     return !!db().prepare("UPDATE ops_mentor_slots SET participant=?,booked=? WHERE id=? AND participant IS NULL").run(email,now,id).changes;
   });
 }
-export function manageMentor(viewer:Viewer, form:FormData,photo=""){
-  if(!globalOperator(viewer)) return false;
+export function manageMentor(viewer:Viewer, form:FormData,photo="",self=false){
+  if(!self && !hasAdminAccess(viewer)) return false;
   const input=(key:string)=>String(form.get(key)??"").trim();
   const action=input("action");
-  const id=input("id")||randomUUID();
+  if(self && !["edit","create","remove"].includes(action)) return false;
   return transaction(()=>{
     const conn=db();
+    const own=self ? ownMentor(viewer) : undefined;
+    if(self && (action==="create" ? !!own : !own)) return false;
+    const id=action==="create" ? randomUUID() : input("id");
+    if(self && action==="edit" && own?.id!==id) return false;
+    if(self && action==="remove" && !rows("SELECT 1 FROM ops_mentor_slots WHERE id=? AND mentor=?",id,own!.id).length) return false;
     const day=input("day"), start=input("start"), end=input("end"), venue=input("venue");
-    const addSlot=action==="slot" || (action==="edit" && Boolean(day||start||end||venue));
-    const starts=Date.parse(day+"T"+start+":00+07:00"), ends=Date.parse(day+"T"+end+":00+07:00");
-    // Validate the whole submission before writing either the profile or the slot.
+    const all=form.has("allDays");
+    const addSlot=action==="slot" || (["create","edit"].includes(action) && Boolean(all||day||start||end||venue));
+    const slots: {starts:number;ends:number}[]=[];
     if(addSlot){
-      if(!venue||venue.length>300||!(starts>Date.now()&&ends>starts)||!rows("SELECT id FROM ops_mentors WHERE id=?",id).length) return false;
-      if(rows("SELECT 1 FROM ops_mentor_slots WHERE mentor=? AND starts<? AND ends>?",id,ends,starts).length) return false;
+      if(!venue||venue.length>300||![start,end].every(time=>/^([01]\d|2[0-3]):[0-5]\d$/.test(time))||end<=start) return false;
+      if(action!=="create" && !rows("SELECT id FROM ops_mentors WHERE id=?",id).length) return false;
+      for(const date of all ? consultationDays() : [day]){
+        if(!validProgramDay(date)) return false;
+        const starts=Date.parse(date+"T"+start+":00+07:00"), ends=Date.parse(date+"T"+end+":00+07:00");
+        if(starts<=Date.now()) continue;
+        if(rows("SELECT 1 FROM ops_mentor_slots WHERE mentor=? AND starts<? AND ends>?",id,ends,starts).length) return false;
+        slots.push({starts,ends});
+      }
+      if(!slots.length) return false;
     }
     if(action==="create"||action==="edit"){
       const name=input("name"), specialty=input("specialty"), bio=input("bio");
@@ -69,6 +105,7 @@ export function manageMentor(viewer:Viewer, form:FormData,photo=""){
       if(action==="create"){
         if(!photo) return false;
         conn.prepare("INSERT INTO ops_mentors(id,name,specialty,bio,photo) VALUES(?,?,?,?,?)").run(id,name,specialty,bio,photo);
+        if(self) conn.prepare("INSERT INTO ops_mentor_owners(account,mentor) VALUES(?,?)").run(viewer.id,id);
       }else{
         if(!conn.prepare("UPDATE ops_mentors SET name=?,specialty=?,bio=?,photo=COALESCE(?,photo) WHERE id=?").run(name,specialty,bio,photo||null,id).changes) return false;
       }
@@ -81,7 +118,7 @@ export function manageMentor(viewer:Viewer, form:FormData,photo=""){
     }else if(action==="hide"||action==="show"){
       if(!conn.prepare("UPDATE ops_mentors SET visible=? WHERE id=?").run(action==="show"?1:0,id).changes) return false;
     }else if(action!=="slot") return false;
-    if(addSlot){
+    for(const {starts,ends} of slots){
       conn.prepare("INSERT INTO ops_mentor_slots(id,mentor,starts,ends,venue) VALUES(?,?,?,?,?)").run(randomUUID(),id,starts,ends,venue);
       if(action==="edit") audit(viewer,"mentor.slot",id);
     }

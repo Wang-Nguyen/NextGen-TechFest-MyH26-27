@@ -3,10 +3,12 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, ClipboardCheck, Plus, Ticket, UsersRound } from "lucide-react";
+import { LogIn, ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, ClipboardCheck, Plus, Ticket, UsersRound } from "lucide-react";
 import { isMailPreview, verificationMode } from "@/lib/mail";
 import { adminViewer, can, globalOperator, hasAdminAccess, isAdministrator, reportFor, roles } from "@/lib/admin-operations";
-import { adminCookieName, countVerified } from "@/lib/store";
+import { login } from "./login-actions";
+import Enrollment from "./owner-enrollment";
+import { administratorEmail, ownerAuthenticator, adminCookieName, countVerified } from "@/lib/store";
 import AdminWorkspace from "./admin-workspace";
 import SiteLogo from "../site-logo";
 import SignIn from "../tai-khoan/sign-in";
@@ -21,6 +23,7 @@ const numberFormat = new Intl.NumberFormat("vi-VN");
 const percentFormat = new Intl.NumberFormat("vi-VN", { style: "percent", maximumFractionDigits: 1 });
 const shortcutOrder: AdminModule[] = ["events", "contests", "participants", "reports", "news-categories", "content", "media"];
 const moduleIntro: Partial<Record<AdminModule, { title?: string; text: string }>> = {
+  "my-mentor": { text: "Cập nhật hồ sơ, mở giờ tư vấn và xem người đăng ký với bạn." },
   mentor: { title:"Quản lý đặt lịch Mentor", text:"Quản lý hồ sơ, công bố khung giờ và theo dõi các lịch tư vấn đã đăng ký." },
   events: { title:"Quản lý ngày hội", text:"Soạn, xem trước, duyệt và công bố thông tin ngày hội theo phiên bản." },
   schools: { text:"Quản lý người đại diện, xác nhận đoàn và cấp suất tham gia." },
@@ -49,8 +52,18 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </div>
           <div className="admin-login-body">
             <h1 id="admin-login-title">Đăng nhập quản trị</h1>
-            <p>{openMailPreview ? "Đăng nhập để xem hộp thư thử." : "Sử dụng tài khoản Microsoft 365 do đơn vị cấp."}</p>
-            <SignIn openMailPreview={openMailPreview} error={params["loi-dang-nhap"]} />
+            <p>Nhập tên tài khoản và mã 6 số từ ứng dụng xác thực.</p>
+            <form action={login} className="admin-totp">
+              {openMailPreview && <input type="hidden" name="preview" value="1"/>}
+              <label>Tài khoản<input required name="username" autoComplete="username" maxLength={254} autoCapitalize="none" spellCheck={false}/></label>
+              <label>Mã TOTP<input required name="code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} placeholder="000000"/></label>
+              {params["loi-dang-nhap"]==="totp" && <p role="alert" className="form-error">Chưa đăng nhập được. Kiểm tra tài khoản và dùng mã mới hoặc thử lại sau.</p>}
+              <button className="admin-primary"><LogIn size={17}/>Đăng nhập</button>
+            </form>
+            {!ownerAuthenticator() && <>
+              <p>Quản trị viên chính chưa thiết lập TOTP</p>
+              <SignIn openMailPreview={openMailPreview} error={params["loi-dang-nhap"]} />
+            </>}
             <Link className="admin-login-home" href="/" title="Trở lại trang chủ TechFest" aria-label="Trở lại trang chủ TechFest">
               <ArrowLeft size={17} aria-hidden="true" /> Trở lại
             </Link>
@@ -80,7 +93,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const creatingUnit = current === "schools" && params.them === "don-vi" && globalOperator(viewer);
   const creatingCategory = current === "news-categories" && params.them === "danh-muc" && globalOperator(viewer);
   if (current === "tests" && params.bai === "tao" && globalOperator(viewer)) redirect(assessmentCreation.href);
-  const createAction = current === "mentor" && globalOperator(viewer) ? { label:"Thêm Mentor", href:`${adminPath}/mentor/tao` } :
+  const createAction = current === "mentor" && hasAdminAccess(viewer) ? { label:"Thêm Mentor", href:`${adminPath}/mentor/tao` } :
     (current === "events" || current === "contests") && globalOperator(viewer) ? programCreation[current] :
     current === "schools" && globalOperator(viewer) && !creatingUnit ? { label: "Thêm đơn vị", href: `${adminPath}?m=schools&them=don-vi#them-don-vi` } :
     current === "news-categories" && globalOperator(viewer) && !creatingCategory
@@ -103,6 +116,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   return (
     <AdminWorkspace name={viewer.name} role={roles[viewer.role]} title={title} current={current}
       links={links} mailPreview={mayOpenMailPreview}>
+      {!params.m && isAdministrator(viewer) && !ownerAuthenticator() && <Enrollment username={administratorEmail}/>}
       {!params.m && <section className="admin-page-intro admin-overview-intro" aria-labelledby="admin-overview-title">
         <div className="admin-overview-copy">
           <p className="admin-overview-date"><CalendarDays size={16} aria-hidden="true" />{overviewDate.format(Date.now())}</p>

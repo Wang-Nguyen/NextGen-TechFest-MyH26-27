@@ -28,7 +28,7 @@ Dự án dùng **Next.js 16 (App Router), React và TypeScript**. Mặc định 
 - **Ngày hội và cuộc thi.** `/ngay-hoi` và `/cuoc-thi` hiển thị các chương trình đã công bố, ưu tiên chương trình mới công bố. Ban tổ chức chọn biểu mẫu ngoài hoặc tạo biểu mẫu trên TechFest với câu trả lời dạng văn bản ngắn, đoạn văn và ô tích. Hạng mục có thể nhận đăng ký cá nhân, theo đội hoặc cả hai. Biểu mẫu theo đội thu thông tin liên hệ của đội, đội trưởng và các thành viên theo số lượng được cấu hình.
 - **Vận hành tại điểm.** Ban tổ chức cấu hình điểm, cụm và khung giờ, duyệt đoàn trường, cấp suất cho người đã xác nhận email, rồi check-in bằng mã tham gia hoặc đầu đọc QR hoạt động ở chế độ bàn phím.
 - **Hồ sơ và đối soát.** Cổng quản trị hỗ trợ ghi nhận đánh giá số và nghề, phát hành hồ sơ năng lực, phân công giám khảo, nhập điểm và công bố kết quả theo mã hồ sơ. Báo cáo CSV có bản tổng hợp và danh sách hỗ trợ theo quyền truy cập.
-- **Đặt lịch Mentor.** Website có trang `/dat-lich` để xem hồ sơ Mentor và đặt khung giờ. Ban điều hành quản lý Mentor, khung giờ, danh sách người đặt và tải file Excel gồm một sheet tổng hợp cùng một sheet riêng cho từng Mentor tại mục **Đặt lịch Mentor**.
+- **Đặt lịch Mentor.** Website có trang `/dat-lich` để xem hồ sơ Mentor và đặt khung giờ. Mỗi tài khoản nhân sự có mục **Mentor** để tự đăng ký, chỉnh sửa hồ sơ và xem người đăng ký với mình. **Toàn thời gian** tạo cùng khung giờ trên tất cả các ngày từ lúc bắt đầu đến hết ngày kết thúc của các Ngày hội đã công bố, bỏ qua giờ đã qua tại lúc lưu. Quản trị viên và Super Admin quản lý Mentor, khung giờ, danh sách người đặt và tải file Excel gồm một sheet tổng hợp cùng một sheet riêng cho từng Mentor tại mục **Đặt lịch Mentor**.
 - **Nhắc lịch ngày hội.** Workflow `Daily program reminders` gọi `GET /api/cron/program-reminders` mỗi ngày lúc 08:15 giờ Việt Nam. Tạo GitHub Actions repository secrets `TECHFEST_APP_URL` (origin website, ví dụ `https://techfest.example.org`) và `CRON_SECRET` (cùng giá trị với biến môi trường `CRON_SECRET` trên website). Hệ thống gửi email trước một ngày cho tài khoản đã đăng ký ngày hội, kèm ngày giờ, địa điểm, mô tả và hoạt động đầu tiên; bản ghi gửi giúp không lặp thư khi cron chạy lại. Có thể chạy thử workflow bằng **Run workflow**.
 
 ### Đường dẫn website
@@ -45,7 +45,7 @@ Dự án dùng **Next.js 16 (App Router), React và TypeScript**. Mặc định 
 | `/tai-khoan` | Người tham gia | Xem hồ sơ, suất được cấp, QR check-in và tiến độ đánh giá. Người chưa đăng nhập được chuyển đến `/dang-nhap`. |
 | `/danh-gia`, `/cong-truong` | Khách | Giới thiệu quy trình đánh giá năng lực và hướng dẫn cho đại diện trường. |
 | `/tin-tuc`, `/quyen-rieng-tu` | Khách | Tin đã xuất bản, tài liệu và thông tin về xử lý dữ liệu cá nhân. |
-| `/quyen-quan-tri-admin` | Quản trị viên | Đăng nhập Microsoft 365 trong tenant HungHau với tài khoản `QuangND@hunghau.support` từ IP được cấp quyền. Địa chỉ đăng nhập cũ của đại diện trường chuyển về cổng này. |
+| `/quyen-quan-tri-admin` | Nhân sự | Đăng nhập bằng tên tài khoản và mã TOTP từ IP được cấp quyền. Địa chỉ đăng nhập cũ của đại diện trường chuyển về cổng này. |
 | `/quyen-quan-tri-admin/bao-cao/csv?loai=…` | Nhân sự có quyền | Tải CSV riêng cho cấp suất, check-in, hai bài đánh giá, hồ sơ năng lực hoặc danh sách cần hỗ trợ. Danh sách hỗ trợ có kiểm tra quyền riêng. |
 | `/quyen-quan-tri-admin/xem-truoc/[kind]/[id]` | Nhân sự có quyền | Xem nội dung chương trình trước khi công bố. API ảnh xem trước kiểm tra quyền với chương trình tương ứng. |
 | `/quyen-quan-tri-admin/thu-thu` | Quản trị viên trên local | Hộp thư xác nhận khi bật `MAIL_MODE=preview` trên máy phát triển. |
@@ -116,7 +116,7 @@ Trong **Google Auth Platform**, thiết lập **Audience → External** và tạ
 
 | Vai trò | Phạm vi | Mục và quyền chính |
 | --- | --- | --- |
-| **Quản trị viên** (`administrator`) | Toàn hệ thống | Có quyền công bố trực tiếp ngày hội, hạng mục và tin tức khi đủ điều kiện. Có thể sửa thông tin, khóa/mở khóa và xóa tài khoản cấp dưới (không sửa khóa TOTP), tạo và duyệt Super Admin, gỡ ngày hội đã công bố khỏi website và danh sách quản trị. |
+| **Quản trị viên** (`administrator`) | Toàn hệ thống | Có quyền công bố trực tiếp ngày hội, hạng mục và tin tức khi đủ điều kiện. Có thể sửa thông tin, khóa/mở khóa và xóa tài khoản cấp dưới, cấp lại khóa TOTP, tạo và duyệt Super Admin, gỡ ngày hội đã công bố khỏi website và danh sách quản trị. |
 | **Super Admin** (`super`) | Toàn hệ thống | Vận hành, duyệt và công bố theo quy trình. Xem danh sách nhân sự cấp dưới, có thể tạo và khóa tài khoản nhân sự thông thường. Quyền hiển thị tài khoản Quản trị viên và sửa, xóa nhân sự thuộc Quản trị viên. |
 | **Ban điều hành** (`operations`) | Toàn hệ thống nghiệp vụ | Ngày hội, điểm, trường và đoàn, check-in, đánh giá, cuộc thi, nội dung và báo cáo. Duyệt, công bố hoặc cấp suất theo điều kiện của từng nghiệp vụ. |
 | **Điều phối điểm** (`coordinator`) | Một điểm | Quản lý ngày hội, đoàn, check-in, đánh giá và báo cáo tại điểm được giao. |
@@ -130,9 +130,13 @@ Trong **Google Auth Platform**, thiết lập **Audience → External** và tạ
 
 Cả Quản trị viên và Super Admin có thể mời, sửa thông tin, khóa và mở khóa tài khoản người tham gia. Máy chủ kiểm tra quyền theo mục và tiếp tục kiểm tra phạm vi điểm, trường, người soạn hoặc hồ sơ được phân công trước khi thực hiện thao tác. [Quy tắc phân quyền](lib/admin-operations.ts)
 
-Trong **Tài khoản và quyền**, Phạm vi chỉ áp dụng cho Điều phối, check-in, mentor và đại diện trường; các tài khoản này chọn một điểm/trường hoặc Zone cùng loại để giới hạn dữ liệu. Các vai trò khác dùng quyền và phân công sẵn có. Quản trị viên có thể sửa thông tin tài khoản nhân sự trừ tài khoản Quản trị viên; khóa TOTP không xuất hiện trong biểu mẫu sửa và máy chủ từ chối yêu cầu đổi khóa. Các Zone đã cấu hình vẫn có thể được gán cho tài khoản, nhưng trang quản lý Zone hiện không hiển thị trong menu quản trị.
+Trong **Tài khoản và quyền**, Phạm vi chỉ áp dụng cho Điều phối, check-in, mentor và đại diện trường; các tài khoản này chọn một điểm/trường hoặc Zone cùng loại để giới hạn dữ liệu. Các vai trò khác dùng quyền và phân công sẵn có. Quản trị viên có thể sửa thông tin tài khoản nhân sự trừ tài khoản Quản trị viên; để trống ô khóa TOTP khi sửa để giữ nguyên khóa. Cấp lại khóa sẽ kết thúc các phiên của tài khoản đó. Các Zone đã cấu hình vẫn có thể được gán cho tài khoản, nhưng trang quản lý Zone hiện không hiển thị trong menu quản trị.
 
-Quyền đăng nhập cổng quản trị hiện chỉ áp dụng cho `QuangND@hunghau.support`. Danh sách vai trò mô tả quyền nghiệp vụ đã định nghĩa trong hệ thống.
+### Kích hoạt TOTP
+
+- Quản trị viên chính đăng nhập Microsoft 365 lần đầu, vào **Tổng quan → Thiết lập TOTP**. Thêm khóa theo thời gian vào ứng dụng xác thực, lưu bản sao khóa ở nơi an toàn và xác nhận mã 6 số. Sau khi kích hoạt, cả hai đường dẫn Microsoft của cổng quản trị đều bị chặn. Đăng nhập bằng tên tài khoản hiển thị khi thiết lập và mã mới.
+- Trong **Tài khoản Quản trị**, tạo tài khoản hoặc sửa tài khoản chưa có khóa. Chọn **Tạo khóa TOTP**, chuyển riêng khóa cho đúng người nhận và lưu. Super Admin mới cần được Quản trị viên chính duyệt. Super Admin cấu hình qua môi trường dùng `ADMIN_USERNAME` và `ADMIN_TOTP_SECRET`.
+- Chỉ Quản trị viên và Super Admin có thể quản lý tài khoản người tham gia và xem lịch của tất cả Mentor.
 
 ### Quy trình vận hành
 

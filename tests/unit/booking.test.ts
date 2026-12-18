@@ -1,13 +1,15 @@
+import { createHmac } from "node:crypto";
+import { enrollOwner, signInWithTotp } from "../../lib/admin-totp";
 import { unzipSync, strFromU8 } from "fflate";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { manageMentor, mentorList, mentorSlots, reserve, publicSlots } from "../../lib/booking";
+import { manageMentor, ownMentor, mentorList, mentorSlots, reserve, publicSlots } from "../../lib/booking";
 import { bookingWorkbook } from "../../lib/mentor-workbook";
-import { rows } from "../../lib/admin-operations";
-import { db } from "../../lib/store";
+import { adminViewer, perform, rows, can } from "../../lib/admin-operations";
+import { db, startAdminSession, administratorEmail } from "../../lib/store";
 import type { Viewer } from "../../lib/admin-operations";
 
 const globals = globalThis as typeof globalThis & { techfestDb?: ReturnType<typeof db> };
@@ -147,4 +149,79 @@ describe("Mentor booking", () => {
     expect(strFromU8(archive["xl/worksheets/sheet2.xml"]!)).toContain("<row r=\"2\">");
     expect(strFromU8(archive["xl/worksheets/sheet3.xml"]!)).not.toContain("<row r=\"2\">");
   });
+});
+
+function codeAt(time:number) {
+  const counter=Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(time/30000)));
+  const mac=createHmac("sha1",Buffer.alloc(20)).update(counter).digest();
+  return String((mac.readUInt32BE(mac[19]&15)&0x7fffffff)%1000000).padStart(6,"0");
+}
+
+it("switches the owner to TOTP only after verification and consumes codes once",()=>{
+  const session=startAdminSession("administrator");
+  const key="A".repeat(32);
+  expect(enrollOwner(session,key,"invalid")).toBeUndefined();
+  expect(adminViewer(session)).toEqual(expect.objectContaining({role:"administrator"}));
+  const token=enrollOwner(session,key,codeAt(now));
+  expect(adminViewer(token)?.role).toBe("administrator");
+  expect(adminViewer(session)).toBeUndefined();
+  expect(signInWithTotp(administratorEmail,codeAt(now))).toBeUndefined();
+  vi.mocked(Date.now).mockReturnValue(now+30000);
+  expect(adminViewer(signInWithTotp(administratorEmail,codeAt(now+30000)))?.role).toBe("administrator");
+});
+
+it("checks active status and TOTP for regular staff and requires Super Admin approval",async()=>{
+  for(const role of ["operations","super"]) {
+    const form=new FormData();
+    for(const [key,value] of Object.entries({operation:"add",role,label:role,username:"test-"+role,totpSecret:"A".repeat(32)})) form.set(key,value);
+    await perform(admin,"staff",form,"preview");
+    const id=String(rows("SELECT id FROM ops_staff WHERE role=?",role)[0].id);
+    if(role==="super") {
+      expect(signInWithTotp("test-"+role,codeAt(now))).toBeUndefined();
+      const approve=new FormData();
+      approve.set("id",id);
+      approve.set("operation","approve");
+      await perform(admin,"staff",approve,"preview");
+    }
+    const token=signInWithTotp("test-"+role,codeAt(now));
+    const viewer=adminViewer(token)!;
+    expect(viewer.role).toBe(role);
+    expect(can(viewer,"participants")).toBe(role==="super");
+    expect(signInWithTotp("test-"+role,codeAt(now))).toBeUndefined();
+    database.prepare("UPDATE ops_staff SET active=0 WHERE id=?").run(id);
+    expect(adminViewer(token)).toBeUndefined();
+  }
+});
+
+it("publishes personal profiles once, isolates bookings and adds unique published event days atomically",()=>{
+  for (const [id,day] of [["a","2026-12-18"],["b","2026-12-19"],["c","2026-12-18"]]) {
+    database.prepare("INSERT INTO ops_sites VALUES(?,?,?,?,1,'published')").run(id,id,id,day);
+    database.prepare("INSERT INTO ops_site_versions(site_id,version,label,venue,day,capacity,published_at) VALUES(?,1,?,?,?,1,1)").run(id,id,id,day);
+  }
+  database.prepare("INSERT INTO ops_site_editorial(site_id,version,details) VALUES('a',1,?)")
+    .run(JSON.stringify({endDay:"2026-12-20"}));
+  const form=new FormData();
+  for(const [key,value] of Object.entries({action:"create",name:"An",specialty:"AI",bio:"Bio",allDays:"1",start:"09:00",end:"10:00",venue:"A"})) form.set(key,value);
+  expect(manageMentor(other,form,"photo",true)).toBe(true);
+  expect(manageMentor(other,form,"photo",true)).toBe(false);
+  const id=String(ownMentor(other).id);
+  expect(mentorSlots(id)).toHaveLength(3);
+  const second={...other,id:"two",role:"operations" as const};
+  expect(manageMentor(second,form,"photo")).toBe(false);
+  expect(manageMentor(second,form,"photo",true)).toBe(true);
+  const first=String(mentorSlots(id)[0].id);
+  expect(reserve(first,"student@example.com")).toBe(true);
+  expect(mentorSlots(String(ownMentor(second).id)).every(s=>!s.participant)).toBe(true);
+  form.set("action","edit");
+  form.set("id",id);
+  form.set("name","Changed");
+  expect(manageMentor(other,form,"",true)).toBe(false);
+  for(const key of ["allDays","start","end","venue"]) form.delete(key);
+  expect(manageMentor(second,form,"",true)).toBe(false);
+  form.set("action","remove");
+  form.set("id",String(mentorSlots(id)[1].id));
+  expect(manageMentor(second,form,"",true)).toBe(false);
+  expect(ownMentor(other).name).toBe("An");
+  expect(mentorSlots(id)).toHaveLength(3);
 });

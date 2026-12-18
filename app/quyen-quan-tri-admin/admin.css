@@ -2204,3 +2204,12 @@ dialog.delete-dialog {
   .ops-schedule-item > .ops-schedule-location { grid-column: 1 / 4; }
   .ops-schedule-item > .ops-remove { grid-column: 4; justify-self: end; }
 }
+
+.admin-totp, .admin-totp label { display:grid; gap:8px; min-width:0; }
+.admin-totp { gap:16px; margin-block:18px; max-width:34rem; }
+.admin-totp label { font-size:.88rem; font-weight:650; }
+.admin-totp input { padding:12px 14px; font:inherit; border-radius:10px; border:1px solid var(--admin-field-line); background:var(--admin-field-bg); color:var(--admin-ink); width:100%; min-width:0; }
+.admin-totp input[name=code] { letter-spacing:.35em; }
+.admin-enroll h2 { font-size:1.1rem; margin:0 0 12px; }
+.admin-enroll code { user-select:all; overflow-wrap:anywhere; padding:12px; background:var(--admin-field-bg); }
+.admin-enroll p { margin:0; line-height:1.5; font-size:.9rem; }

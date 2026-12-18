@@ -2,6 +2,7 @@
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { endStaffSession } from "@/lib/admin-operations";
 import { adminPath } from "@/lib/admin-path";
 import { isAdminNetworkAllowed } from "@/lib/admin-network";
 import { accessContextFromFields, accessDestination } from "@/lib/access-context";
@@ -14,6 +15,7 @@ import {
 export async function signOut() {
   if (!isAdminNetworkAllowed(await headers())) redirect(adminPath);
   const jar = await cookies();
+  endStaffSession(jar.get(adminCookieName)?.value);
   endAdminSession(jar.get(adminCookieName)?.value);
   jar.set(adminCookieName, "", { path: adminPath, maxAge: 0 });
   redirect(adminPath);

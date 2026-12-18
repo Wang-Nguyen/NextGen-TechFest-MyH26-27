@@ -17,6 +17,7 @@ export type StaffAccount = {
   status: "active" | "pending" | "locked";
   operation?: "approve" | "disable" | "enable";
   edit?: ReactNode;
+  needsKey?: boolean;
   signInLink?: string;
 };
 
@@ -57,7 +58,7 @@ export function StaffScopeFields({ roles, sites, schools, defaultRole, defaultSc
   </>;
 }
 
-export function SuperAdminTotpField() {
+export function StaffTotpField({ editing=false }:{editing?:boolean}) {
   const input = useRef<HTMLInputElement>(null);
   function generate() {
     const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -66,8 +67,8 @@ export function SuperAdminTotpField() {
     input.current.select();
   }
   return <div className="ops-field">
-    <label htmlFor="staff-totp-secret">Khóa TOTP cho Super Admin</label>
-    <input ref={input} id="staff-totp-secret" name="totpSecret" maxLength={128} autoComplete="off" spellCheck={false} />
+    <label htmlFor={editing?"edit-totp-secret":"staff-totp-secret"}>{editing?"Khóa TOTP mới (để trống nếu giữ nguyên)":"Khóa TOTP"}</label>
+    <input ref={input} id={editing?"edit-totp-secret":"staff-totp-secret"} required={!editing} name="totpSecret" maxLength={128} autoComplete="off" spellCheck={false} />
     <button className="festival-button outlined admin-button-refined" type="button" onClick={generate}>
       <KeyRound size={16} aria-hidden="true" /> Tạo khóa TOTP
     </button>
@@ -161,7 +162,7 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
               <span className="admin-avatar" aria-hidden="true">{Array.from(account.name.trim())[0]?.toUpperCase() || "T"}</span>
               <strong>{account.name}</strong>
             </div></td>
-            <td>{account.username}</td>
+            <td>{account.username}{account.needsKey && <><br/><small>Cần cấp khóa TOTP</small></>}</td>
             <td><span className="admin-role-badge" data-role={account.role}>{roleLabels[account.role]}</span></td>
             <td>{account.scope}</td>
             <td><span className="admin-status" data-active={account.status === "active"} data-program-state={account.status === "pending" ? "review" : undefined}>{statusLabels[account.status]}</span></td>

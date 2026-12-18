@@ -147,3 +147,11 @@
   .mentor-route-title > form, .mentor-route-title > a.admin-primary { margin-left: auto; }
   .mentor-form-actions :is(.admin-primary,.ops-back-action) { min-height: 44px; padding-inline: 12px; }
 }
+
+.mentor-day { position: relative; min-width: 0; }
+.mentor-day button { position:absolute; top:-3px; right:0; border:1px solid var(--admin-line); color:var(--admin-icon-ink); background:var(--admin-field-bg); border-radius:12px; font:inherit; font-size:.72rem; font-weight:600; padding:3px 8px; cursor:pointer; }
+.mentor-day button[aria-pressed=true] { background:var(--admin-primary); color:white; }
+.mentor-day button:disabled, .mentor-day input:disabled { opacity:.6; cursor:default; }
+.mentor-slot-form .mentor-day label { display:grid; gap:8px; }
+.mentor-booked-tag { overflow-wrap:anywhere; }
+@media (min-width: 981px) { .mentor-slot-form { grid-template-columns:minmax(210px,1.2fr) 1fr 1fr 1.5fr; } }

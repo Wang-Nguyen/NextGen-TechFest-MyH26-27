@@ -6,7 +6,7 @@ import {
   microsoftAdminObjectId, microsoftAuthorizeUrl, microsoftConfig, microsoftFlowCookie,
 } from "@/lib/microsoft-auth";
 import { isSameOriginForm, newOAuthFlow, oauthFlowDuration, signInError } from "@/lib/oauth-flow";
-import { administratorEmail } from "@/lib/store";
+import { ownerAuthenticator, administratorEmail } from "@/lib/store";
 
 export async function POST(request: NextRequest) {
   if (!isSameOriginForm(request.headers)) return new NextResponse(null, { status: 403 });
@@ -14,6 +14,7 @@ export async function POST(request: NextRequest) {
   if (query.get("area") !== "admin") return NextResponse.redirect(new URL("/dang-nhap", appUrl()), 303);
   if (!isAdminNetworkAllowed(request.headers)) return new NextResponse(null, { status: 403 });
 
+  if (ownerAuthenticator()) return new NextResponse(null, { status: 403 });
   const returnTo = adminPath + (query.get("chuyen-den") === "thu-thu" && isMailPreview() ? "?chuyen-den=thu-thu" : "");
   const config = microsoftConfig();
   if (!config || !microsoftAdminObjectId()) {

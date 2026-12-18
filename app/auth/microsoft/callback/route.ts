@@ -8,7 +8,7 @@ import {
   exchangeMicrosoftCode, microsoftAdminObjectId, microsoftConfig, microsoftFlowCookie,
 } from "@/lib/microsoft-auth";
 import { readOAuthFlow, signInError, type SignInError } from "@/lib/oauth-flow";
-import { adminCookieName, administratorEmail, sessionDuration, startAdminSession } from "@/lib/store";
+import { ownerAuthenticator, adminCookieName, administratorEmail, sessionDuration, startAdminSession } from "@/lib/store";
 
 export async function GET(request: NextRequest) {
   const origin = appUrl();
@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
     return fail("failed");
   }
 
-  if (identity.objectId !== microsoftAdminObjectId()) return fail("denied");
+  if (ownerAuthenticator() || identity.objectId !== microsoftAdminObjectId()) return fail("denied");
   const returnUrl = new URL(flow.returnTo, origin);
   const token = startAdminSession("administrator");
   audit({ id: "administrator", name: administratorEmail, role: "administrator", scope: null }, "auth.login", "administrator");

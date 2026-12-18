@@ -6,9 +6,8 @@ import { isAdminNetworkAllowed } from "@/lib/admin-network";
 import { cookies, headers } from "next/headers";
 import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { adminViewer, audit, can, hasAdminAccess, operationError, perform, permissions, readEnrolmentWorkbook, type Module, type Viewer } from "@/lib/admin-operations";
+import { adminViewer, audit, can, operationError, perform, permissions, readEnrolmentWorkbook, type Module, type Viewer } from "@/lib/admin-operations";
 import { getVerificationDelivery, sendVerification, verificationMode } from "@/lib/mail";
-import { hashPassword, staffPasswordMax, staffPasswordMin } from "@/lib/password";
 import { readRegistration } from "@/lib/registration";
 import { adminCookieName, allowEmailRetry, allowRegistrationEmail, prepareVerification } from "@/lib/store";
 
@@ -61,24 +60,11 @@ export async function operate(module: Module, _state: { ok: boolean; message: st
   if (!viewer || !Object.hasOwn(permissions, module) || !can(viewer, module)) {
     return { ok: false, message: "Phiên đã hết hoặc bạn không có quyền thao tác." };
   }
-  let passwordHash: string | undefined;
-  const operation = form.get("operation");
-  const passwordEdit = module === "staff" && operation === "edit" && Boolean(form.get("password"));
-  if (module === "staff" && (operation === "add" || passwordEdit)) {
-    const value = form.get("password");
-    if (typeof value !== "string" || value.length < staffPasswordMin || value.length > staffPasswordMax) {
-      return { ok: false, message: `Mật khẩu nhân sự cần từ ${staffPasswordMin} đến ${staffPasswordMax} ký tự.`, field: "password" };
-    }
-    passwordHash = await hashPassword(value);
-    const current = adminViewer((await cookies()).get(adminCookieName)?.value);
-    if (!hasAdminAccess(current) || current.id !== viewer.id || current.role !== viewer.role) {
-      return { ok: false, message: "Phiên quản trị đã hết." };
-    }
-  }
+  const operation=form.get("operation");
   let message: string;
   try {
     if (module === "participants" && form.get("operation") === "add") return await inviteParticipant(viewer, form);
-    message = await perform(viewer, module, form, verificationMode(), passwordHash);
+    message = await perform(viewer, module, form, verificationMode());
     revalidatePath(adminPath);
     if (module === "events" || module === "contests") revalidatePath(`${adminPath}/chuong-trinh/[kind]/[id]`, "page");
     if (module === "sites" || module === "attendance") {

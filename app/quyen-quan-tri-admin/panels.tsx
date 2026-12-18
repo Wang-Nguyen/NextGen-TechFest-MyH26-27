@@ -19,13 +19,12 @@ import { articleDateValue, articleFormat } from "@/lib/article-editorial";
 import { articleFileLink } from "@/lib/article-file";
 import { allScope } from "@/lib/admin-scope";
 import { verificationMode } from "@/lib/mail";
-import { staffPasswordMax, staffPasswordMin } from "@/lib/password";
 import OperationForm from "./operation-form";
 import ProgramAttendanceScanner from "./program-attendance-scanner";
 import { showProgramQr } from "./program-attendance-action";
 import SchoolNameDialog from "./school-name-dialog";
 import RowDetailsDialog from "./row-details-dialog";
-import StaffDirectory, { StaffScopeFields, SuperAdminTotpField, type StaffAccount } from "./staff-directory";
+import StaffDirectory, { StaffScopeFields, StaffTotpField, type StaffAccount } from "./staff-directory";
 import ParticipantDirectory from "./participant-directory";
 import ContestDirectory from "./contest-directory";
 import { todayInVietnam } from "@/lib/registration";
@@ -52,8 +51,10 @@ import CreateBlock from "./create-block";
 import { PaginatedItems, PaginatedTable } from "./paginated-list";
 import MediaLibrary from "./media-library";
 
+import { PersonalMentor } from "./mentor/management";
 import MentorPanel from "./mentor/panel";
 export const moduleTitles = {
+  "my-mentor": "Mentor",
   mentor: "Đặt lịch Mentor",
   events: "Ngày hội", schools: "Trường và Đơn vị", tests: "Đánh giá năng lực",
   contests: "Cuộc thi", "news-categories": "Danh mục tin tức", content: "Bài viết", media: "Medias", "news-review": "Duyệt Tin", reports: "Báo cáo",
@@ -61,7 +62,8 @@ export const moduleTitles = {
 } satisfies Record<AdminModule, string>;
 
 export function canViewAdminModule(v: Viewer, module: AdminModule) {
-  if (module === "mentor") return ops(v);
+  if (module === "my-mentor") return true;
+  if (module === "mentor") return hasAdminAccess(v);
   if (module === "news-review") return ops(v) || v.role === "approver";
   return can(v, module === "news-categories" || module === "media" ? "content" : module) || (module === "events" && can(v, "attendance"));
 }
@@ -1393,7 +1395,7 @@ function zoneTargetOptions(kind: ZoneKind) {
 function Staff({ v }: { v: Viewer }) {
   const mayManageSuper = isAdministrator(v);
   const people=rows(`SELECT a.id,a.username,a.label,a.role,a.active,a.scope AS scope_id,COALESCE('Zone · ' || z.label,s.label,h.label) AS scope,
-    p.staff_id IS NOT NULL AND p.approved_at IS NULL AS pending
+    a.role='super' AND p.approved_at IS NULL AS pending, p.staff_id IS NULL AS needs_key
     FROM ops_staff a LEFT JOIN ops_super_admins p ON p.staff_id=a.id
     LEFT JOIN ops_sites s ON s.id=a.scope LEFT JOIN ops_schools h ON h.id=a.scope
     LEFT JOIN ops_zones z ON z.id=a.scope
@@ -1415,14 +1417,14 @@ function Staff({ v }: { v: Viewer }) {
     if (!isSuper && r.role !== "administrator") operation = r.active ? "disable" : mayManageSuper ? "enable" : undefined;
     const editable = mayManageSuper && r.role !== "administrator";
     return {
-      id: s(r.id), name: s(r.label), username: s(r.username), role: s(r.role),
+      id: s(r.id), name: s(r.label), username: s(r.username), needsKey: Boolean(r.needs_key), role: s(r.role),
       scope: s(r.scope_id) === allScope ? "Toàn hệ thống" : s(r.scope) || "Theo vai trò", status, operation,
       edit: editable ? <OperationForm module="staff" operation="edit" record={s(r.id)} label="Lưu thay đổi" editorial>
         <div className="ops-grid staff-account-fields">
           <Input name="label" label="Tên hiển thị" value={s(r.label)} />
           <Input name="username" label="Tên đăng nhập" value={s(r.username)} maxLength={64} />
           <StaffScopeFields roles={regularRoles} sites={sites} schools={schools} defaultRole={s(r.role)} defaultScope={s(r.scope_id)} roleLocked={isSuper} />
-          <Input name="password" label="Mật khẩu mới (nếu muốn đổi)" type="password" minLength={staffPasswordMin} maxLength={staffPasswordMax} required={false} />
+          <StaffTotpField editing />
         </div>
       </OperationForm> : undefined,
     };
@@ -1441,13 +1443,11 @@ function Staff({ v }: { v: Viewer }) {
   }
   return <StaffDirectory accounts={accounts} roleLabels={roleLabels}>
     <p className="supporting">Phạm vi chỉ áp dụng cho Điều phối, check-in, mentor và đại diện trường. Chọn một điểm/trường hoặc Zone cùng loại để giới hạn dữ liệu của tài khoản; các vai trò khác dùng quyền và phân công sẵn có.</p>
-    {mayManageSuper && <p className="supporting">Quyền đăng nhập cổng quản trị hiện chỉ áp dụng cho QuangND@hunghau.support.</p>}
+    <p className="supporting">Đăng nhập bằng tên tài khoản và mã TOTP. Để cấp lại khóa, hãy sửa tài khoản.</p>
     <OperationForm module="staff" operation="add" label="Tạo tài khoản"><div className="ops-grid staff-account-fields">
         <Input name="label" label="Tên hiển thị" /><Input name="username" label="Tên đăng nhập" maxLength={64} />
-        <Input name="password" label={`Mật khẩu (ít nhất ${staffPasswordMin} ký tự)`} type="password"
-          minLength={staffPasswordMin} maxLength={staffPasswordMax} />
         <StaffScopeFields roles={mayManageSuper ? [...regularRoles,{ value: "super", label: roles.super }] : regularRoles} sites={sites} schools={schools} />
-        {mayManageSuper && <SuperAdminTotpField />}
+        <StaffTotpField />
     </div></OperationForm>
   </StaffDirectory>;
 }
@@ -1505,7 +1505,8 @@ export default function Panel({ filters={}, v, module, page, query, category, ar
   addingUnit?: boolean; addingCategory?: boolean; reportFrom?: string; reportTo?: string;
 }) {
   switch(module) {
-    case "mentor": return ops(v) ? <MentorPanel filters={filters}/> : null;
+    case "my-mentor": return <PersonalMentor viewer={v} result={filters.result}/>;
+    case "mentor": return hasAdminAccess(v) ? <MentorPanel filters={filters}/> : null;
     case "events": return <Events v={v}/>;
     case "schools": return <Schools v={v} addingUnit={addingUnit} />;
     case "tests": return <Tests v={v} filters={filters}/>;

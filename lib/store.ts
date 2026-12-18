@@ -417,7 +417,12 @@ export function startAdminSession(kind: AdminSessionKind) {
   return token;
 }
 
+export function ownerAuthenticator() {
+  return db().prepare("SELECT secret FROM admin_authenticators WHERE email=?").get(administratorEmail)?.secret as string|undefined;
+}
+
 function adminCredentialVersion(kind: AdminSessionKind) {
+  if (kind === "administrator" && ownerAuthenticator()) return hash("owner-totp:"+ownerAuthenticator());
   if (kind === "administrator") return hash(JSON.stringify([
     "microsoft-admin-v1", process.env.MICROSOFT_TENANT_ID, process.env.MICROSOFT_CLIENT_ID, process.env.MICROSOFT_ADMIN_OBJECT_ID,
   ]));
@@ -432,6 +437,7 @@ export function adminSessionKind(token: string): AdminSessionKind | undefined {
     .get(hash(token), Date.now());
   if (!session) return;
   if (session.credential_version === adminCredentialVersion("administrator")) return "administrator";
+  if (adminCredentials("super").totpSecret && session.credential_version === adminCredentialVersion("super")) return "super";
 }
 
 export function revokeAdminSessions(kind: AdminSessionKind) {

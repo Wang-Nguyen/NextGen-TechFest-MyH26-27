@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { assessmentDemos } from "../../lib/assessment-demo";
 import { DatabaseSync } from "node:sqlite";
@@ -692,7 +692,7 @@ test("searches participant accounts across pages from the admin toolbar", async 
 test("grants admin only to the configured Microsoft object and rejects invalid tokens", async ({ page }) => {
   await page.goto(`/quyen-quan-tri-admin/truong/${randomUUID()}`);
   await expect(page).toHaveURL(/\/quyen-quan-tri-admin$/);
-  await expect(page.locator("input:not([type=hidden])")).toHaveCount(0);
+  await expect(page.locator(".admin-totp input[name=username], .admin-totp input[name=code]")).toHaveCount(2);
 
   await mockSignIn(page, { email: adminEmail, objectId: randomUUID() });
   await page.getByRole("button", { name: microsoftButton }).click();
@@ -2477,4 +2477,44 @@ test("experience photo upload, draft, review and release",async({page,browser,ba
     await expect(page.locator("#hanh-trinh-danh-gia")).toContainText("81/100");
     await expect(page.locator("#hanh-trinh-danh-gia")).toContainText("Lập luận rõ");
   }finally{await staff.close();}
+});
+
+test("staff signs in with TOTP and sees only personal Mentor tools", async ({page})=>{
+  const path="/quyen-quan-tri-admin";
+  await page.goto(path);
+  const database=new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  const username="ops-"+randomUUID();
+  await page.fill("[name=username]",username);
+  await page.fill("[name=code]","000000");
+  await page.getByRole("button",{name:"Đăng nhập",exact:true}).click();
+  await expect(page.locator(".admin-totp [role=alert]")).toBeVisible({timeout:30000});
+  try {
+    database.prepare("INSERT INTO ops_staff VALUES(?,?,?,?,?,?,1)").run(username,username,"Nhân sự","disabled","operations",null);
+    database.prepare("INSERT INTO ops_super_admins(staff_id,totp_secret) VALUES(?,?)").run(username,"A".repeat(32));
+  } finally { database.close(); }
+  const counter=Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)));
+  const mac=createHmac("sha1",Buffer.alloc(20)).update(counter).digest();
+  const pin=(mac.readUInt32BE(mac[19]&15)&0x7fffffff)%1000000;
+  await page.fill("[name=username]",username);
+  await page.fill("[name=code]",String(pin).padStart(6,"0"));
+  await page.getByRole("button",{name:"Đăng nhập",exact:true}).click();
+  await expect(page.locator("nav a[href$='?m=my-mentor']")).toBeVisible({timeout:30000});
+  await expect(page.locator("a[href$='?m=mentor'], a[href$='?m=participants']")).toHaveCount(0);
+  await page.goto(path+"?m=my-mentor");
+  await expect(page.locator(".mentor-form [name=name]")).toHaveValue("Nhân sự");
+  await page.fill("[name=specialty]","Robot");
+  await page.fill("[name=bio]","Hỗ trợ dự án");
+  await page.setInputFiles("[name=photo]",{
+    name:"profile.png",mimeType:"image/png",
+    buffer:await sharp({create:{width:32,height:32,channels:3,background:"blue"}}).png().toBuffer()
+  });
+  await page.locator(".mentor-form button[value=create]").click();
+  await confirmSave(page);
+  await expect(page.locator(".mentor-notice")).toContainText("Đã lưu");
+  await page.goto(path+"?m=mentor");
+  await expect(page.locator(".mentor-admin")).toHaveCount(0);
+  await page.goto(path+"/mentor/lich-hen");
+  await expect(page).not.toHaveURL(path+"/mentor/lich-hen");
+  expect((await page.request.get(path+"/mentor/xlsx")).status()).toBe(403);
 });
