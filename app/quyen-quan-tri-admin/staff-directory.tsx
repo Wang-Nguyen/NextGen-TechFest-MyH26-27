@@ -76,52 +76,60 @@ export function StaffAccountForm({record,children}:{record?:string;children:Reac
 export function OwnerFields({label,username,min,max}:{label:string;username:string;min:number;max:number}) {
   const [password,setPassword]=useState(false);
   const [totp,setTotp]=useState(false);
-  return <div className="ops-grid staff-account-fields owner-fields">
-    <OperationField><span>Tên hiển thị</span>
-      <input name="label" required maxLength={160} defaultValue={label}/>
-    </OperationField>
-    <OperationField required={false}><span>Tên đăng nhập</span>
-      <input name="username" value={username} readOnly/>
-    </OperationField>
-    <div className="owner-options">
-      <label><input type="checkbox" checked={password} onChange={e=>setPassword(e.target.checked)}/>
-        <LockKeyhole size={16} aria-hidden/>Đổi mật khẩu</label>
-      <label><input type="checkbox" checked={totp} onChange={e=>setTotp(e.target.checked)}/>
-        <ShieldCheck size={17} aria-hidden/>Đổi khóa TOTP</label>
+  return <div className="owner-fields">
+    <div className="owner-identity">
+      <div className="owner-account">
+        <span aria-hidden>{username.charAt(0)}</span>
+        <div><small>Tên đăng nhập</small><strong>{username}</strong></div>
+        <input type="hidden" name="username" value={username}/>
+      </div>
+      <OperationField><span>Tên hiển thị</span>
+        <input name="label" required maxLength={160} defaultValue={label}/>
+      </OperationField>
     </div>
-    {password && <>
-      <StaffPassword required min={min} max={max} label="Mật khẩu mới"/>
-      <OperationField><span>Nhập lại mật khẩu mới</span>
-        <input name="confirmPassword" type="password" autoComplete="new-password" required minLength={min} maxLength={max}/>
-      </OperationField>
-    </>}
-    {totp && <StaffTotpField editing owner/>}
-    {(password||totp) && <div className="owner-verify">
-      <h3>Xác nhận bằng thông tin hiện tại</h3>
-      <OperationField><span>Mật khẩu hiện tại</span>
-        <input name="currentPassword" type="password" required autoComplete="current-password" maxLength={max}/>
-      </OperationField>
-      <OperationField><span>Mã TOTP hiện tại</span>
-        <input name="currentCode" required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="off" placeholder="6 số chưa sử dụng"/>
-      </OperationField>
+    <div className="owner-section">
+      <button type="button" role="switch" className="owner-toggle" aria-checked={password}
+        onClick={()=>setPassword(!password)}>
+        <LockKeyhole size={18} aria-hidden/>Đổi mật khẩu<span aria-hidden/>
+      </button>
+      {password && <div className="owner-pair">
+        <StaffPassword required min={min} max={max} label="Mật khẩu mới"/>
+        <StaffPassword required min={min} max={max} name="confirmPassword" label="Nhập lại mật khẩu mới" hint="Nhập lại mật khẩu"/>
+      </div>}
+    </div>
+    <div className="owner-section">
+      <button type="button" role="switch" className="owner-toggle" aria-checked={totp}
+        onClick={()=>setTotp(!totp)}>
+        <ShieldCheck size={19} aria-hidden/>Đổi khóa TOTP<span aria-hidden/>
+      </button>
+      {totp && <StaffTotpField editing owner/>}
+    </div>
+    {(password||totp) && <section className="owner-verify">
+      <h3><KeyRound size={17} aria-hidden/>Xác minh danh tính</h3>
+      <div className="owner-pair">
+        <StaffPassword required max={max} name="currentPassword" label="Mật khẩu hiện tại" hint="Nhập mật khẩu hiện tại"/>
+        <OperationField><span>Mã TOTP hiện tại</span>
+          <input name="currentCode" required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="off" placeholder="6 số chưa sử dụng"/>
+        </OperationField>
+      </div>
       <p>Sau khi lưu, các phiên đăng nhập khác sẽ kết thúc.</p>
-    </div>}
+    </section>}
   </div>;
 }
 
-export function StaffPassword({required,min,max,label}:{required:boolean;min:number;max:number;label?:string}) {
+export function StaffPassword({required,min,max,label,name="password",hint}:{required:boolean;min?:number;max:number;label?:string;name?:string;hint?:string}) {
   const [visible,setVisible]=useState(false);
   const id=useId();
   return <div className="ops-field staff-password">
     <label htmlFor={id}>{label ?? (required?"Mật khẩu":"Mật khẩu mới")}</label>
     <div>
-      <input id={id} required={required} type={visible?"text":"password"} name="password" autoComplete="new-password"
-        minLength={min} maxLength={max} placeholder={required?`Ít nhất ${min} ký tự`:"Để trống nếu giữ nguyên"}/>
-      <button type="button" aria-label={visible?"Ẩn mật khẩu":"Hiện mật khẩu"} onClick={()=>setVisible(!visible)}>
+      <input id={id} required={required} type={visible?"text":"password"} name={name} autoComplete={name==="currentPassword"?"current-password":"new-password"}
+        minLength={min} maxLength={max} placeholder={hint ?? (required?`Ít nhất ${min} ký tự`:"Để trống nếu giữ nguyên")}/>
+      <button type="button" aria-label={(visible?"Ẩn ":"Hiện ")+(label?.toLowerCase()??"mật khẩu")} onClick={()=>setVisible(!visible)}>
         {visible?<EyeOff size={17}/>:<Eye size={17}/>}
       </button>
     </div>
-    <OperationFieldError name="password"/>
+    <OperationFieldError name={name}/>
   </div>;
 }
 

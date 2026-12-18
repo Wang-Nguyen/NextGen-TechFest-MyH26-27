@@ -2634,9 +2634,10 @@ test("ADMIN01 editing keeps the login fixed and protects security changes",async
   await expect(row.getByRole("button",{name:"Xóa"})).toHaveCount(0);
   await row.getByRole("button",{name:"Sửa",exact:true}).click();
   const dialog=page.getByRole("dialog",{name:"Sửa tài khoản quản trị",exact:true});
-  await expect(dialog.locator("[name=username]")).not.toBeEditable();
-  await dialog.getByText("Đổi mật khẩu",{exact:true}).click();
-  await dialog.getByText("Đổi khóa TOTP",{exact:true}).click();
+  await expect(dialog.locator(".owner-account strong")).toHaveText("ADMIN01");
+  await dialog.getByRole("switch",{name:"Đổi mật khẩu"}).click();
+  await dialog.screenshot({path:info.outputPath("password-only.png")});
+  await dialog.getByRole("switch",{name:"Đổi khóa TOTP"}).click();
   for(const width of [375,1280]){
     await page.setViewportSize({width,height:920});
     await dialog.screenshot({path:info.outputPath("owner-"+width+".png")});
