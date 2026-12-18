@@ -15,11 +15,12 @@ async function finish(token:string,preview=false) {
   redirect(adminPath+(preview?"?chuyen-den=thu-thu":""));
 }
 
-export async function login(form:FormData) {
+export async function login(_previous:string,form:FormData) {
   if(!isAdminNetworkAllowed(await headers())) redirect(adminPath);
-  const token=signInWithTotp(String(form.get("username")??"").trim(),form.get("code"));
-  if(!token) redirect(adminPath+"?loi-dang-nhap=totp");
+  const token=await signInWithTotp(String(form.get("username")??"").trim(),form.get("password"),form.get("code"));
+  if(!token) return "Chưa đăng nhập được. Kiểm tra tài khoản, mật khẩu và dùng mã TOTP mới hoặc thử lại sau.";
   await finish(token,form.has("preview"));
+  return "";
 }
 
 export async function activate(_previous:string,form:FormData) {

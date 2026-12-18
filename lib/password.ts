@@ -19,8 +19,13 @@ export async function hashPassword(password: string) {
   return `scrypt-v1:${salt.toString("hex")}:${key.toString("hex")}`;
 }
 
+const passwordEncoding = /^scrypt-v1:([a-f0-9]{32}):([a-f0-9]{64})$/;
+export function hasPasswordHash(value?:string) {
+  return passwordEncoding.test(value ?? "");
+}
+
 export async function verifyPassword(password: string, stored?: string) {
-  const encoded = stored?.match(/^scrypt-v1:([a-f0-9]{32}):([a-f0-9]{64})$/);
+  const encoded = stored?.match(passwordEncoding);
   const salt = encoded ? Buffer.from(encoded[1], "hex") : emptySalt;
   const expected = encoded ? Buffer.from(encoded[2], "hex") : emptyKey;
   return timingSafeEqual(await derive(password, salt), expected) && Boolean(encoded);

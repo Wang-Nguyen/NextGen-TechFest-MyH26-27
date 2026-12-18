@@ -45,7 +45,7 @@ Dự án dùng **Next.js 16 (App Router), React và TypeScript**. Mặc định 
 | `/tai-khoan` | Người tham gia | Xem hồ sơ, suất được cấp, QR check-in và tiến độ đánh giá. Người chưa đăng nhập được chuyển đến `/dang-nhap`. |
 | `/danh-gia`, `/cong-truong` | Khách | Giới thiệu quy trình đánh giá năng lực và hướng dẫn cho đại diện trường. |
 | `/tin-tuc`, `/quyen-rieng-tu` | Khách | Tin đã xuất bản, tài liệu và thông tin về xử lý dữ liệu cá nhân. |
-| `/quyen-quan-tri-admin` | Nhân sự | Đăng nhập bằng tên tài khoản và mã TOTP từ IP được cấp quyền. Địa chỉ đăng nhập cũ của đại diện trường chuyển về cổng này. |
+| `/quyen-quan-tri-admin` | Nhân sự | Đăng nhập bằng tên tài khoản, mật khẩu và mã TOTP từ IP được cấp quyền. Địa chỉ đăng nhập cũ của đại diện trường chuyển về cổng này. |
 | `/quyen-quan-tri-admin/bao-cao/csv?loai=…` | Nhân sự có quyền | Tải CSV riêng cho cấp suất, check-in, hai bài đánh giá, hồ sơ năng lực hoặc danh sách cần hỗ trợ. Danh sách hỗ trợ có kiểm tra quyền riêng. |
 | `/quyen-quan-tri-admin/xem-truoc/[kind]/[id]` | Nhân sự có quyền | Xem nội dung chương trình trước khi công bố. API ảnh xem trước kiểm tra quyền với chương trình tương ứng. |
 | `/quyen-quan-tri-admin/thu-thu` | Quản trị viên trên local | Hộp thư xác nhận khi bật `MAIL_MODE=preview` trên máy phát triển. |
@@ -136,8 +136,8 @@ Trong **Tài khoản và quyền**, Phạm vi chỉ áp dụng cho Điều phố
 
 ### Kích hoạt TOTP
 
-- Trên Railway, Quản trị viên chính dùng `ADMIN01` và mã từ khóa `OWNER_TOTP_SECRET` của tài khoản này. Khi khóa đã được cấu hình, cổng quản trị tắt đăng nhập Microsoft 365. Nếu môi trường mới chưa có khóa, dùng Microsoft 365 để thiết lập lần đầu tại **Tổng quan → Thiết lập TOTP**.
-- Trong **Tài khoản Quản trị**, tạo tài khoản hoặc sửa tài khoản chưa có khóa. Chọn **Tạo khóa TOTP**, chuyển riêng khóa cho đúng người nhận và lưu. Super Admin mới cần được Quản trị viên chính duyệt. Super Admin cấu hình qua môi trường dùng `ADMIN_USERNAME` và `ADMIN_TOTP_SECRET`.
+- Trên Railway, Quản trị viên chính dùng `ADMIN01`, mật khẩu tương ứng với `OWNER_PASSWORD_HASH` và mã từ khóa `OWNER_TOTP_SECRET` của tài khoản này. Khi khóa đã được cấu hình, cổng quản trị tắt đăng nhập Microsoft 365. Nếu môi trường mới chưa có khóa, cấu hình `OWNER_PASSWORD_HASH` theo định dạng scrypt-v1 rồi dùng Microsoft 365 để thiết lập lần đầu tại **Tổng quan → Thiết lập TOTP**.
+- Trong **Tài khoản Quản trị**, đặt mật khẩu khi tạo tài khoản. Với nhân sự có nhãn **Cần cấp mật khẩu**, chọn **Sửa** và đặt mật khẩu trước khi đăng nhập. Để trống ô mật khẩu mới nếu muốn giữ mật khẩu hiện tại. Chọn **Tạo khóa TOTP**, chuyển riêng khóa cho đúng người nhận và lưu. Super Admin mới cần được Quản trị viên chính duyệt. Super Admin cấu hình qua môi trường dùng `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` và `ADMIN_TOTP_SECRET`.
 - Chỉ Quản trị viên và Super Admin có thể quản lý tài khoản người tham gia và xem lịch của tất cả Mentor.
 
 ### Quy trình vận hành
@@ -198,7 +198,7 @@ SMTP, Brevo, Resend và Mailjet dùng chung chế độ dữ liệu gửi thật
 3. Gắn volume có quyền ghi tại `/data` và đặt `DATABASE_PATH=/data/techfest.sqlite`. Ứng dụng tự tạo cấu trúc SQLite khi chạy. Nếu đã có dữ liệu, sao lưu trước khi thay đổi đường dẫn hoặc chuyển volume. [Volume trên Railway](https://docs.railway.com/volumes)
 
 Để xem dữ liệu trực tiếp trong tab **Data**, thêm dịch vụ **Postgres** vào cùng môi trường và đặt `TECHFEST_DATABASE_URL` trên dịch vụ website. Khi kết nối lần đầu, ứng dụng sao lưu SQLite trên volume, nhập toàn bộ các bảng và kiểm tra số lượng bản ghi trong một giao dịch PostgreSQL. Đích phải là database PostgreSQL trống cho lần nhập đầu. Những lần sau ứng dụng đọc và ghi trực tiếp trên PostgreSQL. [PostgreSQL trên Railway](https://docs.railway.com/databases/postgresql) · [Tab Data](https://docs.railway.com/databases/database-view)
-4. Đặt các biến `GOOGLE_*`, `MICROSOFT_*` và cấu hình gửi thư mời trong **Variables**. Đăng ký redirect URI với origin của website công khai. Sau khi triển khai, thử đăng nhập Gmail từ trang chủ và kiểm tra cổng quản trị với `ADMIN01` và mã TOTP.
+4. Đặt các biến `GOOGLE_*`, `MICROSOFT_*` và cấu hình gửi thư mời trong **Variables**. Đăng ký redirect URI với origin của website công khai. Sau khi triển khai, thử đăng nhập Gmail từ trang chủ và kiểm tra cổng quản trị với `ADMIN01`, mật khẩu và mã TOTP.
 
 ### Giới hạn cổng quản trị theo IP
 
@@ -219,7 +219,7 @@ Cấu hình này đọc `X-Real-IP` do public HTTP edge của Railway ghi đè. 
 | Build production | `npm run build` | Next.js hoàn tất build và liệt kê các route. |
 | Chạy production trên máy | `npm start` sau khi build | Website lắng nghe trên `0.0.0.0`, cổng mặc định `3000`. |
 | Website trên Railway | Kiểm tra URL HTTPS và mục Deployments | Trang chủ trả về đúng nội dung ứng với bản triển khai. |
-| Phiên quản trị | Đăng nhập `/quyen-quan-tri-admin` với `ADMIN01` và mã TOTP | Sau đăng nhập, các mục quản trị hiển thị đúng quyền. |
+| Phiên quản trị | Đăng nhập `/quyen-quan-tri-admin` với `ADMIN01`, mật khẩu và mã TOTP | Sau đăng nhập, các mục quản trị hiển thị đúng quyền. |
 | Gửi thư thật | Gửi email mời cho một tài khoản Gmail thử | Sau khi đăng nhập với Google, tài khoản xuất hiện trong mục người tham gia. |
 | SQLite và sao lưu | Kiểm tra `DATABASE_PATH`, volume và cơ chế sao lưu | Tệp dữ liệu nằm trên volume bền vững. Khi chuyển dữ liệu, sử dụng bản sao SQLite nhất quán hoặc sao lưu volume. |
 

@@ -1,3 +1,4 @@
+import { hashPassword } from "../../lib/password";
 import { createHmac, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { assessmentDemos } from "../../lib/assessment-demo";
@@ -692,7 +693,7 @@ test("searches participant accounts across pages from the admin toolbar", async 
 test("grants admin only to the configured Microsoft object and rejects invalid tokens", async ({ page }) => {
   await page.goto(`/quyen-quan-tri-admin/truong/${randomUUID()}`);
   await expect(page).toHaveURL(/\/quyen-quan-tri-admin$/);
-  await expect(page.locator(".admin-totp input[name=username], .admin-totp input[name=code]")).toHaveCount(2);
+  await expect(page.locator(".admin-totp input[name=username], .admin-totp input[name=code], .admin-totp input[name=password]")).toHaveCount(3);
 
   await mockSignIn(page, { email: adminEmail, objectId: randomUUID() });
   await page.getByRole("button", { name: microsoftButton }).click();
@@ -2476,17 +2477,29 @@ test("experience photo upload, draft, review and release",async({page,browser,ba
   }finally{await staff.close();}
 });
 
-test("staff signs in with TOTP and sees only personal Mentor tools", async ({page})=>{
+test("staff signs in with TOTP and sees only personal Mentor tools", async ({page},info)=>{
   const path="/quyen-quan-tri-admin";
   await page.goto(path);
   const database=new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
   const username="ops-"+randomUUID();
+  for(const width of [375,1280]){
+    await page.setViewportSize({width,height:800});
+    await page.locator(".admin-login-card").screenshot({path:info.outputPath("login-"+width+".png")});
+    expect(await page.locator("html").evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  }
+  const password=randomUUID();
+  const input=page.getByLabel("Mật khẩu",{exact:true});
+  await input.fill(password);
+  await page.getByRole("button",{name:"Hiện mật khẩu"}).click();
+  await expect(input).toHaveAttribute("type","text");
+  await page.getByRole("button",{name:"Ẩn mật khẩu"}).click();
+  await expect(input).toHaveAttribute("type","password");
   await page.fill("[name=username]",username);
   await page.fill("[name=code]","000000");
   await page.getByRole("button",{name:"Đăng nhập",exact:true}).click();
   await expect(page.locator(".admin-totp [role=alert]")).toBeVisible({timeout:30000});
   try {
-    database.prepare("INSERT INTO ops_staff VALUES(?,?,?,?,?,?,1)").run(username,username,"Nhân sự","disabled","operations",null);
+    database.prepare("INSERT INTO ops_staff VALUES(?,?,?,?,?,?,1)").run(username,username,"Nhân sự",await hashPassword(password),"operations",null);
     database.prepare("INSERT INTO ops_super_admins(staff_id,totp_secret) VALUES(?,?)").run(username,"A".repeat(32));
   } finally { database.close(); }
   const counter=Buffer.alloc(8);
@@ -2494,6 +2507,7 @@ test("staff signs in with TOTP and sees only personal Mentor tools", async ({pag
   const mac=createHmac("sha1",Buffer.alloc(20)).update(counter).digest();
   const pin=(mac.readUInt32BE(mac[19]&15)&0x7fffffff)%1000000;
   await page.fill("[name=username]",username);
+  await input.fill(password);
   await page.fill("[name=code]",String(pin).padStart(6,"0"));
   await page.getByRole("button",{name:"Đăng nhập",exact:true}).click();
   await expect(page.locator("nav a[href$='?m=my-mentor']")).toBeVisible({timeout:30000});

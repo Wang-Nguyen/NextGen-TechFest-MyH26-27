@@ -18,6 +18,7 @@ export type StaffAccount = {
   operation?: "approve" | "disable" | "enable";
   edit?: ReactNode;
   needsKey?: boolean;
+  needsPassword?: boolean;
   signInLink?: string;
 };
 
@@ -162,7 +163,7 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
               <span className="admin-avatar" aria-hidden="true">{Array.from(account.name.trim())[0]?.toUpperCase() || "T"}</span>
               <strong>{account.name}</strong>
             </div></td>
-            <td>{account.username}{account.needsKey && <><br/><small>Cần cấp khóa TOTP</small></>}</td>
+            <td>{account.username}{account.needsPassword && <><br/><small>Cần cấp mật khẩu</small></>}{account.needsKey && <><br/><small>Cần cấp khóa TOTP</small></>}</td>
             <td><span className="admin-role-badge" data-role={account.role}>{roleLabels[account.role]}</span></td>
             <td>{account.scope}</td>
             <td><span className="admin-status" data-active={account.status === "active"} data-program-state={account.status === "pending" ? "review" : undefined}>{statusLabels[account.status]}</span></td>

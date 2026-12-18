@@ -429,12 +429,12 @@ export function ownerAuthenticator() {
 }
 
 function adminCredentialVersion(kind: AdminSessionKind) {
-  if (kind === "administrator" && ownerAuthenticator()) return hash("owner-totp:"+ownerAuthenticator());
+  if (kind === "administrator" && ownerAuthenticator()) return hash(JSON.stringify(["owner-password-totp",ownerAuthenticator(),adminCredentials(kind).passwordHash]));
   if (kind === "administrator") return hash(JSON.stringify([
     "microsoft-admin-v1", process.env.MICROSOFT_TENANT_ID, process.env.MICROSOFT_CLIENT_ID, process.env.MICROSOFT_ADMIN_OBJECT_ID,
   ]));
   const { username, passwordHash, password, totpSecret } = adminCredentials(kind);
-  const credentials = [username, passwordHash || password, totpSecret, process.env.APP_URL];
+  const credentials = ["password-totp",username, passwordHash || password, totpSecret, process.env.APP_URL];
   return hash(JSON.stringify(credentials));
 }
 

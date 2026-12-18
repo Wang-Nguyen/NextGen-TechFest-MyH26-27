@@ -24,6 +24,7 @@ import ProgramAttendanceScanner from "./program-attendance-scanner";
 import { showProgramQr } from "./program-attendance-action";
 import SchoolNameDialog from "./school-name-dialog";
 import RowDetailsDialog from "./row-details-dialog";
+import { staffPasswordMin, staffPasswordMax } from "@/lib/password";
 import StaffDirectory, { StaffScopeFields, StaffTotpField, type StaffAccount } from "./staff-directory";
 import ParticipantDirectory from "./participant-directory";
 import ContestDirectory from "./contest-directory";
@@ -1391,7 +1392,7 @@ function zoneTargetOptions(kind: ZoneKind) {
 function Staff({ v }: { v: Viewer }) {
   const mayManageSuper = isAdministrator(v);
   const people=rows(`SELECT a.id,a.username,a.label,a.role,a.active,a.scope AS scope_id,COALESCE('Zone · ' || z.label,s.label,h.label) AS scope,
-    a.role='super' AND p.approved_at IS NULL AS pending, p.staff_id IS NULL AS needs_key
+    a.role='super' AND p.approved_at IS NULL AS pending, p.staff_id IS NULL AS needs_key, a.password_hash NOT LIKE 'scrypt-v1:%' AS needs_password
     FROM ops_staff a LEFT JOIN ops_super_admins p ON p.staff_id=a.id
     LEFT JOIN ops_sites s ON s.id=a.scope LEFT JOIN ops_schools h ON h.id=a.scope
     LEFT JOIN ops_zones z ON z.id=a.scope
@@ -1413,13 +1414,15 @@ function Staff({ v }: { v: Viewer }) {
     if (!isSuper && r.role !== "administrator") operation = r.active ? "disable" : mayManageSuper ? "enable" : undefined;
     const editable = mayManageSuper && r.role !== "administrator";
     return {
-      id: s(r.id), name: s(r.label), username: s(r.username), needsKey: Boolean(r.needs_key), role: s(r.role),
+      id: s(r.id), name: s(r.label), username: s(r.username), needsKey: Boolean(r.needs_key), needsPassword: Boolean(r.needs_password), role: s(r.role),
       scope: s(r.scope_id) === allScope ? "Toàn hệ thống" : s(r.scope) || "Theo vai trò", status, operation,
       edit: editable ? <OperationForm module="staff" operation="edit" record={s(r.id)} label="Lưu thay đổi" editorial>
         <div className="ops-grid staff-account-fields">
           <Input name="label" label="Tên hiển thị" value={s(r.label)} />
           <Input name="username" label="Tên đăng nhập" value={s(r.username)} maxLength={64} />
           <StaffScopeFields roles={regularRoles} sites={sites} schools={schools} defaultRole={s(r.role)} defaultScope={s(r.scope_id)} roleLocked={isSuper} />
+          <Input name="password" label={r.needs_password ? "Cấp mật khẩu" : "Mật khẩu mới (để trống nếu giữ nguyên)"} type="password"
+            required={Boolean(r.needs_password)} minLength={staffPasswordMin} maxLength={staffPasswordMax}/>
           <StaffTotpField editing />
         </div>
       </OperationForm> : undefined,
@@ -1439,10 +1442,11 @@ function Staff({ v }: { v: Viewer }) {
   }
   return <StaffDirectory accounts={accounts} roleLabels={roleLabels}>
     <p className="supporting">Phạm vi chỉ áp dụng cho Điều phối, check-in, mentor và đại diện trường. Chọn một điểm/trường hoặc Zone cùng loại để giới hạn dữ liệu của tài khoản; các vai trò khác dùng quyền và phân công sẵn có.</p>
-    <p className="supporting">Đăng nhập bằng tên tài khoản và mã TOTP. Để cấp lại khóa, hãy sửa tài khoản.</p>
+    <p className="supporting">Đăng nhập bằng tài khoản, mật khẩu và mã TOTP.</p>
     <OperationForm module="staff" operation="add" label="Tạo tài khoản"><div className="ops-grid staff-account-fields">
         <Input name="label" label="Tên hiển thị" /><Input name="username" label="Tên đăng nhập" maxLength={64} />
         <StaffScopeFields roles={mayManageSuper ? [...regularRoles,{ value: "super", label: roles.super }] : regularRoles} sites={sites} schools={schools} />
+        <Input name="password" label={`Mật khẩu (ít nhất ${staffPasswordMin} ký tự)`} type="password" minLength={staffPasswordMin} maxLength={staffPasswordMax}/>
         <StaffTotpField />
     </div></OperationForm>
   </StaffDirectory>;

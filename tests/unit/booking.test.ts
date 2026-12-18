@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { hashPassword } from "../../lib/password";
 import { enrollOwner, signInWithTotp } from "../../lib/admin-totp";
 import { unzipSync, strFromU8 } from "fflate";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -158,7 +159,9 @@ function codeAt(time:number) {
   return String((mac.readUInt32BE(mac[19]&15)&0x7fffffff)%1000000).padStart(6,"0");
 }
 
-it("switches the owner to TOTP only after verification and consumes codes once",()=>{
+const password="test-only-password";
+it("activates owner TOTP after verification and consumes codes once",async()=>{
+  vi.stubEnv("OWNER_PASSWORD_HASH",await hashPassword(password));
   vi.stubEnv("OWNER_TOTP_SECRET","");
   const session=startAdminSession("administrator");
   const key="A".repeat(32);
@@ -167,39 +170,60 @@ it("switches the owner to TOTP only after verification and consumes codes once",
   const token=enrollOwner(session,key,codeAt(now));
   expect(adminViewer(token)?.role).toBe("administrator");
   expect(adminViewer(session)).toBeUndefined();
-  expect(signInWithTotp(ownerUsername,codeAt(now))).toBeUndefined();
+  expect(await signInWithTotp(ownerUsername,password,codeAt(now))).toBeUndefined();
   vi.mocked(Date.now).mockReturnValue(now+30000);
-  expect(adminViewer(signInWithTotp(ownerUsername,codeAt(now+30000)))?.role).toBe("administrator");
+  expect(adminViewer(await signInWithTotp(ownerUsername,password,codeAt(now+30000)))?.role).toBe("administrator");
 });
 
-it("uses the configured ADMIN01 authenticator without email login",()=>{
+it("uses the configured ADMIN01 authenticator without email login",async()=>{
+  vi.stubEnv("OWNER_PASSWORD_HASH",await hashPassword(password));
   vi.stubEnv("OWNER_USERNAME","ADMIN01");
   vi.stubEnv("OWNER_TOTP_SECRET","A".repeat(32));
-  expect(signInWithTotp(administratorEmail,codeAt(now))).toBeUndefined();
-  expect(adminViewer(signInWithTotp("ADMIN01",codeAt(now)))?.role).toBe("administrator");
+  expect(await signInWithTotp(administratorEmail,password,codeAt(now))).toBeUndefined();
+  expect(await signInWithTotp("ADMIN01","",codeAt(now))).toBeUndefined();
+  expect(await signInWithTotp("ADMIN01","wrong",codeAt(now))).toBeUndefined();
+  expect(await signInWithTotp("ADMIN01",password,"invalid")).toBeUndefined();
+  expect(adminViewer(await signInWithTotp("ADMIN01",password,codeAt(now)))?.role).toBe("administrator");
 });
 
 it("checks active status and TOTP for regular staff and requires Super Admin approval",async()=>{
   for(const role of ["operations","super"]) {
     const form=new FormData();
     for(const [key,value] of Object.entries({operation:"add",role,label:role,username:"test-"+role,totpSecret:"A".repeat(32)})) form.set(key,value);
-    await perform(admin,"staff",form,"preview");
+    await perform(admin,"staff",form,"preview",await hashPassword(password));
     const id=String(rows("SELECT id FROM ops_staff WHERE role=?",role)[0].id);
     if(role==="super") {
-      expect(signInWithTotp("test-"+role,codeAt(now))).toBeUndefined();
+      expect(await signInWithTotp("test-"+role,password,codeAt(now))).toBeUndefined();
       const approve=new FormData();
       approve.set("id",id);
       approve.set("operation","approve");
       await perform(admin,"staff",approve,"preview");
     }
-    const token=signInWithTotp("test-"+role,codeAt(now));
+    expect(await signInWithTotp("test-"+role,"incorrect",codeAt(now))).toBeUndefined();
+    const token=await signInWithTotp("test-"+role,password,codeAt(now));
     const viewer=adminViewer(token)!;
     expect(viewer.role).toBe(role);
     expect(can(viewer,"participants")).toBe(role==="super");
-    expect(signInWithTotp("test-"+role,codeAt(now))).toBeUndefined();
+    expect(await signInWithTotp("test-"+role,password,codeAt(now))).toBeUndefined();
     database.prepare("UPDATE ops_staff SET active=0 WHERE id=?").run(id);
     expect(adminViewer(token)).toBeUndefined();
   }
+});
+
+it("requires a password for legacy staff, allows a reset and invalidates old sessions",async()=>{
+  database.prepare("INSERT INTO ops_staff VALUES(?,?,?,?,?,?,1)").run("legacy","legacy","Legacy","disabled","editor",null);
+  database.prepare("INSERT INTO ops_super_admins(staff_id,totp_secret) VALUES(?,?)").run("legacy","A".repeat(32));
+  expect(await signInWithTotp("legacy","disabled",codeAt(now))).toBeUndefined();
+  const form=new FormData();
+  for(const [key,value] of Object.entries({operation:"edit",id:"legacy",username:"legacy",label:"Legacy"})) form.set(key,value);
+  await perform(admin,"staff",form,"preview",await hashPassword(password));
+  const token=await signInWithTotp("legacy",password,codeAt(now));
+  expect(adminViewer(token)?.id).toBe("legacy");
+  await perform(admin,"staff",form,"preview",await hashPassword("new-password"));
+  expect(adminViewer(token)).toBeUndefined();
+  vi.mocked(Date.now).mockReturnValue(now+30000);
+  expect(await signInWithTotp("legacy",password,codeAt(now+30000))).toBeUndefined();
+  expect(adminViewer(await signInWithTotp("legacy","new-password",codeAt(now+30000)))?.id).toBe("legacy");
 });
 
 it("publishes personal profiles once, isolates bookings and adds unique published event days atomically",()=>{

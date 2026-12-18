@@ -410,18 +410,18 @@ export function adminViewer(token?: string): Viewer | undefined {
   const row = one(`SELECT a.id,a.label,a.role,a.scope FROM ops_staff_sessions s
     JOIN ops_staff a ON a.id=s.staff_id JOIN ops_super_admins p ON p.staff_id=a.id
     WHERE s.token_hash=? AND s.expires>? AND a.active=1 AND (a.role<>'super' OR p.approved_at IS NOT NULL)`,
-    hash("totp:"+token), Date.now());
+    hash("password-totp:"+token), Date.now());
   if (row && row.role !== "administrator" && Object.hasOwn(roles,String(row.role))) {
     return { id:String(row.id), name:String(row.label), role:row.role as Role, scope:row.scope as string|null };
   }
 }
 
 export function staffAccount(username: string) {
-  const row = one(`SELECT a.id,a.role,p.totp_secret FROM ops_staff a
+  const row = one(`SELECT a.id,a.role,a.password_hash,p.totp_secret FROM ops_staff a
     LEFT JOIN ops_super_admins p ON p.staff_id=a.id
     WHERE a.username=? AND a.active=1 AND (a.role<>'super' OR p.approved_at IS NOT NULL)`, username);
   if (!row || !Object.hasOwn(roles, String(row.role)) || row.role === "administrator") return;
-  return { id: String(row.id), role: row.role as Role, totpSecret: row.totp_secret as string | null };
+  return { id: String(row.id), role: row.role as Role, passwordHash: String(row.password_hash), totpSecret: row.totp_secret as string | null };
 }
 
 export function activeSchoolAccount(id: string) {
@@ -435,14 +435,14 @@ export function schoolSignInPath(id: string) {
 export function startStaffSession(id: string) {
   const token = newToken();
   run("DELETE FROM ops_staff_sessions WHERE expires<=?", Date.now());
-  run("INSERT INTO ops_staff_sessions VALUES(?,?,?)", hash("totp:"+token), id, Date.now() + sessionDuration);
+  run("INSERT INTO ops_staff_sessions VALUES(?,?,?)", hash("password-totp:"+token), id, Date.now() + sessionDuration);
   const staff = one("SELECT role,label,scope FROM ops_staff WHERE id=?", id);
   if (staff) audit({ id, name: String(staff.label), role: staff.role as Role, scope: staff.scope as string | null }, "auth.login", id);
   return token;
 }
 
 export function endStaffSession(token?: string) {
-  if (token && /^[a-f0-9]{64}$/.test(token)) run("DELETE FROM ops_staff_sessions WHERE token_hash=?", hash("totp:"+token));
+  if (token && /^[a-f0-9]{64}$/.test(token)) run("DELETE FROM ops_staff_sessions WHERE token_hash=?", hash("password-totp:"+token));
 }
 
 export function redeemTotp(account: string, tick: number) {
@@ -755,7 +755,7 @@ function pruneUnusedProgramImages() {
   )`);
 }
 
-export async function perform(viewer: Viewer, module: Module, form: FormData, mode: string) {
+export async function perform(viewer: Viewer, module: Module, form: FormData, mode: string, passwordHash?: string) {
   const text = (key: string, max = 160, required = true) => {
     const input = form.get(key);
     const value = typeof input === "string" ? input.trim() : "";
@@ -1755,6 +1755,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         break;
       case "staff/add": {
         requireRule(hasAdminAccess(viewer));
+        requireRule(passwordHash,"Hãy đặt mật khẩu cho tài khoản.","password");
         const username = text("username",64); const role = text("role",24); const scope = text("scope",64,false);
         validateStaffUsername(username);
         requireRule(Object.hasOwn(roles,role) && role !== "administrator" && (role !== "super" || isAdministrator(viewer)),
@@ -1764,7 +1765,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         const secret = normalizeTotpSecret(text("totpSecret", 136, false));
         requireRule(secret, "Nhập khóa TOTP Base32 hợp lệ.", "totpSecret");
         run("INSERT INTO ops_staff(id,username,label,password_hash,role,scope,active) VALUES(?,?,?,?,?,?,?)",
-          id, username, text("label"), "disabled", role, scope || null, isSuper ? 0 : 1);
+          id, username, text("label"), passwordHash, role, scope || null, isSuper ? 0 : 1);
         if (secret) run("INSERT INTO ops_super_admins(staff_id,totp_secret) VALUES(?,?)", id, secret);
         break;
       }
@@ -1807,9 +1808,9 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
           if (staff.role !== role || staff.scope !== (scope || null)) {
             validateStaffScope(role as Role, scope, staff.role === role && staff.scope === allScope && scope === allScope);
           }
-          run("UPDATE ops_staff SET username=?,label=?,role=?,scope=? WHERE id=?",
-            username, text("label"), role, scope || null, target);
-          if (staff.username !== username || staff.role !== role || staff.scope !== (scope || null)) {
+          run("UPDATE ops_staff SET username=?,label=?,role=?,scope=?,password_hash=COALESCE(?,password_hash) WHERE id=?",
+            username, text("label"), role, scope || null, passwordHash ?? null, target);
+          if (passwordHash || staff.username !== username || staff.role !== role || staff.scope !== (scope || null)) {
             run("DELETE FROM ops_staff_sessions WHERE staff_id=?", target);
           }
         } else {

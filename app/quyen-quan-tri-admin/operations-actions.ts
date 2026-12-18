@@ -8,6 +8,7 @@ import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { adminViewer, audit, can, operationError, perform, permissions, readEnrolmentWorkbook, type Module, type Viewer } from "@/lib/admin-operations";
 import { getVerificationDelivery, sendVerification, verificationMode } from "@/lib/mail";
+import { hashPassword, staffPasswordMax, staffPasswordMin } from "@/lib/password";
 import { readRegistration } from "@/lib/registration";
 import { adminCookieName, allowEmailRetry, allowRegistrationEmail, prepareVerification } from "@/lib/store";
 
@@ -61,10 +62,20 @@ export async function operate(module: Module, _state: { ok: boolean; message: st
     return { ok: false, message: "Phiên đã hết hoặc bạn không có quyền thao tác." };
   }
   const operation=form.get("operation");
+  let passwordHash: string | undefined;
+  if (module==="staff" && (operation==="add" || (operation==="edit" && form.get("password")))) {
+    const password=form.get("password");
+    if(typeof password!=="string" || !password.trim() || password.length<staffPasswordMin || password.length>staffPasswordMax) {
+      return { ok:false, message:`Mật khẩu cần từ ${staffPasswordMin} đến ${staffPasswordMax} ký tự.`, field:"password" };
+    }
+    passwordHash=await hashPassword(password);
+    const active=adminViewer((await cookies()).get(adminCookieName)?.value);
+    if(active?.id!==viewer.id || active.role!==viewer.role) return {ok:false,message:"Phiên quản trị đã hết."};
+  }
   let message: string;
   try {
     if (module === "participants" && form.get("operation") === "add") return await inviteParticipant(viewer, form);
-    message = await perform(viewer, module, form, verificationMode());
+    message = await perform(viewer, module, form, verificationMode(), passwordHash);
     revalidatePath(adminPath);
     if (module === "events" || module === "contests") revalidatePath(`${adminPath}/chuong-trinh/[kind]/[id]`, "page");
     if (module === "sites" || module === "attendance") {
