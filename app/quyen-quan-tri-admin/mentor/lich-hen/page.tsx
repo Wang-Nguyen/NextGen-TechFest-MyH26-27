@@ -1,7 +1,7 @@
+import AdminBackLink from "../../admin-back-link";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, CalendarCheck, Download, Inbox } from "lucide-react";
+import { CalendarCheck, Download, Inbox } from "lucide-react";
 import { adminPath } from "@/lib/admin-path";
 import { mentorSlots, slotTime } from "@/lib/booking";
 import { adminModuleLinks, moduleTitles } from "../../panels";
@@ -21,7 +21,7 @@ export default async function MentorBookingsPage() {
     links={adminModuleLinks(viewer)} mailPreview={isAdministrator(viewer) && isMailPreview()}>
     <div className="mentor-route" data-color="violet">
       <header className="mentor-route-heading">
-        <Link className="ops-program-back" href={`${adminPath}?m=mentor`}><ArrowLeft size={17} aria-hidden="true"/>Quản lý Mentor</Link>
+        <AdminBackLink href={`${adminPath}?m=mentor`} destination="quản lý Mentor" />
         <div className="mentor-route-title">
           <span className="mentor-route-icon"><CalendarCheck size={22} aria-hidden="true"/></span>
           <div><h1>Lịch đăng ký Mentor</h1><p>Theo dõi thông tin liên hệ và địa điểm của các buổi tư vấn.</p></div>

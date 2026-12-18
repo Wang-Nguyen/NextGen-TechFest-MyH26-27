@@ -1,6 +1,7 @@
+import AdminBackLink from "../../../admin-back-link";
 import AssessmentSelect from "../../../assessment-select";
 import Link from "next/link";
-import { ArrowLeft, Eye, Download, Search, SlidersHorizontal, Users } from "lucide-react";
+import { Eye, Download, Search, SlidersHorizontal, Users } from "lucide-react";
 import { notFound } from "next/navigation";
 import { assessmentAttempts, assessmentVersion, onlineAssessmentDashboard } from "@/lib/assessment-store";
 import { scoreLabel, type AssessmentResult } from "@/lib/assessment-score";
@@ -28,7 +29,7 @@ export default async function VersionAttempts({ params, searchParams }: {
   const secondary = "festival-button outlined admin-button-refined";
   return <>
     <header className="assessment-page-heading">
-      <Link href={`${onlineAdminPath}/${id}`} className="ops-program-back"><ArrowLeft size={16} aria-hidden />{definition.title}</Link>
+      <AdminBackLink href={`${onlineAdminPath}/${id}`} destination={definition.title} />
       <h1 className="definition-title">Danh sách người làm bài</h1>
     </header>
     <section className="ops-block bank-panel review-panel" id="luot-lam-bai">

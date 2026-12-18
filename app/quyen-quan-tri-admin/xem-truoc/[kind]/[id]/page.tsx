@@ -1,7 +1,6 @@
+import AdminBackLink from "../../../admin-back-link";
 import { adminPath } from "@/lib/admin-path";
 import { cookies } from "next/headers";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { notFound } from "next/navigation";
 import { adminViewer, programPreview } from "@/lib/admin-operations";
 import { editorialData } from "@/lib/program-editorial";
@@ -25,9 +24,7 @@ export default async function PreviewPage({ params }: { params: Promise<{ kind: 
   return <main>
     <div className="ops-preview-bar">
       <div className="container"><strong>Bản xem trước nội bộ</strong>
-        <Link className="festival-button outlined admin-button-refined" href={`${adminPath}/chuong-trinh/${kind}/${encodeURIComponent(id)}`}>
-          <ArrowLeft size={16} aria-hidden="true" /> Quay lại quản lý
-        </Link>
+        <AdminBackLink href={`${adminPath}/chuong-trinh/${kind}/${encodeURIComponent(id)}`} destination="quản lý chương trình" />
       </div>
     </div>
     {contest ? <ContestProgram record={record} coverSrc={coverSrc} preview /> : <EventProgram record={record} coverSrc={coverSrc} />}

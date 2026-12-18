@@ -1,8 +1,7 @@
+import AdminBackLink from "../../../admin-back-link";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { adminPath } from "@/lib/admin-path";
 import { adminViewer, can, globalOperator, isAdministrator, roles } from "@/lib/admin-operations";
 import { isMailPreview } from "@/lib/mail";
@@ -27,9 +26,7 @@ export default async function ProgramCreationPage({ params }: { params: Promise<
     links={adminModuleLinks(viewer)} mailPreview={isAdministrator(viewer) && isMailPreview()}>
     <div className="ops-program-detail" data-color={adminNavigation[kind].color}>
       <div className="admin-page-intro ops-module-intro">
-        <Link className="ops-program-back" href={listPath}><ArrowLeft size={17} aria-hidden="true" />
-          {kind === "events" ? "Danh sách ngày hội" : "Danh sách hạng mục thi"}
-        </Link>
+        <AdminBackLink href={listPath} destination={kind === "events" ? "danh sách ngày hội" : "danh sách hạng mục thi"} />
         <h1>{programCreation[kind].label}</h1>
       </div>
       <ProgramCreationForm v={viewer} kind={kind} />

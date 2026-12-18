@@ -51,7 +51,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <h1 id="admin-login-title">Đăng nhập quản trị</h1>
             <p>{openMailPreview ? "Đăng nhập để xem hộp thư thử." : "Sử dụng tài khoản Microsoft 365 do đơn vị cấp."}</p>
             <SignIn openMailPreview={openMailPreview} error={params["loi-dang-nhap"]} />
-            <Link className="admin-login-home" href="/"><ArrowLeft size={16} aria-hidden="true" /> Về trang chủ TechFest</Link>
+            <Link className="admin-login-home" href="/" title="Trở lại trang chủ TechFest" aria-label="Trở lại trang chủ TechFest">
+              <ArrowLeft size={17} aria-hidden="true" /> Trở lại
+            </Link>
           </div>
         </section>
       </main>

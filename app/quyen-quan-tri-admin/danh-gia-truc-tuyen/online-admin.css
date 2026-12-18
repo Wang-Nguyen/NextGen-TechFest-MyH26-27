@@ -283,8 +283,7 @@ footer.review-icons > a { width: 44px; height: 44px; background: var(--admin-sur
   gap: 14px;
   min-width: 0;
 }
-.assessment-page-heading .ops-program-back { color: var(--admin-muted); font-size: .83rem; font-weight: 600; margin-bottom: 5px; }
-.assessment-page-heading .ops-program-back:hover { color: var(--admin-blue); }
+.assessment-page-heading .ops-program-back { margin-bottom: 8px; }
 .assessment-page-heading h1 { overflow-wrap: anywhere; margin: 0; }
 .review-title, .review-facts, .review-facts span, .review-disclosure > summary {
   display: flex; align-items: center; gap: 10px;

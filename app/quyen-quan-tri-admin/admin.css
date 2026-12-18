@@ -617,14 +617,18 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
   width: fit-content;
   gap: 8px;
   margin: 20px auto 0;
-  padding-block: 8px;
-  color: var(--admin-muted);
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--admin-line);
+  border-radius: 8px;
+  background: var(--admin-surface);
+  color: var(--admin-ink);
   font-size: .84rem;
   font-weight: 650;
   text-decoration: none;
   text-underline-offset: 3px;
 }
-.admin-login-home:hover { color: var(--admin-blue); }
+.admin-login-home:hover { color: var(--admin-blue); border-color: currentColor; }
 .admin-theme :is(.admin-content, .admin-login) .form-error { background: var(--admin-danger-bg); color: var(--danger); }
 .admin-theme .admin-content .festival-button.outlined { background: var(--admin-surface); border-color: light-dark(#cfdaeb, #8496bf66); color: var(--navy); }
 .admin-theme .admin-content .festival-button.outlined:hover { background: light-dark(#f1f6ff, #29344b); border-color: var(--blue); }
@@ -1045,7 +1049,8 @@ dialog.delete-dialog {
 .ops-program-detail h1 { overflow-wrap: anywhere; }
 .ops-program-detail-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; width: 100%; }
 .ops-program-detail-heading h1 { min-width: 0; }
-.ops-program-back { display: inline-flex; align-items: center; gap: 7px; font-size: .875rem; font-weight: 700; }
+.ops-program-back.festival-button { flex: none; width: fit-content; text-decoration: none; }
+.ops-program-back:focus-visible { outline: 2px solid var(--admin-blue); outline-offset: 3px; }
 .ops-block-toolbar { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 12px; }
 .ops-block-toolbar .ops-block-heading { margin: 0; }
 .admin-heading-actions, .admin-editor-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
@@ -1690,7 +1695,6 @@ dialog.delete-dialog {
 .article-editor-breadcrumb a { color: var(--admin-blue); text-decoration: none; }
 .article-editor-breadcrumb a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .article-editor-heading { display: flex; align-items: center; min-width: 0; margin-inline-end: auto; gap: 12px; }
-.article-editor-heading .admin-icon-button { flex: none; }
 .article-editor-heading h1 { margin: 3px 0 0; font-size: clamp(1.17rem, 2vw, 1.55rem); }
 .article-editor-status { display: inline-flex; align-items: center; gap: 6px; border-radius: 99px; padding: 5px 10px; background: var(--admin-warning-bg); color: light-dark(#794500, #ffd084); font-size: .72rem; font-weight: 750; }
 .article-editor-status::before { width: 6px; height: 6px; border-radius: 50%; background: currentColor; content: ""; }

@@ -1,6 +1,6 @@
-import Link from "next/link";
+import AdminBackLink from "../../../admin-back-link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ClipboardCheck } from "lucide-react";
+import { ClipboardCheck } from "lucide-react";
 import { assessmentLetters } from "@/lib/admin-import-columns";
 import { assessmentBankStatus, rows } from "@/lib/admin-operations";
 import { readAssessmentMcq } from "@/lib/assessment-mcq";
@@ -23,7 +23,7 @@ export default async function PrepareDocument({ params }: { params: Promise<{ ba
     ...question.options.map((label, j) => `${assessmentLetters[j]}. ${label}`)].join("\n")).join("\n\n");
   return <>
     <header className="assessment-page-heading">
-      <Link className="ops-program-back" href={`${onlineAdminPath}/ngan-hang`}><ArrowLeft size={16} aria-hidden />Ngân hàng câu hỏi</Link>
+      <AdminBackLink href={`${onlineAdminPath}/ngan-hang`} destination="ngân hàng câu hỏi" />
       <h1 className="definition-title">{doc.title}</h1>
     </header>
     <section className="ops-block bank-panel review-panel">

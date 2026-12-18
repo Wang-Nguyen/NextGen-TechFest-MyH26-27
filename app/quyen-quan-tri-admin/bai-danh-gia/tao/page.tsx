@@ -1,6 +1,5 @@
-import { ArrowLeft } from "lucide-react";
+import AdminBackLink from "../../admin-back-link";
 import { cookies } from "next/headers";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { adminViewer, globalOperator, isAdministrator, roles } from "@/lib/admin-operations";
 import { adminPath } from "@/lib/admin-path";
@@ -27,9 +26,7 @@ export default async function AssessmentCreationPage() {
       <AssessmentNavigation />
       <div className="assessment-page-heading">
         <div>
-          <Link className="festival-button outlined admin-button-compact" href={listPath} style={{ marginBottom: 8 }}>
-            <ArrowLeft size={17} aria-hidden="true" /> Trở lại
-          </Link>
+          <AdminBackLink href={listPath} destination="danh sách bài đánh giá" />
           <h1 className="definition-title">{documentAssessmentCreation.label}</h1>
         </div>
       </div>

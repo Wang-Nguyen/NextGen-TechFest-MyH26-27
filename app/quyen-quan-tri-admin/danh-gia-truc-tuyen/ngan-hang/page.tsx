@@ -1,6 +1,7 @@
+import AdminBackLink from "../../admin-back-link";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ClipboardCheck, Download, Plus } from "lucide-react";
+import { ClipboardCheck, Download, Plus } from "lucide-react";
 import { adminPath } from "@/lib/admin-path";
 import { assessmentBankStatus, hasAdminAccess, rows } from "@/lib/admin-operations";
 import { readAssessmentMcq } from "@/lib/assessment-mcq";
@@ -17,7 +18,7 @@ export default async function DocumentBank() {
   return <>
     <header className="version-heading">
       <div className="assessment-page-heading">
-        <Link href={onlineAdminPath} className="ops-program-back"><ArrowLeft size={16} aria-hidden />Ngân hàng bộ đề</Link>
+        <AdminBackLink href={onlineAdminPath} destination="ngân hàng bộ đề" />
         <h1 className="definition-title">Ngân hàng câu hỏi</h1>
       </div>
       <Link href={`${adminPath}/bai-danh-gia/tao`} className="festival-button filled admin-button-refined"><Plus size={16} aria-hidden />Tạo đề tài liệu</Link>

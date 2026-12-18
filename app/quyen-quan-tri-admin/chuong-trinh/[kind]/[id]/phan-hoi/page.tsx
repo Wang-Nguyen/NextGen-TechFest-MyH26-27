@@ -1,6 +1,5 @@
-import { ArrowLeft } from "lucide-react";
+import AdminBackLink from "../../../../admin-back-link";
 import { cookies, headers } from "next/headers";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { programId } from "@/lib/access-context";
 import { isAdminNetworkAllowed } from "@/lib/admin-network";
@@ -32,9 +31,7 @@ export default async function ProgramResponsesPage({ params, searchParams }: {
     links={adminModuleLinks(viewer)} mailPreview={isAdministrator(viewer) && isMailPreview()}>
     <div className="ops-program-detail" data-color={adminNavigation[kind].color}>
       <div className="admin-page-intro ops-module-intro">
-        <Link className="ops-program-back" href={programManagementPath(kind, id)}>
-          <ArrowLeft size={17} aria-hidden="true" /> Chi tiết chương trình
-        </Link>
+        <AdminBackLink href={programManagementPath(kind, id)} destination="chi tiết chương trình" />
         <h1>{program.label ?? program.title}</h1>
       </div>
       <ProgramResponses viewer={viewer} kind={kind} id={id} requestedPage={requestedPage} />

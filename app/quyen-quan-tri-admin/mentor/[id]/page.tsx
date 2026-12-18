@@ -1,8 +1,9 @@
+import AdminBackLink from "../../admin-back-link";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, CalendarDays } from "lucide-react";
+import { CalendarDays } from "lucide-react";
 import { adminPath } from "@/lib/admin-path";
 import { mentorList, mentorSlots, slotTime } from "@/lib/booking";
 import { adminModuleLinks, moduleTitles } from "../../panels";
@@ -33,7 +34,7 @@ export default async function ManageMentorPage({ params, searchParams }: {
     links={adminModuleLinks(viewer)} mailPreview={isAdministrator(viewer) && isMailPreview()}>
     <div className="mentor-route" data-color="violet">
       <header className="mentor-route-heading">
-        <Link className="ops-program-back" href={`${adminPath}?m=mentor`}><ArrowLeft size={17} aria-hidden="true"/>Danh sách Mentor</Link>
+        <AdminBackLink href={`${adminPath}?m=mentor`} destination="danh sách Mentor" />
         <div className="mentor-route-title">
           <span className="mentor-route-icon"><CalendarDays size={22} aria-hidden="true"/></span>
           <div><h1>{mentor.name}</h1><p>{mentor.specialty} · {mentor.visible ? "Đang hiển thị công khai" : "Đang ẩn"}</p></div>

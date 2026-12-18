@@ -1,5 +1,5 @@
-import Link from "next/link";
-import { ArrowLeft, ListChecks } from "lucide-react";
+import AdminBackLink from "../../../admin-back-link";
+import { ListChecks } from "lucide-react";
 import { notFound } from "next/navigation";
 import { assessmentVersion } from "@/lib/assessment-store";
 import { groupName, questionTypes } from "@/lib/assessment-model";
@@ -22,7 +22,7 @@ export default async function QuestionPreview({ params }: { params: Promise<{ id
   }
   return <>
     <header className="assessment-page-heading">
-      <Link className="ops-program-back" href={`${onlineAdminPath}/${id}`}><ArrowLeft size={16} aria-hidden />Quay lại bộ đề</Link>
+      <AdminBackLink href={`${onlineAdminPath}/${id}`} destination="bộ đề" />
       <h1 className="definition-title">{definition.title}</h1>
     </header>
     <section className="ops-block bank-panel review-panel">

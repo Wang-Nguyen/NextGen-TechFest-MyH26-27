@@ -30,8 +30,6 @@
 .mentor-empty p, .mentor-section-empty { margin: 4px 0 0; color: var(--admin-muted); font-size: .78rem; line-height: 1.5; }
 .mentor-empty .festival-button { flex: none; min-height: 38px; padding: 0 12px; font-size: .75rem; }
 .mentor-route-heading { display: grid; gap: 12px; padding: clamp(16px, 2vw, 24px); border: 1px solid var(--admin-line); border-radius: var(--admin-radius, 16px); background: linear-gradient(110deg, var(--admin-surface), light-dark(#f5f4ff, #252840)); box-shadow: var(--admin-shadow); }
-.mentor-route-heading > .ops-program-back { display: inline-flex; align-items: center; gap: 6px; width: fit-content; color: var(--admin-blue); text-decoration: none; font-size: .79rem; font-weight: 700; }
-.mentor-route-heading > .ops-program-back:hover { text-decoration: underline; text-underline-offset: 3px; }
 .mentor-route-title { justify-content: flex-start; }
 .mentor-route-title > div { flex: 1; min-width: 0; }
 .mentor-route-title h1 { margin: 0; color: var(--admin-ink); font-size: clamp(1.25rem, 2.2vw, 1.65rem); letter-spacing: -.035em; overflow-wrap: anywhere; }

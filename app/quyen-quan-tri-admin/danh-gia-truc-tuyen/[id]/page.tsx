@@ -1,5 +1,6 @@
+import AdminBackLink from "../../admin-back-link";
 import Link from "next/link";
-import { ArrowLeft, BarChart3, CalendarDays, ChevronDown, Clock3, ExternalLink, Files, ListChecks, Pencil, Repeat, School } from "lucide-react";
+import { BarChart3, CalendarDays, ChevronDown, Clock3, ExternalLink, Files, ListChecks, Pencil, Repeat, School } from "lucide-react";
 import { notFound } from "next/navigation";
 import { assessmentVersion, onlineAssessmentDashboard } from "@/lib/assessment-store";
 import { interestGroups } from "@/lib/assessment-model";
@@ -29,7 +30,7 @@ export default async function OnlineVersion({ params }: {
   const secondary = "festival-button outlined admin-button-refined";
   return <>
     <header className="assessment-page-heading">
-      <Link href={onlineAdminPath} className="ops-program-back"><ArrowLeft size={16} aria-hidden />Ngân hàng bộ đề</Link>
+      <AdminBackLink href={onlineAdminPath} destination="ngân hàng bộ đề" />
       <div className="review-title">
         <h1 className="definition-title">{definition.title}</h1>
         <span className="version-state" data-state={version.state}>{states[version.state]}</span>

@@ -28,7 +28,11 @@ test("manages mentors from the directory and opens registrations separately", as
   await page.goto(directory);
   await page.getByRole("link", { name: "Lịch đăng ký", exact: true }).click();
   await expect(page).toHaveURL(admin + "/mentor/lich-hen");
-  await page.goto(directory);
+  const backToMentors = page.getByRole("link", { name: "Trở lại quản lý Mentor" });
+  await expect(backToMentors).toHaveText("Trở lại");
+  await expect(backToMentors).toHaveCSS("border-top-style", "solid");
+  await backToMentors.click();
+  await expect(page).toHaveURL(directory);
   await page.getByRole("link", { name: "Thêm Mentor" }).click();
   await expect(page).toHaveURL(admin + "/mentor/tao");
   const name = "Mentor An " + randomUUID().slice(0, 6);
@@ -51,7 +55,8 @@ test("manages mentors from the directory and opens registrations separately", as
   }
   await row.getByTitle("Xem hồ sơ").click();
   await expect(page.locator(".mentor-read-bio")).toBeVisible();
-  await page.goto(directory);
+  await page.getByRole("link", { name: "Trở lại danh sách Mentor" }).click();
+  await expect(page).toHaveURL(directory);
   await row.getByTitle("Sửa hồ sơ và lịch").click();
   await expect(page.locator(".mentor-form [name=name]")).toHaveValue(name);
   await page.fill("[name=specialty]", "Thiết kế sản phẩm");
@@ -217,7 +222,7 @@ test("takes both online assessments and releases results into the private profil
         expect(new URL(page.url()).pathname).toBe(previewPath);
       }).toPass({ timeout: 45_000 });
       await expect(page.locator(".review-questions > li")).toHaveCount(digital ? 30 : 45);
-      await page.getByRole("link", { name: "Quay lại bộ đề" }).click();
+      await page.getByRole("link", { name: "Trở lại bộ đề" }).click();
       await page.getByRole("button", { name: "Công bố", exact: true }).click();
       await expect(page.getByRole("dialog")).toBeVisible();
       await page.getByRole("dialog").getByRole("button", { name: "Xác nhận" }).click();
@@ -1628,7 +1633,7 @@ test("authors multiple-choice assessments and keeps inputs when switching tabs",
   } finally {
     database.close();
   }
-  await page.getByRole("link", { name: "Ngân hàng bộ đề", exact: true }).click();
+  await page.getByRole("link", { name: "Trở lại ngân hàng bộ đề", exact: true }).click();
   const link = page.getByRole("link", { name: title, exact: true });
   const href = await link.getAttribute("href");
   await page.goto(href!);

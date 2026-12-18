@@ -1,3 +1,4 @@
+import AdminBackLink from "./admin-back-link";
 import { categoryPage, pageCategories } from "@/lib/page-categories";
 import { adminPath } from "@/lib/admin-path";
 import Image from "next/image";
@@ -505,7 +506,7 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
   }
   return <>
     {addingUnit && ops(v) && <Block title="Thêm trường hoặc đơn vị" id="them-don-vi"
-      action={<Link className="festival-button outlined admin-button-refined" href={`${adminPath}?m=schools`}><ArrowLeft size={16} aria-hidden="true" /> Về danh sách</Link>}>
+      action={<AdminBackLink href={`${adminPath}?m=schools`} destination="danh sách trường và đơn vị" />}>
       <OperationForm module="schools" operation="school" label="Lưu trường hoặc đơn vị" cancelHref={`${adminPath}?m=schools`}>
         <Input name="label" label="Tên trường hoặc đơn vị" />
       </OperationForm>
@@ -1107,8 +1108,7 @@ function NewsReview({ v, state, article, query = "", category, author }: ReviewF
       row.review_status === "published" ? "Đã xuất bản" : status(row.review_status)}</span>;
   if (selected) {
     const id = s(selected.id);
-    return <Block title={s(selected.title)} icon={FileText} action={<Link className="festival-button outlined admin-button-refined"
-      href={reviewPath(tab, undefined, filters)}><ArrowLeft size={16} aria-hidden="true" /> Quay lại</Link>}>
+    return <Block title={s(selected.title)} icon={FileText} action={<AdminBackLink href={reviewPath(tab, undefined, filters)} destination="danh sách duyệt tin" />}>
       <div className="news-review-detail">
         <div className="news-review-byline">
           {reviewBadge(selected)}
@@ -1264,8 +1264,7 @@ function Content({ v, category, article, query = "", state }: {
         label={newPost ? "Tạo bài viết" : "Lưu thay đổi"} editorial cancelHref={articleAdminPath(filter, undefined, query, activeState)}
         cancelLabel="Hủy" extraAction={<ArticlePreviewButton />} successHref={newPost ? articleAdminPath() : undefined}
         actionHeading={<div className="article-editor-heading">
-          <Link className="admin-icon-button admin-details-trigger" href={articleAdminPath(filter, undefined, query, activeState)}
-            aria-label="Về danh sách bài viết"><ArrowLeft size={17} aria-hidden="true" /></Link>
+          <AdminBackLink href={articleAdminPath(filter, undefined, query, activeState)} destination="danh sách bài viết" />
           <div><div className="article-editor-breadcrumb">
             <Link href={articleAdminPath(filter, undefined, query, activeState)}>Bài viết</Link>
             <span className="article-editor-status" data-status={editorState}>{newPost ? "Bản nháp" : status(editorState)}</span>
@@ -1288,8 +1287,7 @@ function Content({ v, category, article, query = "", state }: {
             <OperationFieldError name="category" />
           </div>} />
       </OperationForm> : <Block title={s(selected?.title)} icon={FileText}
-        action={<Link className="festival-button outlined admin-button-refined"
-          href={articleAdminPath(filter, undefined, query, activeState)}><ArrowLeft size={16} aria-hidden="true" /> Về danh sách</Link>}>
+        action={<AdminBackLink href={articleAdminPath(filter, undefined, query, activeState)} destination="danh sách bài viết" />}>
         {selected?.published_at != null && administrator &&
           <OperationForm key={s(selected.id)} module="content" operation="edit-publication" record={s(selected.id)} editorial
             label="Lưu thông tin xuất bản" cancelHref={articleAdminPath(filter, undefined, query, activeState)}>

@@ -1,5 +1,5 @@
-import Link from "next/link";
-import { ArrowLeft, ListChecks } from "lucide-react";
+import AdminBackLink from "../../../../admin-back-link";
+import { ListChecks } from "lucide-react";
 import { notFound } from "next/navigation";
 import { assessmentAttemptReview, assessmentVersion } from "@/lib/assessment-store";
 import { groupName } from "@/lib/assessment-model";
@@ -20,7 +20,7 @@ export default async function AttemptDetail({ params }: { params: Promise<{ id: 
   const { result } = attempt;
   return <>
     <header className="assessment-page-heading">
-      <Link href={`${onlineAdminPath}/${id}/luot-lam-bai`} className="ops-program-back"><ArrowLeft size={16} aria-hidden />Danh sách người làm bài</Link>
+      <AdminBackLink href={`${onlineAdminPath}/${id}/luot-lam-bai`} destination="danh sách người làm bài" />
       <h1 className="definition-title">{attempt.email}</h1>
     </header>
     <section className="ops-block bank-panel review-panel">

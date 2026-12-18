@@ -1,7 +1,7 @@
+import AdminBackLink from "../../admin-back-link";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, UserRound } from "lucide-react";
+import { UserRound } from "lucide-react";
 import { adminPath } from "@/lib/admin-path";
 import { adminModuleLinks, moduleTitles } from "../../panels";
 import { isAdministrator, roles } from "@/lib/admin-operations";
@@ -20,7 +20,7 @@ export default async function CreateMentorPage({ searchParams }: { searchParams:
     links={adminModuleLinks(viewer)} mailPreview={isAdministrator(viewer) && isMailPreview()}>
     <div className="mentor-route" data-color="violet">
       <header className="mentor-route-heading">
-        <Link className="ops-program-back" href={`${adminPath}?m=mentor`}><ArrowLeft size={17} aria-hidden="true"/>Danh sách Mentor</Link>
+        <AdminBackLink href={`${adminPath}?m=mentor`} destination="danh sách Mentor" />
         <div className="mentor-route-title"><span className="mentor-route-icon"><UserRound size={22} aria-hidden="true"/></span>
           <div><h1>Tạo hồ sơ Mentor</h1><p>Thêm thông tin chuyên môn và ảnh đại diện trước khi mở lịch tư vấn.</p></div>
         </div>

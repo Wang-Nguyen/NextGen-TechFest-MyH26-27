@@ -1,4 +1,5 @@
-import { ArrowLeft, ChevronLeft, ChevronRight, ClipboardCheck, Clock, Trash2 } from "lucide-react";
+import AdminBackLink from "../../../../admin-back-link";
+import { ChevronLeft, ChevronRight, ClipboardCheck, Clock, Trash2 } from "lucide-react";
 import { cookies, headers } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -62,9 +63,7 @@ export default async function ProgramAttendancePage({ params, searchParams }: {
     links={adminModuleLinks(viewer)} mailPreview={isAdministrator(viewer) && isMailPreview()}>
     <div className="ops-program-detail" data-color={adminNavigation[kind].color}>
       <div className="admin-page-intro ops-module-intro">
-        <Link className="ops-program-back" href={managementPath}>
-          <ArrowLeft size={17} aria-hidden="true" /> Chi tiết chương trình
-        </Link>
+        <AdminBackLink href={managementPath} destination="chi tiết chương trình" />
         <h1>{program.title}</h1>
       </div>
       <Block title="Danh sách điểm danh" icon={ClipboardCheck} action={<RefreshProgramAttendance />}>
