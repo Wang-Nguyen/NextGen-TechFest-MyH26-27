@@ -884,11 +884,24 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
   .admin-content .ops-submit .festival-button.admin-button-refined { min-height: 44px; }
 }
 dialog.delete-dialog {
+  /* Shared dialogs can be mounted outside .admin-workspace. */
+  color-scheme: light;
+  --admin-surface: #fff;
+  --admin-overlay: #fff;
+  --admin-ink: #192443;
+  --admin-muted: #515e77;
+  --admin-line: #e5e9f3;
+  --admin-field-line: #ced6e6;
+  --admin-hover: #eef1ff;
+  --admin-blue: #414fa0;
+  --admin-primary: #414fa0;
+  --admin-primary-hover: #323e87;
+  --admin-danger-bg: #fff0f2;
   position: fixed;
   inset: 0;
   margin: auto;
   padding: 0;
-  width: min(28rem, calc(100% - 28px));
+  width: min(29rem, calc(100% - 32px));
   max-height: calc(100dvh - 32px);
   overflow: auto;
   overscroll-behavior: contain;
@@ -896,7 +909,7 @@ dialog.delete-dialog {
   border-radius: 20px;
   background: var(--admin-surface);
   color: var(--admin-ink);
-  box-shadow: 0 24px 80px #10193638;
+  box-shadow: 0 22px 64px #10193630, 0 4px 16px #1019360d;
   font: inherit;
   font-size: 1rem;
   text-align: left;
@@ -905,13 +918,13 @@ dialog.delete-dialog {
   letter-spacing: normal;
   overflow-wrap: anywhere;
 }
-.delete-dialog::backdrop { background: #0f193e75; backdrop-filter: blur(3px); }
+.delete-dialog::backdrop { background: #111a384f; backdrop-filter: blur(4px); }
 .delete-dialog .delete-heading {
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 12px;
-  padding: 20px 18px 0 22px;
+  padding: 22px 18px 0 24px;
 }
 .delete-dialog .delete-heading > span {
   display: grid;
@@ -931,7 +944,7 @@ dialog.delete-dialog {
   letter-spacing: normal;
 }
 .delete-dialog .delete-message {
-  padding: 14px 22px 20px;
+  padding: 14px 24px 22px;
   font-size: .94rem;
   font-weight: 400;
   line-height: 1.6;
@@ -944,8 +957,8 @@ dialog.delete-dialog {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
-  padding: 15px 22px;
-  background: var(--admin-field-bg);
+  padding: 16px 24px;
+  background: #fff;
   border-top: 1px solid var(--admin-line);
 }
 .admin-theme .delete-dialog button {

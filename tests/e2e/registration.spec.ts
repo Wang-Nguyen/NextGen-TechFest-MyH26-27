@@ -70,9 +70,22 @@ test("manages mentors from the directory and opens registrations separately", as
   await expect(page).toHaveURL(directory);
   await row.getByTitle("Sửa hồ sơ và lịch").click();
   await expect(page.locator(".mentor-form [name=name]")).toHaveValue(name);
-  await page.fill("[name=specialty]", "Thiết kế sản phẩm");
   const schedule = page.locator(".mentor-slot-form");
+  await schedule.locator("[name=day]").fill("2099-05-20");
+  await schedule.locator("[name=start]").fill("09:00");
+  await schedule.locator("[name=end]").fill("10:00");
   await schedule.locator("[name=venue]").fill("Phòng tư vấn");
+  await schedule.getByRole("button", { name: "Thêm giờ trống" }).click();
+  const prompt = page.getByRole("dialog", { name: "Thêm khung giờ tư vấn?" });
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 850 });
+    await expect(prompt).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(prompt.locator(".delete-actions")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(prompt.getByRole("button", { name: "Xác nhận lưu" })).toHaveCSS("background-color", "rgb(65, 79, 160)");
+    await prompt.screenshot({ path: testInfo.outputPath(`confirm-slot-${width}.png`), animations: "disabled" });
+  }
+  await prompt.getByRole("button", { name: "Hủy" }).click();
+  await page.fill("[name=specialty]", "Thiết kế sản phẩm");
   await schedule.getByRole("button", { name: "Hủy" }).click();
   await page.getByRole("button", { name: "Xác nhận hủy" }).click();
   await expect(schedule.locator("[name=venue]")).toHaveValue("");
