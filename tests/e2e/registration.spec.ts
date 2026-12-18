@@ -2578,3 +2578,47 @@ test("booking guide and activity controls adapt to the viewport", async ({page},
   await panel.getByRole("link",{name:"Thiếu bài năng lực số"}).click();
   await expect(panel.locator("h3")).toContainText("Năng lực số");
 });
+
+test("staff dialog creates and edits an account with a local TOTP QR",async({page},info)=>{
+  const path="/quyen-quan-tri-admin";
+  await page.goto(path);
+  await mockSignIn(page,{email:adminEmail, objectId:adminObjectId});
+  await page.getByRole("button",{name:microsoftButton}).click();
+  await expect(page.getByRole("heading",{name:"Tổng quan"})).toBeVisible({timeout:30000});
+  await page.goto(path+"?m=staff");
+  const add=page.getByRole("button",{name:"Thêm tài khoản",exact:true});
+  await add.click();
+  const dialog=page.getByRole("dialog",{name:"Thêm tài khoản quản trị",exact:true});
+  for(const width of [375,1280]){
+    await page.setViewportSize({width,height:810});
+    await dialog.screenshot({path:info.outputPath("staff-"+width+".png")});
+    expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  }
+  const username="writer-"+randomUUID().slice(0,8);
+  await dialog.locator("[name=label]").fill("Biên tập thử");
+  await dialog.locator("[name=username]").fill(username);
+  await dialog.locator("[name=role]").selectOption("school");
+  await expect(dialog.locator("[name=scope]")).toBeVisible();
+  await dialog.locator("[name=role]").selectOption("editor");
+  await expect(dialog.locator("[name=scope]")).not.toBeVisible();
+  await dialog.locator("[name=password]").fill(randomUUID());
+  await dialog.getByRole("button",{name:"Tạo khóa TOTP"}).click();
+  await dialog.getByRole("button",{name:"Xem mã QR"}).click();
+  await expect(dialog.locator("canvas")).toBeVisible();
+  await dialog.getByRole("button",{name:"Tạo tài khoản",exact:true}).click();
+  await page.getByRole("button",{name:"Xác nhận tạo"}).click();
+  await expect(dialog).not.toBeVisible({timeout:15000});
+  await expect(page.locator(".staff-success")).toContainText("Đã tạo");
+  await page.getByRole("row").filter({hasText:username}).getByRole("button",{name:"Sửa",exact:true}).click();
+  const edit=page.getByRole("dialog",{name:"Sửa tài khoản quản trị",exact:true});
+  await expect(edit.locator("[name=totpSecret]")).toHaveValue("");
+  await expect(edit.locator("[name=password]")).toHaveValue("");
+  await edit.locator("[name=label]").fill("Biên tập mới");
+  await edit.getByRole("button",{name:"Lưu thay đổi"}).click();
+  await confirmSave(page);
+  await expect(edit).not.toBeVisible();
+  await expect(page.getByRole("row").filter({hasText:username})).toContainText("Biên tập mới");
+  await add.click();
+  await expect(dialog.locator("[name=totpSecret]")).toHaveValue("");
+  await expect(dialog.locator("[name=username]")).toHaveValue("");
+});

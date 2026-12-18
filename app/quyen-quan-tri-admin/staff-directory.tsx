@@ -1,7 +1,8 @@
 "use client";
 
-import { Check, ChevronDown, Copy, KeyRound, Link2, LockKeyhole, LockKeyholeOpen, Pencil, Plus, Search, ShieldCheck, Trash2, UsersRound, X } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import QRCode from "qrcode";
+import { Eye, EyeOff, QrCode, UserPlus, Check, ChevronDown, Copy, KeyRound, Link2, LockKeyhole, LockKeyholeOpen, Pencil, Plus, Search, ShieldCheck, Trash2, UsersRound, X } from "lucide-react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { allScope } from "@/lib/admin-scope";
 import { paginate } from "@/lib/admin-pagination";
 import OperationForm from "./operation-form";
@@ -47,35 +48,103 @@ export function StaffScopeFields({ roles, sites, schools, defaultRole, defaultSc
       </select>
       <OperationFieldError name="role" />
     </OperationField>}
-    {hasLocationScope ? <OperationField required><span>Phạm vi</span>
+    {hasLocationScope ? <OperationField required className="staff-scope"><span>Phạm vi</span>
       <select name="scope" value={scope} required onChange={event => setScope(event.target.value)}>
-        <option value="" disabled>Chọn phạm vi</option>
+        <option value="" disabled>{role==="school"?"Chọn trường hoặc Zone trường":"Chọn điểm hoặc Zone điểm"}</option>
         {legacyAll && <option value={allScope}>Toàn hệ thống (hiện tại)</option>}
         {legacy && <option value={defaultScope}>Phạm vi hiện tại</option>}
         {choices.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
       </select>
+      {!choices.length && !legacy && !legacyAll && <small>Chưa có phạm vi phù hợp với vai trò này.</small>}
       <OperationFieldError name="scope" />
     </OperationField> : <input type="hidden" name="scope" value="" />}
   </>;
 }
 
-export function StaffTotpField({ editing=false }:{editing?:boolean}) {
-  const input = useRef<HTMLInputElement>(null);
-  function generate() {
-    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-    if (!input.current) return;
-    input.current.value = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => alphabet[byte & 31]).join("");
-    input.current.select();
-  }
-  return <div className="ops-field">
-    <label htmlFor={editing?"edit-totp-secret":"staff-totp-secret"}>{editing?"Khóa TOTP mới (để trống nếu giữ nguyên)":"Khóa TOTP"}</label>
-    <input ref={input} id={editing?"edit-totp-secret":"staff-totp-secret"} required={!editing} name="totpSecret" maxLength={128} autoComplete="off" spellCheck={false} />
-    <button className="festival-button outlined admin-button-refined" type="button" onClick={generate}>
-      <KeyRound size={16} aria-hidden="true" /> Tạo khóa TOTP
-    </button>
-    <small>Lưu khóa trước khi gửi. Người nhận nhập khóa vào ứng dụng xác thực để lấy mã 6 số.</small>
-    <OperationFieldError name="totpSecret" />
+export function StaffAccountForm({record,children}:{record?:string;children:ReactNode}) {
+  const container=useRef<HTMLDivElement>(null);
+  return <div ref={container}>
+    <OperationForm module="staff" operation={record?"edit":"add"} record={record}
+      label={record?"Lưu thay đổi":"Tạo tài khoản"} cancelLabel="Trở lại" editorial
+      confirmation={!record ? {message:"Bạn đã lưu khóa TOTP để cấp cho người dùng chưa?",actionLabel:"Xác nhận tạo"} : undefined}
+      onSuccess={()=>container.current?.closest("dialog")?.close("saved")}>
+      {children}
+    </OperationForm>
   </div>;
+}
+
+export function StaffPassword({required,min,max}:{required:boolean;min:number;max:number}) {
+  const [visible,setVisible]=useState(false);
+  const id=useId();
+  return <div className="ops-field staff-password">
+    <label htmlFor={id}>{required?"Mật khẩu":"Mật khẩu mới"}</label>
+    <div>
+      <input id={id} required={required} type={visible?"text":"password"} name="password" autoComplete="new-password"
+        minLength={min} maxLength={max} placeholder={required?`Ít nhất ${min} ký tự`:"Để trống nếu giữ nguyên"}/>
+      <button type="button" aria-label={visible?"Ẩn mật khẩu":"Hiện mật khẩu"} onClick={()=>setVisible(!visible)}>
+        {visible?<EyeOff size={17}/>:<Eye size={17}/>}
+      </button>
+    </div>
+    <OperationFieldError name="password"/>
+  </div>;
+}
+
+export function StaffTotpField({ editing=false,required=true }:{editing?:boolean;required?:boolean}) {
+  const input=useRef<HTMLInputElement>(null);
+  const qr=useRef<HTMLCanvasElement>(null);
+  const [key,setKey]=useState("");
+  const [feedback,setFeedback]=useState("");
+  const [showQr,setShowQr]=useState(false);
+  const id=useId();
+  const secret=key.trim().toUpperCase().replace(/=+$/,"");
+  const valid=/^[A-Z2-7]{32,128}$/.test(secret);
+  function update(value:string) {
+    setKey(value);
+    setFeedback("");
+    setShowQr(false);
+  }
+  function generate() {
+    const alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+    update(Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>alphabet[byte&31]).join(""));
+    if(input.current?.form) input.current.form.dataset.unsaved="true";
+  }
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(secret);
+      setFeedback("Đã sao chép khóa.");
+    } catch {
+      input.current?.select();
+      setFeedback("Chọn Sao chép trên thiết bị để lưu khóa.");
+    }
+  }
+  function toggleQr(){
+    if(showQr) return setShowQr(false);
+    const username=String(new FormData(input.current!.form!).get("username")??"").trim();
+    if(!username) return setFeedback("Nhập tên đăng nhập trước khi tạo mã QR.");
+    const uri="otpauth://totp/TechFest:"+encodeURIComponent(username)+"?secret="+secret+"&issuer=TechFest";
+    QRCode.toCanvas(qr.current!,uri,{width:204,margin:4},error=>{
+      setFeedback(error?"Không tạo được mã QR. Hãy nhập khóa thủ công.":"");
+      setShowQr(!error);
+    });
+  }
+  return <section className="staff-key" aria-labelledby={id+"-heading"}>
+    <div className="staff-key-heading">
+      <h3 id={id+"-heading"}><ShieldCheck size={19} aria-hidden/>Xác thực TOTP</h3>
+      <button type="button" className="staff-generate" onClick={generate}><KeyRound size={16} aria-hidden/>{key?"Tạo lại":"Tạo khóa TOTP"}</button>
+    </div>
+    <div className="ops-field">
+      <label htmlFor={id} className="staff-hidden-label">{editing?"Khóa TOTP mới":"Khóa TOTP"}</label>
+      <div className="staff-key-input">
+        <input ref={input} id={id} required={required} name="totpSecret" value={key} onChange={event=>update(event.target.value)}
+          maxLength={128} autoComplete="off" spellCheck={false} placeholder={required?"Nhập khóa TOTP":"Giữ khóa hiện tại"} />
+        <button type="button" disabled={!valid} aria-label="Sao chép khóa" title="Sao chép khóa" onClick={copy}><Copy size={17}/></button>
+        <button type="button" disabled={!valid} aria-expanded={showQr} aria-label={showQr?"Ẩn mã QR":"Xem mã QR"} title="Mã QR" onClick={toggleQr}><QrCode size={18}/></button>
+      </div>
+      <OperationFieldError name="totpSecret" />
+    </div>
+    <canvas hidden={!showQr} ref={qr} aria-label="Mã QR thiết lập TOTP"/>
+    <p role="status">{feedback || (showQr?"Quét mã bằng ứng dụng xác thực trước khi lưu.":"Lưu khóa hoặc quét mã QR trước khi xác nhận. Khóa sẽ không hiển thị lại.")}</p>
+  </section>;
 }
 
 const fold = (value: string) => value.toLocaleLowerCase("vi").normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d");
@@ -112,6 +181,16 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
   const [editingId, setEditingId] = useState<string>();
   const dialog = useRef<HTMLDialogElement>(null);
   const editDialog = useRef<HTMLDialogElement>(null);
+  const [revision,setRevision]=useState(0);
+  const [success,setSuccess]=useState("");
+  function closed(modal:HTMLDialogElement,editing:boolean){
+    if(!modal.open && modal.returnValue==="saved") {
+      setSuccess(editing?"Đã cập nhật tài khoản.":"Đã tạo tài khoản quản trị.");
+      modal.returnValue="";
+    }
+    if(editing) setEditingId(undefined);
+    else setRevision(n=>n+1);
+  }
   const editing = accounts.find(account => account.id === editingId);
   const term = fold(query.trim());
   const results = accounts.filter(account =>
@@ -127,10 +206,12 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
         <div><h1>Quản lý tài khoản quản trị</h1>
           <p className="supporting">Cấp tài khoản và phân quyền cho nhân sự TechFest.</p></div>
       </div>
-      <button type="button" className="admin-primary" onClick={() => dialog.current?.showModal()}>
+      <button type="button" className="admin-primary" onClick={() => {setSuccess("");dialog.current?.showModal();}}>
         <Plus size={19} aria-hidden="true" />Thêm tài khoản
       </button>
     </section>
+    {success && <div role="status" className="staff-success"><Check size={18}/>{success}
+      <button type="button" aria-label="Đóng thông báo" onClick={()=>setSuccess("")}><X size={17}/></button></div>}
     <div className="admin-directory-toolbar admin-staff-filters">
       <label className="admin-directory-input">
         <Search size={18} aria-hidden="true" />
@@ -171,7 +252,7 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
               {account.signInLink && <SchoolLink url={account.signInLink} />}
               <div className="admin-row-actions">
                 {account.edit && <button className="festival-button outlined" type="button" onClick={() => {
-                  setEditingId(account.id);
+                  setSuccess("");setEditingId(account.id);
                   editDialog.current?.showModal();
                 }}><Pencil size={15} aria-hidden="true" /> Sửa</button>}
                 {account.operation &&
@@ -191,18 +272,18 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
         label="tài khoản quản trị" onPageChange={setRequestedPage} />
       {results.length === 0 && <p className="admin-directory-empty">Không tìm thấy tài khoản phù hợp.</p>}
     </section>
-    <dialog ref={dialog} className="admin-staff-dialog" aria-labelledby="admin-add-title">
+    <dialog ref={dialog} className="admin-staff-dialog staff-editor" aria-labelledby="admin-add-title" onClose={e=>{if(e.target===e.currentTarget) closed(e.currentTarget,false);}}>
       <div className="admin-dialog-heading">
-        <h2 id="admin-add-title">Thêm tài khoản quản trị</h2>
+        <h2 id="admin-add-title"><UserPlus aria-hidden/>Thêm tài khoản quản trị</h2>
         <button type="button" className="admin-icon-button" aria-label="Đóng biểu mẫu" onClick={() => dialog.current?.close()}>
           <X size={20} aria-hidden="true" />
         </button>
       </div>
-      {children}
+      <div key={revision}>{children}</div>
     </dialog>
-    <dialog ref={editDialog} className="admin-staff-dialog" aria-labelledby="admin-edit-title" onClose={() => setEditingId(undefined)}>
+    <dialog ref={editDialog} className="admin-staff-dialog staff-editor" aria-labelledby="admin-edit-title" onClose={e=>{if(e.target===e.currentTarget) closed(e.currentTarget,true);}}>
       <div className="admin-dialog-heading">
-        <h2 id="admin-edit-title">Sửa tài khoản quản trị</h2>
+        <h2 id="admin-edit-title"><Pencil aria-hidden/>Sửa tài khoản quản trị</h2>
         <button type="button" className="admin-icon-button" aria-label="Đóng biểu mẫu" onClick={() => editDialog.current?.close()}>
           <X size={20} aria-hidden="true" />
         </button>

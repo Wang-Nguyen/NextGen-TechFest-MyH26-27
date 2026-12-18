@@ -25,7 +25,7 @@ import { showProgramQr } from "./program-attendance-action";
 import SchoolNameDialog from "./school-name-dialog";
 import RowDetailsDialog from "./row-details-dialog";
 import { staffPasswordMin, staffPasswordMax } from "@/lib/password";
-import StaffDirectory, { StaffScopeFields, StaffTotpField, type StaffAccount } from "./staff-directory";
+import StaffDirectory, { StaffAccountForm, StaffPassword, StaffScopeFields, StaffTotpField, type StaffAccount } from "./staff-directory";
 import ParticipantDirectory from "./participant-directory";
 import ContestDirectory from "./contest-directory";
 import { todayInVietnam } from "@/lib/registration";
@@ -1416,16 +1416,15 @@ function Staff({ v }: { v: Viewer }) {
     return {
       id: s(r.id), name: s(r.label), username: s(r.username), needsKey: Boolean(r.needs_key), needsPassword: Boolean(r.needs_password), role: s(r.role),
       scope: s(r.scope_id) === allScope ? "Toàn hệ thống" : s(r.scope) || "Theo vai trò", status, operation,
-      edit: editable ? <OperationForm module="staff" operation="edit" record={s(r.id)} label="Lưu thay đổi" editorial>
+      edit: editable ? <StaffAccountForm record={s(r.id)}>
         <div className="ops-grid staff-account-fields">
           <Input name="label" label="Tên hiển thị" value={s(r.label)} />
           <Input name="username" label="Tên đăng nhập" value={s(r.username)} maxLength={64} />
           <StaffScopeFields roles={regularRoles} sites={sites} schools={schools} defaultRole={s(r.role)} defaultScope={s(r.scope_id)} roleLocked={isSuper} />
-          <Input name="password" label={r.needs_password ? "Cấp mật khẩu" : "Mật khẩu mới (để trống nếu giữ nguyên)"} type="password"
-            required={Boolean(r.needs_password)} minLength={staffPasswordMin} maxLength={staffPasswordMax}/>
-          <StaffTotpField editing />
+          <StaffPassword required={Boolean(r.needs_password)} min={staffPasswordMin} max={staffPasswordMax}/>
+          <StaffTotpField editing required={Boolean(r.needs_key)}/>
         </div>
-      </OperationForm> : undefined,
+      </StaffAccountForm> : undefined,
     };
   });
   for (const role of ["super", "administrator"] as const) {
@@ -1435,20 +1434,18 @@ function Staff({ v }: { v: Viewer }) {
       id: account.id, name: account.label, username: account.username, role, scope: "Toàn hệ thống",
       status: account.active ? "active" : "locked",
       operation: role === "super" && mayManageSuper ? (account.active ? "disable" : "enable") : undefined,
-      edit: role === "super" && mayManageSuper ? <OperationForm module="staff" operation="edit" record={account.id} label="Lưu thay đổi" editorial>
+      edit: role === "super" && mayManageSuper ? <StaffAccountForm record={account.id}>
         <Input name="label" label="Tên hiển thị" value={account.label} />
-      </OperationForm> : undefined,
+      </StaffAccountForm> : undefined,
     });
   }
   return <StaffDirectory accounts={accounts} roleLabels={roleLabels}>
-    <p className="supporting">Phạm vi chỉ áp dụng cho Điều phối, check-in, mentor và đại diện trường. Chọn một điểm/trường hoặc Zone cùng loại để giới hạn dữ liệu của tài khoản; các vai trò khác dùng quyền và phân công sẵn có.</p>
-    <p className="supporting">Đăng nhập bằng tài khoản, mật khẩu và mã TOTP.</p>
-    <OperationForm module="staff" operation="add" label="Tạo tài khoản"><div className="ops-grid staff-account-fields">
+    <StaffAccountForm><div className="ops-grid staff-account-fields">
         <Input name="label" label="Tên hiển thị" /><Input name="username" label="Tên đăng nhập" maxLength={64} />
         <StaffScopeFields roles={mayManageSuper ? [...regularRoles,{ value: "super", label: roles.super }] : regularRoles} sites={sites} schools={schools} />
-        <Input name="password" label={`Mật khẩu (ít nhất ${staffPasswordMin} ký tự)`} type="password" minLength={staffPasswordMin} maxLength={staffPasswordMax}/>
+        <StaffPassword required min={staffPasswordMin} max={staffPasswordMax}/>
         <StaffTotpField />
-    </div></OperationForm>
+    </div></StaffAccountForm>
   </StaffDirectory>;
 }
 

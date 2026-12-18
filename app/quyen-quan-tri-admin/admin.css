@@ -2237,3 +2237,77 @@ dialog.delete-dialog {
   .login-actions :is(a,button) { padding-inline:10px; }
   .admin-login-brand { min-height:76px; }
 }
+
+/* Staff account dialogs */
+.admin-staff-dialog.staff-editor {
+  width:min(640px,calc(100% - 24px)); padding:0; --staff-pad:24px;
+  background:var(--admin-surface); overscroll-behavior:contain;
+}
+.staff-editor .admin-dialog-heading {
+  padding:18px var(--staff-pad); border-bottom:1px solid var(--admin-line);
+}
+.staff-editor .admin-dialog-heading h2 { display:flex; gap:12px; align-items:center; font-size:1.16rem; letter-spacing:-.02em; }
+.staff-editor .admin-dialog-heading h2 svg {
+  width:40px; height:40px; padding:10px; border-radius:12px; flex:none;
+  color:var(--admin-violet-ink); background:var(--admin-violet-bg);
+}
+.staff-editor .admin-dialog-heading button { flex:none; }
+.staff-editor .ops-editor-form { margin:0; padding:0; gap:0; border:0; box-shadow:none; background:none; }
+.staff-editor .ops-editor-form > .ops-form-controls { padding:20px var(--staff-pad); }
+.staff-editor .staff-account-fields { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.staff-editor .ops-field { min-width:0; display:grid; gap:6px; }
+.staff-editor .ops-field > :is(label,span) { font-size:.87rem; font-weight:650; color:var(--admin-ink); }
+.staff-editor .ops-field :is(input,select) {
+  min-width:0; width:100%; min-height:44px; padding:10px 12px; border-radius:10px;
+  color:var(--admin-ink); border:1px solid var(--admin-field-line); background:var(--admin-field-bg); font-size:.88rem;
+}
+.staff-editor .ops-field :is(input,select):focus { outline:2px solid var(--admin-blue); outline-offset:1px; }
+.staff-editor .staff-scope { grid-column:1/-1; order:1; }
+.staff-editor .staff-key {
+  grid-column:1/-1; order:2; min-width:0; border:1px solid var(--admin-line);
+  background:var(--admin-field-bg); border-radius:14px; padding:15px; display:grid; gap:10px; grid-template-columns:minmax(0,1fr);
+}
+.staff-key-heading, .staff-key-heading h3, .staff-generate, .staff-key-input, .staff-success {
+  display:flex; align-items:center; gap:8px;
+}
+.staff-key-heading { justify-content:space-between; flex-wrap:wrap; }
+.staff-key-heading h3 { margin:0; font-size:.94rem; color:var(--admin-ink); }
+.staff-key-heading h3 svg { color:var(--admin-blue); }
+.staff-key button,.staff-password button,.staff-success button {
+  background:none; color:var(--admin-blue); border:0; border-radius:8px; cursor:pointer; font:inherit;
+  min-width:36px; min-height:36px; display:inline-flex; align-items:center; justify-content:center;
+}
+.staff-key .staff-generate { background:var(--admin-surface); border:1px solid var(--admin-field-line); padding:0 10px; font-size:.8rem; font-weight:650; }
+.staff-key button:hover:not(:disabled),.staff-password button:hover,.staff-success button:hover { background:var(--admin-hover); }
+.staff-key button:disabled { opacity:.45; cursor:default; }
+.staff-key-input, .staff-password > div { display:flex; align-items:center; position:relative; min-width:0; gap:2px; }
+.staff-password > div button { position:absolute; right:4px; }
+.staff-editor .staff-password input { padding-right:44px; }
+.staff-editor .staff-key-input input { background:var(--admin-surface); font-family:monospace; }
+.staff-editor .staff-key-input input::placeholder { font-family:var(--font-sans,system-ui); font-size:.84rem; }
+.staff-key p { color:var(--admin-muted); font-size:.79rem; margin:0; line-height:1.5; }
+.staff-key canvas { justify-self:center; max-width:100%; border-radius:10px; }
+.staff-hidden-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.staff-editor .ops-editor-form > .ops-submit {
+  margin:0; padding:16px var(--staff-pad); border-top:1px solid var(--admin-line);
+  background:var(--admin-surface); justify-content:flex-end;
+}
+.staff-editor .ops-submit > .festival-button { min-height:42px; padding-inline:16px; border-radius:10px; }
+.staff-editor .ops-submit > p { flex-basis:100%; order:-1; margin:0; }
+.staff-success { background:var(--admin-success-bg); color:var(--admin-success-ink); border-radius:12px; padding:6px 10px 6px 16px; font-size:.88rem; }
+.staff-success button { margin-left:auto; color:inherit; }
+@media(max-width:560px){
+  .admin-staff-dialog.staff-editor { --staff-pad:16px; }
+  .staff-editor .staff-account-fields { grid-template-columns:minmax(0,1fr); gap:13px; }
+  .staff-editor .admin-dialog-heading { padding-block:12px; }
+  .staff-editor .admin-dialog-heading h2 { font-size:1rem; gap:8px; }
+  .staff-editor .admin-dialog-heading h2 svg { width:32px; height:32px; padding:7px; }
+  .staff-editor .staff-key { padding:12px; }
+  .staff-editor .ops-field :is(input,select) { font-size:1rem; }
+  .staff-editor .ops-submit > .festival-button { padding-inline:10px; font-size:.83rem; }
+  .staff-editor .staff-key-input input::placeholder { font-size:.78rem; }
+  .staff-key-heading h3 { font-size:.85rem; gap:5px; }
+  .staff-key .staff-generate { font-size:.76rem; padding-inline:8px; gap:5px; }
+  .staff-key-heading { gap:6px; }
+  .staff-editor .staff-key-input input { padding-inline:9px; }
+}
