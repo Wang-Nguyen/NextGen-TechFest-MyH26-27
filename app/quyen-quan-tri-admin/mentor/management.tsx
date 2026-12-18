@@ -1,6 +1,7 @@
-import { ArrowLeft, CalendarPlus, CalendarDays, Eye, EyeOff, MapPin, Save, Trash2, UserPlus } from "lucide-react";
+import { ArrowLeft, CalendarDays, Eye, EyeOff, MapPin, Save, Trash2, UserPlus } from "lucide-react";
 import Link from "next/link";
 import Portrait from "./portrait";
+import SlotFields from "./slot-fields";
 import { adminPath } from "@/lib/admin-path";
 import { mentorList, mentorSlots, slotTime } from "@/lib/booking";
 import { todayInVietnam } from "@/lib/registration";
@@ -19,13 +20,14 @@ export function MentorProfileForm({ mentor }: { mentor?: ReturnType<typeof mento
     <label className="mentor-field-wide">Giới thiệu<textarea required name="bio" maxLength={1500} rows={5}
       defaultValue={String(mentor?.bio ?? "")} placeholder="Chia sẻ kinh nghiệm và nội dung Mentor có thể tư vấn."/></label>
     </div>
+    {mentor && <SlotFields today={todayInVietnam()}/>}
     <div className="mentor-form-actions">
       <Link className="festival-button outlined admin-button-refined ops-back-action" href={mentor ? returnTo + "?view=1" : adminPath + "?m=mentor"}>
         <ArrowLeft size={16} aria-hidden/>Trở lại
       </Link>
       <button className="admin-primary" name="action" value={mentor ? "edit" : "create"}>
         {mentor ? <Save size={17} aria-hidden/> : <UserPlus size={17} aria-hidden/>}
-        {mentor ? "Lưu hồ sơ" : "Tạo hồ sơ Mentor"}
+        {mentor ? "Lưu" : "Tạo hồ sơ Mentor"}
       </button>
     </div>
   </form>;
@@ -34,23 +36,7 @@ export function MentorProfileForm({ mentor }: { mentor?: ReturnType<typeof mento
 export function MentorScheduleManager({ mentorId }: { mentorId: string }) {
   const slots = mentorSlots().filter(slot => slot.mentor === mentorId);
   const returnTo = `${adminPath}/mentor/${encodeURIComponent(mentorId)}`;
-  return <>
-    <section className="mentor-section" id="them-gio">
-      <div className="mentor-section-heading"><div><h2><CalendarPlus size={19}/>Thêm khung giờ</h2><p>Giờ Việt Nam (GMT+7)</p></div></div>
-      <form action={save} className="mentor-form mentor-slot-form" data-confirm-save="Thêm khung giờ tư vấn">
-        <input type="hidden" name="id" value={mentorId}/>
-        <input type="hidden" name="returnTo" value={returnTo}/>
-        <label>Ngày tư vấn<input type="date" name="day" required min={todayInVietnam()}/></label>
-        <label>Bắt đầu<input type="time" name="start" required/></label>
-        <label>Kết thúc<input type="time" name="end" required/></label>
-        <label>Địa điểm<input name="venue" required maxLength={300} placeholder="Phòng, khu vực hoặc hình thức tư vấn"/></label>
-        <div className="mentor-form-actions">
-          <button type="reset" className="festival-button outlined admin-button-refined ops-back-action"><ArrowLeft size={16} aria-hidden/>Hủy</button>
-          <button className="admin-primary" name="action" value="slot"><CalendarPlus size={17} aria-hidden="true"/>Thêm giờ trống</button>
-        </div>
-      </form>
-    </section>
-    <section className="mentor-section">
+  return <section className="mentor-section">
       <div className="mentor-section-heading"><div><h2><CalendarDays size={19}/>Khung giờ đã tạo ({slots.length})</h2>{!!slots.length && <p>Chỉ có thể xóa khung giờ chưa được đặt.</p>}</div></div>
       {!slots.length ? <p className="mentor-section-empty"><CalendarDays size={20}/>Chưa có lịch. Dùng biểu mẫu phía trên để thêm giờ tư vấn.</p> :
         <div className="mentor-slot-list">{slots.map(slot => <article className="mentor-slot-row" key={slot.id}>
@@ -63,8 +49,7 @@ export function MentorScheduleManager({ mentorId }: { mentorId: string }) {
                 data-confirm-message={`Xóa khung giờ ${slotTime(slot)} tại ${slot.venue}?`}><Trash2 size={15} aria-hidden="true"/>Xóa giờ</button>
             </form>}
         </article>)}</div>}
-    </section>
-  </>;
+    </section>;
 }
 
 export function MentorStatusForm({ mentor }: { mentor: ReturnType<typeof mentorList>[number] }) {

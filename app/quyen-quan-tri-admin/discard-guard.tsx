@@ -61,16 +61,13 @@ export default function DiscardGuard() {
       if (!dirty.length && !back) return;
       event.preventDefault();
       event.stopPropagation();
-      const resetFields = back?.matches('button[type="reset"]');
-      const title = resetFields ? "Hủy nhập khung giờ?" : "Xác nhận trở lại";
-      const message = resetFields ? "Thông tin khung giờ đang nhập sẽ được xóa. Hồ sơ Mentor vẫn được giữ nguyên." :
-        dirty.length ? "Những thay đổi chưa lưu sẽ bị mất nếu bạn thoát." :
+      const message = dirty.length ? "Những thay đổi chưa lưu sẽ bị mất nếu bạn thoát." :
           back?.title ? back.title + "?" : "Bạn có muốn trở lại?";
       setPrompt({
         kind: dirty.length ? "discard" : "confirm",
-        title: dirty.length && !resetFields ? "Bỏ thay đổi và thoát?" : title,
+        title: dirty.length ? "Bỏ thay đổi và thoát?" : "Xác nhận trở lại",
         message,
-        actionLabel: resetFields ? "Xác nhận hủy" : dirty.length ? "Bỏ thay đổi" : "Xác nhận trở lại",
+        actionLabel: dirty.length ? "Bỏ thay đổi" : "Xác nhận trở lại",
         resume: () => {
           dirty.forEach(form => form.removeAttribute("data-unsaved"));
           resume();

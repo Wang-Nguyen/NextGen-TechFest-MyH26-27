@@ -55,6 +55,14 @@ export function manageMentor(viewer:Viewer, form:FormData,photo=""){
   const id=input("id")||randomUUID();
   return transaction(()=>{
     const conn=db();
+    const day=input("day"), start=input("start"), end=input("end"), venue=input("venue");
+    const addSlot=action==="slot" || (action==="edit" && Boolean(day||start||end||venue));
+    const starts=Date.parse(day+"T"+start+":00+07:00"), ends=Date.parse(day+"T"+end+":00+07:00");
+    // Validate the whole submission before writing either the profile or the slot.
+    if(addSlot){
+      if(!venue||venue.length>300||!(starts>Date.now()&&ends>starts)||!rows("SELECT id FROM ops_mentors WHERE id=?",id).length) return false;
+      if(rows("SELECT 1 FROM ops_mentor_slots WHERE mentor=? AND starts<? AND ends>?",id,ends,starts).length) return false;
+    }
     if(action==="create"||action==="edit"){
       const name=input("name"), specialty=input("specialty"), bio=input("bio");
       if(!name||!specialty||!bio||name.length>100||specialty.length>150||bio.length>1500) return false;
@@ -64,12 +72,6 @@ export function manageMentor(viewer:Viewer, form:FormData,photo=""){
       }else{
         if(!conn.prepare("UPDATE ops_mentors SET name=?,specialty=?,bio=?,photo=COALESCE(?,photo) WHERE id=?").run(name,specialty,bio,photo||null,id).changes) return false;
       }
-    }else if(action==="slot"){
-      const day=input("day"),venue=input("venue");
-      const starts=Date.parse(day+"T"+input("start")+":00+07:00"), ends=Date.parse(day+"T"+input("end")+":00+07:00");
-      if(!venue||venue.length>300||!(starts>Date.now()&&ends>starts)||!rows("SELECT id FROM ops_mentors WHERE id=?",id).length) return false;
-      if(rows("SELECT 1 FROM ops_mentor_slots WHERE mentor=? AND starts<? AND ends>?",id,ends,starts).length) return false;
-      conn.prepare("INSERT INTO ops_mentor_slots(id,mentor,starts,ends,venue) VALUES(?,?,?,?,?)").run(randomUUID(),id,starts,ends,venue);
     }else if(action==="delete"){
       if(rows("SELECT 1 FROM ops_mentor_slots WHERE mentor=? AND participant IS NOT NULL LIMIT 1",id).length) return false;
       conn.prepare("DELETE FROM ops_mentor_slots WHERE mentor=? AND participant IS NULL").run(id);
@@ -78,7 +80,11 @@ export function manageMentor(viewer:Viewer, form:FormData,photo=""){
       if(!conn.prepare("DELETE FROM ops_mentor_slots WHERE id=? AND participant IS NULL").run(id).changes) return false;
     }else if(action==="hide"||action==="show"){
       if(!conn.prepare("UPDATE ops_mentors SET visible=? WHERE id=?").run(action==="show"?1:0,id).changes) return false;
-    }else return false;
+    }else if(action!=="slot") return false;
+    if(addSlot){
+      conn.prepare("INSERT INTO ops_mentor_slots(id,mentor,starts,ends,venue) VALUES(?,?,?,?,?)").run(randomUUID(),id,starts,ends,venue);
+      if(action==="edit") audit(viewer,"mentor.slot",id);
+    }
     audit(viewer,"mentor."+action,id);
     return true;
   });

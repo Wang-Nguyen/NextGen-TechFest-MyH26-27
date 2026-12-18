@@ -71,12 +71,17 @@ test("manages mentors from the directory and opens registrations separately", as
   await row.getByTitle("Sửa hồ sơ và lịch").click();
   await expect(page.locator(".mentor-form [name=name]")).toHaveValue(name);
   const schedule = page.locator(".mentor-slot-form");
+  const saveMentor = page.getByRole("button", { name: "Lưu", exact: true });
+  await expect(page.locator(".mentor-profile-form button[type=submit], .mentor-profile-form button:not([type])")).toHaveCount(1);
   await schedule.locator("[name=day]").fill("2099-05-20");
+  await saveMentor.click();
+  await expect(schedule.locator("[name=start]")).toBeFocused();
+  await expect(page.locator(".delete-dialog[open]")).toHaveCount(0);
   await schedule.locator("[name=start]").fill("09:00");
   await schedule.locator("[name=end]").fill("10:00");
   await schedule.locator("[name=venue]").fill("Phòng tư vấn");
-  await schedule.getByRole("button", { name: "Thêm giờ trống" }).click();
-  const prompt = page.getByRole("dialog", { name: "Thêm khung giờ tư vấn?" });
+  await saveMentor.click();
+  const prompt = page.getByRole("dialog", { name: "Lưu hồ sơ Mentor?" });
   for (const width of [1280, 375]) {
     await page.setViewportSize({ width, height: 850 });
     await expect(prompt).toHaveCSS("background-color", "rgb(255, 255, 255)");
@@ -86,27 +91,30 @@ test("manages mentors from the directory and opens registrations separately", as
   }
   await prompt.getByRole("button", { name: "Hủy" }).click();
   await page.fill("[name=specialty]", "Thiết kế sản phẩm");
-  await schedule.getByRole("button", { name: "Hủy" }).click();
-  await page.getByRole("button", { name: "Xác nhận hủy" }).click();
-  await expect(schedule.locator("[name=venue]")).toHaveValue("");
+  await expect(schedule.locator("[name=venue]")).toHaveValue("Phòng tư vấn");
   await expect(page.locator(".mentor-form [name=specialty]")).toHaveValue("Thiết kế sản phẩm");
   await page.getByRole("link", { name: "Trở lại", exact: true }).click();
   await page.getByRole("button", { name: "Tiếp tục chỉnh sửa" }).click();
   await expect(page.locator(".mentor-form [name=specialty]")).toHaveValue("Thiết kế sản phẩm");
-  await page.getByRole("button", { name: "Lưu hồ sơ" }).click();
-  await page.getByRole("dialog", { name: "Lưu hồ sơ Mentor?" }).getByRole("button", { name: "Hủy" }).click();
-  await expect(page.locator(".mentor-form [name=specialty]")).toHaveValue("Thiết kế sản phẩm");
+  await expect(schedule.locator("[name=venue]")).toHaveValue("Phòng tư vấn");
   for (const width of [375, 1280]) {
     await page.setViewportSize({ width, height: 850 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await page.screenshot({ path: testInfo.outputPath(`edit-mentor-${width}.png`), animations: "disabled", fullPage: true });
   }
-  await page.getByRole("button", { name: "Lưu hồ sơ" }).click();
+  await saveMentor.click();
   await confirmSave(page);
   await expect(page.locator(".mentor-notice")).toContainText("Đã lưu");
+  await expect(page.locator(".mentor-slot-row")).toContainText("Phòng tư vấn");
+  await expect(schedule.locator("[name=day]")).toHaveValue("");
+  await page.fill(".mentor-profile-fields [name=bio]", "Cố vấn thiết kế sản phẩm.");
+  await saveMentor.click();
+  await confirmSave(page);
+  await expect(page.locator(".mentor-slot-row")).toHaveCount(1);
   await page.goto("/dat-lich");
   const card = page.locator(".booking-mentor-card").filter({ hasText: name });
   await expect(card).toContainText("Thiết kế sản phẩm");
+  await expect(card).toContainText("Cố vấn thiết kế sản phẩm.");
   expect((await card.boundingBox())!.width).toBeLessThanOrEqual(360);
   await page.goto(directory);
   page.once("dialog", dialog => dialog.accept());

@@ -61,6 +61,27 @@ function createSlot(mentor: string, start: string, end: string) {
 }
 
 describe("Mentor booking", () => {
+  it("saves a profile and optional slot together without partial updates", () => {
+    const id = createMentor("Mentor An", "Robot");
+    const form = new FormData();
+    for (const [key, value] of Object.entries({
+      action: "edit", id, name: "Mentor An", specialty: "AI", bio: "Tư vấn",
+      day: "2026-12-18", start: "09:00", end: "10:00", venue: "Phòng A",
+    })) form.set(key, value);
+    expect(manageMentor(admin, form)).toBe(true);
+    expect(mentorList()[0].specialty).toBe("AI");
+    expect(mentorSlots()).toHaveLength(1);
+    form.set("specialty", "Thiết kế");
+    expect(manageMentor(admin, form)).toBe(false);
+    form.set("end", "");
+    expect(manageMentor(admin, form)).toBe(false);
+    expect(mentorList()[0].specialty).toBe("AI");
+    for (const key of ["day", "start", "end", "venue"]) form.set(key, "");
+    expect(manageMentor(admin, form)).toBe(true);
+    expect(mentorList()[0].specialty).toBe("Thiết kế");
+    expect(mentorSlots()).toHaveLength(1);
+  });
+
   it("only permits the program operator to create mentor profiles", () => {
     const form = new FormData();
     form.set("action", "create");
