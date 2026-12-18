@@ -1343,11 +1343,15 @@ function Content({ v, category, article, query = "", state }: {
         columns={articleHeadings} rows={listed.map(row => {
           const id = s(row.id);
           const ids = membership.get(id) ?? [];
+          const names = categories.filter(item => ids.includes(item.id)).map(item => item.name);
+          const fullList = names.length > 2 ? names.join(", ") : undefined;
           const articleHref = articleAdminPath(filter, id, query, activeState);
           const publishedAt = row.published_at == null ? null : new Date(Number(row.display_at ?? row.published_at));
           return { id, label: s(row.title), cells: <>
             <th className="article-row-title" scope="row" role="rowheader"><Link className="article-title-link" href={articleHref}>{row.title}</Link></th>
-            <td className="article-row-category" role="cell">{categories.filter(item => ids.includes(item.id)).map(item => item.name).join(", ") || "—"}</td>
+            <td className="article-row-category" role="cell" title={fullList} aria-label={fullList}>
+              {names.slice(0, 2).join(", ") || "—"}{fullList && ", …"}
+            </td>
             <td className="article-row-author" role="cell">{s(row.byline) || articleAuthor(row, v)}</td>
             <td className="article-row-status" role="cell"><span className="admin-status article-status" data-article-state={s(row.status)} data-active={row.status === "published"}>{status(row.status)}</span></td>
             <td className="article-row-date" role="cell">{publishedAt ? <time dateTime={publishedAt.toISOString()}

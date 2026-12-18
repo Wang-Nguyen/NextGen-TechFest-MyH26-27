@@ -1527,6 +1527,9 @@ dialog.delete-dialog {
 .admin-articles-table :is(th, td) { white-space: normal; overflow-wrap: anywhere; vertical-align: middle; }
 .admin-articles-table :is(th, td):first-child { text-align: center; }
 .admin-content .ops-block .admin-articles-table .article-row-title { text-align: start; background: transparent; color: var(--admin-ink); }
+@media (min-width: 761px) {
+  .admin-articles-table .article-row-category { width: 18%; max-width: 15rem; }
+}
 .article-row-date { color: var(--admin-muted); font-variant-numeric: tabular-nums; }
 .article-row-date time { white-space: nowrap; }
 .admin-articles-table :is(th, td):last-child { text-align: end; }
