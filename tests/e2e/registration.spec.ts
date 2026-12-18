@@ -1351,7 +1351,7 @@ test("reviews and publishes articles from the news review queue", async ({ page 
   }
   await page.setViewportSize(desktop);
   await page.getByRole("link", { name: title, exact: true }).click();
-  await expect(page.getByRole("button", { name: "Duyệt bài" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Duyệt và xuất bản" })).toBeVisible();
 
   const reviewUrl = new URL(page.url());
   const id = reviewUrl.searchParams.get("bai")!;
@@ -1369,11 +1369,8 @@ test("reviews and publishes articles from the news review queue", async ({ page 
   }
   await page.reload();
   await expect(page.getByText("Nội dung sẽ được đọc trong trang Duyệt Tin.")).toBeVisible();
-  await page.getByRole("button", { name: "Duyệt bài" }).click();
-  await page.getByRole("button", { name: "Xác nhận duyệt", exact: true }).click();
-  await expect.poll(() => new URL(page.url()).searchParams.get("loai")).toBe("approved");
-  await page.getByRole("button", { name: "Xuất bản", exact: true }).click();
-  await page.getByRole("dialog", { name: "Xuất bản" }).getByRole("button", { name: "Xác nhận xuất bản" }).click();
+  await page.getByRole("button", { name: "Duyệt và xuất bản" }).click();
+  await page.getByRole("dialog", { name: "Duyệt và xuất bản" }).getByRole("button", { name: "Xác nhận xuất bản" }).click();
   await expect(page.getByRole("table", { name: "Bài đã xuất bản" }).getByRole("link", { name: title, exact: true })).toBeVisible();
   const filters = page.getByRole("search", { name: "Tìm bài duyệt" });
   await filters.getByRole("searchbox").fill(title);
@@ -2501,6 +2498,17 @@ test("staff signs in with TOTP and sees only personal Mentor tools", async ({pag
   await page.getByRole("button",{name:"Đăng nhập",exact:true}).click();
   await expect(page.locator("nav a[href$='?m=my-mentor']")).toBeVisible({timeout:30000});
   await expect(page.locator("a[href$='?m=mentor'], a[href$='?m=participants']")).toHaveCount(0);
+  await expect(page.locator("nav a[href$='?m=news-categories'], nav a[href$='?m=news-review']")).toHaveCount(0);
+  for (const key of ["news-review","news-categories"]) {
+    await page.goto(path+"?m="+key);
+    await expect(page.getByRole("alert").filter({hasText:"Bạn không có quyền"})).toBeVisible();
+  }
+  await page.goto(path+"?m=reports");
+  await expect(page.getByRole("heading",{name:"Báo cáo bài viết của tôi"})).toBeVisible();
+  expect((await page.request.get(path+"/bao-cao/csv")).status()).toBe(403);
+  await page.goto(path+"?m=content&bai=tao");
+  await expect(page.getByRole("radio",{name:"Xuất bản",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("radio",{name:"Gửi duyệt"})).toBeVisible();
   await page.goto(path+"?m=my-mentor");
   await expect(page.locator(".mentor-form [name=name]")).toHaveValue("Nhân sự");
   await page.fill("[name=specialty]","Robot");

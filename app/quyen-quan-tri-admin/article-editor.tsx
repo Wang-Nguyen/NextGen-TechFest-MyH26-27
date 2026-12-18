@@ -103,10 +103,10 @@ const contentFormats = [
 ] as const;
 
 export default function ArticleEditor({ body = "", cover = "", coverAlt = "", title = "", slug = "", excerpt = "", featured = false,
-  author, status, creating, mayPublish, reviewers, categories, publishedDate = "", initialFormat = "rich", initialMediaUrl = "",
+  author, status, creating, mayPublish, categories, publishedDate = "", initialFormat = "rich", initialMediaUrl = "",
   initialMediaFile, placement = "all" }: {
   body?: string; cover?: string; coverAlt?: string; title?: string; slug?: string; excerpt?: string; featured?: boolean;
-  author: string; status: string; creating: boolean; mayPublish: boolean; reviewers: { value: string; label: string }[]; categories?: ReactNode;
+  author: string; status: string; creating: boolean; mayPublish: boolean; categories?: ReactNode;
   publishedDate?: string; initialFormat?: ArticleFormat; initialMediaUrl?: string; placement?: "all" | "home" | "news";
   initialMediaFile?: ArticleFileLink;
 }) {
@@ -418,21 +418,15 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
         <div className="article-compose-card article-publishing" role="group" aria-labelledby={id + "-publishing"}>
           <h2 id={id + "-publishing"} className="article-card-heading"><ClipboardCheck size={17} aria-hidden="true" /> Xuất bản và trạng thái</h2>
           <ArticlePlacement placement={placement} />
-          {creating ? <fieldset className="article-intent"><legend>Trạng thái khi tạo</legend>
+          {creating || !mayPublish ? <fieldset className="article-intent"><legend>Trạng thái khi lưu</legend>
             {[["draft", "Bản nháp"], ["review", "Gửi duyệt"], ...(mayPublish ? [["published", "Xuất bản"]] : [])].map(([value, label]) =>
               <label className="article-intent-option" key={value}>
                 <input type="radio" name="articleIntent" value={value} checked={intent === value} onChange={() => setIntent(value)} />
                 <span>{label}</span>
               </label>)}
-            <p className="supporting">{intent === "review" ? "Bài sẽ vào hàng chờ Duyệt Tin." :
+            <p className="supporting">{intent === "review" ? "Quản trị viên hoặc Super Admin sẽ duyệt và đăng bài." :
               intent === "published" ? "Bài sẽ hiển thị công khai trong mục Tin tức." : "Lưu bài để tiếp tục chỉnh sửa."}</p>
           </fieldset> : <p className="article-publishing-state">Trạng thái <strong>{status}</strong></p>}
-          {creating && intent === "review" && reviewers.length > 0 && <OperationField required={false}><span>Người duyệt</span>
-            <select name="reviewer" defaultValue=""><option value="">Ban điều hành</option>
-              {reviewers.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
-            </select>
-            <OperationFieldError name="reviewer" />
-          </OperationField>}
           <label className="article-featured">
             <span><strong>Tin nổi bật</strong><small>Ưu tiên hiển thị ở các vị trí đã chọn.</small></span>
             <input name="featured" type="checkbox" role="switch" defaultChecked={featured} />

@@ -29,15 +29,15 @@ describe("Admin network policy", () => {
 const modulesByRole = {
   administrator: Object.keys(permissions),
   super: Object.keys(permissions),
-  operations: ["events", "sites", "schools", "attendance", "tests", "contests", "content", "reports"],
-  coordinator: ["events", "sites", "schools", "attendance", "tests", "reports"],
-  checkin: ["attendance"],
-  school: ["schools", "attendance", "tests", "reports"],
-  mentor: ["attendance", "tests"],
-  judge: ["contests"],
+  operations: ["events", "sites", "schools", "attendance", "tests", "contests", "content"],
+  coordinator: ["events", "sites", "schools", "attendance", "tests", "content"],
+  checkin: ["attendance", "content"],
+  school: ["schools", "attendance", "tests", "content"],
+  mentor: ["attendance", "tests", "content"],
+  judge: ["contests", "content"],
   editor: ["content"],
   approver: ["content"],
-  auditor: ["reports", "audit"],
+  auditor: ["content", "audit"],
 } satisfies Record<Role, string[]>;
 
 describe("module access", () => {

@@ -8,7 +8,7 @@ import { isMailPreview, verificationMode } from "@/lib/mail";
 import { adminViewer, can, globalOperator, hasAdminAccess, isAdministrator, reportFor, roles } from "@/lib/admin-operations";
 import { login } from "./login-actions";
 import Enrollment from "./owner-enrollment";
-import { administratorEmail, ownerAuthenticator, adminCookieName, countVerified } from "@/lib/store";
+import { ownerUsername, ownerAuthenticator, adminCookieName, countVerified } from "@/lib/store";
 import AdminWorkspace from "./admin-workspace";
 import SiteLogo from "../site-logo";
 import SignIn from "../tai-khoan/sign-in";
@@ -30,7 +30,7 @@ const moduleIntro: Partial<Record<AdminModule, { title?: string; text: string }>
   tests: { text:"Quản lý bài đánh giá và ghi nhận kết quả của người đã check-in tại điểm tổ chức." },
   contests: { title:"Quản lý cuộc thi", text:"Soạn thể lệ, công bố hạng mục, tiếp nhận hồ sơ và phân công chấm." },
   "news-categories": { text: "Tổ chức danh mục và xem các bài viết trong từng danh mục." },
-  content: { text:"Soạn bài, phân chuyên mục và xuất bản tin TechFest." },
+  content: { text:"Soạn bài, gửi duyệt và theo dõi trạng thái xuất bản." },
   media: { text: "Tải ảnh lên và lấy đường dẫn để chèn vào bài viết." },
   reports: { text:"Xem và tải từng báo cáo theo phạm vi được cấp." },
   staff: { text:"Cấp quyền và quản lý tài khoản nhân sự." },
@@ -88,7 +88,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   }), { registered:0, checked:0, complete:0 }) : null;
   const title = allowed && key ? moduleTitles[key] : "Tổng quan";
   const current = allowed ? key : null;
-  const intro = current ? moduleIntro[current] : undefined;
+  const intro = current==="reports" && !hasAdminAccess(viewer)
+    ? { title:"Báo cáo bài viết của tôi", text:"Chọn một trạng thái để xem các bài viết của bạn." }
+    : current ? moduleIntro[current] : undefined;
   const { icon: IntroIcon, color } = adminNavigation[current ?? "overview"];
   const creatingUnit = current === "schools" && params.them === "don-vi" && globalOperator(viewer);
   const creatingCategory = current === "news-categories" && params.them === "danh-muc" && globalOperator(viewer);
@@ -96,13 +98,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const createAction = current === "mentor" && hasAdminAccess(viewer) ? { label:"Thêm Mentor", href:`${adminPath}/mentor/tao` } :
     (current === "events" || current === "contests") && globalOperator(viewer) ? programCreation[current] :
     current === "schools" && globalOperator(viewer) && !creatingUnit ? { label: "Thêm đơn vị", href: `${adminPath}?m=schools&them=don-vi#them-don-vi` } :
-    current === "news-categories" && globalOperator(viewer) && !creatingCategory
+    current === "news-categories" && hasAdminAccess(viewer) && !creatingCategory
       ? { label: "Thêm danh mục", href: `${adminPath}?m=news-categories&them=danh-muc` } :
     current === "tests" && globalOperator(viewer) ? assessmentCreation :
-    current === "content" && (globalOperator(viewer) || viewer.role === "editor") && params.bai !== "tao"
+    current === "content" && params.bai !== "tao"
       ? { label: "Tạo bài viết", href: `${adminPath}?m=content${params.muc ? `&muc=${encodeURIComponent(params.muc)}` : ""}&bai=tao` } : null;
-  const articleEditorRoute = current === "content" && Boolean(params.bai) &&
-    (params.bai !== "tao" || globalOperator(viewer) || viewer.role === "editor");
+  const articleEditorRoute = current === "content" && Boolean(params.bai);
   const shortcuts = [...new Set([...shortcutOrder, ...modules])].filter(module => modules.includes(module)).slice(0, 6);
   const createActions = globalOperator(viewer)
     ? (["events", "contests"] as const).filter(module => modules.includes(module)).map(module => programCreation[module])
@@ -116,7 +117,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   return (
     <AdminWorkspace name={viewer.name} role={roles[viewer.role]} title={title} current={current}
       links={links} mailPreview={mayOpenMailPreview}>
-      {!params.m && isAdministrator(viewer) && !ownerAuthenticator() && <Enrollment username={administratorEmail}/>}
+      {!params.m && isAdministrator(viewer) && !ownerAuthenticator() && <Enrollment username={ownerUsername}/>}
       {!params.m && <section className="admin-page-intro admin-overview-intro" aria-labelledby="admin-overview-title">
         <div className="admin-overview-copy">
           <p className="admin-overview-date"><CalendarDays size={16} aria-hidden="true" />{overviewDate.format(Date.now())}</p>

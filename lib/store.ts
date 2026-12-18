@@ -1,3 +1,4 @@
+import { normalizeTotpSecret } from "./totp";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -11,6 +12,7 @@ const foldParticipantSearch = (value: string) => value.toLowerCase().normalize("
 const minute = 60_000;
 export const sessionDuration = 8 * 60 * minute;
 export const adminCookieName = "techfest_admin_v2";
+export const ownerUsername = "ADMIN01";
 export const administratorEmail = "quangnd@hunghau.support";
 export const participantCookieName = "techfest_participant_v2";
 export const legacyParticipantCookieName = "techfest_participant";
@@ -418,6 +420,11 @@ export function startAdminSession(kind: AdminSessionKind) {
 }
 
 export function ownerAuthenticator() {
+  const {username,totpSecret}=adminCredentials("administrator");
+  if(username?.toUpperCase()===ownerUsername && totpSecret) {
+    const configured=normalizeTotpSecret(totpSecret);
+    if(configured) return configured;
+  }
   return db().prepare("SELECT secret FROM admin_authenticators WHERE email=?").get(administratorEmail)?.secret as string|undefined;
 }
 

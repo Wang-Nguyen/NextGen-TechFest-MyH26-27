@@ -118,15 +118,17 @@ Trong **Google Auth Platform**, thiết lập **Audience → External** và tạ
 | --- | --- | --- |
 | **Quản trị viên** (`administrator`) | Toàn hệ thống | Có quyền công bố trực tiếp ngày hội, hạng mục và tin tức khi đủ điều kiện. Có thể sửa thông tin, khóa/mở khóa và xóa tài khoản cấp dưới, cấp lại khóa TOTP, tạo và duyệt Super Admin, gỡ ngày hội đã công bố khỏi website và danh sách quản trị. |
 | **Super Admin** (`super`) | Toàn hệ thống | Vận hành, duyệt và công bố theo quy trình. Xem danh sách nhân sự cấp dưới, có thể tạo và khóa tài khoản nhân sự thông thường. Quyền hiển thị tài khoản Quản trị viên và sửa, xóa nhân sự thuộc Quản trị viên. |
-| **Ban điều hành** (`operations`) | Toàn hệ thống nghiệp vụ | Ngày hội, điểm, trường và đoàn, check-in, đánh giá, cuộc thi, nội dung và báo cáo. Duyệt, công bố hoặc cấp suất theo điều kiện của từng nghiệp vụ. |
-| **Điều phối điểm** (`coordinator`) | Một điểm | Quản lý ngày hội, đoàn, check-in, đánh giá và báo cáo tại điểm được giao. |
+| **Ban điều hành** (`operations`) | Toàn hệ thống nghiệp vụ | Ngày hội, điểm, trường và đoàn, check-in, đánh giá, cuộc thi và nội dung cá nhân. Duyệt, công bố hoặc cấp suất theo điều kiện của từng nghiệp vụ. |
+| **Điều phối điểm** (`coordinator`) | Một điểm | Quản lý ngày hội, đoàn, check-in, đánh giá tại điểm được giao. |
 | **Nhân viên check-in** (`checkin`) | Một điểm | Ghi nhận có mặt bằng mã tham gia tại điểm được giao. |
-| **Đại diện trường** (`school`) | Một trường | Đăng ký đoàn trên lịch đã công bố, cấp suất cho tài khoản đã đối chiếu đúng trường, xem check-in, tiến độ và báo cáo của trường. |
+| **Đại diện trường** (`school`) | Một trường | Đăng ký đoàn trên lịch đã công bố, cấp suất cho tài khoản đã đối chiếu đúng trường, xem check-in và tiến độ của trường. |
 | **Mentor** (`mentor`) | Một điểm | Xem danh sách suất, ghi nhận đánh giá và soạn hồ sơ năng lực tại điểm được giao. |
 | **Giám khảo** (`judge`) | Hồ sơ được phân công | Xem thể lệ, bài nộp được phân công và ghi điểm trong giai đoạn chấm. |
 | **Biên tập viên** (`editor`) | Nội dung do mình soạn | Tạo bản nháp, sửa bản nháp của mình và gửi duyệt. |
-| **Người duyệt nội dung** (`approver`) | Nội dung được phân công | Xem nội dung được chỉ định, duyệt, xuất bản hoặc lưu trữ theo trạng thái. |
-| **Kiểm tra báo cáo** (`auditor`) | Báo cáo và nhật ký | Xem, xuất báo cáo tổng hợp và tra nhật ký theo phần dữ liệu được hiển thị cho vai trò. |
+| **Người duyệt nội dung** (`approver`) | Nội dung cá nhân | Soạn và gửi bài cho Quản trị viên hoặc Super Admin duyệt. |
+| **Kiểm tra báo cáo** (`auditor`) | Báo cáo và nhật ký | Xem thống kê bài viết cá nhân và tra nhật ký theo phần dữ liệu được hiển thị cho vai trò. |
+
+Mỗi nhân sự xem bài viết, thư viện media và thống kê bài viết của mình. Chỉ Quản trị viên và Super Admin quản lý danh mục, truy cập báo cáo vận hành và xử lý bài trong **Duyệt Tin**. Chọn **Duyệt và xuất bản** để đăng ngay hoặc trả bài về bản nháp cho tác giả chỉnh sửa.
 
 Cả Quản trị viên và Super Admin có thể mời, sửa thông tin, khóa và mở khóa tài khoản người tham gia. Máy chủ kiểm tra quyền theo mục và tiếp tục kiểm tra phạm vi điểm, trường, người soạn hoặc hồ sơ được phân công trước khi thực hiện thao tác. [Quy tắc phân quyền](lib/admin-operations.ts)
 
@@ -134,7 +136,7 @@ Trong **Tài khoản và quyền**, Phạm vi chỉ áp dụng cho Điều phố
 
 ### Kích hoạt TOTP
 
-- Quản trị viên chính đăng nhập Microsoft 365 lần đầu, vào **Tổng quan → Thiết lập TOTP**. Thêm khóa theo thời gian vào ứng dụng xác thực, lưu bản sao khóa ở nơi an toàn và xác nhận mã 6 số. Sau khi kích hoạt, cả hai đường dẫn Microsoft của cổng quản trị đều bị chặn. Đăng nhập bằng tên tài khoản hiển thị khi thiết lập và mã mới.
+- Trên Railway, Quản trị viên chính dùng `ADMIN01` và mã từ khóa `OWNER_TOTP_SECRET` của tài khoản này. Khi khóa đã được cấu hình, cổng quản trị tắt đăng nhập Microsoft 365. Nếu môi trường mới chưa có khóa, dùng Microsoft 365 để thiết lập lần đầu tại **Tổng quan → Thiết lập TOTP**.
 - Trong **Tài khoản Quản trị**, tạo tài khoản hoặc sửa tài khoản chưa có khóa. Chọn **Tạo khóa TOTP**, chuyển riêng khóa cho đúng người nhận và lưu. Super Admin mới cần được Quản trị viên chính duyệt. Super Admin cấu hình qua môi trường dùng `ADMIN_USERNAME` và `ADMIN_TOTP_SECRET`.
 - Chỉ Quản trị viên và Super Admin có thể quản lý tài khoản người tham gia và xem lịch của tất cả Mentor.
 
@@ -196,7 +198,7 @@ SMTP, Brevo, Resend và Mailjet dùng chung chế độ dữ liệu gửi thật
 3. Gắn volume có quyền ghi tại `/data` và đặt `DATABASE_PATH=/data/techfest.sqlite`. Ứng dụng tự tạo cấu trúc SQLite khi chạy. Nếu đã có dữ liệu, sao lưu trước khi thay đổi đường dẫn hoặc chuyển volume. [Volume trên Railway](https://docs.railway.com/volumes)
 
 Để xem dữ liệu trực tiếp trong tab **Data**, thêm dịch vụ **Postgres** vào cùng môi trường và đặt `TECHFEST_DATABASE_URL` trên dịch vụ website. Khi kết nối lần đầu, ứng dụng sao lưu SQLite trên volume, nhập toàn bộ các bảng và kiểm tra số lượng bản ghi trong một giao dịch PostgreSQL. Đích phải là database PostgreSQL trống cho lần nhập đầu. Những lần sau ứng dụng đọc và ghi trực tiếp trên PostgreSQL. [PostgreSQL trên Railway](https://docs.railway.com/databases/postgresql) · [Tab Data](https://docs.railway.com/databases/database-view)
-4. Đặt các biến `GOOGLE_*`, `MICROSOFT_*` và cấu hình gửi thư mời trong **Variables**. Đăng ký redirect URI với origin của website công khai. Sau khi triển khai, thử đăng nhập Gmail từ trang chủ và kiểm tra cổng quản trị với `QuangND@hunghau.support`.
+4. Đặt các biến `GOOGLE_*`, `MICROSOFT_*` và cấu hình gửi thư mời trong **Variables**. Đăng ký redirect URI với origin của website công khai. Sau khi triển khai, thử đăng nhập Gmail từ trang chủ và kiểm tra cổng quản trị với `ADMIN01` và mã TOTP.
 
 ### Giới hạn cổng quản trị theo IP
 
@@ -217,7 +219,7 @@ Cấu hình này đọc `X-Real-IP` do public HTTP edge của Railway ghi đè. 
 | Build production | `npm run build` | Next.js hoàn tất build và liệt kê các route. |
 | Chạy production trên máy | `npm start` sau khi build | Website lắng nghe trên `0.0.0.0`, cổng mặc định `3000`. |
 | Website trên Railway | Kiểm tra URL HTTPS và mục Deployments | Trang chủ trả về đúng nội dung ứng với bản triển khai. |
-| Phiên quản trị | Đăng nhập `/quyen-quan-tri-admin` với `QuangND@hunghau.support` | Sau đăng nhập, các mục quản trị hiển thị đúng quyền. |
+| Phiên quản trị | Đăng nhập `/quyen-quan-tri-admin` với `ADMIN01` và mã TOTP | Sau đăng nhập, các mục quản trị hiển thị đúng quyền. |
 | Gửi thư thật | Gửi email mời cho một tài khoản Gmail thử | Sau khi đăng nhập với Google, tài khoản xuất hiện trong mục người tham gia. |
 | SQLite và sao lưu | Kiểm tra `DATABASE_PATH`, volume và cơ chế sao lưu | Tệp dữ liệu nằm trên volume bền vững. Khi chuyển dữ liệu, sử dụng bản sao SQLite nhất quán hoặc sao lưu volume. |
 

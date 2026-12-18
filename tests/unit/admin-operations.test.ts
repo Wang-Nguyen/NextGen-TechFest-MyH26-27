@@ -79,9 +79,31 @@ it("allows privileged authors to approve their own articles and requires review 
     }
     expect(publishedArticle(id)).toBeUndefined();
     await operate("content", "approve", { id }, viewer === operator || viewer === editor ? admin : viewer);
-    await operate("content", "publish", { id }, viewer === editor ? admin : viewer);
+    expect(rows("SELECT status FROM ops_content WHERE id=?",id)[0].status).toBe("published");
     expect(publishedArticle(id)?.title).toBe(viewer.id);
   }
+});
+
+it("isolates personal drafts and restricts moderation and categories to admins", async () => {
+  const writer: Viewer={...admin,role:"judge",id:"judge"};
+  await operate("content","draft",{title:"Bản nháp",body:"Nội dung"},writer);
+  const id=String(rows("SELECT id FROM ops_content WHERE author=?",writer.id)[0].id);
+  for(const role of ["operations","approver","editor"] as const) {
+    const other={...admin,role,id:role};
+    await expect(operate("content","edit",{id,title:"Sửa",body:"Khác"},other)).rejects.toThrow();
+    await expect(operate("content","review",{id},other)).rejects.toThrow();
+    await expect(operate("content","category-add",{categoryName:"Tin"},other)).rejects.toThrow();
+    expect(reportTable(other,"cap-suat")).toBeUndefined();
+  }
+  await operate("content","edit",{id,title:"Bản sửa",body:"Nội dung",articleIntent:"review"},writer);
+  expect(publishedArticle(id)).toBeUndefined();
+  for(const role of ["operations","approver","judge"] as const) {
+    for(const action of ["approve","return","publish"]) {
+      await expect(operate("content",action,{id},{...admin,id:role,role})).rejects.toThrow();
+    }
+  }
+  await operate("content","approve",{id},{...admin,id:"super",role:"super"});
+  expect(publishedArticle(id)?.title).toBe("Bản sửa");
 });
 
 function addParticipant(email: string, studentId: string, locked = false) {

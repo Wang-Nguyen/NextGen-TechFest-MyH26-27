@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { manageMentor, ownMentor, mentorList, mentorSlots, reserve, publicSlots } from "../../lib/booking";
 import { bookingWorkbook } from "../../lib/mentor-workbook";
 import { adminViewer, perform, rows, can } from "../../lib/admin-operations";
-import { db, startAdminSession, administratorEmail } from "../../lib/store";
+import { db, startAdminSession, administratorEmail, ownerUsername } from "../../lib/store";
 import type { Viewer } from "../../lib/admin-operations";
 
 const globals = globalThis as typeof globalThis & { techfestDb?: ReturnType<typeof db> };
@@ -159,6 +159,7 @@ function codeAt(time:number) {
 }
 
 it("switches the owner to TOTP only after verification and consumes codes once",()=>{
+  vi.stubEnv("OWNER_TOTP_SECRET","");
   const session=startAdminSession("administrator");
   const key="A".repeat(32);
   expect(enrollOwner(session,key,"invalid")).toBeUndefined();
@@ -166,9 +167,16 @@ it("switches the owner to TOTP only after verification and consumes codes once",
   const token=enrollOwner(session,key,codeAt(now));
   expect(adminViewer(token)?.role).toBe("administrator");
   expect(adminViewer(session)).toBeUndefined();
-  expect(signInWithTotp(administratorEmail,codeAt(now))).toBeUndefined();
+  expect(signInWithTotp(ownerUsername,codeAt(now))).toBeUndefined();
   vi.mocked(Date.now).mockReturnValue(now+30000);
-  expect(adminViewer(signInWithTotp(administratorEmail,codeAt(now+30000)))?.role).toBe("administrator");
+  expect(adminViewer(signInWithTotp(ownerUsername,codeAt(now+30000)))?.role).toBe("administrator");
+});
+
+it("uses the configured ADMIN01 authenticator without email login",()=>{
+  vi.stubEnv("OWNER_USERNAME","ADMIN01");
+  vi.stubEnv("OWNER_TOTP_SECRET","A".repeat(32));
+  expect(signInWithTotp(administratorEmail,codeAt(now))).toBeUndefined();
+  expect(adminViewer(signInWithTotp("ADMIN01",codeAt(now)))?.role).toBe("administrator");
 });
 
 it("checks active status and TOTP for regular staff and requires Super Admin approval",async()=>{

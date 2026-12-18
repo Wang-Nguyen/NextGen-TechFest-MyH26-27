@@ -62,10 +62,10 @@ export const moduleTitles = {
 } satisfies Record<AdminModule, string>;
 
 export function canViewAdminModule(v: Viewer, module: AdminModule) {
-  if (module === "my-mentor") return true;
+  if (module === "my-mentor" || module === "reports") return true;
   if (module === "mentor") return hasAdminAccess(v);
-  if (module === "news-review") return ops(v) || v.role === "approver";
-  return can(v, module === "news-categories" || module === "media" ? "content" : module) || (module === "events" && can(v, "attendance"));
+  if (module === "news-review" || module === "news-categories") return hasAdminAccess(v);
+  return can(v, module === "media" ? "content" : module) || (module === "events" && can(v, "attendance"));
 }
 
 export function adminModuleLinks(v: Viewer) {
@@ -902,15 +902,15 @@ function Contests({v}:{v:Viewer}) {
 function managedArticles(v: Viewer) {
   return rows(`SELECT a.*,c.alt AS cover_alt,staff.label AS author_label,e.slug,e.excerpt,e.featured,
     p.display_at,p.byline,p.format,p.media_url,p.show_on_home,p.sitewide,m.id AS media_id,m.name AS media_name
-    FROM ops_content a LEFT JOIN ops_content_reviewers r ON r.content_id=a.id
+    FROM ops_content a
     LEFT JOIN ops_article_covers c ON c.article_id=a.id
     LEFT JOIN ops_article_editorial e ON e.article_id=a.id
     LEFT JOIN ops_article_presentation p ON p.article_id=a.id
     LEFT JOIN ops_article_files m ON m.article_id=a.id AND m.kind=p.format
     LEFT JOIN ops_staff staff ON staff.id=a.author
-    WHERE (?=0 OR a.author=?) AND (?=0 OR r.reviewer_id=?)
+    WHERE (?=1 OR a.author=?)
     ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=a.id AND log.action LIKE 'content.%'),a.rowid) DESC,a.rowid DESC`,
-    Number(v.role === "editor"),v.id,Number(v.role === "approver"),v.id);
+    Number(hasAdminAccess(v)),v.id);
 }
 
 function articlesForReview(v: Viewer) {
@@ -919,7 +919,6 @@ function articlesForReview(v: Viewer) {
     workflow.recorded AS workflow_at,
     CASE WHEN a.status='draft' THEN 'returned' ELSE a.status END AS review_status
     FROM ops_content a
-    LEFT JOIN ops_content_reviewers r ON r.content_id=a.id
     LEFT JOIN ops_article_covers c ON c.article_id=a.id
     LEFT JOIN ops_article_editorial e ON e.article_id=a.id
     LEFT JOIN ops_article_presentation p ON p.article_id=a.id
@@ -932,10 +931,10 @@ function articlesForReview(v: Viewer) {
       WHERE action IN ('content.review','content.approve','content.return','content.publish','content.archive')
       GROUP BY target
     ) workflow ON workflow.target=a.id
-    WHERE (?=0 OR r.reviewer_id=?)
+    WHERE ?=1
       AND (a.status IN ('review','approved','published','archived') OR (a.status='draft' AND workflow.was_returned=1))
     ORDER BY COALESCE(workflow.recorded,a.published_at,a.rowid) DESC,a.rowid DESC`,
-  Number(v.role === "approver"),v.id);
+  Number(hasAdminAccess(v)));
 }
 
 const categoryOrder = Object.keys(pageCategories);
@@ -973,7 +972,7 @@ function CategoryStar() {
 }
 
 function NewsCategories({ v, query = "", addingCategory }: { v: Viewer; query?: string; addingCategory?: boolean }) {
-  const mayManage = ops(v);
+  const mayManage = hasAdminAccess(v);
   const categories = managedArticleCategories();
   const articleIds = managedArticles(v).map(row => s(row.id));
   const membership = articleCategoryIds(articleIds);
@@ -1128,9 +1127,9 @@ function NewsReview({ v, state, article, query = "", category, author }: ReviewF
             <OperationForm module="content" operation="return" record={id} label="Trả về bản nháp" buttonIcon={<ArrowLeft size={16} />}
               successHref={reviewPath("returned", undefined, filters)}
               confirmation={{ message: "Trả bài về bản nháp để tác giả chỉnh sửa?", actionLabel: "Trả về bản nháp" }} />
-            {selected.author !== v.id || hasAdminAccess(v) ? <OperationForm module="content" operation="approve" record={id} label="Duyệt bài"
-              buttonIcon={<Check size={16} />} successHref={reviewPath("approved", id, filters)} />
-              : <p className="supporting">Bài này cần một người duyệt khác tác giả.</p>}
+            <OperationForm module="content" operation="approve" record={id} label="Duyệt và xuất bản"
+              buttonIcon={<Check size={16} />} successHref={reviewPath("published", undefined, filters)}
+              confirmation={{ message: "Duyệt và đăng bài viết này lên website?", actionLabel: "Xác nhận xuất bản" }} />
           </>}
           {selected.status === "approved" && <OperationForm module="content" operation="publish" record={id} label="Xuất bản"
             buttonIcon={<Upload size={16} />} successHref={reviewPath("published", undefined, filters)}
@@ -1231,8 +1230,8 @@ function Content({ v, category, article, query = "", state }: {
 }) {
   const administrator = isAdministrator(v);
   const mayPublishOwn = hasAdminAccess(v);
-  const mayWrite = ops(v) || v.role === "editor";
-  const mayApprove = ops(v) || v.role === "approver";
+  const mayWrite = can(v,"content");
+  const mayApprove = hasAdminAccess(v);
   const data = managedArticles(v);
   const categories = managedArticleCategories();
   const membership = articleCategoryIds(data.map(row => s(row.id)));
@@ -1259,7 +1258,6 @@ function Content({ v, category, article, query = "", state }: {
   const selectedCategories = selected ? membership.get(s(selected.id)) ?? [] : [];
   const selectedCover = selected?.cover_alt ? `${adminPath}/media-bai-viet/${s(selected.id)}` : "";
   const editorState = newPost ? "draft" : s(selected?.status);
-  const reviewers = mayWrite ? options(rows("SELECT id,label FROM ops_staff WHERE active=1 AND role='approver' ORDER BY label")) : [];
   return <>
     {editorOpen && <div className="article-editor-page">
       {edit ? <OperationForm key={article} module="content" operation={newPost ? "draft" : "edit"} record={newPost ? undefined : s(selected?.id)}
@@ -1278,13 +1276,13 @@ function Content({ v, category, article, query = "", state }: {
           publishedDate={articleDateValue(selected?.display_at)} initialFormat={articleFormat(selected?.format)} initialMediaUrl={s(selected?.media_url)}
           initialMediaFile={articleFileLink(selected?.media_id, selected?.media_name, true)}
           placement={placement}
-          creating={newPost} mayPublish={mayPublishOwn} reviewers={reviewers}
+          creating={newPost} mayPublish={mayPublishOwn}
           categories={<div className="article-compose-card article-category-picker" role="group" aria-labelledby="article-category-heading">
             <h2 className="article-card-heading" id="article-category-heading"><FolderTree size={17} aria-hidden="true" /> Phân loại bài viết</h2>
             {categories.length > 0 ? categories.map(item => <label className="check-option" key={item.id}>
               <input type="checkbox" name="category" value={item.id} defaultChecked={newPost ? item.id === filter : selectedCategories.includes(item.id)} />
               <span>{item.name}{categoryPage(item.name) && <CategoryStar />}</span>
-            </label>) : <p className="article-category-empty">Chưa có danh mục. {ops(v) && <Link href={`${newsCategoryPath}&them=danh-muc`}>Tạo danh mục</Link>}</p>}
+            </label>) : <p className="article-category-empty">Chưa có danh mục. {hasAdminAccess(v) && <Link href={`${newsCategoryPath}&them=danh-muc`}>Tạo danh mục</Link>}</p>}
             <p className="supporting"><CategoryStar /> Chọn danh mục bắt buộc để đưa tin lên trang tương ứng. Tin trên Trang chủ nằm dưới ba cụm trải nghiệm. Các trang khác hiển thị tin ngay dưới banner.</p>
             <OperationFieldError name="category" />
           </div>} />
@@ -1362,9 +1360,7 @@ function Content({ v, category, article, query = "", state }: {
               {!mayEdit(row) && <Link className="festival-button outlined article-icon-action" href={articleHref}
                 aria-label="Xem bài viết" title="Xem bài viết"><Eye size={17} aria-hidden="true" /></Link>}
               {!mayPublishOwn && row.status === "draft" && row.author === v.id &&
-                <OperationForm module="content" operation="review" record={id} label="Gửi duyệt" showCancel={reviewers.length > 0} buttonIcon={<Send size={14} aria-hidden="true" />}>
-                  {reviewers.length > 0 && <Select name="reviewer" label="Người duyệt" items={reviewers} required={false} emptyLabel="Ban điều hành" />}
-                </OperationForm>}
+                <OperationForm module="content" operation="review" record={id} label="Gửi duyệt" showCancel={false} buttonIcon={<Send size={14} aria-hidden="true" />} />}
               {mayApprove && ["review","approved"].includes(s(row.status)) &&
                 <Link className="festival-button outlined article-icon-action" href={reviewPath(s(row.status), id)}
                   aria-label="Mở trong Duyệt Tin" title="Mở trong Duyệt Tin"><ClipboardCheck size={17} aria-hidden="true" /></Link>}
@@ -1452,6 +1448,23 @@ function Staff({ v }: { v: Viewer }) {
   </StaffDirectory>;
 }
 
+function PersonalReports({viewer}:{viewer:Viewer}) {
+  const counts=rows("SELECT status,COUNT(*) AS total FROM ops_content WHERE author=? GROUP BY status",viewer.id);
+  const total=counts.reduce((sum,row)=>sum+Number(row.total),0);
+  return <section aria-label="Thống kê bài viết" className="admin-overview-metrics">
+    {[undefined,...articleStatuses].map(state=>{
+      const value=state ? Number(counts.find(row=>row.status===state)?.total??0) : total;
+      if(state==="approved" && !value) return null;
+      return <article key={state??"all"} className="admin-overview-metric" data-color="violet">
+        <div className="admin-metric-heading"><h2>{state ? status(state) : "Tổng số bài"}</h2>
+          <span className="admin-metric-icon"><FileText size={20} aria-hidden/></span></div>
+        <div className="admin-metric-footer"><p><strong>{value}</strong> bài</p>
+          <Link href={articleAdminPath(undefined,undefined,undefined,state)}>Xem bài</Link></div>
+      </article>;
+    })}
+  </section>;
+}
+
 function Reports({ v, chosen, from = "", to = "" }: { v: Viewer; chosen?: string; from?: string; to?: string }) {
   const types = (Object.keys(reportTitles) as ReportKind[]).filter(kind => kind !== "ho-tro" || canExportSupport(v));
   const selected = types.find(kind => kind === chosen) ?? types[0];
@@ -1504,6 +1517,7 @@ export default function Panel({ filters={}, v, module, page, query, category, ar
   filters?:Record<string,string>; v: Viewer; module: AdminModule; page: number; query?: string; category?: string; article?: string; author?: string; report?: string;
   addingUnit?: boolean; addingCategory?: boolean; reportFrom?: string; reportTo?: string;
 }) {
+  if(!canViewAdminModule(v,module)) return null;
   switch(module) {
     case "my-mentor": return <PersonalMentor viewer={v} result={filters.result}/>;
     case "mentor": return hasAdminAccess(v) ? <MentorPanel filters={filters}/> : null;
@@ -1512,10 +1526,10 @@ export default function Panel({ filters={}, v, module, page, query, category, ar
     case "tests": return <Tests v={v} filters={filters}/>;
     case "contests": return <Contests v={v}/>;
     case "news-categories": return <NewsCategories v={v} query={query} addingCategory={addingCategory} />;
-    case "media": return <MediaLibrary files={libraryFiles()} manager={ops(v)} editor={v.role === "editor" ? v.id : undefined} />;
+    case "media": return <MediaLibrary files={libraryFiles(false,v)} manager={hasAdminAccess(v)} editor={hasAdminAccess(v) ? undefined : v.id} />;
     case "content": return <Content v={v} category={category} article={article} query={query} state={report} />;
     case "news-review": return <NewsReview v={v} article={article} query={query} category={category} author={author} state={report} />;
-    case "reports": return <Reports v={v} chosen={report} from={reportFrom} to={reportTo} />;
+    case "reports": return !hasAdminAccess(v) ? <PersonalReports viewer={v}/> : <Reports v={v} chosen={report} from={reportFrom} to={reportTo} />;
     case "staff": return <Staff v={v}/>;
     case "participants": {
       const mode = verificationMode();

@@ -14,7 +14,7 @@ import { assessmentChoices, assessmentLetters, assessmentImportColumns, enrolmen
 import { readAdminWorkbook, type WorkbookLayout } from "./admin-workbook";
 import { encodeAssessmentMcq } from "./assessment-mcq";
 import { assessmentPdfText, parseAssessmentText, readAssessmentDocx } from "./assessment-docx";
-import { adminCredentials, administratorEmail, adminSessionKind, clearParticipantAccountAccess, db, hash, newToken, participantSearch, revokeAdminSessions, sessionDuration, type AdminSessionKind } from "./store";
+import { adminCredentials, ownerUsername, administratorEmail, adminSessionKind, clearParticipantAccountAccess, db, hash, newToken, participantSearch, revokeAdminSessions, sessionDuration, type AdminSessionKind } from "./store";
 import { isValidEmail, normalizePhone, readRegistration, type DeliveryMode } from "./registration";
 import { normalizeTotpSecret } from "./totp";
 import { allScope } from "./admin-scope";
@@ -46,8 +46,8 @@ export const permissions = {
   attendance: ["operations", "coordinator", "checkin", "school", "mentor"],
   tests: ["operations", "coordinator", "mentor", "school"],
   contests: ["operations", "judge"],
-  content: ["operations", "editor", "approver"],
-  reports: ["operations", "coordinator", "school", "auditor"],
+  content: ["operations", "coordinator", "checkin", "school", "mentor", "judge", "editor", "approver", "auditor"],
+  reports: [],
   staff: [],
   participants: [],
   audit: ["auditor"],
@@ -390,7 +390,7 @@ const one = (sql: string, ...values: SQLInputValue[]) => storage().prepare(sql).
 const run = (sql: string, ...values: SQLInputValue[]) => storage().prepare(sql).run(...values);
 
 export function configuredAdmin(kind: AdminSessionKind) {
-  if (kind === "administrator") return { id: "administrator", username: administratorEmail, label: "QuangND", active: true };
+  if (kind === "administrator") return { id: "administrator", username: ownerUsername, label: ownerUsername, active: true };
   const { username, passwordHash, password, totpSecret } = adminCredentials(kind);
   if (!username || !(passwordHash || password || totpSecret)) return;
   const override = one("SELECT label,deleted FROM ops_bootstrap_admin_overrides WHERE username=?", username);
@@ -672,13 +672,9 @@ function contestDeadline(local: string) {
   return deadline;
 }
 
-function requireContentReviewer(viewer: Viewer, contentId: string) {
-  requireRule(globalOperator(viewer) || (viewer.role === "approver" &&
-    one("SELECT content_id FROM ops_content_reviewers WHERE content_id=? AND reviewer_id=?", contentId, viewer.id)));
-}
 
 function validateStaffUsername(username: string, staffId?: string) {
-  const reserved = [administratorEmail, adminCredentials("administrator").username, adminCredentials("super").username];
+  const reserved = [administratorEmail, ownerUsername, adminCredentials("administrator").username, adminCredentials("super").username];
   requireRule(/^[a-zA-Z0-9][a-zA-Z0-9._-]{2,63}$/.test(username) &&
     !reserved.some(name => name?.toLowerCase() === username.toLowerCase()) &&
     !one("SELECT id FROM ops_staff WHERE username=? AND id<>?", username, staffId ?? ""),
@@ -782,13 +778,6 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       return value;
     });
     return [...new Set(ids)].sort();
-  }
-  function assignArticleReviewer(articleId: string) {
-    const reviewer = text("reviewer",64,false);
-    if (!reviewer) return;
-    requireRule(one("SELECT id FROM ops_staff WHERE id=? AND active=1 AND role='approver'",reviewer),
-      "Người duyệt nội dung chưa khả dụng.", "reviewer");
-    run("INSERT INTO ops_content_reviewers VALUES(?,?)",articleId,reviewer);
   }
   function editorial(fields: readonly (readonly [string, number])[], existing?: unknown) {
     const values = Object.fromEntries(fields.map(([key, limit]) => [key, text(key,limit,false)]));
@@ -919,7 +908,6 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
   requireRule(can(viewer, module));
   const uploads: { name: string; mime: string; format: string; bytes: Buffer }[] = [];
   if (module === "content" && operation === "media-upload") {
-    requireRule(globalOperator(viewer) || viewer.role === "editor");
     const files = form.getAll("mediaFile");
     requireRule(files.length > 0 && files.length <= 24, "Chọn từ 1 đến 24 tệp.", "mediaFile");
     let total = 0;
@@ -1619,7 +1607,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       }
       case "content/category-add":
       case "content/category-edit": {
-        requireRule(globalOperator(viewer));
+        requireRule(hasAdminAccess(viewer));
         const name = text("categoryName",80).normalize("NFC").replace(/\s+/g," ");
         const key = categoryKey(name);
         if (operation === "category-add") run("INSERT INTO ops_article_categories VALUES(?,?,?)",id,name,key);
@@ -1633,7 +1621,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       }
       case "content/category-delete":
       case "content/category-delete-many": {
-        requireRule(globalOperator(viewer));
+        requireRule(hasAdminAccess(viewer));
         const bulk = operation === "category-delete-many";
         const ids = bulk ? selectedContentIds() : [text("id",64)];
         for (const id of ids) {
@@ -1656,7 +1644,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       case "content/media-edit": {
         target = text("id", 64);
         const row = one("SELECT author FROM ops_media_library WHERE id=?", target);
-        requireRule(row && (globalOperator(viewer) || (viewer.role === "editor" && row.author === viewer.id)));
+        requireRule(row && (hasAdminAccess(viewer) || row.author === viewer.id));
         const name = text("name");
         requireRule(!/[\\/\x00-\x1f\x7f]/.test(name), "Tên tệp không hợp lệ.");
         run("UPDATE ops_media_library SET name=? WHERE id=?", name, target);
@@ -1666,7 +1654,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       }
       case "content/media-delete":
       case "content/media-delete-many": {
-        requireRule(globalOperator(viewer));
+        requireRule(hasAdminAccess(viewer));
         const ids = operation === "media-delete" ? [text("id", 64)] : selectedContentIds();
         for (const key of ids) {
           requireRule(run("DELETE FROM ops_media_library WHERE id=?", key).changes, "Tệp không còn tồn tại. Hãy tải lại danh sách.");
@@ -1676,7 +1664,6 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         break;
       }
       case "content/draft": {
-        requireRule(globalOperator(viewer) || viewer.role === "editor");
         const body = articleBody();
         const intent = text("articleIntent", 12, false);
         requireRule(!intent || ["draft", "review", "published"].includes(intent), "Trạng thái bài viết không hợp lệ.");
@@ -1685,7 +1672,6 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
           id, text("title"), body, viewer.id, intent || "draft", intent === "published" ? Date.now() : null);
         saveArticleExtras(id, body);
         if (intent === "review") {
-          assignArticleReviewer(id);
           audit(viewer, "content.review", id);
         }
         if (intent === "published") audit(viewer, "content.publish", id);
@@ -1694,7 +1680,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       case "content/edit": {
         target = text("id",64);
         const current = one("SELECT status,author,published_at FROM ops_content WHERE id=?", target);
-        requireRule(current && (isAdministrator(viewer) || ((globalOperator(viewer) || viewer.role === "editor") &&
+        requireRule(current && (isAdministrator(viewer) || (
           current.status === "draft" && current.author === viewer.id)),
           "Bạn không có quyền sửa bài viết này hoặc bài viết đã bị xóa.");
         requireRule(current.published_at === null && current.status !== "published" && current.status !== "archived",
@@ -1702,6 +1688,11 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         const body = articleBody();
         run("UPDATE ops_content SET title=?,body=? WHERE id=?", text("title"), body, target);
         saveArticleExtras(target, body);
+        if (form.get("articleIntent")==="review") {
+          requireRule(current.author===viewer.id && current.status==="draft");
+          run("UPDATE ops_content SET status='review' WHERE id=?",target);
+          audit(viewer,"content.review",target);
+        }
         break;
       }
       case "content/edit-publication": {
@@ -1734,24 +1725,24 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       case "content/review": {
         target = text("id",64);
         requireRule(run("UPDATE ops_content SET status='review' WHERE id=? AND status='draft' AND author=?",target,viewer.id).changes,"Chỉ người soạn được gửi duyệt.");
-        assignArticleReviewer(target);
         break;
       }
       case "content/approve":
         target = text("id",64);
-        requireContentReviewer(viewer,target);
-        requireRule(run("UPDATE ops_content SET status='approved' WHERE id=? AND status='review' AND (author<>? OR ?=1)",
-          target,viewer.id,Number(hasAdminAccess(viewer))).changes,"Bài phải đang chờ duyệt và cần người duyệt có quyền.");
+        requireRule(hasAdminAccess(viewer));
+        requireRule(run("UPDATE ops_content SET status='published',published_at=? WHERE id=? AND status='review'",
+          Date.now(),target).changes,"Bài viết không còn chờ duyệt.");
+        audit(viewer,"content.publish",target);
         break;
       case "content/return":
         target = text("id",64);
-        requireContentReviewer(viewer,target);
+        requireRule(hasAdminAccess(viewer));
         requireRule(run("UPDATE ops_content SET status='draft' WHERE id=? AND status='review'",target).changes,"Bài viết không còn chờ duyệt.");
         run("DELETE FROM ops_content_reviewers WHERE content_id=?", target);
         break;
       case "content/publish":
         target = text("id",64);
-        requireContentReviewer(viewer,target);
+        requireRule(hasAdminAccess(viewer));
         requireRule(run(`UPDATE ops_content SET status='published',published_at=? WHERE id=?
           AND (status='approved' OR (?=1 AND author=? AND status IN ('draft','review')))`,
           Date.now(), target, Number(hasAdminAccess(viewer)), viewer.id).changes,
@@ -1759,7 +1750,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         break;
       case "content/archive":
         target = text("id",64);
-        requireContentReviewer(viewer,target);
+        requireRule(hasAdminAccess(viewer));
         requireRule(run("UPDATE ops_content SET status='archived' WHERE id=? AND status='published'",target).changes,"Bài viết chưa được xuất bản.");
         break;
       case "staff/add": {
@@ -2118,6 +2109,7 @@ export function rosterFor(viewer: Viewer, supportOnly = false, siteId?: string) 
 }
 
 export function reportFor(viewer: Viewer) {
+  if(!hasAdminAccess(viewer)) return [];
   const site = siteScope(viewer); const school = schoolScope(viewer);
   return rows(`SELECT s.label AS site,s.day,h.label AS school,COUNT(r.id) AS registered,
     COUNT(r.checked_at) AS checked,
@@ -2672,8 +2664,7 @@ export function articleCategoryIds(ids: string[]) {
 
 function canReadArticleMedia(article: Row | undefined, viewer?: Viewer) {
   return article && (article.status === "published" || (viewer && can(viewer, "content") &&
-    (globalOperator(viewer) || (viewer.role === "editor" && article.author === viewer.id) ||
-      (viewer.role === "approver" && article.reviewer_id === viewer.id))));
+    (hasAdminAccess(viewer) || article.author === viewer.id)));
 }
 
 export function articleFileInfo(id: string, viewer?: Viewer) {
@@ -2709,8 +2700,9 @@ const mediaInfo = `SELECT m.id,m.name,m.author,m.created_at,LENGTH(m.content) AS
   COALESCE(d.mime,'image/webp') AS mime,COALESCE(d.format,'WEBP') AS format,d.resource
   FROM ops_media_library m LEFT JOIN ops_media_details d ON m.id=d.media_id`;
 
-export function libraryFiles(resourcesOnly = false) {
-  return rows(mediaInfo + (resourcesOnly ? " WHERE d.resource=1" : "") + " ORDER BY m.created_at DESC,m.id DESC")
+export function libraryFiles(resourcesOnly = false, viewer?: Viewer) {
+  const personal = viewer && !hasAdminAccess(viewer);
+  return rows(mediaInfo + (personal ? " WHERE m.author=?" : resourcesOnly ? " WHERE d.resource=1" : "") + " ORDER BY m.created_at DESC,m.id DESC", ...(personal ? [viewer.id] : []))
     .map(row => ({ id: String(row.id), name: String(row.name), author: String(row.author), createdAt: Number(row.created_at),
       size: Number(row.size), format: String(row.format), mime: String(row.mime), resource: Boolean(row.resource) }));
 }
