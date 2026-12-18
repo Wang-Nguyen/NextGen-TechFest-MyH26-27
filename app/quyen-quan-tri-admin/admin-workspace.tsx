@@ -1,6 +1,5 @@
 "use client";
 
-import DiscardGuard from "./discard-guard";
 import { adminPath } from "@/lib/admin-path";
 import { ArrowUpRight, LogOut, Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck, X } from "lucide-react";
 import Link from "next/link";
@@ -126,7 +125,7 @@ export default function AdminWorkspace({ name, role, title, current, links, mail
           <div className="admin-topbar-account"><span className="admin-avatar" aria-hidden="true">{initial}</span><span className="admin-user-text"><strong>{name}</strong><small>{role}</small></span></div>
         </div>
       </header>
-      <main ref={content} className="admin-content" tabIndex={-1}>{children}<DiscardGuard /></main>
+      <main ref={content} className="admin-content" tabIndex={-1}>{children}</main>
     </div>
   </div>;
 }

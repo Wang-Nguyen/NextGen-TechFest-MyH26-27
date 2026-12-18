@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, CalendarPlus, MapPin, Pencil, UserRound } from "lucide-react";
 import { adminPath } from "@/lib/admin-path";
 import { mentorList, mentorSlots, slotTime } from "@/lib/booking";
 import { adminModuleLinks, moduleTitles } from "../../panels";
@@ -36,28 +36,34 @@ export default async function ManageMentorPage({ params, searchParams }: {
       <header className="mentor-route-heading">
         <AdminBackLink href={`${adminPath}?m=mentor`} destination="danh sách Mentor" />
         <div className="mentor-route-title">
-          <span className="mentor-route-icon"><CalendarDays size={22} aria-hidden="true"/></span>
-          <div><h1>{mentor.name}</h1><p>{mentor.specialty} · {mentor.visible ? "Đang hiển thị công khai" : "Đang ẩn"}</p></div>
-          {readOnly ? <Link className="admin-primary" href={`${adminPath}/mentor/${encodeURIComponent(id)}`}>Sửa hồ sơ</Link> :
+          {readOnly ? <Image className="mentor-avatar" src={`${adminPath}/mentor/${encodeURIComponent(id)}/anh`}
+            alt="" width={84} height={84} unoptimized/> : <span className="mentor-route-icon"><UserRound size={22}/></span>}
+          <div><div className="mentor-name"><h1>{mentor.name}</h1>
+            <span className="admin-status" data-active={!!mentor.visible}>{mentor.visible ? "Công khai" : "Đang ẩn"}</span>
+          </div><p>{mentor.specialty}</p></div>
+          {readOnly ? <Link className="admin-primary" href={`${adminPath}/mentor/${encodeURIComponent(id)}`}><Pencil size={16}/>Sửa hồ sơ</Link> :
             <MentorStatusForm mentor={mentor}/>}
         </div>
       </header>
-      {notice && <p className="mentor-notice" role="status">{notice}</p>}
+      {notice && <p className={`mentor-notice${result === "ok" ? "" : " is-error"}`} role="status">{notice}</p>}
+      <div className={readOnly ? "mentor-summary" : "mentor-edit"}>
       <section className="mentor-section">
-        <div className="mentor-section-heading"><h2>{readOnly ? "Hồ sơ Mentor" : "Sửa hồ sơ Mentor"}</h2></div>
-        <div className="mentor-profile-layout">
-          <Image className="mentor-profile-photo" src={`${adminPath}/mentor/${encodeURIComponent(id)}/anh`}
-            alt={`Ảnh Mentor ${mentor.name}`} width={144} height={144} unoptimized/>
-          {readOnly ? <p className="mentor-read-bio">{mentor.bio}</p> : <MentorProfileForm mentor={mentor}/>}
-        </div>
+        <div className="mentor-section-heading"><h2><UserRound size={19}/>{readOnly ? "Giới thiệu" : "Sửa hồ sơ Mentor"}</h2></div>
+        {readOnly ? <p className="mentor-read-bio">{mentor.bio}</p> : <MentorProfileForm mentor={mentor}/>}
       </section>
       {readOnly ? <section className="mentor-section">
-        <div className="mentor-section-heading"><h2>Khung giờ tư vấn</h2></div>
-        {slots.length ? slots.map(slot => <div key={slot.id} className="mentor-slot-row">
-          <strong>{slotTime(slot)}</strong><span>{slot.venue}</span>
-          <span>{slot.participant ? "Đã đặt" : slot.is_open ? "Còn trống" : "Đã qua"}</span>
-        </div>) : <p>Chưa có khung giờ tư vấn.</p>}
+        <div className="mentor-section-heading">
+          <h2><CalendarDays size={19}/>Khung giờ tư vấn</h2>
+          <Link className="festival-button outlined admin-button-compact" href={`${adminPath}/mentor/${encodeURIComponent(id)}#them-gio`}>
+            <CalendarPlus size={16}/>Thêm giờ
+          </Link>
+        </div>
+        {slots.length ? <div className="mentor-slot-list">{slots.map(slot => <div key={slot.id} className="mentor-slot-row">
+          <div className="mentor-slot-time"><strong>{slotTime(slot)}</strong><span><MapPin size={14}/>{slot.venue}</span></div>
+          <span className="admin-status" data-active={!!slot.is_open}>{slot.participant ? "Đã đặt" : slot.is_open ? "Còn trống" : "Đã qua"}</span>
+        </div>)}</div> : <p className="mentor-section-empty"><CalendarDays size={20}/>Chưa có khung giờ tư vấn.</p>}
       </section> : <MentorScheduleManager mentorId={String(mentor.id)}/>}
+      </div>
     </div>
   </AdminWorkspace>;
 }

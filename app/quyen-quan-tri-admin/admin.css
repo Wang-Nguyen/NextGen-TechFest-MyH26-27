@@ -922,7 +922,7 @@ dialog.delete-dialog {
   background: var(--admin-danger-bg);
   color: light-dark(#c6223c, #ffa7b3);
 }
-.admin-content .delete-dialog .delete-heading h2 {
+.admin-theme .delete-dialog .delete-heading h2 {
   margin: 0;
   color: var(--admin-ink);
   font-size: 1.15rem;
@@ -948,7 +948,7 @@ dialog.delete-dialog {
   background: var(--admin-field-bg);
   border-top: 1px solid var(--admin-line);
 }
-.admin-content .delete-dialog button {
+.admin-theme .delete-dialog button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -964,7 +964,7 @@ dialog.delete-dialog {
   font-weight: 650;
   cursor: pointer;
 }
-.admin-content .delete-dialog .delete-heading button {
+.admin-theme .delete-dialog .delete-heading button {
   width: 36px;
   min-height: 36px;
   padding: 0;
@@ -972,21 +972,21 @@ dialog.delete-dialog {
   background: transparent;
   color: var(--admin-muted);
 }
-.admin-content .delete-dialog button:hover:not(:disabled) { background: var(--admin-hover); }
-.admin-content .delete-dialog .delete-actions button:last-child {
+.admin-theme .delete-dialog button:hover:not(:disabled) { background: var(--admin-hover); }
+.admin-theme .delete-dialog .delete-actions button:last-child {
   background: #c4223b;
   border-color: transparent;
   color: white;
 }
-.admin-content .delete-dialog .delete-actions button:last-child:hover:not(:disabled) { background: #a31830; }
+.admin-theme .delete-dialog .delete-actions button:last-child:hover:not(:disabled) { background: #a31830; }
 .delete-dialog[data-kind="confirm"] .delete-heading > span { background: var(--admin-hover); color: var(--admin-blue); }
-.admin-content .delete-dialog[data-kind="confirm"] .delete-actions button:last-child { background: var(--admin-primary); }
-.admin-content .delete-dialog[data-kind="confirm"] .delete-actions button:last-child:hover:not(:disabled) { background: var(--admin-primary-hover); }
-.admin-content .delete-dialog button:disabled { opacity: .65; cursor: wait; }
-.admin-content .delete-dialog button:focus-visible { outline: 2px solid var(--admin-blue); outline-offset: 2px; }
+.admin-theme .delete-dialog[data-kind="confirm"] .delete-actions button:last-child { background: var(--admin-primary); }
+.admin-theme .delete-dialog[data-kind="confirm"] .delete-actions button:last-child:hover:not(:disabled) { background: var(--admin-primary-hover); }
+.admin-theme .delete-dialog button:disabled { opacity: .65; cursor: wait; }
+.admin-theme .delete-dialog button:focus-visible { outline: 2px solid var(--admin-blue); outline-offset: 2px; }
 @media (max-width: 480px) {
   .delete-dialog :is(.delete-heading, .delete-message, .delete-actions) { padding-inline: 16px; }
-  .admin-content .delete-dialog .delete-actions button { flex: 1 0 auto; padding-inline: 12px; min-height: 44px; }
+  .admin-theme .delete-dialog .delete-actions button { flex: 1 0 auto; padding-inline: 12px; min-height: 44px; }
 }
 
 .ops-confirm-dialog {

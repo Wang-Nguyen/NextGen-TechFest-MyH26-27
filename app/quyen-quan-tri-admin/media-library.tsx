@@ -5,7 +5,7 @@ import DeleteDialog from "./delete-dialog";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
-import { Calendar, Copy, Download, ExternalLink, FileText, Filter, ImagePlus, Inbox, Plus, RefreshCw, Save, Search, Trash2, Upload, Video, X } from "lucide-react";
+import { ArrowLeft, Calendar, Copy, Download, ExternalLink, FileText, Filter, ImagePlus, Inbox, Plus, RefreshCw, Save, Search, Trash2, Upload, Video, X } from "lucide-react";
 import { articleLibraryImagePath } from "@/lib/article-document";
 import type { libraryFiles } from "@/lib/admin-operations";
 import { operate } from "./operations-actions";
@@ -143,7 +143,7 @@ export default function MediaLibrary({ files, manager, editor }: { files: Item[]
         <p className="supporting">Bất kỳ ai có đường dẫn đều có thể xem tệp đã tải lên.</p>
         {message}
         <footer>
-          <button type="button" className="festival-button outlined" onClick={cancelUpload}>Hủy</button>
+          <button type="button" className="festival-button outlined ops-back-action" onClick={cancelUpload}><ArrowLeft size={16}/>Hủy</button>
           <button className="festival-button filled" disabled={busy || !queue.length}><Upload size={16} />{busy ? "Đang tải…" : queue.length ? `Tải lên ${queue.length} tệp` : "Tải lên"}</button>
         </footer>
       </form>
@@ -209,7 +209,7 @@ export default function MediaLibrary({ files, manager, editor }: { files: Item[]
     </section>
 
     {detail && <Modal title="Chi tiết tệp" close={close}>
-      <form onSubmit={event => { event.preventDefault(); if (editable) submit("media-edit", new FormData(event.currentTarget)); }}>
+      <form data-confirm-save={editable ? "Lưu thay đổi" : undefined} onSubmit={event => { event.preventDefault(); if (editable) submit("media-edit", new FormData(event.currentTarget)); }}>
         <input type="hidden" name="id" value={detail.id} />
         <div className="ml-detail">
           <div className="ml-preview"><Preview item={detail} large /></div>
@@ -229,7 +229,7 @@ export default function MediaLibrary({ files, manager, editor }: { files: Item[]
           <a className="festival-button outlined" href={url(detail)} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />Mở tệp</a>
           <a className="festival-button outlined" href={url(detail) + "?download=1"} download><Download size={16} />Tải xuống</a>
           {manager && <button type="button" className="festival-button outlined ml-danger" disabled={busy} onClick={() => ask([detail.id])}><Trash2 size={16} />Xóa tệp</button>}
-          <button className="festival-button outlined ml-clear" type="button" onClick={close}>Đóng</button>
+          <button className="festival-button outlined ml-clear ops-back-action" type="button" onClick={close}><ArrowLeft size={16}/>Trở lại</button>
           {editable && <button className="festival-button filled" disabled={busy}><Save size={16} />Lưu thay đổi</button>}
         </footer>
       </form>

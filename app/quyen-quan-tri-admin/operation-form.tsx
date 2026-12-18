@@ -122,6 +122,7 @@ export default function OperationForm({ module, operation, label, children, reco
       onConfirm={form => { if (form) submitForm(form); }} />}
   </div>;
   return <form ref={formRef} className={`ops-form${editorial ? " ops-editor-form" : children ? "" : " ops-quick-form"}`}
+    data-confirm-save={!confirmation && label.startsWith("Lưu") ? label : undefined}
     action={action} onSubmit={manageValues || confirmation ? submit : undefined} aria-busy={pending}>
     <input type="hidden" name="operation" value={operation} />
     {record && <input type="hidden" name="id" value={record} />}

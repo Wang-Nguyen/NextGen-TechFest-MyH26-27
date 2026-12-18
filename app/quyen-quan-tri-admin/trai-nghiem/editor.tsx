@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useRef, useState, useTransition } from "react";
-import { ClipboardPenLine, Eye } from "lucide-react";
+import { ClipboardPenLine, Eye, Save } from "lucide-react";
 import { manage, openWork } from "./actions";
 import type { Task, Notice } from "@/lib/experience-model";
 import { stamp, stages } from "@/lib/experience-model";
@@ -42,7 +42,7 @@ export function Settings({
     quiz = task.id === "digital";
   return (
     <RowDetailsDialog title={task.title} label="Cấu hình" showText>
-      <form className="xp xp-stack" action={action}>
+      <form className="xp xp-stack" action={action} data-confirm-save="Lưu cấu hình">
         <input type="hidden" name="revision" value={task.revision} />
         <label>
           <input type="checkbox" name="open" defaultChecked={c.open} /> Mở đăng ký
@@ -138,7 +138,7 @@ export function Settings({
         </fieldset>
         <Feedback notice={notice} />
         <button className="xp-main" disabled={busy}>
-          {busy ? "Đang lưu…" : "Lưu cấu hình"}
+          <Save size={16} aria-hidden/> {busy ? "Đang lưu…" : "Lưu cấu hình"}
         </button>
       </form>
     </RowDetailsDialog>
@@ -306,8 +306,8 @@ export function ReviewButton({ id, student, stage }: { id: string; student: stri
                       <button disabled={busy} name="intent" value="revise" formNoValidate>
                         Yêu cầu bổ sung
                       </button>
-                      <button disabled={busy} name="intent" value="save">
-                        Lưu điểm
+                      <button disabled={busy} name="intent" value="save" data-confirm-save="Lưu điểm">
+                        <Save size={16} aria-hidden/> Lưu điểm
                       </button>
                       <button disabled={busy} name="intent" value="finish" className="xp-main">
                         Hoàn tất chấm điểm

@@ -1,5 +1,5 @@
 import AssessmentSelect from "../../assessment-select";
-import { ChevronDown, Download, FileSpreadsheet, ListChecks, Pencil, Plus, Search, SlidersHorizontal, Upload } from "lucide-react";
+import { ArrowLeft, ChevronDown, Download, FileSpreadsheet, ListChecks, Pencil, Plus, Search, SlidersHorizontal, Upload } from "lucide-react";
 import BankUpload from "./bank-upload";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -109,7 +109,7 @@ export default async function AssessmentBank({ searchParams }: {
     <section className="ops-block bank-panel" id="soan-cau-hoi">
       <div className="bank-heading">
         <h2><Pencil size={18} aria-hidden />{selected ? "Sửa câu hỏi" : "Thêm câu hỏi"}</h2>
-        {selected ? <Link className={secondary} href={pageHref(data.page) + "#soan-cau-hoi"}>Hủy chỉnh sửa</Link> : <span>{trackLabel}</span>}
+        {selected ? <Link className={`${secondary} ops-back-action`} href={pageHref(data.page) + "#soan-cau-hoi"}><ArrowLeft size={16} aria-hidden/>Hủy chỉnh sửa</Link> : <span>{trackLabel}</span>}
       </div>
       <AdminAssessmentForm key={selected?.id ?? track} operation="bank" id={selected?.id} label="Lưu">
         <input type="hidden" name="track" value={track} />

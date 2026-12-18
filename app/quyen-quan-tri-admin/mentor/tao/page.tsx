@@ -25,9 +25,9 @@ export default async function CreateMentorPage({ searchParams }: { searchParams:
           <div><h1>Tạo hồ sơ Mentor</h1><p>Thêm thông tin chuyên môn và ảnh đại diện trước khi mở lịch tư vấn.</p></div>
         </div>
       </header>
-      {result && <p className="mentor-notice" role="status">{result === "photo" ? "Ảnh cần là JPG, PNG hoặc WebP và không vượt quá 5 MB." : "Chưa tạo được hồ sơ. Hãy kiểm tra các trường bắt buộc."}</p>}
+      {result && <p className="mentor-notice is-error" role="alert">{result === "photo" ? "Ảnh cần là JPG, PNG hoặc WebP và không vượt quá 5 MB." : "Chưa tạo được hồ sơ. Hãy kiểm tra các trường bắt buộc."}</p>}
       <section className="mentor-section">
-        <div className="mentor-section-heading"><div><h2>Thông tin cơ bản</h2><p>Các mục có dấu bắt buộc phải được điền.</p></div></div>
+        <div className="mentor-section-heading"><div><h2><UserRound size={19}/>Thông tin cơ bản</h2><p>Chọn ảnh và điền đầy đủ thông tin để tạo hồ sơ.</p></div></div>
         <MentorProfileForm/>
       </section>
     </div>

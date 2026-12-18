@@ -17,6 +17,14 @@ const googleButton = "Đăng nhập với Google";
 const microsoftAuthorization = /^https:\/\/login\.microsoftonline\.com\/[^/]+\/oauth2\/v2\.0\/authorize\?/;
 const googleAuthorization = /^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?/;
 
+async function confirmSave(page: Page) {
+  await page.getByRole("button", { name: "Xác nhận lưu", exact: true }).click();
+}
+
+async function confirmBack(page: Page) {
+  await page.getByRole("button", { name: "Xác nhận trở lại", exact: true }).click();
+}
+
 test("manages mentors from the directory and opens registrations separately", async ({ page }, testInfo) => {
   const expect = test.expect.configure({ timeout: 30000 });
   const admin = "/quyen-quan-tri-admin";
@@ -32,6 +40,7 @@ test("manages mentors from the directory and opens registrations separately", as
   await expect(backToMentors).toHaveText("Trở lại");
   await expect(backToMentors).toHaveCSS("border-top-style", "solid");
   await backToMentors.click();
+  await confirmBack(page);
   await expect(page).toHaveURL(directory);
   await page.getByRole("link", { name: "Thêm Mentor" }).click();
   await expect(page).toHaveURL(admin + "/mentor/tao");
@@ -44,6 +53,7 @@ test("manages mentors from the directory and opens registrations separately", as
     buffer: await sharp({ create: { width: 40, height: 40, channels: 3, background: "#4268ad" } }).png().toBuffer(),
   });
   await page.getByRole("button", { name: "Tạo hồ sơ Mentor" }).click();
+  await confirmSave(page);
   const row = page.getByRole("row").filter({ hasText: name });
   await expect(row).toBeVisible();
   await expect(row.locator("img")).toHaveJSProperty("naturalWidth", 320);
@@ -56,11 +66,30 @@ test("manages mentors from the directory and opens registrations separately", as
   await row.getByTitle("Xem hồ sơ").click();
   await expect(page.locator(".mentor-read-bio")).toBeVisible();
   await page.getByRole("link", { name: "Trở lại danh sách Mentor" }).click();
+  await confirmBack(page);
   await expect(page).toHaveURL(directory);
   await row.getByTitle("Sửa hồ sơ và lịch").click();
   await expect(page.locator(".mentor-form [name=name]")).toHaveValue(name);
   await page.fill("[name=specialty]", "Thiết kế sản phẩm");
+  const schedule = page.locator(".mentor-slot-form");
+  await schedule.locator("[name=venue]").fill("Phòng tư vấn");
+  await schedule.getByRole("button", { name: "Hủy" }).click();
+  await page.getByRole("button", { name: "Xác nhận hủy" }).click();
+  await expect(schedule.locator("[name=venue]")).toHaveValue("");
+  await expect(page.locator(".mentor-form [name=specialty]")).toHaveValue("Thiết kế sản phẩm");
+  await page.getByRole("link", { name: "Trở lại", exact: true }).click();
+  await page.getByRole("button", { name: "Tiếp tục chỉnh sửa" }).click();
+  await expect(page.locator(".mentor-form [name=specialty]")).toHaveValue("Thiết kế sản phẩm");
   await page.getByRole("button", { name: "Lưu hồ sơ" }).click();
+  await page.getByRole("dialog", { name: "Lưu hồ sơ Mentor?" }).getByRole("button", { name: "Hủy" }).click();
+  await expect(page.locator(".mentor-form [name=specialty]")).toHaveValue("Thiết kế sản phẩm");
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 850 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await page.screenshot({ path: testInfo.outputPath(`edit-mentor-${width}.png`), animations: "disabled", fullPage: true });
+  }
+  await page.getByRole("button", { name: "Lưu hồ sơ" }).click();
+  await confirmSave(page);
   await expect(page.locator(".mentor-notice")).toContainText("Đã lưu");
   await page.goto("/dat-lich");
   const card = page.locator(".booking-mentor-card").filter({ hasText: name });
@@ -99,6 +128,7 @@ test("opens the document assessment editor from the button beside the question b
     if (width === 1280) await dialog.getByLabel("Tên bộ đề").fill("Hủy tạo bộ đề");
     await cancel.click();
     if (width === 1280) await page.getByRole("button", { name: "Bỏ thay đổi", exact: true }).click();
+    else await confirmBack(page);
     await expect(dialog).not.toBeVisible();
     await expect(page).toHaveURL(/danh-gia-truc-tuyen$/);
     await actions.getByRole("link", { name: "Tạo bộ đề tài liệu", exact: true }).click();
@@ -132,6 +162,7 @@ test("creates independent editable drafts from either assessment sample", async 
       await dialog.getByRole("combobox").selectOption(sample.track);
       await dialog.getByLabel("Tên bộ đề").fill(title);
       await dialog.getByRole("button", { name: "Lưu", exact: true }).click();
+      await confirmSave(page);
       await expect(page.getByRole("heading", { name: title })).toBeVisible({ timeout: 20_000 });
       await expect(page.getByRole("link", { name: "Sửa bản nháp" })).toBeVisible();
       const record = database.prepare("SELECT state,track,definition FROM ops_assessment_versions WHERE title=?").get(title);
@@ -188,10 +219,12 @@ test("takes both online assessments and releases results into the private profil
   await page.getByRole("link", { name: "Sửa bản nháp" }).click();
   await page.getByRole("checkbox", { name: /AI đưa ra một trích dẫn/ }).check();
   await page.getByRole("button", { name: "Lưu", exact: true }).click();
+  await confirmSave(page);
   await expect(page.getByRole("heading", { name: "Bản nháp từ ngân hàng" })).toBeVisible();
   await page.getByText("Đổi tên", { exact: true }).click();
   await page.getByLabel("Tên bộ đề", { exact: true }).fill("Đề thử nghiệm");
   await page.getByRole("button", { name: "Lưu", exact: true }).click();
+  await confirmSave(page);
   await expect(page.getByRole("heading", { name: "Đề thử nghiệm" })).toBeVisible();
   await page.goto(admin);
   await page.getByRole("row").filter({ hasText: "Đề thử nghiệm" }).getByRole("button", { name: "Xóa bộ đề" }).click();
@@ -223,6 +256,7 @@ test("takes both online assessments and releases results into the private profil
       }).toPass({ timeout: 45_000 });
       await expect(page.locator(".review-questions > li")).toHaveCount(digital ? 30 : 45);
       await page.getByRole("link", { name: "Trở lại bộ đề" }).click();
+      await confirmBack(page);
       await page.getByRole("button", { name: "Công bố", exact: true }).click();
       await expect(page.getByRole("dialog")).toBeVisible();
       await page.getByRole("dialog").getByRole("button", { name: "Xác nhận" }).click();
@@ -298,6 +332,7 @@ test("takes both online assessments and releases results into the private profil
       await expect(page.locator(".review-choice").first()).toHaveAttribute("data-empty", "false");
       await expect(page.locator(".review-choice").nth(1)).toContainText("Chưa trả lời");
       await page.getByRole("link", { name: "Danh sách người làm bài" }).click();
+      await confirmBack(page);
       await page.getByRole("button", { name: "Phát hành tất cả" }).click();
       await page.getByRole("dialog").getByRole("button", { name: "Xác nhận" }).click();
       await expect(page.locator(".review-table tbody tr").filter({ hasText: "Đã phát hành" })).toBeVisible();
@@ -551,6 +586,7 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
   await lastName.fill("Trần Văn");
   await phone.fill("0987654321");
   await editor.getByRole("button", { name: "Lưu thay đổi" }).click();
+  await confirmSave(page);
   await expect(editor.getByRole("status")).toHaveText("Đã lưu thay đổi.");
   await expect(lastName).toHaveValue("Trần Văn");
   await expect(phone).toHaveValue("987654321");
@@ -804,6 +840,7 @@ test("manages news categories separately from articles", async ({ page }, testIn
   await page.getByRole("link", { name: "Thêm danh mục" }).click();
   await page.getByRole("textbox", { name: "Tên danh mục" }).fill(title);
   await page.getByRole("button", { name: "Lưu danh mục" }).click();
+  await confirmSave(page);
   const table = page.getByRole("table", { name: "Danh sách danh mục tin tức" });
   for (const name of ["Trang chủ", "Giới thiệu", "Ngày hội", "Cuộc thi", "Đánh giá năng lực", "Hướng dẫn", "Trường học"]) {
     const fixed = table.getByRole("row").filter({ has: page.getByRole("link", { name, exact: true }) });
@@ -822,6 +859,7 @@ test("manages news categories separately from articles", async ({ page }, testIn
   const directDeleteTitle = `Danh mục xóa trực tiếp ${randomUUID().slice(0, 8)}`;
   await page.getByRole("textbox", { name: "Tên danh mục" }).fill(directDeleteTitle);
   await page.getByRole("button", { name: "Lưu danh mục" }).click();
+  await confirmSave(page);
   const directDeleteRow = table.getByRole("row").filter({ has: page.getByRole("link", { name: directDeleteTitle, exact: true }) });
   await expect(directDeleteRow.getByRole("button", { name: "Xóa danh mục", exact: true })).toBeVisible();
   await directDeleteRow.getByRole("button", { name: "Xóa danh mục", exact: true }).click();
@@ -866,6 +904,7 @@ test("manages news categories separately from articles", async ({ page }, testIn
   }
   await details.getByRole("textbox", { name: "Tên danh mục" }).fill(renamed);
   await details.getByRole("button", { name: "Lưu tên" }).click();
+  await confirmSave(page);
   const renamedLink = table.getByRole("link", { name: renamed, exact: true });
   await expect(renamedLink).toBeVisible();
   const renamedDetails = page.getByRole("dialog", { name: renamed, exact: true });
@@ -945,6 +984,7 @@ test("manages multiple Medias files, filters, resources and stable links", async
   await dialog.getByLabel(/Tên tệp tin/).fill(prefix + "-renamed");
   await dialog.getByRole("checkbox").check();
   await dialog.getByRole("button", {name: "Lưu thay đổi"}).click();
+  await confirmSave(page);
   await expect(dialog).toHaveCount(0);
   await expect(cards).toContainText("Tài nguyên");
   expect(await (await request.get("/trung-tam-tai-nguyen")).text()).toContain(prefix + "-renamed");
@@ -972,7 +1012,8 @@ test("manages multiple Medias files, filters, resources and stable links", async
   await deletion.getByRole("button", { name: "Hủy" }).click();
   await expect(deletion).toHaveCount(0);
   await expect(dialog.getByLabel("Đường dẫn tệp tin")).toHaveValue(url);
-  await dialog.getByRole("button", {name:"Đóng",exact:true}).click();
+  await dialog.getByRole("button", {name:"Trở lại",exact:true}).click();
+  await confirmBack(page);
   await page.getByLabel("Định dạng", {exact: true}).selectOption("");
   await cards.first().locator(".ml-check").click();
   await cards.last().locator(".ml-check").click();
@@ -1420,6 +1461,7 @@ test("publishes uploaded article files and edits the display date and byline", a
     await page.getByLabel("Tác giả biên tập").fill("Nhóm nội dung TechFest");
     if (type === "Video") await page.getByRole("radio", { name: /Tất cả các trang/ }).check();
     await page.getByRole("button", { name: "Lưu thông tin xuất bản" }).click();
+    await confirmSave(page);
     await expect(page.getByRole("status")).toContainText("Đã");
     await page.goto("/");
     const homeArticle = page.locator(".home-resource-list").getByText(title, { exact: true });
@@ -1519,6 +1561,7 @@ test("admin can close and delete an unused delegation and rename and delete its 
   const renamed = "Trường đã đổi tên";
   await nameInput.fill(renamed);
   await editSchool.getByRole("button", { name: "Lưu tên" }).click();
+  await confirmSave(page);
   await expect(editSchool).not.toBeVisible();
   const renamedRow = page.getByRole("row").filter({ has: page.getByRole("cell", { name: renamed, exact: true }) });
   await renamedRow.getByRole("button", { name: "Xóa", exact: true }).click();
@@ -1618,6 +1661,7 @@ test("authors multiple-choice assessments and keeps inputs when switching tabs",
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
   await first.screenshot({ path: testInfo.outputPath("collapsed.png") });
   await page.getByRole("button", { name: "Lưu", exact: true }).click();
+  await confirmSave(page);
   const assessment = page.getByRole("row").filter({ hasText: title });
   await expect(assessment).toContainText("Đã duyệt");
   const read = assessment.getByRole("button", { name: "Đọc câu hỏi" });
@@ -1634,6 +1678,7 @@ test("authors multiple-choice assessments and keeps inputs when switching tabs",
     database.close();
   }
   await page.getByRole("link", { name: "Trở lại ngân hàng bộ đề", exact: true }).click();
+  await confirmBack(page);
   const link = page.getByRole("link", { name: title, exact: true });
   const href = await link.getAttribute("href");
   await page.goto(href!);
@@ -1734,12 +1779,14 @@ test("records on-site assessment progress with only the relevant fields", async 
     await expect(form).toHaveCount(0);
     await record.click();
     await save.click();
+    await confirmSave(page);
     await expect(row).toContainText("Phiếu giấy chờ nhập");
     await record.click();
     await expect(form.getByText("Đã lưu tiến độ tại điểm.")).toHaveCount(0);
     await score.fill("88");
     await form.screenshot({ path: testInfo.outputPath("progress.png") });
     await save.click();
+    await confirmSave(page);
     await expect(row).toContainText("Hoàn tất");
     await record.click();
     await expect(form.getByLabel("Bài đánh giá")).toHaveValue("career");
@@ -1753,6 +1800,7 @@ test("records on-site assessment progress with only the relevant fields", async 
     expect(await form.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
     await form.screenshot({ path: testInfo.outputPath("progress-mobile.png"), animations: "disabled" });
     await save.click();
+    await confirmSave(page);
     await expect(row.getByText("Hoàn tất", { exact: true })).toHaveCount(2);
     await expect(record).toHaveCount(0);
     expect(db.prepare("SELECT score FROM ops_progress WHERE member_id=? AND track='digital'").get(id)?.score).toBe(88);
@@ -1826,6 +1874,7 @@ test("previews the school roster table and saves only after confirmation", async
     await upload.setInputFiles({ name: "cap-suat.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer });
     await expect(count).toBeVisible();
     await save.click();
+    await confirmSave(page);
     await expect.poll(() => roster.get(id)?.email).toBe(email);
   } finally {
     database.prepare("DELETE FROM ops_roster WHERE group_id=?").run(id);
@@ -1869,6 +1918,7 @@ test("admin uploads and publishes an assessment document without a separate revi
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
   await page.locator("#tao-bai-danh-gia").screenshot({ path: testInfo.outputPath("assessment-upload-mobile.png"), animations: "disabled" });
   await page.getByRole("button", { name: "Lưu", exact: true }).click();
+  await confirmSave(page);
   await expect(page).toHaveURL(`${admin}?m=tests`);
   const assessment = page.getByRole("row").filter({ hasText: title });
   await expect(assessment.getByText("Đã duyệt", { exact: true })).toBeVisible();
@@ -2043,6 +2093,7 @@ test("organizer records entry and exit in separate program QR panels", async ({ 
     const passCode = `TF-${code.slice(0, 18).toUpperCase()}`;
     database.prepare("INSERT INTO ops_roster VALUES(?,?,?,?,?,NULL)").run(id, id, id, email, passCode);
     await page.getByRole("link", { name: "Chi tiết chương trình" }).click();
+    await confirmBack(page);
     const inField = checkIn.getByRole("textbox", { name: "Mã tham gia hoặc mã QR đăng ký" });
     await inField.fill(passCode);
     await inField.press("Enter");
@@ -2110,6 +2161,7 @@ test("opens registration responses from the program header and paginates the lis
 
     for (let index = 1; index <= 11; index++) register(index);
     await page.getByRole("link", { name: "Chi tiết chương trình" }).click();
+    await confirmBack(page);
     await expect(page.getByRole("group", { name: "11 người đã đăng ký trên sức chứa 100" })).toHaveText("11 / 100");
     await expect(table).toHaveCount(0);
     await viewAll.click();
@@ -2132,6 +2184,7 @@ test("opens registration responses from the program header and paginates the lis
     await expect(page).toHaveURL(`${trackPath}/phan-hoi`, { timeout: 15_000 });
     await expect(page.getByText("0 người đã đăng ký", { exact: true })).toBeVisible();
     await page.getByRole("link", { name: "Chi tiết chương trình" }).click();
+    await confirmBack(page);
     await page.getByRole("link", { name: "Điểm danh", exact: true }).click();
     await expect(page).toHaveURL(`${trackPath}/diem-danh`, { timeout: 15_000 });
     await expect(page.getByText("Chưa có người tham gia chương trình này.")).toBeVisible();
@@ -2172,6 +2225,7 @@ test("schedules a festival and uses shared and activity QR codes through partici
     }
     await page.goto(`${admin}/chuong-trinh/tao/ngay-hoi`);
     await page.getByRole("link", { name: "Quay lại", exact: true }).click();
+    await confirmBack(page);
     await expect(page).toHaveURL(`${admin}?m=events`);
     const events = page.getByRole("table", { name: "Danh sách ngày hội" });
     await expect(events.getByRole("columnheader")).toHaveText([
@@ -2192,6 +2246,7 @@ test("schedules a festival and uses shared and activity QR codes through partici
     await expect(page.getByRole("link", { name: "Danh sách ngày hội" })).toHaveCSS("text-decoration-line", "none");
     await page.getByText("Hẹn giờ công bố", { exact: true }).click();
     await page.getByRole("button", { name: "Quay lại", exact: true }).click();
+    await confirmBack(page);
     await expect(page.getByRole("button", { name: "Lưu lịch công bố" })).toBeHidden();
     await page.getByText("Hẹn giờ công bố", { exact: true }).click();
     await page.getByRole("button", { name: /Ngày giờ công bố/ }).click();
@@ -2202,6 +2257,7 @@ test("schedules a festival and uses shared and activity QR codes through partici
     await picker.getByRole("textbox", { name: /Giờ/ }).fill("08:30");
     await picker.getByRole("button", { name: "Xác nhận" }).click();
     await page.getByRole("button", { name: "Lưu lịch công bố" }).click();
+    await confirmSave(page);
     await expect(page.getByRole("button", { name: "Hủy lịch công bố" })).toBeVisible();
     const attendeePage = await participant.newPage();
     await mockQrCamera(attendeePage);

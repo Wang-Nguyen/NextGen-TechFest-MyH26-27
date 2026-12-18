@@ -38,7 +38,7 @@ export function ConfirmationDialog({ dialog, title, message, actionLabel, busy, 
     </div>
     <div className="delete-message" id={id + "-message"}>{message}</div>
     <div className="delete-actions">
-      <button type="button" ref={node => { node?.setAttribute("autofocus", ""); }} disabled={busy} onClick={dismiss}>{kind === "discard" ? "Tiếp tục chỉnh sửa" : "Hủy"}</button>
+      <button type="button" ref={node => { node?.setAttribute("autofocus", ""); }} disabled={busy} onClick={dismiss}><X size={16} aria-hidden/>{kind === "discard" ? "Tiếp tục chỉnh sửa" : "Hủy"}</button>
       <button type="button" disabled={busy} onClick={event => {
         dialog?.current?.close();
         onConfirm(event.currentTarget.form);

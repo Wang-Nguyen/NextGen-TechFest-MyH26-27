@@ -28,6 +28,7 @@ export default function AdminAssessmentForm({ operation, id, label, children, co
   const sample = operation === "sample";
   const remove = operation === "delete-version";
   return <form action={action} className={editor ? "ops-form definition-form" : "ops-form"}
+    data-confirm-save={!confirmation && label.startsWith("Lưu") ? label : undefined}
     onSubmit={event => {
       if (editor || sample || bank || operation === "document") {
         // Preserve entered values and selected files on validation errors.
