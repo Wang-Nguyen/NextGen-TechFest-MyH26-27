@@ -14,7 +14,7 @@ import { assessmentChoices, assessmentLetters, assessmentImportColumns, enrolmen
 import { readAdminWorkbook, type WorkbookLayout } from "./admin-workbook";
 import { encodeAssessmentMcq } from "./assessment-mcq";
 import { assessmentPdfText, parseAssessmentText, readAssessmentDocx } from "./assessment-docx";
-import { adminCredentials, ownerUsername, administratorEmail, adminSessionKind, clearParticipantAccountAccess, db, hash, newToken, participantSearch, revokeAdminSessions, sessionDuration, type AdminSessionKind } from "./store";
+import { adminCredentials, ownerSettings, ownerUsername, administratorEmail, adminSessionKind, clearParticipantAccountAccess, db, hash, newToken, participantSearch, revokeAdminSessions, sessionDuration, type AdminSessionKind } from "./store";
 import { isValidEmail, normalizePhone, readRegistration, type DeliveryMode } from "./registration";
 import { normalizeTotpSecret } from "./totp";
 import { allScope } from "./admin-scope";
@@ -390,7 +390,7 @@ const one = (sql: string, ...values: SQLInputValue[]) => storage().prepare(sql).
 const run = (sql: string, ...values: SQLInputValue[]) => storage().prepare(sql).run(...values);
 
 export function configuredAdmin(kind: AdminSessionKind) {
-  if (kind === "administrator") return { id: "administrator", username: ownerUsername, label: ownerUsername, active: true };
+  if (kind === "administrator") return { id: "administrator", username: ownerUsername, label: ownerSettings()?.label ?? ownerUsername, active: true };
   const { username, passwordHash, password, totpSecret } = adminCredentials(kind);
   if (!username || !(passwordHash || password || totpSecret)) return;
   const override = one("SELECT label,deleted FROM ops_bootstrap_admin_overrides WHERE username=?", username);

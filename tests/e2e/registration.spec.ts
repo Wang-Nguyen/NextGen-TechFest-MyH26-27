@@ -2622,3 +2622,41 @@ test("staff dialog creates and edits an account with a local TOTP QR",async({pag
   await expect(dialog.locator("[name=totpSecret]")).toHaveValue("");
   await expect(dialog.locator("[name=username]")).toHaveValue("");
 });
+
+test("ADMIN01 editing keeps the login fixed and protects security changes",async({page},info)=>{
+  const path="/quyen-quan-tri-admin";
+  await page.goto(path);
+  await mockSignIn(page,{email:adminEmail,objectId:adminObjectId});
+  await page.getByRole("button",{name:microsoftButton}).click();
+  await expect(page.getByRole("heading",{name:"Tổng quan"})).toBeVisible({timeout:30000});
+  await page.goto(path+"?m=staff");
+  const row=page.getByRole("row").filter({hasText:"ADMIN01"});
+  await expect(row.getByRole("button",{name:"Xóa"})).toHaveCount(0);
+  await row.getByRole("button",{name:"Sửa",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Sửa tài khoản quản trị",exact:true});
+  await expect(dialog.locator("[name=username]")).not.toBeEditable();
+  await dialog.getByText("Đổi mật khẩu",{exact:true}).click();
+  await dialog.getByText("Đổi khóa TOTP",{exact:true}).click();
+  for(const width of [375,1280]){
+    await page.setViewportSize({width,height:920});
+    await dialog.screenshot({path:info.outputPath("owner-"+width+".png")});
+    expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  }
+  await dialog.getByRole("button",{name:"Tạo khóa TOTP"}).click();
+  await dialog.getByRole("button",{name:"Xem mã QR"}).click();
+  await expect(dialog.locator("canvas")).toBeVisible();
+  await expect(dialog.locator("[name=currentCode]")).toBeVisible();
+  await expect(dialog.locator("[name=newCode]")).toBeVisible();
+  await dialog.getByText("Đổi khóa TOTP",{exact:true}).click();
+  await dialog.getByText("Đổi mật khẩu",{exact:true}).click();
+  await expect(dialog.locator("[name=totpSecret]")).toHaveCount(0);
+  await dialog.locator("[name=label]").fill("Admin thử nghiệm");
+  await dialog.getByRole("button",{name:"Lưu thay đổi"}).click();
+  await confirmSave(page);
+  await expect(row).toContainText("Admin thử nghiệm",{timeout:15000});
+  await row.getByRole("button",{name:"Sửa",exact:true}).click();
+  await dialog.locator("[name=label]").fill("ADMIN01");
+  await dialog.getByRole("button",{name:"Lưu thay đổi"}).click();
+  await confirmSave(page);
+  await expect(dialog).not.toBeVisible();
+});

@@ -25,7 +25,7 @@ import { showProgramQr } from "./program-attendance-action";
 import SchoolNameDialog from "./school-name-dialog";
 import RowDetailsDialog from "./row-details-dialog";
 import { staffPasswordMin, staffPasswordMax } from "@/lib/password";
-import StaffDirectory, { StaffAccountForm, StaffPassword, StaffScopeFields, StaffTotpField, type StaffAccount } from "./staff-directory";
+import StaffDirectory, { OwnerFields, StaffAccountForm, StaffPassword, StaffScopeFields, StaffTotpField, type StaffAccount } from "./staff-directory";
 import ParticipantDirectory from "./participant-directory";
 import ContestDirectory from "./contest-directory";
 import { todayInVietnam } from "@/lib/registration";
@@ -1434,7 +1434,9 @@ function Staff({ v }: { v: Viewer }) {
       id: account.id, name: account.label, username: account.username, role, scope: "Toàn hệ thống",
       status: account.active ? "active" : "locked",
       operation: role === "super" && mayManageSuper ? (account.active ? "disable" : "enable") : undefined,
-      edit: role === "super" && mayManageSuper ? <StaffAccountForm record={account.id}>
+      edit: role === "administrator" && mayManageSuper ? <StaffAccountForm record={account.id}>
+        <OwnerFields username={account.username} label={account.label} min={staffPasswordMin} max={staffPasswordMax}/>
+      </StaffAccountForm> : role === "super" && mayManageSuper ? <StaffAccountForm record={account.id}>
         <Input name="label" label="Tên hiển thị" value={account.label} />
       </StaffAccountForm> : undefined,
     });

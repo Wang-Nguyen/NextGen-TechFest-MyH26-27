@@ -7,10 +7,11 @@ import { cookies, headers } from "next/headers";
 import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { adminViewer, audit, can, operationError, perform, permissions, readEnrolmentWorkbook, type Module, type Viewer } from "@/lib/admin-operations";
-import { getVerificationDelivery, sendVerification, verificationMode } from "@/lib/mail";
+import { updateOwner } from "@/lib/admin-totp";
+import { appUrl, getVerificationDelivery, sendVerification, verificationMode } from "@/lib/mail";
 import { hashPassword, staffPasswordMax, staffPasswordMin } from "@/lib/password";
 import { readRegistration } from "@/lib/registration";
-import { adminCookieName, allowEmailRetry, allowRegistrationEmail, prepareVerification } from "@/lib/store";
+import { sessionDuration, adminCookieName, allowEmailRetry, allowRegistrationEmail, prepareVerification } from "@/lib/store";
 
 async function inviteParticipant(viewer: Viewer, form: FormData) {
   const { data, errors } = readRegistration(form);
@@ -62,6 +63,17 @@ export async function operate(module: Module, _state: { ok: boolean; message: st
     return { ok: false, message: "Phiên đã hết hoặc bạn không có quyền thao tác." };
   }
   const operation=form.get("operation");
+  if(module==="staff" && operation==="edit" && form.get("id")==="administrator"){
+    const jar=await cookies();
+    const session=jar.get(adminCookieName)?.value;
+    const result=await updateOwner(session,form);
+    if(!result.token) return {ok:false,message:result.error ?? "Không lưu được thay đổi."};
+    if(result.token!==session) jar.set(adminCookieName,result.token,{
+      httpOnly:true,secure:appUrl().protocol==="https:",sameSite:"lax",path:adminPath,maxAge:sessionDuration/1000
+    });
+    revalidatePath(adminPath,"layout");
+    return {ok:true,message:"Đã cập nhật tài khoản."};
+  }
   let passwordHash: string | undefined;
   if (module==="staff" && (operation==="add" || (operation==="edit" && form.get("password")))) {
     const password=form.get("password");

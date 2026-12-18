@@ -73,11 +73,47 @@ export function StaffAccountForm({record,children}:{record?:string;children:Reac
   </div>;
 }
 
-export function StaffPassword({required,min,max}:{required:boolean;min:number;max:number}) {
+export function OwnerFields({label,username,min,max}:{label:string;username:string;min:number;max:number}) {
+  const [password,setPassword]=useState(false);
+  const [totp,setTotp]=useState(false);
+  return <div className="ops-grid staff-account-fields owner-fields">
+    <OperationField><span>Tên hiển thị</span>
+      <input name="label" required maxLength={160} defaultValue={label}/>
+    </OperationField>
+    <OperationField required={false}><span>Tên đăng nhập</span>
+      <input name="username" value={username} readOnly/>
+    </OperationField>
+    <div className="owner-options">
+      <label><input type="checkbox" checked={password} onChange={e=>setPassword(e.target.checked)}/>
+        <LockKeyhole size={16} aria-hidden/>Đổi mật khẩu</label>
+      <label><input type="checkbox" checked={totp} onChange={e=>setTotp(e.target.checked)}/>
+        <ShieldCheck size={17} aria-hidden/>Đổi khóa TOTP</label>
+    </div>
+    {password && <>
+      <StaffPassword required min={min} max={max} label="Mật khẩu mới"/>
+      <OperationField><span>Nhập lại mật khẩu mới</span>
+        <input name="confirmPassword" type="password" autoComplete="new-password" required minLength={min} maxLength={max}/>
+      </OperationField>
+    </>}
+    {totp && <StaffTotpField editing owner/>}
+    {(password||totp) && <div className="owner-verify">
+      <h3>Xác nhận bằng thông tin hiện tại</h3>
+      <OperationField><span>Mật khẩu hiện tại</span>
+        <input name="currentPassword" type="password" required autoComplete="current-password" maxLength={max}/>
+      </OperationField>
+      <OperationField><span>Mã TOTP hiện tại</span>
+        <input name="currentCode" required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="off" placeholder="6 số chưa sử dụng"/>
+      </OperationField>
+      <p>Sau khi lưu, các phiên đăng nhập khác sẽ kết thúc.</p>
+    </div>}
+  </div>;
+}
+
+export function StaffPassword({required,min,max,label}:{required:boolean;min:number;max:number;label?:string}) {
   const [visible,setVisible]=useState(false);
   const id=useId();
   return <div className="ops-field staff-password">
-    <label htmlFor={id}>{required?"Mật khẩu":"Mật khẩu mới"}</label>
+    <label htmlFor={id}>{label ?? (required?"Mật khẩu":"Mật khẩu mới")}</label>
     <div>
       <input id={id} required={required} type={visible?"text":"password"} name="password" autoComplete="new-password"
         minLength={min} maxLength={max} placeholder={required?`Ít nhất ${min} ký tự`:"Để trống nếu giữ nguyên"}/>
@@ -89,7 +125,7 @@ export function StaffPassword({required,min,max}:{required:boolean;min:number;ma
   </div>;
 }
 
-export function StaffTotpField({ editing=false,required=true }:{editing?:boolean;required?:boolean}) {
+export function StaffTotpField({ editing=false,required=true,owner=false }:{editing?:boolean;required?:boolean;owner?:boolean}) {
   const input=useRef<HTMLInputElement>(null);
   const qr=useRef<HTMLCanvasElement>(null);
   const [key,setKey]=useState("");
@@ -129,7 +165,7 @@ export function StaffTotpField({ editing=false,required=true }:{editing?:boolean
   }
   return <section className="staff-key" aria-labelledby={id+"-heading"}>
     <div className="staff-key-heading">
-      <h3 id={id+"-heading"}><ShieldCheck size={19} aria-hidden/>Xác thực TOTP</h3>
+      <h3 id={id+"-heading"}><ShieldCheck size={19} aria-hidden/>{owner?"Khóa TOTP mới":"Xác thực TOTP"}</h3>
       <button type="button" className="staff-generate" onClick={generate}><KeyRound size={16} aria-hidden/>{key?"Tạo lại":"Tạo khóa TOTP"}</button>
     </div>
     <div className="ops-field">
@@ -143,7 +179,10 @@ export function StaffTotpField({ editing=false,required=true }:{editing?:boolean
       <OperationFieldError name="totpSecret" />
     </div>
     <canvas hidden={!showQr} ref={qr} aria-label="Mã QR thiết lập TOTP"/>
-    <p role="status">{feedback || (showQr?"Quét mã bằng ứng dụng xác thực trước khi lưu.":"Lưu khóa hoặc quét mã QR trước khi xác nhận. Khóa sẽ không hiển thị lại.")}</p>
+    {owner && <OperationField><span>Mã TOTP từ khóa mới</span>
+      <input key={secret} name="newCode" required inputMode="numeric" autoComplete="off" pattern="[0-9]{6}" maxLength={6} placeholder="6 số từ ứng dụng xác thực"/>
+    </OperationField>}
+    <p role="status">{feedback || (owner?"Thêm khóa mới vào ứng dụng và giữ khóa cũ đến khi lưu thành công.":showQr?"Quét mã bằng ứng dụng xác thực trước khi lưu.":"Lưu khóa hoặc quét mã QR trước khi xác nhận. Khóa sẽ không hiển thị lại.")}</p>
   </section>;
 }
 
@@ -260,7 +299,7 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
                     label={operationLabels[account.operation]} buttonTone={account.operation === "disable" ? "danger" : "success"}
                     buttonIcon={account.operation === "disable" ? <LockKeyhole size={15} aria-hidden="true" /> :
                       account.operation === "enable" ? <LockKeyholeOpen size={15} aria-hidden="true" /> : <ShieldCheck size={15} aria-hidden="true" />} />}
-                {account.edit && <OperationForm module="staff" operation="delete" record={account.id} label="Xóa" buttonTone="danger" buttonIcon={<Trash2 size={15} aria-hidden="true" />}
+                {account.role!=="administrator" && account.edit && <OperationForm module="staff" operation="delete" record={account.id} label="Xóa" buttonTone="danger" buttonIcon={<Trash2 size={15} aria-hidden="true" />}
                   confirmation={{ message: `Xóa tài khoản “${account.username}” và kết thúc các phiên đăng nhập của tài khoản này?`, actionLabel: "Xóa tài khoản" }} />}
                 {!account.signInLink && !account.operation && !account.edit && "—"}
               </div>

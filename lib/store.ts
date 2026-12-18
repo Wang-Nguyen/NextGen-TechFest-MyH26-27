@@ -145,6 +145,7 @@ export function db() {
     CREATE TABLE IF NOT EXISTS authenticator_challenges (
       token_hash TEXT PRIMARY KEY, payload TEXT NOT NULL, expires_at INTEGER NOT NULL
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS admin_owner_settings (id TEXT PRIMARY KEY, label TEXT NOT NULL, password_hash TEXT, totp_secret TEXT) STRICT;
     CREATE TABLE IF NOT EXISTS admin_authenticators (
       email TEXT PRIMARY KEY,
       secret TEXT NOT NULL, last_tick INTEGER NOT NULL, recovery_codes TEXT NOT NULL
@@ -405,10 +406,18 @@ export function recordAdminLoginAttempt(username: string) {
 
 export type AdminSessionKind = "administrator" | "super";
 
+export function ownerSettings() {
+  return db().prepare("SELECT label,password_hash,totp_secret FROM admin_owner_settings WHERE id='administrator'").get() as
+    {label:string;password_hash:string|null;totp_secret:string|null}|undefined;
+}
+
 export function adminCredentials(kind: AdminSessionKind) {
-  return kind === "administrator"
-    ? { username: process.env.OWNER_USERNAME, passwordHash: process.env.OWNER_PASSWORD_HASH, password: undefined, totpSecret: process.env.OWNER_TOTP_SECRET }
-    : { username: process.env.ADMIN_USERNAME, passwordHash: process.env.ADMIN_PASSWORD_HASH, password: process.env.ADMIN_PASSWORD, totpSecret: process.env.ADMIN_TOTP_SECRET };
+  if (kind==="administrator") {
+    const saved=ownerSettings();
+    return {username:ownerUsername, passwordHash:saved?.password_hash ?? process.env.OWNER_PASSWORD_HASH, password:undefined,
+      totpSecret:saved?.totp_secret ?? (process.env.OWNER_USERNAME?.toUpperCase()===ownerUsername ? process.env.OWNER_TOTP_SECRET : undefined)};
+  }
+  return { username: process.env.ADMIN_USERNAME, passwordHash: process.env.ADMIN_PASSWORD_HASH, password: process.env.ADMIN_PASSWORD, totpSecret: process.env.ADMIN_TOTP_SECRET };
 }
 
 export function startAdminSession(kind: AdminSessionKind) {
@@ -419,20 +428,23 @@ export function startAdminSession(kind: AdminSessionKind) {
   return token;
 }
 
-export function ownerAuthenticator() {
-  const {username,totpSecret}=adminCredentials("administrator");
-  if(username?.toUpperCase()===ownerUsername && totpSecret) {
-    const configured=normalizeTotpSecret(totpSecret);
+export function ownerAuthenticator(credentials=adminCredentials("administrator")) {
+  if(credentials.totpSecret) {
+    const configured=normalizeTotpSecret(credentials.totpSecret);
     if(configured) return configured;
   }
   return db().prepare("SELECT secret FROM admin_authenticators WHERE email=?").get(administratorEmail)?.secret as string|undefined;
 }
 
 function adminCredentialVersion(kind: AdminSessionKind) {
-  if (kind === "administrator" && ownerAuthenticator()) return hash(JSON.stringify(["owner-password-totp",ownerAuthenticator(),adminCredentials(kind).passwordHash]));
-  if (kind === "administrator") return hash(JSON.stringify([
+  if (kind === "administrator") {
+    const credentials=adminCredentials(kind);
+    const key=ownerAuthenticator(credentials);
+    if(key) return hash(JSON.stringify(["owner-password-totp",key,credentials.passwordHash]));
+    return hash(JSON.stringify([
     "microsoft-admin-v1", process.env.MICROSOFT_TENANT_ID, process.env.MICROSOFT_CLIENT_ID, process.env.MICROSOFT_ADMIN_OBJECT_ID,
-  ]));
+    ]));
+  }
   const { username, passwordHash, password, totpSecret } = adminCredentials(kind);
   const credentials = ["password-totp",username, passwordHash || password, totpSecret, process.env.APP_URL];
   return hash(JSON.stringify(credentials));

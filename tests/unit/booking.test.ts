@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { hashPassword } from "../../lib/password";
-import { enrollOwner, signInWithTotp } from "../../lib/admin-totp";
+import { updateOwner, enrollOwner, signInWithTotp } from "../../lib/admin-totp";
 import { unzipSync, strFromU8 } from "fflate";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -152,10 +152,10 @@ describe("Mentor booking", () => {
   });
 });
 
-function codeAt(time:number) {
+function codeAt(time:number,byte=0) {
   const counter=Buffer.alloc(8);
   counter.writeBigUInt64BE(BigInt(Math.floor(time/30000)));
-  const mac=createHmac("sha1",Buffer.alloc(20)).update(counter).digest();
+  const mac=createHmac("sha1",Buffer.alloc(20,byte)).update(counter).digest();
   return String((mac.readUInt32BE(mac[19]&15)&0x7fffffff)%1000000).padStart(6,"0");
 }
 
@@ -257,3 +257,41 @@ it("publishes personal profiles once, isolates bookings and adds unique publishe
   expect(ownMentor(other).name).toBe("An");
   expect(mentorSlots(id)).toHaveLength(3);
 });
+
+it("only lets the owner rotate credentials, and never partially applies invalid changes",async()=>{
+  vi.stubEnv("OWNER_USERNAME","ADMIN01");
+  vi.stubEnv("OWNER_TOTP_SECRET","A".repeat(32));
+  vi.stubEnv("OWNER_PASSWORD_HASH",await hashPassword(password));
+  const owner=startAdminSession("administrator");
+  const another=startAdminSession("administrator");
+  const form=new FormData();
+  form.set("label","Chủ tài khoản");
+  expect((await updateOwner(startAdminSession("super"),form)).error).toBeTruthy();
+  expect((await updateOwner(owner,form)).token).toBe(owner);
+  expect(adminViewer(another)?.name).toBe("Chủ tài khoản");
+  form.set("label","Quản trị TechFest");
+  form.set("password","different-password");
+  form.set("confirmPassword","different-password");
+  form.set("totpSecret","7".repeat(32));
+  form.set("currentCode",codeAt(now));
+  form.set("newCode",codeAt(now,255));
+  expect((await updateOwner(owner,form)).error).toBeTruthy();
+  form.set("currentPassword",password);
+  form.set("newCode","wrong");
+  expect((await updateOwner(owner,form)).error).toBeTruthy();
+  form.set("newCode",codeAt(now,255));
+  form.set("currentCode","wrong");
+  expect((await updateOwner(owner,form)).error).toBeTruthy();
+  expect(adminViewer(another)?.name).toBe("Chủ tài khoản");
+  form.set("currentCode",codeAt(now));
+  const rotated=await updateOwner(owner,form);
+  expect(adminViewer(rotated.token)?.name).toBe("Quản trị TechFest");
+  expect(adminViewer(another)).toBeUndefined();
+  expect(adminViewer(owner)).toBeUndefined();
+  expect(await signInWithTotp("ADMIN01","different-password",codeAt(now,255))).toBeUndefined();
+  const later=now+30000;
+  vi.mocked(Date.now).mockReturnValue(later);
+  expect(await signInWithTotp("ADMIN01",password,codeAt(later,255))).toBeUndefined();
+  expect(await signInWithTotp("ADMIN01","different-password",codeAt(later))).toBeUndefined();
+  expect(adminViewer(await signInWithTotp("ADMIN01","different-password",codeAt(later,255)))?.role).toBe("administrator");
+},30000);

@@ -238,7 +238,7 @@ it.skipIf(!postgresTestUrl)("imports SQLite and restores missing PostgreSQL admi
         delete globals.techfestDb;
         expect(rows("SELECT id FROM ops_article_categories ORDER BY rowid DESC")).toHaveLength(7);
         delete globals.techfestDb;
-        expect(rows("SELECT version FROM techfest_schema")).toEqual([{ version: 23 }]);
+        expect(rows("SELECT version FROM techfest_schema")).toEqual([{ version: 24 }]);
         await connection.query(`CREATE UNIQUE INDEX ops_banks_published_track ON ops_banks(track) WHERE published_at IS NOT NULL;
           DROP TABLE ops_experience_marks,ops_experience_photos,ops_experience_versions,ops_experience_images,
             ops_experience_members,ops_experience_work,ops_experience_mentors,ops_experiences;
