@@ -11,11 +11,7 @@ import { programAttendancePayload } from "../../lib/program-attendance-code";
 import { latestSignupBirthDate, todayInVietnam } from "../../lib/registration";
 
 const adminEmail = "quangnd@hunghau.support";
-const adminObjectId = "30000000-0000-0000-0000-000000000003";
-const hungHauTenant = "10000000-0000-0000-0000-000000000001";
-const microsoftButton = "Đăng nhập với Microsoft 365";
 const googleButton = "Đăng nhập với Google";
-const microsoftAuthorization = /^https:\/\/login\.microsoftonline\.com\/[^/]+\/oauth2\/v2\.0\/authorize\?/;
 const googleAuthorization = /^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?/;
 
 async function confirmSave(page: Page) {
@@ -31,8 +27,7 @@ test("manages mentors from the directory and opens registrations separately", as
   const admin = "/quyen-quan-tri-admin";
   const directory = admin + "?m=mentor";
   await page.goto(admin);
-  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
-  await page.getByRole("button", { name: microsoftButton }).click();
+  await loginOwner(page);
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
   await page.goto(directory);
   await page.getByRole("link", { name: "Lịch đăng ký", exact: true }).click();
@@ -126,8 +121,7 @@ test("manages mentors from the directory and opens registrations separately", as
 test("opens the document assessment editor from the button beside the question bank", async ({ page }, testInfo) => {
   const path = "/quyen-quan-tri-admin";
   await page.goto(path);
-  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
-  await page.getByRole("button", { name: microsoftButton }).click();
+  await loginOwner(page);
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
   for (const width of [1280, 375]) {
     await page.setViewportSize({ width, height: 850 });
@@ -171,8 +165,7 @@ test("opens the document assessment editor from the button beside the question b
 test("creates independent editable drafts from either assessment sample", async ({ page }) => {
   const path = "/quyen-quan-tri-admin";
   await page.goto(path);
-  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
-  await page.getByRole("button", { name: microsoftButton }).click();
+  await loginOwner(page);
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
   const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
   try {
@@ -205,8 +198,7 @@ test("takes both online assessments and releases results into the private profil
     expect((await request.get(sample + "/" + path)).status()).toBe(404);
   }
   await page.goto("/quyen-quan-tri-admin");
-  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
-  await page.getByRole("button", { name: microsoftButton }).click();
+  await loginOwner(page);
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
   await page.goto(admin + "/cau-hoi-le");
   const templateDownload = page.waitForEvent("download");
@@ -396,11 +388,34 @@ async function mockQrCamera(page: Page, src?: string) {
   }, { src });
 }
 
+async function loginOwner(page:Page){
+  const password=randomUUID();
+  const passwordHash=await hashPassword(password);
+  const db=new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  try {
+    db.prepare("INSERT OR REPLACE INTO admin_owner_settings VALUES('administrator','QuangND',?,?)")
+      .run(passwordHash,"A".repeat(32));
+    // Each isolated test installs a fresh owner credential in the Playwright database.
+    if(db.prepare("SELECT 1 FROM sqlite_schema WHERE name='ops_totp'").get()){
+      db.prepare("DELETE FROM ops_totp WHERE account='administrator'").run();
+    }
+    db.prepare("DELETE FROM email_send_limits WHERE limit_key LIKE 'admin-login:%'").run();
+  } finally { db.close(); }
+  await page.locator("#login-name").fill("ADMIN01");
+  await page.locator("#login-password").fill(password);
+  const counter=Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)));
+  const mac=createHmac("sha1",Buffer.alloc(20)).update(counter).digest();
+  const pin=(mac.readUInt32BE(mac[19]&15)&0x7fffffff)%1000000;
+  await page.locator("#login-code").fill(String(pin).padStart(6,"0"));
+  await page.getByRole("button",{name:"Đăng nhập",exact:true}).click();
+  await expect(page.locator("#login-name")).toHaveCount(0,{timeout:30000});
+}
+
 async function mockSignIn(page: Page, identity: {
   email: string; objectId: string; invalidNonce?: boolean; accountType?: number; omitProfileClaims?: boolean; unverified?: boolean;
 }) {
-  const admin = identity.email === adminEmail;
-  const endpoint = admin ? "/auth/microsoft" : "/auth/google";
+  const endpoint = "/auth/google";
   await page.route(`**${endpoint}`, async route => {
     const start = await route.fetch({
       maxRedirects: 0,
@@ -408,13 +423,11 @@ async function mockSignIn(page: Page, identity: {
     });
     expect(start.status()).toBe(303);
     const request = new URL(start.headers().location);
-    expect(request.href).toMatch(admin ? microsoftAuthorization : googleAuthorization);
-    if (admin) expect(request.pathname.split("/")[1]).toBe(hungHauTenant);
+    expect(request.href).toMatch(googleAuthorization);
     const callback = new URL(request.searchParams.get("redirect_uri")!);
     expect(callback.pathname).toBe(`${endpoint}/callback`);
     expect(request.searchParams.get("code_challenge_method")).toBe("S256");
     expect(request.searchParams.get("response_type")).toBe("code");
-    if (identity.email === adminEmail) expect(request.searchParams.get("login_hint")).toBe(adminEmail);
 
     const code = Buffer.from(JSON.stringify({
       ...identity,
@@ -579,8 +592,7 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
   await expect(page.getByText("+84901234567", { exact: true })).toBeVisible();
 
   await page.goto("/quyen-quan-tri-admin");
-  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
-  await page.getByRole("button", { name: microsoftButton }).click();
+  await loginOwner(page);
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
   await page.goto("/quyen-quan-tri-admin?m=participants");
   const accountRow = page.getByRole("row").filter({ hasText: email });
@@ -639,8 +651,7 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
 test("searches participant accounts across pages from the admin toolbar", async ({ page }, testInfo) => {
   const admin = "/quyen-quan-tri-admin";
   await page.goto(admin);
-  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
-  await page.getByRole("button", { name: microsoftButton }).click();
+  await loginOwner(page);
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
 
   const prefix = randomUUID().slice(0, 8);
@@ -690,27 +701,14 @@ test("searches participant accounts across pages from the admin toolbar", async 
   }
 });
 
-test("grants admin only to the configured Microsoft object and rejects invalid tokens", async ({ page }) => {
+test("requires password and TOTP for owner reports and removes Microsoft login", async ({page})=>{
   await page.goto(`/quyen-quan-tri-admin/truong/${randomUUID()}`);
   await expect(page).toHaveURL(/\/quyen-quan-tri-admin$/);
-  await expect(page.locator(".admin-totp input[name=username], .admin-totp input[name=code], .admin-totp input[name=password]")).toHaveCount(3);
-
-  await mockSignIn(page, { email: adminEmail, objectId: randomUUID() });
-  await page.getByRole("button", { name: microsoftButton }).click();
-  await expect(page.locator(".microsoft-sign-in").getByRole("alert")).toHaveText("Tài khoản Microsoft 365 này chưa được cấp quyền truy cập.");
-  expect((await page.context().cookies()).some(cookie => cookie.name === "techfest_admin_v2")).toBe(false);
-
-  for (const invalid of [{ invalidNonce: true }, { accountType: 1 }]) {
-    await mockSignIn(page, { email: adminEmail, objectId: adminObjectId, ...invalid });
-    await page.getByRole("button", { name: microsoftButton }).click();
-    await expect(page.locator(".microsoft-sign-in").getByRole("alert")).toHaveText("Phiên đăng nhập Microsoft 365 chưa hoàn tất. Vui lòng thử lại.");
-    expect((await page.context().cookies()).some(cookie => cookie.name === "techfest_admin_v2")).toBe(false);
-  }
-
-  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId, omitProfileClaims: true });
-  await page.getByRole("button", { name: microsoftButton }).click();
+  await expect(page.getByText(/Microsoft/i)).toHaveCount(0);
+  expect((await page.request.post("/auth/microsoft",{form:{area:"admin"},maxRedirects:0})).status()).toBe(404);
+  expect((await page.request.get("/auth/microsoft/callback",{maxRedirects:0})).status()).toBe(404);
+  await loginOwner(page);
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
-  expect((await page.context().cookies()).some(cookie => cookie.name === "techfest_admin_v2")).toBe(true);
 
   await page.goto("/quyen-quan-tri-admin?m=reports");
   const reports = page.getByRole("list", { name: "Các báo cáo" });
@@ -726,8 +724,7 @@ test("grants admin only to the configured Microsoft object and rejects invalid t
 test("paginates audit by twenty and protects unsaved edits", async ({ page }) => {
   const admin = "/quyen-quan-tri-admin";
   await page.goto(admin);
-  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
-  await page.getByRole("button", { name: microsoftButton }).click();
+  await loginOwner(page);
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
   const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
   const actor = randomUUID();
@@ -760,8 +757,7 @@ test("filters report previews and downloads selected CSVs as a ZIP", async ({ pa
   const { strFromU8, unzipSync } = await import("fflate");
   const admin = "/quyen-quan-tri-admin";
   await page.goto(admin);
-  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
-  await page.getByRole("button", { name: microsoftButton }).click();
+  await loginOwner(page);
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
 
   const school = randomUUID();
@@ -841,8 +837,7 @@ test("filters report previews and downloads selected CSVs as a ZIP", async ({ pa
 test("manages news categories separately from articles", async ({ page }, testInfo) => {
   const path = "/quyen-quan-tri-admin";
   await page.goto(path);
-  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
-  await page.getByRole("button", { name: microsoftButton }).click();
+  await loginOwner(page);
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
 
   const nav = page.getByRole("navigation", { name: "Chức năng quản trị" });
@@ -965,8 +960,7 @@ test("manages news categories separately from articles", async ({ page }, testIn
 
 test("manages multiple Medias files, filters, resources and stable links", async ({ page, request }, testInfo) => {
   await page.goto("/quyen-quan-tri-admin");
-  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
-  await page.getByRole("button", { name: microsoftButton }).click();
+  await loginOwner(page);
   await page.getByRole("navigation", { name: "Chức năng quản trị" }).getByRole("link", { name: "Medias" }).click();
   const prefix = randomUUID().slice(0, 8);
   const buffer = await readFile("public/techfest/google-g.png");
@@ -1047,8 +1041,7 @@ test("manages multiple Medias files, filters, resources and stable links", async
 test("copies a public Medias image into a new article", async ({ page, context, request }) => {
   const path = "/quyen-quan-tri-admin";
   await page.goto(path);
-  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
-  await page.getByRole("button", { name: microsoftButton }).click();
+  await loginOwner(page);
   await page.getByRole("navigation", { name: "Chức năng quản trị" }).getByRole("link", { name: "Medias" }).click();
   const name = `media-${randomUUID()}.png`;
   await page.getByRole("button", { name: "Tải tệp lên" }).click();
@@ -1081,8 +1074,7 @@ test("authors can upload inline images without exposing unpublished articles", a
   const path = "/quyen-quan-tri-admin";
   const content = `${path}?m=content`;
   await page.goto(path);
-  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
-  await page.getByRole("button", { name: microsoftButton }).click();
+  await loginOwner(page);
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
   await page.goto(`${content}&bai=tao`);
   await expect(page.getByRole("heading", { name: "Tạo bài viết mới" })).toBeVisible();
@@ -1277,8 +1269,7 @@ test("keeps advanced article formatting in preview and on the public page", asyn
   const path = "/quyen-quan-tri-admin";
   const title = `Soạn bài có bảng ${randomUUID().slice(0, 8)}`;
   await page.goto(path);
-  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
-  await page.getByRole("button", { name: microsoftButton }).click();
+  await loginOwner(page);
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
   await page.goto(`${path}?m=content&bai=tao`);
   await page.getByLabel("Tiêu đề", { exact: true }).fill(title);
@@ -1308,8 +1299,7 @@ test("keeps advanced article formatting in preview and on the public page", asyn
 test("keeps focus on the rounded staff search and role filter frames", async ({ page }) => {
   const path = "/quyen-quan-tri-admin";
   await page.goto(path);
-  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
-  await page.getByRole("button", { name: microsoftButton }).click();
+  await loginOwner(page);
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
   await page.goto(path + "?m=staff");
   const search = page.getByRole("searchbox", { name: "Tìm tài khoản" });
@@ -1327,8 +1317,7 @@ test("reviews and publishes articles from the news review queue", async ({ page 
   const path = "/quyen-quan-tri-admin";
   const title = `Đợt duyệt tin ${randomUUID().slice(0, 8)}`;
   await page.goto(path);
-  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
-  await page.getByRole("button", { name: microsoftButton }).click();
+  await loginOwner(page);
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
   await page.goto(`${path}?m=content&bai=tao`);
   await page.getByLabel("Tiêu đề", { exact: true }).fill(title);
@@ -1397,8 +1386,7 @@ test("reviews and publishes articles from the news review queue", async ({ page 
 test("publishes uploaded article files and edits the display date and byline", async ({ page }, testInfo) => {
   const path = "/quyen-quan-tri-admin";
   await page.goto(path);
-  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
-  await page.getByRole("button", { name: microsoftButton }).click();
+  await loginOwner(page);
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
   const clip = await page.evaluate(async () => {
     const canvas = document.createElement("canvas");
@@ -1509,8 +1497,7 @@ test("publishes uploaded article files and edits the display date and byline", a
 test("admin can close and delete an unused delegation and rename and delete its school", async ({ page }, testInfo) => {
   const path = "/quyen-quan-tri-admin";
   await page.goto(path);
-  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
-  await page.getByRole("button", { name: microsoftButton }).click();
+  await loginOwner(page);
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
 
   const id = randomUUID();
@@ -1618,8 +1605,7 @@ test("admin requires an allowed IP at both ends of Microsoft sign-in", async ({ 
 test("authors multiple-choice assessments and keeps inputs when switching tabs", async ({ page }, testInfo) => {
   const path = "/quyen-quan-tri-admin";
   await page.goto(path);
-  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
-  await page.getByRole("button", { name: microsoftButton }).click();
+  await loginOwner(page);
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
   await page.goto(path + "/bai-danh-gia/tao");
   await page.setViewportSize({ width: 375, height: 850 });
@@ -1712,8 +1698,7 @@ test("authors multiple-choice assessments and keeps inputs when switching tabs",
 test("downloads import templates from assessment and enrolment screens", async ({ page }, testInfo) => {
   const path = "/quyen-quan-tri-admin";
   await page.goto(path);
-  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
-  await page.getByRole("button", { name: microsoftButton }).click();
+  await loginOwner(page);
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
   await page.goto(path + "/bai-danh-gia/tao");
   await expect(page.getByRole("link", { name: "Tải file mẫu Excel" })).toHaveCount(0);
@@ -1755,8 +1740,7 @@ test("records on-site assessment progress with only the relevant fields", async 
   test.setTimeout(150_000);
   const path = "/quyen-quan-tri-admin";
   await page.goto(path);
-  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
-  await page.getByRole("button", { name: microsoftButton }).click();
+  await loginOwner(page);
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
   await page.goto(path + "?m=tests");
   const banks = page.getByRole("table", { name: "Bài đánh giá", exact: true });
@@ -1840,8 +1824,7 @@ test("records on-site assessment progress with only the relevant fields", async 
 test("previews the school roster table and saves only after confirmation", async ({ page }) => {
   const path = "/quyen-quan-tri-admin";
   await page.goto(path);
-  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
-  await page.getByRole("button", { name: microsoftButton }).click();
+  await loginOwner(page);
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
 
   const id = randomUUID();
@@ -1910,8 +1893,7 @@ test("previews the school roster table and saves only after confirmation", async
 test("admin uploads and publishes an assessment document without a separate review", async ({ page, request }, testInfo) => {
   const admin = "/quyen-quan-tri-admin";
   await page.goto(admin);
-  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
-  await page.getByRole("button", { name: microsoftButton }).click();
+  await loginOwner(page);
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
   await page.goto(`${admin}?m=tests`);
   await expect(page.getByRole("heading", { name: "Đánh giá năng lực", exact: true })).toBeVisible();
@@ -1992,8 +1974,7 @@ test("admin uploads and publishes an assessment document without a separate revi
 test("organizer records entry and exit in separate program QR panels", async ({ page }, testInfo) => {
   const admin = "/quyen-quan-tri-admin";
   await page.goto(admin);
-  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
-  await page.getByRole("button", { name: microsoftButton }).click();
+  await loginOwner(page);
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
 
   const id = randomUUID();
@@ -2139,8 +2120,7 @@ test("organizer records entry and exit in separate program QR panels", async ({ 
 test("opens registration responses from the program header and paginates the list", async ({ page }, testInfo) => {
   const admin = "/quyen-quan-tri-admin";
   await page.goto(admin);
-  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
-  await page.getByRole("button", { name: microsoftButton }).click();
+  await loginOwner(page);
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
 
   const id = randomUUID();
@@ -2216,8 +2196,7 @@ test("schedules a festival and uses shared and activity QR codes through partici
   test.setTimeout(120_000);
   const admin = "/quyen-quan-tri-admin";
   await page.goto(admin);
-  await mockSignIn(page, { email: adminEmail, objectId: adminObjectId });
-  await page.getByRole("button", { name: microsoftButton }).click();
+  await loginOwner(page);
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
   const id = randomUUID();
   const email = `${id}@gmail.com`;
@@ -2421,8 +2400,7 @@ test("experience photo upload, draft, review and release",async({page,browser,ba
     const admin=await staff.newPage();
     const path="/quyen-quan-tri-admin";
     await admin.goto(path);
-    await mockSignIn(admin,{email:adminEmail,objectId:adminObjectId});
-    await admin.getByRole("button",{name:microsoftButton}).click();
+    await loginOwner(admin);
     await expect(admin.getByRole("heading",{name:"Tổng quan"})).toBeVisible();
     await admin.goto(path+"?m=tests");
     await admin.locator("#experiences").getByRole("row").filter({hasText:"Prompt Lab"}).getByRole("button",{name:"Cấu hình"}).click();
@@ -2553,8 +2531,7 @@ test("booking guide and activity controls adapt to the viewport", async ({page},
   }
   await page.setViewportSize({width:1500,height:900});
   await page.goto(path);
-  await mockSignIn(page,{email:adminEmail,objectId:adminObjectId});
-  await page.getByRole("button",{name:microsoftButton}).click();
+  await loginOwner(page);
   await expect(page.getByRole("heading",{name:"Tổng quan"})).toBeVisible({timeout:30000});
   await page.goto(path+"?m=tests#experiences");
   const panel=page.locator("#experiences");
@@ -2582,8 +2559,7 @@ test("booking guide and activity controls adapt to the viewport", async ({page},
 test("staff dialog creates and edits an account with a local TOTP QR",async({page},info)=>{
   const path="/quyen-quan-tri-admin";
   await page.goto(path);
-  await mockSignIn(page,{email:adminEmail, objectId:adminObjectId});
-  await page.getByRole("button",{name:microsoftButton}).click();
+  await loginOwner(page);
   await expect(page.getByRole("heading",{name:"Tổng quan"})).toBeVisible({timeout:30000});
   await page.goto(path+"?m=staff");
   const add=page.getByRole("button",{name:"Thêm tài khoản",exact:true});
@@ -2626,8 +2602,7 @@ test("staff dialog creates and edits an account with a local TOTP QR",async({pag
 test("ADMIN01 editing keeps the login fixed and protects security changes",async({page},info)=>{
   const path="/quyen-quan-tri-admin";
   await page.goto(path);
-  await mockSignIn(page,{email:adminEmail,objectId:adminObjectId});
-  await page.getByRole("button",{name:microsoftButton}).click();
+  await loginOwner(page);
   await expect(page.getByRole("heading",{name:"Tổng quan"})).toBeVisible({timeout:30000});
   await page.goto(path+"?m=staff");
   const row=page.getByRole("row").filter({hasText:"ADMIN01"});

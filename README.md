@@ -89,9 +89,6 @@ Chế độ `preview` hoạt động khi chạy `npm run dev` với `APP_URL` l�
 | `APP_URL` | Local dùng `http://127.0.0.1:3000` | Origin của website để tạo liên kết email, liên kết đăng nhập trường và quyết định thuộc tính `Secure` của cookie. Điền origin HTTPS công khai trên production. |
 | `DATABASE_PATH` | `.data/techfest.sqlite` | Đường dẫn tệp SQLite. Railway dùng đường dẫn tuyệt đối trên volume có quyền ghi, ví dụ `/data/techfest.sqlite`. |
 | `TECHFEST_DATABASE_URL` | Để trống | Địa chỉ kết nối PostgreSQL. Trên Railway, dùng biến tham chiếu `${{Postgres.DATABASE_URL}}` để ứng dụng kết nối qua mạng riêng. |
-| `MICROSOFT_TENANT_ID`, `MICROSOFT_CLIENT_ID` | GUID | Directory (tenant) ID và Application (client) ID của ứng dụng quản trị trong tenant HungHau. |
-| `MICROSOFT_CLIENT_SECRET` | Giá trị bí mật | Cột **Value** của client secret cho ứng dụng quản trị HungHau. |
-| `MICROSOFT_ADMIN_OBJECT_ID` | GUID | Object ID của người dùng `QuangND@hunghau.support` trong đúng tenant. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Client ID và giá trị bí mật | Thông tin OAuth Client loại **Web application** cho luồng đăng nhập người tham gia. |
 | `MAIL_MODE` | Mẫu `.env.example` dùng `smtp` | Chọn `preview`, `smtp`, `brevo`, `resend` hoặc `mailjet`. Xem bảng [Gửi email](#gửi-email) để biết biến đi kèm. |
 | `SMTP_URL` | URL `smtp://` hoặc `smtps://` | Host, cổng và thông tin xác thực do nhà cung cấp SMTP cấp. Dùng cùng `MAIL_FROM`. |
@@ -104,9 +101,9 @@ Chế độ `preview` hoạt động khi chạy `npm run dev` với `APP_URL` l�
 
 Tên biến được theo dõi trong [`.env.example`](.env.example). Thông tin xác thực và khóa gửi email thuộc cấu hình riêng của từng môi trường.
 
-### Đăng ký SSO trong Microsoft Entra
+### Cấu hình quản trị viên chính
 
-Đăng ký ứng dụng quản trị dạng **Single tenant** trong HungHau, thêm nền tảng **Web** với callback `<APP_URL>/auth/microsoft/callback`. Cổng quản trị xác minh tài khoản QuangND bằng Tenant ID và Object ID. Nếu cần bắt buộc Microsoft Authenticator, cấu hình Conditional Access cho app quản trị. [Đăng ký ứng dụng](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app)
+Trước khi đăng nhập lần đầu, đặt `OWNER_USERNAME=ADMIN01`, `OWNER_PASSWORD_HASH` theo định dạng scrypt-v1 và `OWNER_TOTP_SECRET` dạng Base32 trên máy chủ. Thêm cùng khóa TOTP vào ứng dụng xác thực.
 
 ### Đăng ký OAuth trong Google Cloud
 
@@ -138,7 +135,7 @@ Trong **Tài khoản và quyền**, Phạm vi chỉ áp dụng cho Điều phố
 
 - Tại **Tài khoản Quản trị → ADMIN01 → Sửa**, chỉ chủ tài khoản được đổi tên hiển thị, mật khẩu hoặc khóa TOTP. Tên đăng nhập giữ nguyên. Khi đổi thông tin đăng nhập, xác nhận bằng mật khẩu và mã TOTP hiện tại chưa sử dụng. Nếu đổi khóa, hãy thêm khóa mới vào ứng dụng và xác nhận mã mới trước khi bỏ khóa cũ. Sau khi lưu, những phiên khác sẽ hết hiệu lực.
 - Mật khẩu (dạng mã băm) và khóa mới lưu trong bảng `admin_owner_settings`, được ưu tiên hơn giá trị khởi tạo tương ứng trên Railway. Các bản sao bên ngoài không tự cập nhật.
-- Khi chưa thay đổi thông tin trên website, Quản trị viên chính dùng `ADMIN01`, mật khẩu tương ứng với `OWNER_PASSWORD_HASH` và mã từ khóa `OWNER_TOTP_SECRET` của tài khoản này. Khi khóa đã được cấu hình, cổng quản trị tắt đăng nhập Microsoft 365. Nếu môi trường mới chưa có khóa, cấu hình `OWNER_PASSWORD_HASH` theo định dạng scrypt-v1 rồi dùng Microsoft 365 để thiết lập lần đầu tại **Tổng quan → Thiết lập TOTP**.
+- Khi chưa thay đổi thông tin trên website, Quản trị viên chính dùng `ADMIN01`, mật khẩu tương ứng với `OWNER_PASSWORD_HASH` và mã từ khóa `OWNER_TOTP_SECRET` của tài khoản này.
 - Trong **Tài khoản Quản trị**, đặt mật khẩu khi tạo tài khoản. Với nhân sự có nhãn **Cần cấp mật khẩu**, chọn **Sửa** và đặt mật khẩu trước khi đăng nhập. Để trống ô mật khẩu mới nếu muốn giữ mật khẩu hiện tại. Chọn **Tạo khóa TOTP**, chuyển riêng khóa cho đúng người nhận và lưu. Super Admin mới cần được Quản trị viên chính duyệt. Super Admin cấu hình qua môi trường dùng `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` và `ADMIN_TOTP_SECRET`.
 - Chỉ Quản trị viên và Super Admin có thể quản lý tài khoản người tham gia và xem lịch của tất cả Mentor.
 
@@ -187,7 +184,7 @@ SMTP, Brevo, Resend và Mailjet dùng chung chế độ dữ liệu gửi thật
 
 | Kiểm soát | Hành vi hiện tại |
 | --- | --- |
-| Đăng nhập Google và Microsoft 365 | OpenID Connect Authorization Code với PKCE. TechFest kiểm tra chữ ký và các claim của ID token trước khi tạo phiên. |
+| Đăng nhập Google | OpenID Connect Authorization Code với PKCE. TechFest kiểm tra chữ ký và các claim của ID token trước khi tạo phiên. |
 | Phiên | Cookie phiên là `HttpOnly`, `SameSite=Lax` và có `Secure` khi origin dùng HTTPS. Phiên đăng nhập có thời hạn 8 giờ. SQLite lưu bản băm token. |
 | Bảo vệ trang riêng | Đường dẫn quản trị, tài khoản và xác nhận email dùng `Cache-Control: private, no-store`. Cấu hình HTTPS bật thêm HSTS. |
 | Truy cập dữ liệu | Server Actions và đường dẫn xuất báo cáo kiểm tra phiên, vai trò và phạm vi. Cổng công khai đọc chương trình và kết quả đã công bố. Nhật ký ghi các thao tác vận hành. |
@@ -200,7 +197,7 @@ SMTP, Brevo, Resend và Mailjet dùng chung chế độ dữ liệu gửi thật
 3. Gắn volume có quyền ghi tại `/data` và đặt `DATABASE_PATH=/data/techfest.sqlite`. Ứng dụng tự tạo cấu trúc SQLite khi chạy. Nếu đã có dữ liệu, sao lưu trước khi thay đổi đường dẫn hoặc chuyển volume. [Volume trên Railway](https://docs.railway.com/volumes)
 
 Để xem dữ liệu trực tiếp trong tab **Data**, thêm dịch vụ **Postgres** vào cùng môi trường và đặt `TECHFEST_DATABASE_URL` trên dịch vụ website. Khi kết nối lần đầu, ứng dụng sao lưu SQLite trên volume, nhập toàn bộ các bảng và kiểm tra số lượng bản ghi trong một giao dịch PostgreSQL. Đích phải là database PostgreSQL trống cho lần nhập đầu. Những lần sau ứng dụng đọc và ghi trực tiếp trên PostgreSQL. [PostgreSQL trên Railway](https://docs.railway.com/databases/postgresql) · [Tab Data](https://docs.railway.com/databases/database-view)
-4. Đặt các biến `GOOGLE_*`, `MICROSOFT_*` và cấu hình gửi thư mời trong **Variables**. Đăng ký redirect URI với origin của website công khai. Sau khi triển khai, thử đăng nhập Gmail từ trang chủ và kiểm tra cổng quản trị với `ADMIN01`, mật khẩu và mã TOTP.
+4. Đặt các biến `GOOGLE_*`, `OWNER_*` và cấu hình gửi thư mời trong **Variables**. Đăng ký redirect URI với origin của website công khai. Sau khi triển khai, thử đăng nhập Gmail từ trang chủ và kiểm tra cổng quản trị với `ADMIN01`, mật khẩu và mã TOTP.
 
 ### Giới hạn cổng quản trị theo IP
 

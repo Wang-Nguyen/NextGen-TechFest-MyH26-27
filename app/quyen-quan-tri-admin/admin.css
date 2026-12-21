@@ -558,7 +558,8 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
     var(--admin-bg);
 }
 .admin-login-card {
-  width: min(100%, 456px);
+  width: min(100%, 460px);
+  min-width:0;
   overflow: hidden;
   isolation: isolate;
   border-radius: 22px;
@@ -566,18 +567,29 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
   box-shadow: 0 26px 74px light-dark(#192d5620, #080c1c80);
 }
 .admin-login-brand {
-  display: flex;
-  align-items: center;
-  min-height: 88px;
+  position:relative;
+  display:flex;
+  align-items:center;
   justify-content:space-between;
-  color:#dce3ff;
-  padding: 15px clamp(20px, 5vw, 32px);
-  background:
-    repeating-radial-gradient(circle at 106% 150%, transparent 0 18px, #c3cbff25 19px 20px, transparent 21px 38px),
-    linear-gradient(125deg, #171427 12%, #26234b 57%, #303a72);
+  min-height:100px;
+  padding:18px clamp(22px,6vw,36px);
+  color:white;
+  background:radial-gradient(ellipse at 85% 110%,#3959d9,transparent 58%),linear-gradient(115deg,#101430,#24205d 62%,#313da0);
 }
-.admin-login-brand .festival-logo { width: 146px; }
-.admin-login-body { padding: clamp(20px, 5vw, 32px); }
+.login-waves { mask-image:linear-gradient(to right,transparent 30%,black 65%); position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.login-shield {
+  position:relative;
+  display:grid;
+  place-items:center;
+  width:44px;
+  height:44px;
+  border:1px solid #ffffff56;
+  border-radius:14px;
+  background:#232b7466;
+  backdrop-filter:blur(8px);
+}
+.admin-login-brand .festival-logo { position:relative; width:154px; }
+.admin-login-body { padding:clamp(22px,6vw,36px); padding-bottom:18px; }
 .admin-login-body h1 {
   margin: 0;
   color: var(--admin-ink);
@@ -591,46 +603,24 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
   font-size: .91rem;
   line-height: 1.65;
 }
-.admin-login-body .microsoft-sign-in .microsoft-sign-in-button {
-  display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) 17px;
-  gap: 10px;
-  min-height: 56px;
-  padding: 9px 12px;
-  border-color: transparent;
-  color: #fff;
-  background: #28386c;
-  text-align: start;
-  font-size: .91rem;
-  line-height: 1.35;
-  transition: background-color .18s ease;
+.admin-login-home, .login-recovery-back {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  margin:10px auto 0;
+  width:fit-content;
+  min-height:42px;
+  border:0;
+  background:none;
+  color:var(--admin-muted);
+  font:inherit;
+  font-size:.87rem;
+  font-weight:550;
+  cursor:pointer;
+  text-decoration:none;
 }
-.admin-login-body .microsoft-sign-in .microsoft-sign-in-button:hover { background: #344782; }
-.admin-login-body .microsoft-sign-in .microsoft-mark {
-  width: 30px;
-  height: 30px;
-  padding: 6px;
-  border-radius: 6px;
-  background: #fff;
-}
-.admin-login-home {
-  display: flex;
-  align-items: center;
-  width: fit-content;
-  gap: 8px;
-  margin: 20px auto 0;
-  min-height: 40px;
-  padding: 8px 12px;
-  border: 1px solid var(--admin-line);
-  border-radius: 8px;
-  background: var(--admin-surface);
-  color: var(--admin-ink);
-  font-size: .84rem;
-  font-weight: 650;
-  text-decoration: none;
-  text-underline-offset: 3px;
-}
-.admin-login-home:hover { color: var(--admin-blue); border-color: currentColor; }
+.admin-login-home:hover, .login-recovery-back:hover { color:var(--admin-blue); }
 .admin-theme :is(.admin-content, .admin-login) .form-error { background: var(--admin-danger-bg); color: var(--danger); }
 .admin-theme .admin-content .festival-button.outlined { background: var(--admin-surface); border-color: light-dark(#cfdaeb, #8496bf66); color: var(--navy); }
 .admin-theme .admin-content .festival-button.outlined:hover { background: light-dark(#f1f6ff, #29344b); border-color: var(--blue); }
@@ -2227,15 +2217,47 @@ dialog.delete-dialog {
 .login-input button:hover { color:var(--admin-blue); background:var(--admin-hover); }
 .login-fields #login-code-hint { margin:7px 0 0; color:var(--admin-muted); font-size:.8rem; line-height:1.45; }
 .login-fields .form-error { display:flex; align-items:flex-start; gap:8px; margin:0; padding:12px; font-size:.83rem; line-height:1.45; border-radius:10px; }
-.login-actions { display:flex; gap:12px; margin-top:5px; }
-.login-actions :is(a,button) { display:flex; justify-content:center; min-height:46px; border-radius:11px; margin:0; font-size:.9rem; }
-.login-actions .admin-primary { flex:1; }
-.login-actions button:disabled { opacity:.8; cursor:wait; }
-@media(max-width:480px) {
+.login-recovery-link {
+  display:block;
+  padding:10px 12px;
+  margin:0 auto;
+  min-height:44px;
+  color:var(--admin-blue);
+  background:none;
+  border:0;
+  cursor:pointer;
+  font:inherit;
+  font-weight:600;
+  font-size:.81rem;
+}
+.login-recovery-link:hover { text-decoration:underline; text-underline-offset:3px; }
+.login-fields .login-input input { border-radius:0; }
+.login-input input:autofill {
+  box-shadow:0 0 0 100px var(--admin-field-bg) inset;
+  -webkit-text-fill-color:var(--admin-ink);
+}
+.admin-login .admin-primary {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  border:0;
+  border-radius:11px;
+  width:100%;
+  min-height:48px;
+  font-size:.97rem;
+  font-weight:650;
+  margin-top:5px;
+  color:#fff;
+  background:linear-gradient(110deg,#4443bb,#3757c8);
+  box-shadow:0 4px 10px #343dc622;
+  cursor:pointer;
+}
+.admin-login .admin-primary:hover:not(:disabled) { filter:brightness(1.09); }
+.admin-login .admin-primary:disabled { opacity:.62; cursor:default; }
+@media (max-width:520px) {
   .admin-login { padding:16px 12px; }
-  .login-actions { gap:8px; }
-  .login-actions :is(a,button) { padding-inline:10px; }
-  .admin-login-brand { min-height:76px; }
+  .admin-login-brand { min-height:82px; }
 }
 
 /* Staff account dialogs */
@@ -2368,3 +2390,17 @@ dialog.delete-dialog {
 .personal-fields :is(input:not([type=checkbox]), select), .personal-dialog button:not(.admin-icon-button,.admin-primary), .personal-fields button[type=button] { width:100%; min-width:0; background:var(--admin-bg); color:inherit; border:1px solid var(--admin-line); padding:10px; border-radius:9px; }
 .personal-dialog button { cursor:pointer; }
 @media(max-width:520px){ .admin-topbar-actions .admin-view-site { display:none; } }
+
+.admin-login .personal-fields { border:none; margin:0; padding:0; gap:16px; }
+.admin-login .personal-fields label { font-weight:650; gap:7px; }
+.admin-login .personal-fields input:not([type=checkbox]) {
+  background:var(--admin-field-bg);
+  border:1px solid var(--admin-field-line);
+  font-size:1rem;
+  font-weight:450;
+  min-height:46px;
+}
+.admin-login .personal-fields small { color:var(--admin-muted); font-size:.82rem; line-height:1.5; }
+.admin-login .personal-fields .generate-key { min-height:44px; color:var(--admin-blue); background:var(--admin-icon-bg); cursor:pointer; font-weight:600; }
+.admin-login .personal-fields code { padding:12px; border-radius:9px; background:var(--admin-field-bg); user-select:all; }
+.admin-login .personal-fields strong { color:var(--danger); }

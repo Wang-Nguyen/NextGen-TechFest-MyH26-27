@@ -441,9 +441,7 @@ function adminCredentialVersion(kind: AdminSessionKind) {
     const credentials=adminCredentials(kind);
     const key=ownerAuthenticator(credentials);
     if(key) return hash(JSON.stringify(["owner-password-totp",key,credentials.passwordHash]));
-    return hash(JSON.stringify([
-    "microsoft-admin-v1", process.env.MICROSOFT_TENANT_ID, process.env.MICROSOFT_CLIENT_ID, process.env.MICROSOFT_ADMIN_OBJECT_ID,
-    ]));
+    return hash(JSON.stringify(["owner-pending-totp",credentials.passwordHash]));
   }
   const { username, passwordHash, password, totpSecret } = adminCredentials(kind);
   const credentials = ["password-totp",username, passwordHash || password, totpSecret, process.env.APP_URL];

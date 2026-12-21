@@ -12,7 +12,6 @@ import { hasPasswordHash } from "@/lib/password";
 import { adminCredentials, ownerUsername, ownerAuthenticator, adminCookieName, countVerified } from "@/lib/store";
 import AdminWorkspace from "./admin-workspace";
 import SiteLogo from "../site-logo";
-import SignIn from "../tai-khoan/sign-in";
 import Panel, { adminModuleLinks, canViewAdminModule, moduleTitles } from "./panels";
 import { adminNavigation, assessmentCreation, programCreation, type AdminModule } from "./admin-navigation";
 
@@ -38,7 +37,7 @@ const moduleIntro: Partial<Record<AdminModule, { title?: string; text: string }>
   audit: { text:"Tra cứu các thay đổi và người thực hiện." },
 };
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ security?:string; "chuyen-den"?: string; "loi-dang-nhap"?: string; m?: string; trang?: string; q?: string | string[]; muc?: string; bai?: string; loai?: string; them?: string; tu?: string; den?: string; "tac-gia"?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ security?:string; "chuyen-den"?: string; m?: string; trang?: string; q?: string | string[]; muc?: string; bai?: string; loai?: string; them?: string; tu?: string; den?: string; "tac-gia"?: string }> }) {
   const session = (await cookies()).get(adminCookieName)?.value;
   const viewer = adminViewer(session);
   const params = await searchParams;
@@ -50,16 +49,23 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <section className="admin-login-card" aria-labelledby="admin-login-title">
           <div className="admin-login-brand">
             <span role="img" aria-label="NEXTGEN TECHFEST"><SiteLogo onDark /></span>
-            <ShieldCheck size={28} aria-hidden/>
+            <svg className="login-waves" viewBox="0 0 460 104" preserveAspectRatio="none" fill="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="login-spectrum">
+                  <stop stopColor="#868bff" stopOpacity="0"/>
+                  <stop offset=".48" stopColor="#9f87ff"/>
+                  <stop offset=".8" stopColor="#70eaff"/>
+                  <stop offset="1" stopColor="#fff"/>
+                </linearGradient>
+              </defs>
+              {Array.from({length:26},(_,i)=><path key={i} stroke="url(#login-spectrum)" opacity={0.24+i*.021}
+                d={`M 70 ${120-i*2} C 250 ${170-i*7}, 310 ${-60+i*8}, 480 ${28-i*2}`}/>)}
+            </svg>
+            <span className="login-shield"><ShieldCheck size={24} aria-hidden/></span>
           </div>
           <div className="admin-login-body">
-            <h1 id="admin-login-title">Đăng nhập quản trị</h1>
             {params.security==="updated" && <p>Hãy đăng nhập bằng thông tin mới và mã TOTP tiếp theo, sau đó tạo lại mã dự phòng.</p>}
             <AdminLoginForm preview={openMailPreview}/>
-            {!ownerAuthenticator() && <>
-              <p>Quản trị viên chính chưa thiết lập TOTP</p>
-              <SignIn openMailPreview={openMailPreview} error={params["loi-dang-nhap"]} />
-            </>}
           </div>
         </section>
       </main>

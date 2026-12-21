@@ -18,7 +18,7 @@ export default function Enrollment({username}:{username:string}) {
       <p>Trong ứng dụng xác thực, thêm tài khoản <strong>{username}</strong> bằng khóa theo thời gian dưới đây. Lưu khóa ở nơi riêng tư trước khi xác nhận.</p>
       <code>{key}</code><input type="hidden" name="key" value={key}/>
       <label>Mã TOTP<input name="code" required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6}/></label>
-      <p>Sau khi xác nhận, Microsoft 365 sẽ ngừng hoạt động trên cổng quản trị. Lần sau, dùng tên tài khoản, mật khẩu và mã TOTP mới.</p>
+      <p>Sau khi xác nhận, hãy dùng tên tài khoản, mật khẩu và mã TOTP mới.</p>
       {error && <p role="alert">{error}</p>}
       <button className="admin-primary" disabled={pending}><ShieldCheck size={17}/>Xác nhận kích hoạt</button>
     </form>}

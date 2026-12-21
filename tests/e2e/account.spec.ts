@@ -18,7 +18,10 @@ test("staff profile and private notifications work on mobile",async({page})=>{
     insert.run(randomUUID(),id,"Tin cá nhân",Date.now());
     insert.run(id,"another","Tin riêng khác",Date.now());
     await page.goto("/quyen-quan-tri-admin");
-    await page.getByRole("button",{name:"Mất thiết bị TOTP?"}).click();
+    const recovery=page.getByRole("button",{name:"Mất thiết bị hoặc TOTP"});
+    const home=await page.getByRole("link",{name:"Về trang chủ"}).boundingBox();
+    expect((await recovery.boundingBox())!.y).toBeGreaterThanOrEqual(home!.y+home!.height);
+    await recovery.click();
     await expect(page.getByLabel("Mã dự phòng")).toBeVisible();
     await page.getByText("Quay lại đăng nhập").click();
     await page.locator("#login-name").fill(id);
