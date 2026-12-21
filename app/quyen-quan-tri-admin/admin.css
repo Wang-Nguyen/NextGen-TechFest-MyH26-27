@@ -2352,3 +2352,19 @@ dialog.delete-dialog {
   .owner-toggle, .owner-verify { padding:12px; }
   .owner-section > .owner-pair, .staff-editor .owner-section .staff-key { padding:0 12px 12px; }
 }
+
+.personal-account, .personal-dialog header { display:flex; align-items:center; gap:8px; justify-content:space-between; }
+.personal-account { background:none; border:none; color:inherit; cursor:pointer; text-align:left; padding:5px; }
+.personal-account > span:first-child { width:32px; height:32px; border-radius:50%; background-size:cover; }
+.personal-bell { position:relative; }
+.personal-bell b { position:absolute; top:-3px; right:-4px; border-radius:12px; background:#bb2143; color:white; font-size:11px; padding:2px 5px; }
+.personal-dialog { margin:auto; width:min(450px,94vw); max-height:88dvh; border:1px solid var(--admin-line); background:var(--admin-surface); color:var(--admin-ink); padding:22px; border-radius:18px; overflow-wrap:anywhere; }
+.personal-dialog::backdrop { background:#09183788; }
+.personal-dialog header { margin-bottom:16px; }
+.personal-dialog h2 { font-size:1.2rem; margin:0; }
+.personal-dialog article, .personal-fields { margin-top:16px; padding-top:16px; border-top:1px solid var(--admin-line); }
+.personal-dialog small { display:block; color:var(--admin-muted); margin-bottom:6px; }
+.personal-fields, .personal-fields label { display:grid; gap:10px; min-width:0; font-size:.9rem; overflow-wrap:anywhere; white-space:normal; }
+.personal-fields :is(input:not([type=checkbox]), select), .personal-dialog button:not(.admin-icon-button,.admin-primary), .personal-fields button[type=button] { width:100%; min-width:0; background:var(--admin-bg); color:inherit; border:1px solid var(--admin-line); padding:10px; border-radius:9px; }
+.personal-dialog button { cursor:pointer; }
+@media(max-width:520px){ .admin-topbar-actions .admin-view-site { display:none; } }

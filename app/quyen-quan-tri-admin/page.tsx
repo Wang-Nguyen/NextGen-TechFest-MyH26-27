@@ -38,7 +38,7 @@ const moduleIntro: Partial<Record<AdminModule, { title?: string; text: string }>
   audit: { text:"Tra cứu các thay đổi và người thực hiện." },
 };
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ "chuyen-den"?: string; "loi-dang-nhap"?: string; m?: string; trang?: string; q?: string | string[]; muc?: string; bai?: string; loai?: string; them?: string; tu?: string; den?: string; "tac-gia"?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ security?:string; "chuyen-den"?: string; "loi-dang-nhap"?: string; m?: string; trang?: string; q?: string | string[]; muc?: string; bai?: string; loai?: string; them?: string; tu?: string; den?: string; "tac-gia"?: string }> }) {
   const session = (await cookies()).get(adminCookieName)?.value;
   const viewer = adminViewer(session);
   const params = await searchParams;
@@ -54,6 +54,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </div>
           <div className="admin-login-body">
             <h1 id="admin-login-title">Đăng nhập quản trị</h1>
+            {params.security==="updated" && <p>Hãy đăng nhập bằng thông tin mới và mã TOTP tiếp theo, sau đó tạo lại mã dự phòng.</p>}
             <AdminLoginForm preview={openMailPreview}/>
             {!ownerAuthenticator() && <>
               <p>Quản trị viên chính chưa thiết lập TOTP</p>

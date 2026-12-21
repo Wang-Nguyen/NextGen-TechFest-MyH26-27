@@ -1,3 +1,4 @@
+import { accountSchema } from "./account-schema.cjs";
 import { assessmentSchema } from "./assessment-schema.cjs";
 import { bookingSchema } from "./booking-schema.cjs";
 import { experienceSchema } from "./experience-schema.cjs";
@@ -307,6 +308,7 @@ function storage() {
       id INTEGER PRIMARY KEY, recorded INTEGER NOT NULL, actor TEXT NOT NULL, role TEXT NOT NULL,
       action TEXT NOT NULL, target TEXT NOT NULL
     ) STRICT;
+    ${accountSchema()}
     CREATE TABLE IF NOT EXISTS ops_totp (account TEXT PRIMARY KEY, tick INTEGER NOT NULL) STRICT;
     CREATE TABLE IF NOT EXISTS ops_program_qr (
       id TEXT PRIMARY KEY NOT NULL,
@@ -448,6 +450,15 @@ export function endStaffSession(token?: string) {
 export function redeemTotp(account: string, tick: number) {
   return Boolean(run(`INSERT INTO ops_totp VALUES(?,?)
     ON CONFLICT(account) DO UPDATE SET tick=excluded.tick WHERE excluded.tick>ops_totp.tick`, account, tick).changes);
+}
+
+export function notifyAccount(recipient:string,message:string) {
+  run("INSERT INTO ops_notifications(id,recipient,message,created) VALUES(?,?,?,?)",randomUUID(),recipient,message,Date.now());
+}
+
+function notifyAuthor(id:string,result:string) {
+  const article=one("SELECT author,title FROM ops_content WHERE id=?",id);
+  if(article) notifyAccount(String(article.author),result+" — "+article.title);
 }
 
 export function audit(viewer: Viewer, action: string, target: string) {
@@ -1732,12 +1743,14 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         requireRule(hasAdminAccess(viewer));
         requireRule(run("UPDATE ops_content SET status='published',published_at=? WHERE id=? AND status='review'",
           Date.now(),target).changes,"Bài viết không còn chờ duyệt.");
+        notifyAuthor(target,"Bài viết đã được duyệt và xuất bản");
         audit(viewer,"content.publish",target);
         break;
       case "content/return":
         target = text("id",64);
         requireRule(hasAdminAccess(viewer));
         requireRule(run("UPDATE ops_content SET status='draft' WHERE id=? AND status='review'",target).changes,"Bài viết không còn chờ duyệt.");
+        notifyAuthor(target,"Bài viết cần chỉnh sửa. Lý do: "+text("reason",500));
         run("DELETE FROM ops_content_reviewers WHERE content_id=?", target);
         break;
       case "content/publish":
@@ -1796,6 +1809,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
             requireRule(secret,"Khóa TOTP không hợp lệ.","totpSecret");
             run(`INSERT INTO ops_super_admins(staff_id,totp_secret) VALUES(?,?)
               ON CONFLICT(staff_id) DO UPDATE SET totp_secret=excluded.totp_secret`,target,secret);
+            run("DELETE FROM ops_recovery WHERE staff_id=?",target);
             run("DELETE FROM ops_staff_sessions WHERE staff_id=?",target);
           }
           const username = text("username", 64);
@@ -1810,6 +1824,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
           }
           run("UPDATE ops_staff SET username=?,label=?,role=?,scope=?,password_hash=COALESCE(?,password_hash) WHERE id=?",
             username, text("label"), role, scope || null, passwordHash ?? null, target);
+          if (passwordHash) run("DELETE FROM ops_recovery WHERE staff_id=?",target);
           if (passwordHash || staff.username !== username || staff.role !== role || staff.scope !== (scope || null)) {
             run("DELETE FROM ops_staff_sessions WHERE staff_id=?", target);
           }
@@ -1820,6 +1835,8 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
           run("DELETE FROM ops_staff_sessions WHERE staff_id=?", target);
           run("DELETE FROM ops_super_admins WHERE staff_id=?", target);
           run("DELETE FROM ops_totp WHERE account=?", target);
+          run("DELETE FROM ops_contacts WHERE account=?",target);
+          run("DELETE FROM ops_notifications WHERE recipient=?",target);
           run("DELETE FROM ops_staff WHERE id=?", target);
         }
         break;

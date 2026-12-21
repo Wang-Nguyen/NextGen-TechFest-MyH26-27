@@ -1,3 +1,4 @@
+import { changeStaffSecurity } from "../../lib/staff-security";
 import { createHmac } from "node:crypto";
 import { hashPassword } from "../../lib/password";
 import { updateOwner, enrollOwner, signInWithTotp } from "../../lib/admin-totp";
@@ -295,3 +296,42 @@ it("only lets the owner rotate credentials, and never partially applies invalid 
   expect(await signInWithTotp("ADMIN01","different-password",codeAt(later))).toBeUndefined();
   expect(adminViewer(await signInWithTotp("ADMIN01","different-password",codeAt(later,255)))?.role).toBe("administrator");
 },30000);
+
+it("recovers staff TOTP once and revokes existing sessions",async()=>{
+  const form=new FormData();
+  for(const [key,value] of Object.entries({operation:"add",role:"operations",label:"Ops",username:"recover-test",totpSecret:"A".repeat(32)})) form.set(key,value);
+  await perform(admin,"staff",form,"preview",await hashPassword(password));
+  const token=await signInWithTotp("recover-test",password,codeAt(now));
+  expect(adminViewer(token)).toBeDefined();
+  vi.mocked(Date.now).mockReturnValue(now+30000);
+  form.set("mode","backup");
+  form.set("password",password);
+  form.set("code",codeAt(now+30000));
+  const {backup}=await changeStaffSecurity(token,form);
+  expect(backup).toHaveLength(32);
+  expect(rows("SELECT digest FROM ops_recovery")[0].digest).not.toBe(backup);
+  form.set("mode","recover");
+  form.set("backup",backup!);
+  form.set("secret","7".repeat(32));
+  form.set("newCode","invalid");
+  expect((await changeStaffSecurity(undefined,form)).error).toBeTruthy();
+  form.set("newCode",codeAt(now+30000,255));
+  expect((await changeStaffSecurity(undefined,form)).error).toBeUndefined();
+  expect(adminViewer(token)).toBeUndefined();
+  form.set("secret","A".repeat(32));
+  form.set("newCode",codeAt(now+30000));
+  expect((await changeStaffSecurity(undefined,form)).error).toBeTruthy();
+  vi.mocked(Date.now).mockReturnValue(now+60000);
+  const fresh=await signInWithTotp("recover-test",password,codeAt(now+60000,255));
+  expect(adminViewer(fresh)).toBeDefined();
+  vi.mocked(Date.now).mockReturnValue(now+90000);
+  form.set("mode","password");
+  form.set("code",codeAt(now+90000,255));
+  form.set("next",password+"2");
+  form.set("confirm",password+"2");
+  expect((await changeStaffSecurity(fresh,form)).error).toBeUndefined();
+  expect(adminViewer(fresh)).toBeUndefined();
+  vi.mocked(Date.now).mockReturnValue(now+120000);
+  expect(await signInWithTotp("recover-test",password,codeAt(now+120000,255))).toBeUndefined();
+  expect(await signInWithTotp("recover-test",password+"2",codeAt(now+120000,255))).toBeTruthy();
+},15000);

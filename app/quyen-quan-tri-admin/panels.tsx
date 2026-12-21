@@ -1127,7 +1127,9 @@ function NewsReview({ v, state, article, query = "", category, author }: ReviewF
           {selected.status === "review" && <>
             <OperationForm module="content" operation="return" record={id} label="Trả về bản nháp" buttonIcon={<ArrowLeft size={16} />}
               successHref={reviewPath("returned", undefined, filters)}
-              confirmation={{ message: "Trả bài về bản nháp để tác giả chỉnh sửa?", actionLabel: "Trả về bản nháp" }} />
+              confirmation={{ message: "Trả bài về bản nháp để tác giả chỉnh sửa?", actionLabel: "Trả về bản nháp" }} showCancel={false}>
+              <label>Lý do trả bài<textarea name="reason" required maxLength={500} /></label>
+            </OperationForm>
             <OperationForm module="content" operation="approve" record={id} label="Duyệt và xuất bản"
               buttonIcon={<Check size={16} />} successHref={reviewPath("published", undefined, filters)}
               confirmation={{ message: "Duyệt và đăng bài viết này lên website?", actionLabel: "Xác nhận xuất bản" }} />

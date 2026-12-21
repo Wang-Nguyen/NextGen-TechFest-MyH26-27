@@ -1,5 +1,6 @@
 "use client";
 
+import SecurityForm from "./security-form";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { ArrowLeft, CircleAlert, Eye, EyeOff, KeyRound, LockKeyhole, LogIn, UserRound } from "lucide-react";
@@ -9,6 +10,8 @@ export default function AdminLoginForm({ preview }: { preview: boolean }) {
   const [visible, setVisible] = useState(false);
   const [username, setUsername] = useState("");
   const [error, submit, pending] = useActionState(login, "");
+  const [recover,setRecover]=useState(false);
+  if(recover) return <><SecurityForm recover/><button type="button" onClick={()=>setRecover(false)}>Quay lại đăng nhập</button></>;
   return <form action={submit} className="admin-totp login-fields" onSubmit={() => setVisible(false)}>
     {preview && <input type="hidden" name="preview" value="1"/>}
     <div>
@@ -39,6 +42,7 @@ export default function AdminLoginForm({ preview }: { preview: boolean }) {
       </div>
       <p id="login-code-hint">Nhập mã 6 số từ ứng dụng xác thực.</p>
     </div>
+    <button type="button" onClick={()=>setRecover(true)}>Mất thiết bị TOTP?</button>
     {error && <p role="alert" className="form-error"><CircleAlert size={17} aria-hidden/>{error}</p>}
     <div className="login-actions">
       <Link className="admin-login-home" href="/" title="Trở lại trang chủ TechFest"><ArrowLeft size={17} aria-hidden/>Trở lại</Link>

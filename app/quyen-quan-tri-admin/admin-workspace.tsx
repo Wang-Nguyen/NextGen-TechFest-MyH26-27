@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { signOut } from "../actions";
 import { adminNavigation as navigation, type AdminModule } from "./admin-navigation";
+import AccountMenu from "./account-menu";
 import { AdminThemeToggle } from "./admin-theme";
 
 type ModuleLink = { key: AdminModule; label: string };
@@ -122,7 +123,7 @@ export default function AdminWorkspace({ name, role, title, current, links, mail
         <div className="admin-topbar-actions">
           <AdminThemeToggle />
           <Link href="/" className="admin-view-site" aria-label="Xem website công khai"><ArrowUpRight size={17} aria-hidden="true" /><span>Xem website</span></Link>
-          <div className="admin-topbar-account"><span className="admin-avatar" aria-hidden="true">{initial}</span><span className="admin-user-text"><strong>{name}</strong><small>{role}</small></span></div>
+          <AccountMenu name={name} role={role}/>
         </div>
       </header>
       <main ref={content} className="admin-content" tabIndex={-1}>{children}</main>

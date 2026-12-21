@@ -81,6 +81,7 @@ it("allows privileged authors to approve their own articles and requires review 
     await operate("content", "approve", { id }, viewer === operator || viewer === editor ? admin : viewer);
     expect(rows("SELECT status FROM ops_content WHERE id=?",id)[0].status).toBe("published");
     expect(publishedArticle(id)?.title).toBe(viewer.id);
+    expect(rows("SELECT message FROM ops_notifications WHERE recipient=?",viewer.id)[0].message).toContain(viewer.id);
   }
 });
 
@@ -1006,4 +1007,15 @@ it("routes AI Quest through the timed online assessment store",()=>{
   submitQuiz(attempt,email,0,{answers:{},flags:[],position:0},true);
   expect(mine(email)[0].state).toBe("graded");
   expect(listPeople(admin,{xp:"digital"}).data[0].cells[9]).toBe("0");
+});
+
+it("requires feedback before returning an article and notifies its author",async()=>{
+  const editor:Viewer={...admin,id:"editor-test",role:"editor"};
+  await operate("content","draft",{title:"Tin mới",body:"Tin nội bộ",articleIntent:"review"},editor);
+  const id=String(rows("SELECT id FROM ops_content WHERE author=?",editor.id)[0].id);
+  await expect(operate("content","return",{id},admin)).rejects.toThrow();
+  await operate("content","return",{id,reason:"Thêm nguồn"},admin);
+  expect(rows("SELECT recipient,message,seen FROM ops_notifications")).toEqual([
+    {recipient:editor.id,message:expect.stringContaining("Thêm nguồn"),seen:0}
+  ]);
 });
