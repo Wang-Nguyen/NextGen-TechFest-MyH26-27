@@ -703,10 +703,15 @@
   .tf-step-grid button > small { transition: none; }
 }
 
+html:has(.festival-home) {
+  scroll-padding-top: max(90px, 5.97vw);
+}
 body:has(.festival-home) .festival-header {
-  position: absolute;
+  position: fixed;
   inset: 0 0 auto;
   border: 0;
+}
+body:has(.festival-home) .festival-header[data-scrolled="false"] {
   background: transparent;
   box-shadow: none;
 }
