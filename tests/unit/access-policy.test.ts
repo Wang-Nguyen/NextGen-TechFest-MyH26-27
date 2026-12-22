@@ -29,22 +29,22 @@ describe("Admin network policy", () => {
 const modulesByRole = {
   administrator: Object.keys(permissions),
   super: Object.keys(permissions),
-  operations: ["events", "sites", "schools", "attendance", "tests", "contests", "content"],
-  coordinator: ["events", "sites", "schools", "attendance", "tests", "content"],
-  checkin: ["attendance", "content"],
-  school: ["schools", "attendance", "tests", "content"],
-  mentor: ["attendance", "tests", "content"],
-  judge: ["contests", "content"],
+  operations: ["events", "sites", "schools", "attendance", "tests", "contests", "content", "reports"],
+  coordinator: ["events", "sites", "schools", "attendance", "tests", "reports"],
+  checkin: ["attendance"],
+  school: ["schools", "attendance", "tests", "reports"],
+  mentor: ["attendance", "tests"],
+  judge: ["contests"],
   editor: ["content"],
   approver: ["content"],
-  auditor: ["content", "audit"],
+  auditor: ["reports"],
 } satisfies Record<Role, string[]>;
 
 describe("module access", () => {
   const modules = Object.keys(permissions) as (keyof typeof permissions)[];
   const roles = Object.keys(modulesByRole) as Role[];
   it.each(roles)("matches the module policy for %s", role => {
-    const viewer = { id: role, name: role, role, scope: null };
+    const viewer = { id: role, name: role, role, scope: role==="school"?"school-a":null };
     expect(modules.filter(module => can(viewer, module)).sort()).toEqual([...modulesByRole[role]].sort());
   });
 });

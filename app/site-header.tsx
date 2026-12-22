@@ -7,10 +7,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { schoolSection } from "@/lib/festival";
 import SiteLogo from "./site-logo";
 
-const links = [
-  ["/gioi-thieu", "Giới thiệu"], ["/ngay-hoi", "Ngày hội"], ["/cuoc-thi", "Cuộc thi"],
-  ["/danh-gia", "Đánh giá năng lực"], ["/dat-lich", "Đặt lịch"], ["/tin-tuc", "Tin tức"], ["/huong-dan", "Hướng dẫn"],
-] as const;
+import { navigation as links } from "@/lib/site-options";
 
 const profileLinks = [
   ["/tai-khoan", "Thông tin cá nhân"],
@@ -26,7 +23,8 @@ function subscribeToScroll(notify: () => void) {
 const hasScrolled = () => window.scrollY > 12;
 const startsAtTop = () => false;
 
-export default function SiteHeader({ signedIn, categories }: {
+export default function SiteHeader({ signedIn, categories, labels }: {
+  labels:string[];
   signedIn: boolean;
   categories: { id: string; name: string }[];
 }) {
@@ -68,7 +66,8 @@ export default function SiteHeader({ signedIn, categories }: {
     <div className="container header-inner">
       <Link href="/" className="festival-brand" aria-label="NEXTGEN TECHFEST 2027, trang chủ" onClick={close}><SiteLogo /></Link>
       <nav ref={navigation} id="festival-navigation" className={`festival-nav ${open ? "is-open" : ""}`} aria-label="Điều hướng chính">
-        {links.map(([href, name]) => {
+        {links.map(([href, fallback],i) => {
+          const name=labels[i]||fallback;
           const active = path === href || path.startsWith(href + "/");
           if (href === "/tin-tuc") return <div key={href} className="festival-nav-dropdown"
             onMouseEnter={() => setNewsOpen(true)} onMouseLeave={() => setNewsOpen(false)}

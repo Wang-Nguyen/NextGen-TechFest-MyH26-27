@@ -80,7 +80,8 @@ function exerciseOnlineAssessment() {
   expect(() => deleteOnlineVersion({ ...admin, role: "operations" }, disposable)).toThrow();
   deleteOnlineVersion(admin, disposable);
   renameOnlineVersion(admin, version, "Đánh giá chính thức");
-  setOnlineState(admin, version, "published");
+  expect(()=>setOnlineState(admin,version,"published")).toThrow("Cần người khác");
+  setOnlineState({id:"reviewer",role:"super"},version,"published");
 
   expect(() => renameOnlineVersion(admin, version, "Tên mới")).toThrow("bản nháp");
   expect(() => saveOnlineDefinition(admin, definition, undefined, version)).toThrow("bản nháp");
@@ -129,7 +130,7 @@ function exerciseOnlineAssessment() {
     vi.restoreAllMocks();
   }
   const next = saveOnlineDefinition(admin, { ...definition, title: "Phiên bản mới" }, version);
-  setOnlineState(admin, next, "published");
+  setOnlineState({id:"reviewer",role:"super"},next,"published");
   expect(() => renameOnlineVersion(admin, version, "Tên mới")).toThrow("bản nháp");
   deleteOnlineVersion(admin, version);
   expect(assessmentVersions().find(item => item.id === version)?.hidden).toBeTruthy();
@@ -137,7 +138,7 @@ function exerciseOnlineAssessment() {
   expect(onlineAssessmentCatalog().map(item => item.id)).toEqual([next]);
   expect(onlineAssessmentAttempt(id, email)?.result).toMatchObject({ track: "digital" });
   const career = saveOnlineDefinition(admin, assessmentDemos[1]);
-  setOnlineState(admin, career, "published");
+  setOnlineState({id:"reviewer",role:"super"},career,"published");
   const careerAttempt = startOnlineAssessment(career, email);
   const likert = assessmentDemos[1].questions[0];
   const careerDraft = { answers: { [likert.id]: ["5"] }, flags: [], position: 0 };
@@ -201,6 +202,7 @@ it.skipIf(!postgresTestUrl)("imports SQLite and restores missing PostgreSQL admi
   const connection = new Client({ connectionString: target.href });
   const concurrentConnection = new Client({ connectionString: target.href });
   seedPrograms(initializeSqlite());
+  db().prepare("INSERT INTO ops_day_reminders VALUES(?,?,?,?)").run("0123456789abcdef0123456789abcdef","2027-01-01",1,2);
   closeSqlite();
   await management.connect();
   try {
@@ -223,6 +225,7 @@ it.skipIf(!postgresTestUrl)("imports SQLite and restores missing PostgreSQL admi
         } finally {
           await concurrentConnection.end();
         }
+        expect(rows("SELECT event_day,sent FROM ops_day_reminders")).toEqual([{event_day:"2027-01-01",sent:2}]);
         expect(participantProgramRegistrations("an@example.com").map(record => record.kind)).toEqual(["contest", "event"]);
         expect(rows("SELECT id FROM ops_sites ORDER BY rowid DESC")).toEqual([{ id: "second" }, { id: "first" }]);
         const before = await connection.query("SELECT id,rowid FROM ops_sites ORDER BY rowid");

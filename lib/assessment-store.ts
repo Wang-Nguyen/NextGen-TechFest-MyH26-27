@@ -134,8 +134,23 @@ function ownedAttempt(id: string, email: string) {
 
 function finish(row: NonNullable<Row>, draft: DraftState, now: number) {
   const result = scoreAssessment(definitionFor(row), draft.answers);
-  write(`UPDATE ops_assessment_attempts SET result=?,draft=?,submitted_at=?,revision=revision+1 WHERE id=? AND submitted_at IS NULL`,
+  const changed=write(`UPDATE ops_assessment_attempts SET result=?,draft=?,submitted_at=?,revision=revision+1 WHERE id=? AND submitted_at IS NULL`,
     JSON.stringify(result), JSON.stringify(draft), now, row.id);
+  if(!changed.changes || !Object.values(draft.answers).some(answer=>answer.length)) return;
+  const day=new Date(Number(row.started_at)+7*3600000).toISOString().slice(0,10);
+  const candidates=all(`SELECT r.id FROM ops_roster r JOIN ops_sites s ON s.id=r.site_id
+    JOIN ops_event_tests t ON t.site_id=r.site_id
+    WHERE r.email=? AND r.checked_at<=? AND s.day=? AND t.track=? AND t.version_id=?
+      AND NOT EXISTS(SELECT 1 FROM ops_removed_sites x WHERE x.site_id=r.site_id) LIMIT 2`,
+    row.email,row.started_at,day,result.track,row.version_id);
+  if(candidates.length!==1) return;
+  const member=candidates[0].id;
+  const score=result.track==="digital"?result.total:null;
+  if(write(`INSERT INTO ops_progress(member_id,track,status,source,score) VALUES(?,?,'done','online',?)
+    ON CONFLICT(member_id,track) DO NOTHING`,member,result.track,score).changes){
+    write(`INSERT INTO ops_progress_history(member_id,track,status,source,score,actor,recorded)
+      VALUES(?,?,'done','online',?,?,?)`,member,result.track,score,"attempt:"+row.id,now);
+  }
 }
 
 export function startOnlineAssessment(versionId: string, email: string) {
@@ -296,6 +311,11 @@ export function saveOnlineDefinition(actor: Actor, value: unknown, source?: stri
   });
 }
 
+export function canPublishAssessment(id:string, actor:string){
+  return !!one(`SELECT 1 FROM ops_assessment_versions v WHERE v.id=? AND v.author<>?
+    AND NOT EXISTS(SELECT 1 FROM ops_audit a WHERE a.target=v.id AND a.actor=? AND a.action IN ('assessment.edit','assessment.rename'))`,id,actor,actor);
+}
+
 export function setOnlineState(actor: Actor, id: string, state: string) {
   withWrite(() => {
     const row = one("SELECT * FROM ops_assessment_versions WHERE id=?", id);
@@ -303,6 +323,7 @@ export function setOnlineState(actor: Actor, id: string, state: string) {
     const transitions: Record<string, string[]> = { draft: ["published", "archived"], published: ["closed"], closed: ["archived"], archived: [] };
     rule(transitions[String(row.state)].includes(state), "Chuyển trạng thái không hợp lệ.");
     if (state === "published") {
+      rule(canPublishAssessment(id,actor.id),"Cần người khác thẩm định và công bố bộ đề do bạn soạn hoặc chỉnh sửa.");
       validateDefinition(definitionFor(row));
       write("UPDATE ops_assessment_versions SET state='closed' WHERE family=? AND id<>? AND state='published'", row.family, id);
     }
@@ -318,6 +339,16 @@ function finalizeExpired(versionId: string) {
     WHERE a.version_id=? AND a.submitted_at IS NULL AND a.deadline_at<=? ORDER BY a.deadline_at LIMIT 100`, versionId, now);
   for (const row of expired) finish(row, parse<DraftState>(row.draft), Number(row.deadline_at));
   return expired.length;
+}
+
+export function closeExpiredAttempts(){
+  let count=0;
+  for(let batch=0;batch<20;batch++){
+    const next=one("SELECT version_id FROM ops_assessment_attempts WHERE submitted_at IS NULL AND deadline_at<=? ORDER BY deadline_at LIMIT 1",Date.now());
+    if(!next) break;
+    count+=finalizeOnlineAssessment({id:"cron",role:"system"},String(next.version_id));
+  }
+  return count;
 }
 
 export function finalizeOnlineAssessment(actor: Actor, id: string) {

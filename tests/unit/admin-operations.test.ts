@@ -1,3 +1,7 @@
+import { workPrograms, programTasks, workPermissions } from "../../lib/admin-operations";
+import { siteSettings } from "../../lib/admin-operations";
+import { defaults,campaignActive } from "../../lib/site-options";
+import { generateEventReports } from "../../lib/event-reports";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,7 +12,7 @@ import writeXlsxFile from "write-excel-file/node";
 import { assessmentImportColumns, enrolmentImportColumns, legacyEnrolmentColumns } from "../../lib/admin-import-columns";
 import { readAssessmentMcq } from "../../lib/assessment-mcq";
 import { documentDefinition } from "../../lib/assessment-document";
-import { assessmentAttemptReview, onlineAssessmentAttempt, persistOnlineAssessment, saveOnlineDefinition, setOnlineState, startOnlineAssessment } from "../../lib/assessment-store";
+import { closeExpiredAttempts, assessmentAttemptReview, onlineAssessmentAttempt, persistOnlineAssessment, saveOnlineDefinition, setOnlineState, startOnlineAssessment } from "../../lib/assessment-store";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { participantActivities, personalQrPayload, revealAssessmentQr, assessmentVisits, libraryFileBytes, libraryFiles, articleCategories, articleCategoryIds, participantPasses, perform, programRegistrationCode, publishedArticle, publishedAssessment, publishedAssessments, publishedCategoryArticles, publishedSites, publishedTracks, publicResults, recordProgramAttendance, recordSharedProgramAttendance, revealProgramQr, rows, submitProgramRegistration, type Module, type Viewer } from "../../lib/admin-operations";
 import { programAttendancePayload } from "../../lib/program-attendance-code";
@@ -85,8 +89,8 @@ it("allows privileged authors to approve their own articles and requires review 
   }
 });
 
-it("isolates personal drafts and restricts moderation and categories to admins", async () => {
-  const writer: Viewer={...admin,role:"judge",id:"judge"};
+it("isolates personal drafts and grants independent moderation to reviewers", async () => {
+  const writer: Viewer={...admin,role:"editor",id:"writer"};
   await operate("content","draft",{title:"Bản nháp",body:"Nội dung"},writer);
   const id=String(rows("SELECT id FROM ops_content WHERE author=?",writer.id)[0].id);
   for(const role of ["operations","approver","editor"] as const) {
@@ -94,16 +98,17 @@ it("isolates personal drafts and restricts moderation and categories to admins",
     await expect(operate("content","edit",{id,title:"Sửa",body:"Khác"},other)).rejects.toThrow();
     await expect(operate("content","review",{id},other)).rejects.toThrow();
     await expect(operate("content","category-add",{categoryName:"Tin"},other)).rejects.toThrow();
-    expect(reportTable(other,"cap-suat")).toBeUndefined();
+    if(role==="operations") expect(reportTable(other,"cap-suat")).toBeDefined();
+    else expect(reportTable(other,"cap-suat")).toBeUndefined();
   }
   await operate("content","edit",{id,title:"Bản sửa",body:"Nội dung",articleIntent:"review"},writer);
   expect(publishedArticle(id)).toBeUndefined();
-  for(const role of ["operations","approver","judge"] as const) {
+  for(const role of ["operations","editor","judge"] as const) {
     for(const action of ["approve","return","publish"]) {
       await expect(operate("content",action,{id},{...admin,id:role,role})).rejects.toThrow();
     }
   }
-  await operate("content","approve",{id},{...admin,id:"super",role:"super"});
+  await operate("content","approve",{id},{...admin,id:"reviewer",role:"approver"});
   expect(publishedArticle(id)?.title).toBe("Bản sửa");
 });
 
@@ -210,14 +215,25 @@ it("grades an uploaded DOCX with shuffled options while keeping the key private"
   expect(keys).toEqual(["B"]);
   const definition = documentDefinition("digital", "Thi thử", content.split("\nĐáp án")[0], keys, 15);
   const version = saveOnlineDefinition(admin, { ...definition, shuffleOptions: true });
-  setOnlineState(admin, version, "published");
+  expect(()=>setOnlineState(admin,version,"published")).toThrow("Cần người khác");
+  setOnlineState({id:"reviewer",role:"super"},version,"published");
   const email = "an@example.com";
   addParticipant(email, "0101");
+  addEvent();
+  database.prepare("UPDATE ops_sites SET day=?").run(new Date(Date.now()+7*3600000).toISOString().slice(0,10));
+  database.prepare("INSERT INTO ops_roster VALUES('online','group','site',?,'TF-ONLINE',1)").run(email);
+  database.prepare("INSERT INTO ops_event_tests VALUES('site','digital',?)").run(version);
   const attempt = startOnlineAssessment(version, email);
   const question = onlineAssessmentAttempt(attempt, email)!.questions![0];
   const choice = question.options.find(option => option.label === "4")!;
   persistOnlineAssessment(attempt, email, 0, { answers: { [question.id]: [choice.id] }, flags: [], position: 0 }, true);
   expect(assessmentAttemptReview(version, attempt)?.result).toMatchObject({ total: 100, correct: 1 });
+  expect(rows("SELECT track,score,source FROM ops_progress WHERE member_id='online'")).toEqual([{track:"digital",score:100,source:"online"}]);
+  addParticipant("lost@example.com","0102");
+  const lost=startOnlineAssessment(version,"lost@example.com");
+  database.prepare("UPDATE ops_assessment_attempts SET deadline_at=? WHERE id=?").run(Date.now()-1,lost);
+  expect(closeExpiredAttempts()).toBe(1);
+  expect(closeExpiredAttempts()).toBe(0);
   expect(onlineAssessmentAttempt(attempt, email)?.result).toBeUndefined();
 });
 
@@ -633,7 +649,11 @@ describe("contest scoring", () => {
     addStaff("judge-b", "judge", null);
     await operate("contests", "assign", { entry: "entry", judge: judge.id });
     await operate("contests", "assign", { entry: "entry", judge: "judge-b" });
+    await operate("contests","mark-draft",{entry:"entry",score:"80",feedback:"Điểm nháp"},judge);
+    expect(rows("SELECT * FROM ops_marks")).toHaveLength(0);
+    await expect(operate("contests","mark",{entry:"entry",score:"85"},{...judge,revoked:["grade"]})).rejects.toThrow();
     await operate("contests", "mark", { entry: "entry", score: "85" }, judge);
+    await expect(operate("contests","mark",{entry:"entry",score:"90"},judge)).rejects.toThrow("khóa");
     await operate("staff", "disable", { id: "judge-b" });
     await expect(operate("contests", "approve", { entry: "entry" })).rejects.toThrow("Cần đủ điểm");
     await expect(operate("contests", "unassign", { entry: "entry", judge: judge.id })).rejects.toThrow("chưa có điểm");
@@ -883,6 +903,12 @@ it("exports separate datasets for each assessment and protects student support r
   expect(reportTable(admin,"bai-so")?.records[0].slice(3)).toEqual([1,1,0,1]);
   expect(reportTable(admin,"bai-nghe")?.records[0].slice(3)).toEqual([1,0,1,0]);
   expect(reportTable(admin,"ho-tro")?.records[0][0]).toBe("TF-TEST");
+  const school:Viewer={id:"school-a",name:"Trường A",role:"school",scope:"school"};
+  expect(reportTable(school,"ho-tro")?.records[0][0]).toBe("TF-TEST");
+  expect(reportTable({...school,scope:"other"},"ho-tro")?.records).toEqual([]);
+  expect(reportTable({...school,scope:allScope},"ho-tro")?.records).toEqual([]);
+  expect(reportTable(school,"cap-suat")?.records).toHaveLength(1);
+  expect(reportTable({...school,scope:"other"},"cap-suat")?.records).toHaveLength(0);
   expect(reportTable({ id: "audit", name: "Audit", role: "auditor", scope: null },"ho-tro")).toBeUndefined();
 });
 
@@ -999,7 +1025,7 @@ it("routes AI Quest through the timed online assessment store",()=>{
   addParticipant(email,"XP1");
   const base=experienceQuestions.find(x=>x.track==="digital")!;
   const quiz=saveQuiz(admin,{...base,title:"AI Quest",minutes:12,questions:base.questions.slice(0,20)});
-  publishQuiz(admin,quiz,"published");
+  publishQuiz({id:"reviewer",role:"super"},quiz,"published");
   configure(admin,"digital",fields({revision:"0",instruction:"20 câu",mode:"solo",rule:"average",criteria:"Kết quả: 100",capacity:"0",count:"1",mb:"2",open:"on",quiz}));
   register(email,"digital","","smtp",1);
   const attempt=beginQuiz(quiz,email);
@@ -1018,4 +1044,141 @@ it("requires feedback before returning an article and notifies its author",async
   expect(rows("SELECT recipient,message,seen FROM ops_notifications")).toEqual([
     {recipient:editor.id,message:expect.stringContaining("Thêm nguồn"),seen:0}
   ]);
+});
+
+it("imports 1,495 valid rows from a 1,500-row delegation and reports five bad lines",async()=>{
+  addEvent();
+  database.exec("UPDATE ops_sites SET capacity=1500");
+  const data=Array.from({length:1500},(_,i)=>{
+    const email="student"+i+"@example.org";
+    addParticipant(email,"SV"+i);
+    return [String(i+1),"An","","","",""+(i<5?"invalid":email),""];
+  });
+  const file=await workbook(["Ngày hội"],[[],[],[],[...enrolmentImportColumns],...data]);
+  expect(await operate("schools","enrol",{group:"group",studentsFile:file})).toContain("Đã cấp 1495 suất. Bỏ qua 5 dòng. Dòng 6, 7, 8, 9, 10");
+  expect(rows("SELECT COUNT(DISTINCT code) AS n FROM ops_roster")[0].n).toBe(1495);
+},30000);
+
+it("reports a completed event once and keeps a snapshot of its incidents",async()=>{
+  addEvent();
+  await operate("reports","incident",{site:"site",title:"Thiếu thiết bị"});
+  const time=Date.parse("2099-06-04T00:00:00+07:00");
+  expect(generateEventReports(time)).toBe(1);
+  const [incident]=rows("SELECT id FROM ops_incidents");
+  await operate("reports","resolve",{id:String(incident.id),resolution:"Đã bổ sung thiết bị"});
+  expect(generateEventReports(time+1000)).toBe(0);
+  expect(JSON.parse(String(rows("SELECT summary FROM ops_event_reports")[0].summary))).toMatchObject({incidents:1,open:1});
+  expect(rows("SELECT id FROM ops_notifications WHERE recipient='administrator'")).toHaveLength(1);
+});
+
+it("publishes versioned site settings with a bounded display window and validates permissions",async()=>{
+  const settings={baseRevision:"0",menu0:"Tổng quan",menu1:"Lịch",menu2:"Cuộc thi",menu3:"Đánh giá",menu4:"Mentor",menu5:"Tin tức",menu6:"Hướng dẫn",
+    intro:"Giới thiệu",cta:"Xem lịch",destination:"/ngay-hoi",start:"2027-01-01",end:"2027-01-02"};
+  await expect(operate("content","site-settings",{...settings,destination:"https://example.com"})).rejects.toThrow();
+  await expect(operate("content","site-settings",settings,{...admin,id:"editor",role:"editor"})).rejects.toThrow();
+  await operate("content","site-settings",settings);
+  const {options,revision}=siteSettings();
+  expect(revision).toBe(1);
+  expect(options.intro).not.toBe(defaults.intro);
+  expect(campaignActive(options,Date.parse("2026-12-31T17:00:00Z"))).toBe(true);
+  expect(campaignActive(options,Date.parse("2027-01-02T17:00:00Z"))).toBe(false);
+  await expect(operate("content","site-settings",settings)).rejects.toThrow();
+});
+
+it.runIf(process.env.TECHFEST_LOAD_TEST==="1")("exercises 1500 check-ins, saves and submissions for both tracks",async()=>{
+  addEvent();
+  database.prepare("UPDATE ops_sites SET capacity=1500,day=?").run(new Date(Date.now()+7*3600000).toISOString().slice(0,10));
+  const versions=["digital","career"].map((track,i)=>{
+    const count=i?12:20;
+    const content=Array.from({length:count},(_,index)=>"Câu "+(index+1)+": Kiểm tra "+index+"?\nA. Một\nB. Hai\nC. Ba\nD. Bốn").join("\n");
+    const def=documentDefinition(track as "digital"|"career","Thử tải "+track,content,Array(count).fill("B"),i?8:12);
+    const id=saveOnlineDefinition(admin,def);
+    setOnlineState({id:"reviewer",role:"super"},id,"published");
+    return id;
+  });
+  await operate("tests","link-event",{site:"site",digital:versions[0],career:versions[1]});
+  const people=Array.from({length:1500},(_,i)=>"load"+i+"@example.org");
+  database.exec("BEGIN IMMEDIATE");
+  for(const [i,email] of people.entries()){
+    addParticipant(email,"LOAD"+i);
+    database.prepare("INSERT INTO ops_roster VALUES(?,'group','site',?,?,NULL)").run("member"+i,email,"TF-"+i);
+  }
+  database.exec("COMMIT");
+  const start=performance.now();
+  for(let i=0;i<people.length;i++) await operate("attendance","check",{site:"site",code:"TF-"+i});
+  const checked=performance.now();
+  for(const version of versions){
+    for(const email of people){
+      const id=startOnlineAssessment(version,email);
+      const questions=onlineAssessmentAttempt(id,email)!.questions!;
+      const draft={answers:Object.fromEntries(questions.map(q=>[q.id,[q.options[1].id]])),flags:[],position:0};
+      persistOnlineAssessment(id,email,0,draft,false);
+      persistOnlineAssessment(id,email,1,draft,true);
+    }
+  }
+  console.log("Load test milliseconds", {checkIn:Math.round(checked-start),assessments:Math.round(performance.now()-checked)});
+  expect(reportTable(admin,"danh-gia")?.records[0].slice(3,6)).toEqual([1500,1500,0]);
+},180000);
+
+it("scopes work delegation, corrections and independent approvals to each program", async () => {
+  for (const person of ["lead","worker","reviewer","other"]) {
+    database.prepare("INSERT INTO ops_staff(id,username,label,role,password_hash,active) VALUES(?,?,?,'mentor','x',1)").run(person,person,person);
+  }
+  const staff=(id:string):Viewer=>({...admin,id,role:"mentor"});
+  const grants={"work-access-form":"1","work-assign":"lead","work-approve":"reviewer"};
+  const event={label:"Ngày hội",venue:"Hội trường",day:"2099-06-03",capacity:"10"};
+  await expect(operate("events","save",{...event,...grants,"work-assign":"participant@example.com"})).rejects.toThrow();
+  expect(workPrograms(admin)).toHaveLength(0);
+  await operate("events","save",{...event,...grants});
+  await operate("contests","track",{title:"Robot",deadline:"2099-06-03T13:30",quota:"2",...grants});
+  await operate("tests","bank",{title:"Đề",track:"career",questions:Array.from({length:12},(_,i)=>"Câu "+i).join("\n"),...grants});
+  expect(workPrograms(staff("lead"))).toHaveLength(3);
+  expect(workPrograms(staff("other"))).toHaveLength(0);
+  const program=String(workPrograms(admin).find(p=>p.kind==="events")!.id);
+  const base={kind:"events",program};
+  expect(workPermissions({...admin,role:"super"},base.kind,program)).toEqual({assign:true,approve:true});
+  const job={...base,task:"Chuẩn bị",assignee:"worker"};
+  await expect(operate("content","work-assign",job,staff("reviewer"))).rejects.toThrow();
+  await operate("content","work-assign",job,staff("lead"));
+  expect(programTasks(staff("other"),"events",program)).toHaveLength(0);
+  const get=()=>programTasks(staff("worker"),"events",program)[0];
+  const entry={...base,id:String(get().id)};
+  await expect(operate("content","work-submit",{...entry,result:"Xong"},staff("other"))).rejects.toThrow();
+  await operate("content","work-submit",{...entry,result:"Xong"},staff("worker"));
+  const review={...entry,updated:String(get().updated)};
+  await expect(operate("content","work-approve",review,staff("lead"))).rejects.toThrow();
+  await operate("content","work-return",{...review,feedback:"Bổ sung"},staff("reviewer"));
+  expect(get().status).toBe("returned");
+  await operate("content","work-submit",{...entry,result:"Đã sửa"},staff("worker"));
+  await operate("content","work-approve",{...entry,updated:String(get().updated)},staff("reviewer"));
+  expect(get().status).toBe("approved");
+  await operate("content","work-access",base);
+  await expect(operate("content","work-assign",job,staff("lead"))).rejects.toThrow();
+  expect(workPrograms(staff("lead"))).toHaveLength(2);
+});
+
+it("refuses writes by auditors and protects the last approved Super Admin",async()=>{
+  const reader:Viewer={...admin,id:"auditor",role:"auditor"};
+  for(const [module,op] of [["content","draft"],["content","work-assign"],["reports","incident"],["staff","disable"]] as const)
+    await expect(operate(module,op,{},reader)).rejects.toThrow();
+  expect(rows("SELECT * FROM ops_audit WHERE action='permission.denied'")).toHaveLength(4);
+  database.exec("INSERT INTO ops_staff VALUES('root2','root2','Root','x','super',NULL,1); INSERT INTO ops_super_admins(staff_id,totp_secret,approved_at) VALUES('root2','test',1)");
+  for(const op of ["delete","disable"]) await expect(operate("staff",op,{id:"root2"})).rejects.toThrow("cuối cùng");
+});
+
+it("invalidates active sessions on restrictions and protects the role ceiling",async()=>{
+  database.exec("INSERT INTO ops_staff VALUES('editor1','editor1','Editor','x','editor',NULL,1); INSERT INTO ops_super_admins(staff_id,totp_secret) VALUES('editor1','test')");
+  const {startStaffSession,adminViewer,can}=await import("../../lib/admin-operations");
+  const token=startStaffSession("editor1");
+  const change={role:"editor",capability:"author",change:"revoke"};
+  expect(can(adminViewer(token)!,"content")).toBe(true);
+  await expect(operate("staff","policy",change,{...admin,role:"super"})).rejects.toThrow();
+  await expect(operate("staff","policy",{...change,role:"administrator"})).rejects.toThrow();
+  await expect(operate("staff","policy",{...change,role:"super"})).rejects.toThrow();
+  await expect(operate("staff","policy",{...change,role:"auditor",change:"grant"})).rejects.toThrow();
+  await operate("staff","policy",change);
+  expect(adminViewer(token)).toBeUndefined();
+  expect(can(adminViewer(startStaffSession("editor1"))!,"content")).toBe(false);
+  await operate("staff","policy",{...change,change:"grant"});
+  expect(can(adminViewer(startStaffSession("editor1"))!,"content")).toBe(true);
 });

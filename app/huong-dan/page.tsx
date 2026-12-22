@@ -1,3 +1,4 @@
+import { publicSeo } from "@/lib/public-seo";
 import PageNews from "../page-news";
 import { pageNews } from "@/lib/admin-operations";
 import { ArrowDown } from "lucide-react";
@@ -7,7 +8,7 @@ import { FaqList, InteriorHero, PageSections, ResourceLinks, SectionTitle } from
 import "./guide.css";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Hướng dẫn" };
+export const metadata = { title: "Hướng dẫn", ...publicSeo("/huong-dan","Hướng dẫn") };
 
 export default function Guide() {
   return <main className="festival-page" data-theme="guide">

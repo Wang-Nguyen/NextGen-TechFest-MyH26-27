@@ -2404,3 +2404,55 @@ dialog.delete-dialog {
 .admin-login .personal-fields .generate-key { min-height:44px; color:var(--admin-blue); background:var(--admin-icon-bg); cursor:pointer; font-weight:600; }
 .admin-login .personal-fields code { padding:12px; border-radius:9px; background:var(--admin-field-bg); user-select:all; }
 .admin-login .personal-fields strong { color:var(--danger); }
+
+/* Báo cáo và cấu hình website */
+.event-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr)); gap:14px; }
+.event-kpis > div { display:grid; gap:8px; padding:18px; border:1px solid var(--admin-line); border-radius:14px; background:var(--admin-field-bg); }
+.event-kpis small { color:var(--admin-muted); font-weight:600; }
+.event-kpis strong { font-variant-numeric:tabular-nums; color:var(--admin-blue); font-size:1.65rem; }
+.admin-content .site-settings { display:block; }
+.site-settings > summary, .ops-block > details > summary { cursor:pointer; font-weight:650; padding-block:12px; overflow-wrap:anywhere; }
+.site-settings fieldset { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); min-width:0; gap:16px; border:1px solid var(--admin-line); padding:18px; border-radius:14px; }
+.site-settings legend { padding:0 8px; font-weight:700; }
+.site-settings label { display:grid; gap:7px; min-width:0; font-size:.88rem; }
+.site-settings :is(input:not([type=checkbox]),select,textarea) { min-width:0; width:100%; min-height:44px; padding:10px; color:var(--admin-ink); background:var(--admin-field-bg); border:1px solid var(--admin-field-line); border-radius:10px; }
+.site-settings label:has(input[type=checkbox]) { display:flex; align-items:center; }
+.admin-content :is(.ops-block,.event-kpis) :focus-visible { outline:2px solid var(--admin-blue); outline-offset:3px; }
+@media(max-width:540px){
+  .event-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .event-kpis > div { padding:12px; }
+  .site-settings fieldset { padding:12px; }
+  .admin-content .ops-form :is(input,textarea,select) { font-size:1rem; }
+}
+
+.work-board, .work-permissions { display:grid; gap:14px; min-width:0; }
+.work-board { margin-block:18px; overflow-wrap:anywhere; }
+.work-picker { display:flex; align-items:end; flex-wrap:wrap; gap:12px; }
+.work-picker label { min-width:0; flex:1 1 260px; }
+.work-picker select { max-width:100%; width:100%; }
+.work-board details, .work-board article, .work-permissions fieldset {
+  border:1px solid var(--admin-line); border-radius:14px; padding:14px; margin:0; min-width:0;
+}
+.work-board summary { cursor:pointer; font-weight:700; }
+.work-board details[open] summary { margin-bottom:14px; }
+.work-board article p { white-space:pre-wrap; }
+.work-permissions { max-height:420px; overflow:auto; }
+.work-permissions legend { font-weight:600; padding-inline:6px; overflow-wrap:anywhere; }
+.work-permissions label { display:inline-flex; gap:8px; align-items:center; margin-right:20px; min-height:36px; }
+.work-permissions input[type=checkbox] { width:18px; height:18px; accent-color:#5444be; }
+
+.permission-matrix { min-width:0; }
+.permission-matrix summary { cursor:pointer; font-weight:700; }
+.permission-matrix table { min-width:1560px; width:100%; border-collapse:separate; border-spacing:0; }
+.permission-matrix .table-scroll { max-height:62vh; margin-top:14px; }
+.permission-matrix th,.permission-matrix td { padding:10px; border-bottom:1px solid var(--admin-line); }
+.permission-matrix th { text-align:left; position:sticky; background:var(--admin-surface); z-index:1; }
+.permission-matrix thead th { top:0; }
+.permission-matrix th:first-child { left:0; min-width:150px; max-width:190px; white-space:normal; }
+.permission-matrix thead th:first-child { z-index:2; }
+.permission-matrix .ops-form-controls { display:none; }
+.permission-matrix .ops-submit { margin:0; padding:0; }
+.staff-extra-filters { display:flex; flex-wrap:wrap; gap:12px; margin-block:12px; }
+.staff-extra-filters label { flex:1 1 200px; min-width:0; }
+.staff-extra-filters select { max-width:100%; }
+.admin-directory-table:has(.admin-role-badge) { min-width:1160px; table-layout:auto; }

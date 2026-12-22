@@ -4,7 +4,7 @@ import Portrait from "./portrait";
 import SlotFields from "./slot-fields";
 import { adminPath } from "@/lib/admin-path";
 import type { Viewer } from "@/lib/admin-operations";
-import { consultationDays, ownMentor, mentorList, mentorSlots, slotTime } from "@/lib/booking";
+import { recurringSlots, consultationDays, ownMentor, mentorList, mentorSlots, slotTime } from "@/lib/booking";
 import { todayInVietnam } from "@/lib/registration";
 import { save } from "./actions";
 import "./mentor.css";
@@ -40,10 +40,23 @@ export function MentorScheduleManager({ mentorId, personal=false }: { mentorId: 
   const returnTo = `${adminPath}/mentor/${encodeURIComponent(mentorId)}`;
   return <section className="mentor-section">
       <div className="mentor-section-heading"><div><h2><CalendarDays size={19}/>Khung giờ đã tạo ({slots.length})</h2>{!!slots.length && <p>Chỉ có thể xóa khung giờ chưa được đặt.</p>}</div></div>
+      {recurringSlots(mentorId).map(pattern=><form action={save} key={pattern.id} className="mentor-slot-row">
+        {personal && <input type="hidden" name="personal" value="1"/>}
+        <input type="hidden" name="returnTo" value={returnTo}/>
+        <input type="hidden" name="id" value={String(pattern.id)}/>
+        <span>Tự thêm lịch ngày hội mới · {pattern.begins} – {pattern.finishes} · {pattern.venue}</span>
+        <button className="mentor-delete-button" name="action" value="stop-repeat">Dừng tự động thêm lịch</button>
+      </form>)}
       {!slots.length ? <p className="mentor-section-empty"><CalendarDays size={20}/>Chưa có lịch. Dùng biểu mẫu phía trên để thêm giờ tư vấn.</p> :
         <div className="mentor-slot-list">{slots.map(slot => <article className="mentor-slot-row" key={slot.id}>
           <div className="mentor-slot-time"><strong>{slotTime(slot)}</strong><span><MapPin size={14} aria-hidden="true"/>{slot.venue}</span></div>
-          {slot.participant ? <span className="mentor-booked-tag">Đã đặt · {slot.first_name} {slot.last_name}{personal && <><br/>{slot.participant} · {slot.phone}</>}</span> :
+          {slot.participant ? <div><span className="mentor-booked-tag">{slot.consultation==="done"?"Đã tư vấn":slot.consultation?"Đã xác nhận":"Chờ xác nhận"} · {slot.first_name} {slot.last_name}{personal && <><br/>{slot.participant} · {slot.phone}</>}</span>
+            {slot.consultation!=="done" && (!slot.consultation || Boolean(slot.started)) && <form action={save}>
+              {personal && <input type="hidden" name="personal" value="1"/>}
+              <input type="hidden" name="id" value={String(slot.id)}/>
+              <input type="hidden" name="returnTo" value={returnTo}/>
+              <button className="admin-primary" name="action" value={Boolean(slot.started)?"done":"confirm"}>{Boolean(slot.started)?"Đã tư vấn":"Xác nhận lịch"}</button>
+            </form>}</div> :
             <form action={save}>
               {personal && <input type="hidden" name="personal" value="1"/>}
               <input type="hidden" name="id" value={String(slot.id)}/>

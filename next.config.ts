@@ -7,7 +7,7 @@ const config: NextConfig = {
   devIndicators: false,
   deploymentId: process.env.RAILWAY_DEPLOYMENT_ID,
   turbopack: { root: process.cwd() },
-  experimental: { serverActions: { bodySizeLimit: "25mb" } },
+  experimental: { authInterrupts: true, serverActions: { bodySizeLimit: "25mb" } },
   logging: { incomingRequests: false, serverFunctions: false },
   poweredByHeader: false,
   async redirects() {
@@ -34,7 +34,7 @@ const config: NextConfig = {
       headers: [
         // Next.js client navigation keeps the original document's policy on the sign-in page.
         { key: "Content-Security-Policy", value: "base-uri 'self'; form-action 'self' https://login.microsoftonline.com https://accounts.google.com; frame-ancestors 'none'; object-src 'none'" },
-        { key: "Referrer-Policy", value: "no-referrer" },
+        { key: "Referrer-Policy", value: "same-origin" },
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "X-Frame-Options", value: "DENY" },
         ...(https ? [{ key: "Strict-Transport-Security", value: "max-age=31536000" }] : []),

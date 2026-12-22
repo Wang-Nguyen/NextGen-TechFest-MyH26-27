@@ -48,9 +48,9 @@ export default function EnrolmentImportForm({ children }: { children: ReactNode 
       <div className="table-scroll enrolment-import-preview-scroll" role="region" aria-label="Danh sách suất tham gia đã tải lên" tabIndex={0}>
         <table className="enrolment-import-preview-table" aria-label="Danh sách suất tham gia đã tải lên">
           <thead><tr>{enrolmentImportColumns.map(column => <th key={column} scope="col">{column}</th>)}</tr></thead>
-          <tbody>{preview.rows.map(row => <tr key={row.email || row.studentId}>
+          <tbody>{preview.rows.map(row => <tr key={row.line}>
             <td>{row.number}</td><td>{row.name}</td><td>{row.birthDate}</td><td>{row.studentId}</td>
-            <td>{row.phone}</td><td>{row.email}</td><td>{row.note}</td>
+            <td>{row.phone}</td><td>{row.email}</td><td>{row.issue ? "Dòng "+row.line+": "+row.issue : row.note}</td>
           </tr>)}</tbody>
         </table>
       </div>

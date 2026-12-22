@@ -104,3 +104,7 @@ label.booking-slot-option:hover, .booking-slot-option:has(:checked) { background
   .booking-dialog { padding-inline: 16px; }
   .booking-filters :is(input[type=search],select) { font-size: 1rem; }
 }
+
+.booking-change { min-width:0; max-width:100%; }
+.booking-change summary { cursor:pointer; font-weight:650; padding:12px 0; }
+.booking-change select { display:block; width:100%; max-width:19rem; min-height:44px; margin:8px 0; border:1px solid var(--border); border-radius:10px; }

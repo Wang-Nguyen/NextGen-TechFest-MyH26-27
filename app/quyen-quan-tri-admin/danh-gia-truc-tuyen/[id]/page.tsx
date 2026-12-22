@@ -2,7 +2,7 @@ import AdminBackLink from "../../admin-back-link";
 import Link from "next/link";
 import { BarChart3, CalendarDays, ChevronDown, Clock3, ExternalLink, Files, ListChecks, Pencil, Repeat, School } from "lucide-react";
 import { notFound } from "next/navigation";
-import { assessmentVersion, onlineAssessmentDashboard } from "@/lib/assessment-store";
+import { canPublishAssessment, assessmentVersion, onlineAssessmentDashboard } from "@/lib/assessment-store";
 import { interestGroups } from "@/lib/assessment-model";
 import { verificationMode } from "@/lib/mail";
 import { assessmentAdmin, onlineAdminPath, validAdminId } from "../access";
@@ -15,12 +15,14 @@ const states: Record<string, string> = { draft: "Bản nháp", published: "Đã 
 export default async function OnlineVersion({ params }: {
   params: Promise<{ id: string }>;
 }) {
-  if (!await assessmentAdmin()) notFound();
+  const viewer=await assessmentAdmin();
+  if (!viewer) notFound();
   const { id } = await params;
   const version = validAdminId(id) && assessmentVersion(id);
   if (!version) notFound();
   const data = onlineAssessmentDashboard(id, verificationMode());
   const { definition } = version;
+  const mayPublish=version.state==="draft" && canPublishAssessment(id,viewer.id);
   const metrics = [
     ["Tài khoản đủ điều kiện", data.eligible], ["Người đã bắt đầu", data.people], ["Chưa bắt đầu", data.unstarted],
     ["Đang làm", data.working], ["Đã hoàn thành", data.completed], ["Lượt cần chốt", data.expired],
@@ -60,7 +62,8 @@ export default async function OnlineVersion({ params }: {
       <div className="assessment-admin-links review-actions">
         {(version.state === "draft" || version.state === "closed") && <AdminAssessmentForm operation="state" id={id} label="Lưu trữ" archive
           confirmation="Lưu trữ phiên bản này?"><input type="hidden" name="state" value="archived" /></AdminAssessmentForm>}
-        {version.state === "draft" && <AdminAssessmentForm operation="state" id={id} label="Công bố" primary
+        {version.state==="draft" && !mayPublish && <p>Cần người khác thẩm định và công bố bộ đề do bạn soạn hoặc chỉnh sửa.</p>}
+        {mayPublish && <AdminAssessmentForm operation="state" id={id} label="Công bố" primary
           confirmation="Công bố phiên bản này sau khi đã thẩm định toàn bộ câu hỏi và quy tắc chấm?">
           <input type="hidden" name="state" value="published" /></AdminAssessmentForm>}
         {version.state === "published" && <AdminAssessmentForm operation="state" id={id} label="Đóng nhận lượt mới" confirmation="Dừng nhận lượt làm bài mới?">

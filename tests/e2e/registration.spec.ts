@@ -253,6 +253,7 @@ test("takes both online assessments and releases results into the private profil
     await student.goto("/dang-nhap");
     await mockSignIn(student, { email: randomUUID() + "@gmail.com", objectId: randomUUID() });
     await student.getByRole("button", { name: googleButton }).click();
+    await completeAccount(student);
     await expect(student).toHaveURL(/tai-khoan/);
     for (const track of ["Năng lực số", "Nghề nghiệp nền tảng"]) {
       const digital = track === "Năng lực số";
@@ -412,6 +413,32 @@ async function loginOwner(page:Page){
   await expect(page.locator("#login-name")).toHaveCount(0,{timeout:30000});
 }
 
+async function completeAccount(page: Page, checkAccess = false) {
+  await expect(page.getByRole("heading", { name: "Hoàn tất tài khoản" })).toBeVisible();
+  if (checkAccess) {
+    await page.goto("/tai-khoan");
+    await expect(page).toHaveURL(/tai-khoan[/]chinh-sua/);
+  }
+  await expect(page.getByLabel("Email đã xác nhận")).toBeDisabled();
+  await page.getByLabel("Họ", { exact: true }).fill("Lê");
+  await page.getByLabel("Tên", { exact: true }).fill("An");
+  await page.getByLabel("Ngày sinh", { exact: true }).fill(latestSignupBirthDate(todayInVietnam()));
+  await page.getByLabel("Số điện thoại", { exact: true }).fill("0901234567");
+  await page.getByLabel("Mã số học sinh").fill("HS" + randomUUID().slice(0, 10));
+  await page.getByLabel("Giới tính").selectOption("female");
+  await page.getByRole("button", { name: "Gửi mã OTP qua SMS" }).click();
+  const otp = page.getByLabel("Mã OTP gồm 6 chữ số");
+  const confirm = page.getByRole("button", { name: "Xác nhận và tiếp tục" });
+  if (checkAccess) {
+    await otp.fill("000000");
+    await confirm.click();
+    await expect(page.getByText(/Mã OTP không đúng/)).toBeVisible();
+  }
+  await otp.fill("123456");
+  await confirm.click();
+  await expect(page).not.toHaveURL(/tai-khoan[/]chinh-sua/);
+}
+
 async function mockSignIn(page: Page, identity: {
   email: string; objectId: string; invalidNonce?: boolean; accountType?: number; omitProfileClaims?: boolean; unverified?: boolean;
 }) {
@@ -471,7 +498,8 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
   await expect(page.locator(".google-sign-in").getByRole("alert")).toContainText("chưa hoàn tất");
   await mockSignIn(page, { email, objectId });
   await page.getByRole("button", { name: googleButton }).click();
-  await expect(page.getByRole("heading", { name: "Tài khoản của bạn" })).toBeVisible();
+  await completeAccount(page, true);
+  await expect(page.getByRole("heading", { name: "Lê An", level: 1 })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Bạn chưa đăng ký chương trình nào" })).toBeVisible();
   await page.getByRole("link", { name: "Chỉnh sửa", exact: true }).click();
   await page.getByLabel("Họ", { exact: true }).fill("Lê");
@@ -519,6 +547,17 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
       const desktop = page.viewportSize()!;
       await page.setViewportSize({ width: 375, height: 800 });
       await page.getByRole("link", { name: "Xem chương trình trong hồ sơ" }).click();
+      await expect(page).toHaveURL(/tai-khoan/);
+      for (const path of ["/ngay-hoi/"+id,"/cuoc-thi/"+track]) {
+        await page.goto(path);
+        await expect(page.getByRole("button",{name:/Quét QR/})).toHaveCount(0);
+        await page.getByRole("button",{name:/^Hiện QR/}).click();
+        const qr=page.getByRole("dialog",{name:"Mã QR đăng ký"}).getByRole("img");
+        await expect(qr).toBeVisible();
+        if(path.startsWith("/ngay-hoi")) await expect(qr).toHaveAttribute("src",originalQr!);
+        else await expect(qr).not.toHaveAttribute("src",originalQr!);
+      }
+      await page.goto("/tai-khoan");
       const registrations = page.getByRole("region", { name: "Chương trình đã đăng ký" });
       const events = registrations.getByRole("region", { name: "Ngày hội", exact: true });
       const contests = registrations.getByRole("region", { name: "Cuộc thi", exact: true });
@@ -1372,6 +1411,9 @@ test("reviews and publishes articles from the news review queue", async ({ page 
   await page.goto(path + "?m=news-review");
   const pendingRow = page.getByRole("row").filter({ hasText: returnId });
   await pendingRow.getByRole("link", { name: "Bài phải chỉnh sửa " + returnId, exact: true }).click();
+  const reason = page.getByLabel("Lý do trả bài");
+  await expect(reason).toHaveAttribute("required", "");
+  await reason.fill("Vui lòng bổ sung nguồn trích dẫn cho bài viết.");
   await page.getByRole("button", { name: "Trả về bản nháp" }).click();
   await page.getByRole("dialog", { name: "Trả về bản nháp" }).getByRole("button", { name: "Trả về bản nháp" }).click();
   await expect(page.getByRole("table", { name: "Bài bị từ chối" }).getByRole("row").filter({ hasText: returnId }))
@@ -1388,32 +1430,10 @@ test("publishes uploaded article files and edits the display date and byline", a
   await page.goto(path);
   await loginOwner(page);
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
-  const clip = await page.evaluate(async () => {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 32;
-    const context = canvas.getContext("2d")!;
-    const stream = canvas.captureStream(15);
-    try {
-      const recorder = new MediaRecorder(stream, { mimeType: "video/webm;codecs=vp8" });
-      const chunks: Blob[] = [];
-      recorder.ondataavailable = event => chunks.push(event.data);
-      const stopped = new Promise<void>(resolve => { recorder.onstop = () => resolve(); });
-      recorder.start();
-      for (const color of ["red", "blue", "green"]) {
-        context.fillStyle = color;
-        context.fillRect(0, 0, 32, 32);
-        await new Promise(resolve => setTimeout(resolve, 100));
-      }
-      recorder.stop();
-      await stopped;
-      return Array.from(new Uint8Array(await new Blob(chunks).arrayBuffer()));
-    } finally {
-      stream.getTracks().forEach(track => track.stop());
-    }
-  });
+  const clip = await readFile("tests/fixtures/blue.webm");
   for (const { type, field, name, mimeType, buffer } of [
     { type: "Tài liệu (PDF/Doc)", field: "Tải tài liệu", name: "tài liệu.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n") },
-    { type: "Video", field: "Tải video", name: "video.webm", mimeType: "video/webm", buffer: Buffer.from(clip) },
+    { type: "Video", field: "Tải video", name: "video.webm", mimeType: "video/webm", buffer: clip },
   ]) {
     const title = `Định dạng ${type} ${randomUUID().slice(0, 8)}`;
     await page.goto(`${path}?m=content&bai=tao`);
@@ -1487,7 +1507,15 @@ test("publishes uploaded article files and edits the display date and byline", a
     expect(response.status()).toBe(206);
     expect(response.headers()["content-type"]).toBe(mimeType);
     expect(await response.body()).toEqual(buffer.subarray(1, 9));
-    if (type === "Video") await expect.poll(() => media.evaluate(video => (video as HTMLVideoElement).readyState)).toBeGreaterThan(0);
+    if (type === "Video") {
+      await media.scrollIntoViewIfNeeded();
+      await media.evaluate(async element => {
+        const video = element as HTMLVideoElement;
+        video.muted = true;
+        await video.play();
+      });
+      await expect.poll(() => media.evaluate(video => (video as HTMLVideoElement).readyState)).toBeGreaterThan(0);
+    }
     else expect(response.headers()["content-disposition"]).toMatch(/^attachment;/);
     await expect(page.getByText("Nhóm nội dung TechFest", { exact: true })).toBeVisible();
     await expect(page.locator(".news-article-heading time")).toHaveAttribute("datetime", /^2026-11-21T/);
@@ -1577,12 +1605,12 @@ test("admin can close and delete an unused delegation and rename and delete its 
   await expect(renamedRow).toHaveCount(0);
 });
 
-test("admin requires an allowed IP at both ends of Microsoft sign-in", async ({ request, baseURL }) => {
+test("admin enforces the IP allowlist and retired Microsoft endpoints stay unavailable", async ({ request, baseURL }) => {
   const blocked = { origin: baseURL!, "x-real-ip": "192.0.2.11" };
   expect((await request.get("/quyen-quan-tri-admin", { headers: blocked })).status()).toBe(403);
   expect((await request.post("/auth/microsoft", {
     headers: blocked, form: { area: "admin" }, maxRedirects: 0,
-  })).status()).toBe(403);
+  })).status()).toBe(404);
 
   const participantStart = await request.post("/auth/google", {
     headers: blocked, form: {}, maxRedirects: 0,
@@ -1590,16 +1618,8 @@ test("admin requires an allowed IP at both ends of Microsoft sign-in", async ({ 
   expect(participantStart.status()).toBe(303);
   expect(participantStart.headers().location).toMatch(googleAuthorization);
 
-  const adminStart = await request.post("/auth/microsoft", {
-    headers: { origin: baseURL!, "x-real-ip": "192.0.2.10" }, form: { area: "admin" }, maxRedirects: 0,
-  });
-  expect(adminStart.status()).toBe(303);
-  const authorization = new URL(adminStart.headers().location);
-  const callback = new URL(authorization.searchParams.get("redirect_uri")!);
-  callback.searchParams.set("state", authorization.searchParams.get("state")!);
-  const result = await request.get(callback.href, { headers: blocked, maxRedirects: 0 });
-  expect(result.status()).toBe(307);
-  expect(new URL(result.headers().location).searchParams.get("loi-dang-nhap")).toBe("denied");
+  expect((await request.get("/auth/microsoft/callback",{headers:blocked,maxRedirects:0})).status()).toBe(404);
+  expect((await request.get("/quyen-quan-tri-admin/bao-cao/csv",{headers:blocked,maxRedirects:0})).status()).toBe(403);
 });
 
 test("authors multiple-choice assessments and keeps inputs when switching tabs", async ({ page }, testInfo) => {
@@ -1682,14 +1702,15 @@ test("authors multiple-choice assessments and keeps inputs when switching tabs",
   } finally {
     database.close();
   }
-  await page.getByRole("link", { name: "Trở lại ngân hàng bộ đề", exact: true }).click();
-  await confirmBack(page);
+  await page.getByRole("link", { name: "Ngân hàng bộ đề", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Ngân hàng bộ đề" })).toBeVisible();
   const link = page.getByRole("link", { name: title, exact: true });
   const href = await link.getAttribute("href");
   await page.goto(href!);
   await expect(page.locator('select[name="key"]')).toHaveCount(12);
   await expect(page.locator('select[name="key"]').first()).toHaveValue("E");
   await page.getByRole("button", { name: "Tạo bản nháp tự chấm" }).click();
+  await expect(page).toHaveURL(/danh-gia-truc-tuyen[/][a-f0-9-]{36}/);
   await page.goto("/quyen-quan-tri-admin/danh-gia-truc-tuyen");
   await expect(page.locator(".version-list tbody tr").filter({ hasText: title })
     .getByRole("link", { name: `Xem câu hỏi và đáp án của ${title}` })).toBeVisible();
@@ -2259,7 +2280,7 @@ test("schedules a festival and uses shared and activity QR codes through partici
     await expect(page.getByRole("button", { name: "Hủy lịch công bố" })).toBeVisible();
     const attendeePage = await participant.newPage();
     await mockQrCamera(attendeePage);
-    expect((await attendeePage.goto(`/ngay-hoi/${id}`))?.status()).toBe(404);
+    expect((await attendeePage.request.get(`/ngay-hoi/${id}`)).status()).toBe(404);
     const qrButton = programCard.getByRole("button", { name: /Hiện QR chương trình/ });
     await expect(qrButton).toHaveCount(0);
 
@@ -2272,6 +2293,7 @@ test("schedules a festival and uses shared and activity QR codes through partici
     await expect(attendeePage).toHaveURL(/\/dang-nhap\?chuyen-den=diem-danh/);
     await mockSignIn(attendeePage, { email, objectId: randomUUID() });
     await attendeePage.getByRole("button", { name: googleButton }).click();
+    await completeAccount(attendeePage);
     await expect(attendeePage.getByRole("heading", { name: "Check-in thất bại" })).toBeVisible();
 
     await page.reload();
@@ -2303,23 +2325,16 @@ test("schedules a festival and uses shared and activity QR codes through partici
 
     const details = `/ngay-hoi/${id}`;
     const scanButton = attendeePage.getByRole("button", { name: "Quét QR check-in/check-out" });
-    const scanFromDetails = async (url: string) => {
-      expect((await attendeePage.goto(details))?.status()).toBe(200);
-      const cameraQr = await QRCode.toDataURL(url, { width: 384, margin: 4 });
-      await attendeePage.evaluate(value => sessionStorage.setItem("e2e-camera-qr", value), cameraQr);
-      await scanButton.click();
-    };
-    await scanFromDetails("https://example.invalid/qr");
-    await expect(attendeePage.getByRole("status")).toContainText("của chương trình này");
-    await attendeePage.getByRole("button", { name: "Đóng camera" }).click();
-    await scanFromDetails(inUrl);
+    expect((await attendeePage.goto(details))?.status()).toBe(200);
+    await expect(scanButton).toHaveCount(0);
+    await attendeePage.goto(inUrl);
     await expect(attendeePage.getByRole("dialog").getByRole("alert")).toHaveText(earlyMessage);
     await attendeePage.goto(outUrl);
     await expect(attendeePage.getByRole("dialog").getByRole("alert")).toHaveText(earlyMessage);
     expect(database.prepare("SELECT checked_in_at FROM ops_program_guest_attendance WHERE email=?").get(email)).toBeUndefined();
 
     database.prepare("UPDATE ops_site_versions SET day='2000-06-03' WHERE site_id=?").run(id);
-    await scanFromDetails(inUrl);
+    await attendeePage.goto(inUrl);
     await expect(attendeePage.getByRole("heading", { name: "Check-in thành công" })).toBeVisible();
     await attendeePage.goto("/tai-khoan");
     const cameraQr = await QRCode.toDataURL(activityUrl, { width: 384, margin: 4 });
@@ -2334,7 +2349,7 @@ test("schedules a festival and uses shared and activity QR codes through partici
     await attendeePage.getByText("Hoàn thành chương trình · 1/1").click();
     await expect(attendeePage.locator(".profile-activities")).toContainText("Cụm A");
     await attendeePage.locator(".profile-pass").first().screenshot({ path: testInfo.outputPath("activity-progress.png") });
-    await scanFromDetails(outUrl);
+    await attendeePage.goto(outUrl);
     await expect(attendeePage.getByRole("heading", { name: "Check-out thành công" })).toBeVisible();
     await attendeePage.getByRole("dialog").screenshot({ path: testInfo.outputPath("shared-attendance-success.png") });
     expect(database.prepare("SELECT checked_in_at,checked_out_at FROM ops_program_guest_attendance WHERE email=?").get(email))
@@ -2360,6 +2375,7 @@ test("experience photo upload, draft, review and release",async({page,browser,ba
   await page.goto("/dang-nhap");
   await mockSignIn(page,{email,objectId:randomUUID()});
   await page.getByRole("button",{name:googleButton}).click();
+  await completeAccount(page);
   await expect(page).toHaveURL(/tai-khoan/);
   await page.goto("/ngay-hoi");
   const task=page.locator(".xp-task").filter({hasText:"Prompt Lab"});
@@ -2477,7 +2493,7 @@ test("staff signs in with TOTP and sees only personal Mentor tools", async ({pag
   await page.getByRole("button",{name:"Đăng nhập",exact:true}).click();
   await expect(page.locator(".admin-totp [role=alert]")).toBeVisible({timeout:30000});
   try {
-    database.prepare("INSERT INTO ops_staff VALUES(?,?,?,?,?,?,1)").run(username,username,"Nhân sự",await hashPassword(password),"operations",null);
+    database.prepare("INSERT INTO ops_staff VALUES(?,?,?,?,?,?,1)").run(username,username,"Nhân sự",await hashPassword(password),"mentor",null);
     database.prepare("INSERT INTO ops_super_admins(staff_id,totp_secret) VALUES(?,?)").run(username,"A".repeat(32));
   } finally { database.close(); }
   const counter=Buffer.alloc(8);
@@ -2496,11 +2512,11 @@ test("staff signs in with TOTP and sees only personal Mentor tools", async ({pag
     await expect(page.getByRole("alert").filter({hasText:"Bạn không có quyền"})).toBeVisible();
   }
   await page.goto(path+"?m=reports");
-  await expect(page.getByRole("heading",{name:"Báo cáo bài viết của tôi"})).toBeVisible();
+  await expect(page.getByText(/Bạn không có quyền truy cập mục này/)).toBeVisible();
   expect((await page.request.get(path+"/bao-cao/csv")).status()).toBe(403);
   await page.goto(path+"?m=content&bai=tao");
   await expect(page.getByRole("radio",{name:"Xuất bản",exact:true})).toHaveCount(0);
-  await expect(page.getByRole("radio",{name:"Gửi duyệt"})).toBeVisible();
+  await expect(page.getByText(/Bạn không có quyền truy cập mục này/)).toBeVisible();
   await page.goto(path+"?m=my-mentor");
   await expect(page.locator(".mentor-form [name=name]")).toHaveValue("Nhân sự");
   await page.fill("[name=specialty]","Robot");
@@ -2635,4 +2651,110 @@ test("ADMIN01 editing keeps the login fixed and protects security changes",async
   await dialog.getByRole("button",{name:"Lưu thay đổi"}).click();
   await confirmSave(page);
   await expect(dialog).not.toBeVisible();
+});
+
+test("admin can configure the homepage and view operations at mobile widths",async({page})=>{
+  const admin="/quyen-quan-tri-admin";
+  await page.goto(admin);
+  await loginOwner(page);
+  await page.goto(admin+"?m=news-categories");
+  const settings=page.locator(".site-settings");
+  await settings.locator("summary").click();
+  await settings.locator("[name=intro]").fill("Cùng trải nghiệm công nghệ tại TechFest.");
+  await settings.getByRole("button",{name:"Áp dụng cấu hình"}).click();
+  await page.getByRole("dialog").getByRole("button",{name:"Áp dụng",exact:true}).click();
+  await expect(settings.locator("summary")).toContainText("Phiên bản 1");
+  await page.goto("/");
+  await expect(page.locator(".home-stage-description")).toHaveText("Cùng trải nghiệm công nghệ tại TechFest.");
+  for(const tab of ["schools","tests","reports","news-categories"]){
+    await page.goto(admin+"?m="+tab);
+    if(tab==="news-categories") await page.locator(".site-settings summary").click();
+    for(const width of [320,390,768,1366]){
+      await page.setViewportSize({width,height:880});
+      await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth),{timeout:3000,message:tab+" "+width}).toBeLessThanOrEqual(width);
+    }
+  }
+});
+
+test("program work permissions are available across all creation forms",async({page})=>{
+  const root="/quyen-quan-tri-admin";
+  await page.goto(root);
+  await loginOwner(page);
+  await expect(page.getByRole("heading",{name:"Tổng quan"})).toBeVisible();
+  const db=new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  const id=randomUUID();
+  try {
+    db.prepare("INSERT INTO ops_staff(id,username,label,password_hash,role,active) VALUES(?,?,?,'x','mentor',1)").run(id,id,"Nhân sự thử nghiệm");
+    for(const path of ["/chuong-trinh/tao/ngay-hoi","/chuong-trinh/tao/cuoc-thi","/bai-danh-gia/tao"]) {
+      await page.goto(root+path);
+      await page.getByRole("button",{name:"Phân quyền công việc"}).click();
+      const person=page.locator(".work-permissions fieldset").filter({hasText:id});
+      await person.getByLabel("Giao việc").check();
+      await person.getByLabel("Duyệt công việc").check();
+      await expect(person.locator("input:checked")).toHaveCount(2);
+    }
+    const program=randomUUID();
+    db.prepare("INSERT INTO ops_sites(id,label,venue,day,capacity) VALUES(?,?,'Hội trường','2099-06-03',100)").run(program,"Ngày hội phân quyền");
+    await page.goto(root+"?congViec=events/"+program);
+    const board=page.locator("#cong-viec");
+    await board.locator("summary").filter({hasText:"Giao việc"}).click();
+    await board.getByLabel("Người thực hiện").selectOption(id);
+    await board.getByLabel("Nội dung công việc").fill("Kiểm tra danh sách tham gia");
+    await board.getByRole("button",{name:"Giao việc",exact:true}).click();
+    await expect(board.getByRole("article").getByText("Kiểm tra danh sách tham gia")).toBeVisible();
+    expect(db.prepare("SELECT program FROM ops_program_work WHERE assignee=?").get(id)?.program).toBe(program);
+  } finally {
+    db.prepare("DELETE FROM ops_program_work WHERE assignee=?").run(id);
+    db.prepare("DELETE FROM ops_staff WHERE id=?").run(id);
+    db.close();
+  }
+});
+
+test("all staff roles have scoped navigation and restricted report downloads", async({page})=>{
+  test.setTimeout(360000);
+  const root="/quyen-quan-tri-admin";
+  await page.goto(root);
+  await loginOwner(page);
+  await expect(page.getByRole("heading",{name:"Tổng quan"})).toBeVisible();
+  await page.goto(root+"?m=staff");
+  await page.getByText("Ma trận phân quyền · 11 vai trò").click();
+  await expect(page.locator(".permission-matrix thead th")).toHaveCount(12);
+  const password=randomUUID(), encoded=await hashPassword(password);
+  const database=new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  try {
+    for(const [role,main,canExport] of [
+      ["super","staff",true],["operations","events",true],["coordinator","events",true],
+      ["school","schools",true],["checkin","events",false],["mentor","my-mentor",false],
+      ["judge","contests",false],["editor","content",false],["approver","news-review",false],
+      ["auditor","reports",true],
+    ] as const) {
+      const user=randomUUID();
+      await page.context().clearCookies();
+      database.prepare("INSERT INTO ops_staff VALUES(?,?,?,?,?,?,1)").run(user,user,role,encoded,role,"scope-"+user);
+      database.prepare("INSERT INTO ops_super_admins(staff_id,totp_secret,approved_at) VALUES(?,?,1)").run(user,"A".repeat(32));
+      await page.goto(root);
+      const counter=Buffer.alloc(8);
+      counter.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)));
+      const mac=createHmac("sha1",Buffer.alloc(20)).update(counter).digest();
+      await page.fill("[name=username]",user);
+      await page.fill("[name=password]",password);
+      await page.fill("[name=code]",String((mac.readUInt32BE(mac[19]&15)&0x7fffffff)%1000000).padStart(6,"0"));
+      await page.getByRole("button",{name:"Đăng nhập",exact:true}).click();
+      await expect(page.locator("nav a[href$='?m="+main+"']").first(),role).toBeVisible();
+      expect((await page.request.get(root+"/bao-cao/csv")).status(),role).toBe(canExport?200:403);
+      for(const width of [390,768,1366]){
+        await page.setViewportSize({width,height:850});
+        expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),role+" "+width).toBe(true);
+      }
+      await page.goto(root+"?m="+main);
+      await expect(page.locator("body")).not.toContainText("Application error");
+      if(role!=="super"){
+        await page.goto(root+"?m=staff");
+        await expect(page.getByRole("alert").filter({hasText:"Bạn không có quyền"})).toBeVisible();
+      }
+      database.prepare("DELETE FROM ops_staff_sessions WHERE staff_id=?").run(user);
+      database.prepare("DELETE FROM ops_super_admins WHERE staff_id=?").run(user);
+      database.prepare("DELETE FROM ops_staff WHERE id=?").run(user);
+    }
+  } finally {database.close();}
 });

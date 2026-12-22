@@ -1,3 +1,4 @@
+import { publicSeo } from "@/lib/public-seo";
 import { redirect } from "next/navigation";
 import { CalendarCheck, CalendarClock, CalendarDays, Check, CircleAlert, Clock3, MapPin, MessageCircleMore, UserRoundSearch, UsersRound } from "lucide-react";
 import { mentorList, publicSlots, reserve, slotTime } from "@/lib/booking";
@@ -5,7 +6,7 @@ import { currentParticipant } from "@/lib/participant-access";
 import { CancelBooking, Directory } from "./directory";
 import "./booking.css";
 
-export const metadata = { title: "Đặt lịch Mentor" };
+export const metadata = { title: "Đặt lịch Mentor", ...publicSeo("/dat-lich","Đặt lịch Mentor") };
 const login = "/dang-nhap?chuyen-den=dat-lich";
 
 async function book(form: FormData) {
@@ -13,8 +14,8 @@ async function book(form: FormData) {
   const user = await currentParticipant();
   if (!user) redirect(login);
   const cancel = form.get("action") === "cancel";
-  const ok = reserve(String(form.get("slot")), user.email, cancel);
-  const result = cancel ? (ok ? "cancel" : "cancel-failed") : (ok ? "ok" : "busy");
+  const ok = reserve(String(form.get("slot")), user.email, cancel, String(form.get("previous")??""));
+  const result = ok && form.has("previous") ? "moved" : cancel ? (ok ? "cancel" : "cancel-failed") : (ok ? "ok" : "busy");
   redirect(`/dat-lich?result=${result}#booking-content`);
 }
 
@@ -34,7 +35,7 @@ export default async function BookingPage({ searchParams }: { searchParams: Prom
     day: new Date(Number(s.starts)).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }),
   }));
   const warning = result === "busy" || result === "cancel-failed";
-  const resultText = result === "ok" && mine.length ? "Đặt lịch thành công. Bạn có thể xem thông tin bên dưới." :
+  const resultText = result==="moved" ? "Bạn đã đổi lịch tư vấn thành công." : result === "ok" && mine.length ? "Đặt lịch thành công. Bạn có thể xem thông tin bên dưới." :
     result === "cancel" ? "Bạn đã hủy lịch hẹn." :
     result === "cancel-failed" ? "Không thể hủy lịch. Buổi tư vấn có thể đã bắt đầu hoặc lịch đã thay đổi." :
     result === "busy" ? "Khung giờ này không còn phù hợp. Vui lòng chọn giờ khác." : "";
@@ -66,11 +67,23 @@ export default async function BookingPage({ searchParams }: { searchParams: Prom
           const name = mentors.find(mentor => mentor.id === slot.mentor)?.name ?? "Mentor";
           return <article className="booking-my-card" key={slot.id}>
             <div>
-              <span className="booking-upcoming">{slot.can_cancel ? "Đã xác nhận" : "Đang diễn ra"}</span>
+              <span className="booking-upcoming">{slot.consultation==="done" ? "Đã tư vấn" : !slot.can_cancel ? "Đang diễn ra" : slot.consultation ? "Đã xác nhận" : "Chờ xác nhận"}</span>
               <h3>{name}</h3>
               <p><CalendarDays size={16}/>{slotTime(slot)}</p>
               <p><MapPin size={16}/>{slot.venue}</p>
             </div>
+            {!!slot.can_cancel && <details className="booking-change"><summary>Đổi lịch</summary>
+              <form action={book}>
+                <input type="hidden" name="previous" value={String(slot.id)}/>
+                <label>Khung giờ mới<select name="slot" required defaultValue="">
+                  <option value="" disabled>Chọn lịch mới</option>
+                  {slots.filter(other=>!other.mine && other.mentor===slot.mentor && !mine.some(m=>m.id!==slot.id &&
+                    Number(m.starts)<Number(other.ends) && Number(m.ends)>Number(other.starts))).map(other=>
+                    <option key={other.id} value={String(other.id)}>{slotTime(other)} · {other.venue}</option>)}
+                </select></label>
+                <button className="festival-button filled">Xác nhận đổi lịch</button>
+              </form>
+            </details>}
             {!!slot.can_cancel && <CancelBooking book={book} id={String(slot.id)} description={`${name} vào ${slotTime(slot)}`}/>}
           </article>;
         })}</div>

@@ -5,7 +5,7 @@ import SiteNews from "./site-news";
 import { articleExcerpt } from "@/lib/article-document";
 import { articlePublicPath } from "@/lib/article-editorial";
 import { categoryPage } from "@/lib/page-categories";
-import { articleCategories, articleCategoryIds, sitewideNews } from "@/lib/admin-operations";
+import { siteSettings, articleCategories, articleCategoryIds, sitewideNews } from "@/lib/admin-operations";
 import "@fontsource/be-vietnam-pro/400.css";
 import "@fontsource/be-vietnam-pro/500.css";
 import "@fontsource/be-vietnam-pro/600.css";
@@ -25,11 +25,12 @@ import ProgramUpdates from "./program-updates";
 export const metadata: Metadata = {
   title: { default: "NEXTGEN TECHFEST 2027", template: "%s | NEXTGEN TECHFEST 2027" },
   description: "Ngày hội công nghệ số dành cho học sinh THPT. Khám phá AI, Robotics, Drone mô phỏng, Game và sáng tạo số.",
-  referrer: "no-referrer",
+  referrer: "same-origin",
   robots: { index: false, follow: false },
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
+  const {options}=siteSettings();
   const signedIn = Boolean(await currentParticipant());
   const allCategories = articleCategories();
   const categories = allCategories.filter(category => !categoryPage(category.name));
@@ -37,10 +38,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const links = articleCategoryIds(news.map(item => String(item.id)));
   const pages = new Map(allCategories.map(category => [category.id, categoryPage(category.name)]));
   return (
-    <html lang="vi">
+    <html lang="vi" data-scroll-behavior="smooth">
       <body>
         <a className="skip-link" href="#noi-dung">Đến nội dung chính</a>
-        <SiteHeader key={signedIn ? "participant" : "guest"} signedIn={signedIn} categories={categories} />
+        <SiteHeader labels={options.labels} key={signedIn ? "participant" : "guest"} signedIn={signedIn} categories={categories} />
         <div id="noi-dung" className="site-content" tabIndex={-1}>{children}</div>
         <SiteNews categories={categories} items={news.map(item => ({
           pages: (links.get(String(item.id)) ?? []).flatMap(id => pages.get(id) ?? []),
@@ -48,7 +49,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           description: String(item.excerpt || articleExcerpt(String(item.body), 170)),
           featured: Boolean(Number(item.featured)), date: new Date(Number(item.published_at)).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }),
         }))} />
-        <SiteFooter />
+        <SiteFooter contact={options.contact}/>
         <ScrollEffects />
         <ProgramUpdates />
         <DateInputPolicy />

@@ -1,3 +1,7 @@
+import PermissionMatrix from "./permission-matrix";
+import { permitted } from "@/lib/access-policy";
+import { WorkAccess } from "./program-work";
+import SiteSettings from "./site-settings";
 import AdminBackLink from "./admin-back-link";
 import { categoryPage, pageCategories } from "@/lib/page-categories";
 import { adminPath } from "@/lib/admin-path";
@@ -8,7 +12,7 @@ import { Activity, Archive, ArrowLeft, ArrowUpRight, CalendarDays, Check, Chevro
 import type { ReactNode } from "react";
 import DefinitionEditor from "./danh-gia-truc-tuyen/tao/editor";
 import { libraryFiles, articleCategoryIds, assessmentBankStatus, availableScopeTargets, can, canExportSupport, canManageProgramAttendance, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, programRegistrationResponseCount, programRegistrationResponses, publishedSites, rosterFor, rows, roles, schoolsFor, schoolScope, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
-import { parseReportDates, reportDateParams, reportTable, reportTitles, type ReportKind } from "@/lib/admin-reports";
+import { reportData, parseReportDates, reportDateParams, reportTable, reportTitles, type ReportKind } from "@/lib/admin-reports";
 import ReportDownloadList from "./report-download-list";
 import ExperiencePanel from "./trai-nghiem/panel";
 import AssessmentProgress from "./assessment-progress";
@@ -42,7 +46,7 @@ import AssessmentQuestionTabs from "./assessment-question-tabs";
 import IntegerInput from "./integer-input";
 import { registrationNamePattern } from "@/lib/registration";
 import { programResponseTable } from "@/lib/program-response-table";
-import { adminListPageSize, pageWindow } from "@/lib/admin-pagination";
+import { adminListPageSize, paginate, pageWindow } from "@/lib/admin-pagination";
 import type { AdminModule } from "./admin-navigation";
 import ArticleBody from "../article-body";
 import AssessmentQuestionList from "../assessment-question-list";
@@ -63,10 +67,13 @@ export const moduleTitles = {
 } satisfies Record<AdminModule, string>;
 
 export function canViewAdminModule(v: Viewer, module: AdminModule) {
-  if (module === "my-mentor" || module === "reports") return true;
+  if (module === "my-mentor") return permitted(v,"mentor");
+  if (module === "reports") return can(v,"reports") || permitted(v,"author");
+  if (module === "content" || module === "media") return permitted(v,"author");
+  if (module === "news-review") return permitted(v,"moderate");
   if (module === "mentor") return hasAdminAccess(v);
-  if (module === "news-review" || module === "news-categories") return hasAdminAccess(v);
-  return can(v, module === "media" ? "content" : module) || (module === "events" && can(v, "attendance"));
+  if (module === "news-categories") return hasAdminAccess(v);
+  return can(v, module) || (module === "events" && v.role==="checkin" && permitted(v,"check"));
 }
 
 export function adminModuleLinks(v: Viewer) {
@@ -136,7 +143,7 @@ function Select({label,name,items,required=true,emptyLabel,value=""}:{label:stri
   </OperationField>;
 }
 
-function ProgramFields({ row, contest=false }: { row?:DataRow; contest?:boolean }) {
+function ProgramFields({ viewer,row, contest=false }: { viewer:Viewer; row?:DataRow; contest?:boolean }) {
   const info=editorialData(row?.details);
   const limits=new Map<string,number>(contest ? contestFields : eventFields);
   const field=(name:string,label:string,type="text")=><Input name={name} label={label} type={type}
@@ -204,6 +211,7 @@ function ProgramFields({ row, contest=false }: { row?:DataRow; contest?:boolean 
       <ProgramCoverInput current={info.coverUrl} alt={info.coverAlt} />
       {paragraph("contact","Đại diện hoặc kênh hỗ trợ công khai", "Ví dụ: tên bộ phận, email, số điện thoại và giờ hỗ trợ.")}
     </> },
+    ...(!row || hasAdminAccess(viewer) ? [{title:"Phân quyền công việc", icon:<FileText size={15} aria-hidden/>, content:<WorkAccess viewer={viewer} kind={contest?"contests":"events"} program={row?s(row.id):undefined}/>}] : []),
   ]} />;
 }
 
@@ -365,7 +373,7 @@ function EventManagement({ v, r }: { v: Viewer; r: DataRow }) {
       <ProgramCapacity registered={Number(r.registration_count)} capacity={Number(r.capacity)} />
       {!ended && draft && <ProgramReadiness missing={missing} />}
       {!ended && draft && <ProgramEditDisclosure label="Chỉnh sửa nội dung">
-        <OperationForm editorial module="events" operation="save" record={id} label="Lưu bản nháp mới"><ProgramFields row={r} /></OperationForm>
+        <OperationForm editorial module="events" operation="save" record={id} label="Lưu bản nháp mới"><ProgramFields viewer={v} row={r} /></OperationForm>
       </ProgramEditDisclosure>}
       {Number(r.has_live) === 1 && <p className="supporting">Ngày hội đã công khai; không thể chỉnh sửa. Nếu cần nội dung khác, hãy xóa ngày hội và tạo ngày hội mới.</p>}
       <div className="admin-row-actions" key={version}>
@@ -402,7 +410,7 @@ export function ProgramCreationForm({ v, kind }: { v: Viewer; kind: "events" | "
     <p className="supporting">{instructions}</p>
     <OperationForm editorial module={kind} operation={contest ? "track" : "save"}
       label={contest ? "Lưu hạng mục nháp" : "Lưu ngày hội nháp"} cancelHref={`${adminPath}?m=${kind}`}>
-      <ProgramFields contest={contest} />
+      <ProgramFields viewer={v} contest={contest} />
     </OperationForm>
   </section>;
 }
@@ -485,11 +493,12 @@ function EventSlots({ site, capacity }: { site: string; capacity: number }) {
 function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
   const scope=siteScope(v); const school=schoolScope(v);
   const canManageUnits = ops(v);
+  const pupils=v.role==="school" && v.scope ? rosterFor(v) : [];
   const sites=v.role==="school" ? publishedSites().filter(row=>!row.ended_at) :
     rows(`SELECT s.id,s.label FROM ops_sites s LEFT JOIN ops_program_endings p ON p.site_id=s.id
       WHERE p.ended_at IS NULL AND ${scopeFilter("s.id")} ORDER BY s.day,s.label`,scope);
   const schools = schoolsFor(v);
-  const groups=rows(`SELECT g.id,g.school_id,g.status,h.label AS school,s.label AS site,d.contact_name,d.contact_email,d.contact_phone,d.closed_at,p.ended_at,
+  const groups=rows(`SELECT g.id,g.school_id,g.status,g.expected,h.label AS school,s.label AS site,d.contact_name,d.contact_email,d.contact_phone,d.closed_at,p.ended_at,
     COALESCE(r.issued, 0) AS issued
     FROM ops_groups g JOIN ops_sites s ON s.id=g.site_id JOIN ops_schools h ON h.id=g.school_id
     LEFT JOIN ops_group_details d ON d.group_id=g.id
@@ -541,6 +550,7 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
             <fieldset className="ops-delegation-group">
               <legend>Thông tin đoàn</legend>
               <div className="ops-delegation-fields">
+                <label>Số học sinh dự kiến<input name="expected" type="number" min="1" max="100000" required /></label>
                 <Select name="school" label="Trường hoặc đơn vị" items={options(schools)} emptyLabel="Chọn trường hoặc đơn vị" />
                 <Select name="site" label="Điểm tổ chức" items={options(sites)} emptyLabel="Chọn điểm tổ chức" />
               </div>
@@ -575,6 +585,8 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
             <dl className="admin-details-meta">
               <div><dt>Trường hoặc đơn vị</dt><dd>{r.school}</dd></div>
               <div><dt>Điểm tổ chức</dt><dd>{r.site}</dd></div>
+              {Number(r.issued)>0 && <div><dt>Mã tham gia</dt><dd><a href={adminPath+"/doan-qr?group="+encodeURIComponent(s(r.id))}>Tải danh sách và mã QR (ZIP)</a></dd></div>}
+              <div><dt>Số học sinh dự kiến</dt><dd>{r.expected}</dd></div>
               <div><dt>Đã cấp</dt><dd>{r.issued}</dd></div>
               <div><dt>Trạng thái</dt><dd>{status}</dd></div>
               <div><dt>Người đại diện</dt><dd>{r.contact_name || "—"}</dd></div>
@@ -596,9 +608,16 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
         </td></tr>;
       })}
     </Table></Block>
+    {v.role==="school" && v.scope && <Block title="Theo dõi học sinh">
+      <Table heads={["Mã tham gia","Điểm tổ chức","Điểm danh","Năng lực số","Nghề nghiệp","Kết quả đã phát hành"]} count={pupils.length}>
+        {pupils.map(r=><tr key={s(r.id)}><td>{r.code}</td><td>{r.site}</td><td>{r.checked_at?"Đã đến":"Chưa đến"}</td>
+          <td>{status(r.digital)}</td><td>{status(r.career)}</td><td>{r.released?<>{r.digital_score!=null && <strong>{r.digital_score}/100 · </strong>}{r.summary}</>:"Đang xử lý"}</td></tr>)}
+      </Table>
+      {canExportSupport(v) && <a className="festival-button outlined admin-button-refined" href={adminPath+"/bao-cao/csv?loai=ho-tro"}><Download size={16}/> Tải danh sách cần hỗ trợ (CSV)</a>}
+    </Block>}
     <Block id="cap-suat-hoc-sinh" title="Cấp suất tham gia cho học sinh" action={approved.length === 0 && <a className="festival-button outlined admin-button-refined"
       href={`${adminPath}/mau-excel/cap-suat`}><Download size={16} aria-hidden="true" /> Tải file mẫu Excel</a>}>
-      <p className="supporting">Chọn đoàn, tải file Excel và kiểm tra số lượng trước khi lưu. Mỗi lần cấp tối đa 100 suất.</p>
+      <p className="supporting">Chọn đoàn, tải tệp Excel lên và kiểm tra danh sách trước khi lưu. Mỗi lần cấp tối đa 1.500 suất. Các dòng hợp lệ sẽ được lưu, các dòng bị bỏ qua sẽ được liệt kê.</p>
       {approved.length > 0 ? <EnrolmentImportForm>
         <Select name="group" label="Đoàn đã duyệt" items={approved} />
       </EnrolmentImportForm> : <p className="ops-empty">Cần có đoàn đã duyệt và đang mở cấp suất để nhập danh sách Excel.</p>}
@@ -629,6 +648,7 @@ export function AssessmentCreationForm({ viewer }: { viewer: Viewer }) {
   const direct = hasAdminAccess(viewer);
   return <OperationForm module="tests" operation="bank" label="Lưu"
     buttonIcon={<Save size={16} aria-hidden />} editorial cancelHref={`${adminPath}?m=tests`}>
+    <ProgramEditor sections={[{title:"Thông tin bài đánh giá",icon:<FileText size={15} aria-hidden/>,ownHeading:true,content:<>
     <DefinitionEditor initial="digital" settings={{ opensAt: "", closesAt: "" }} info={<>
       <label className="ops-field">Tên bộ đề<input name="title" placeholder="Ví dụ: Đánh giá năng lực số năm 2026" maxLength={160} required /></label>
       <label className="ops-field">Mục đích đánh giá<textarea name="purpose" rows={2} placeholder="Nêu những kiến thức hoặc kỹ năng cần đánh giá" maxLength={1000} /></label>
@@ -638,12 +658,17 @@ export function AssessmentCreationForm({ viewer }: { viewer: Viewer }) {
       <AssessmentQuestionTabs />
       {!direct && <p className="supporting">Sau khi lưu, bài đánh giá sẽ được gửi duyệt.</p>}
     </Block>
+    </>},{title:"Phân quyền công việc",icon:<FileText size={15} aria-hidden/>,content:<WorkAccess viewer={viewer} kind="tests"/>}]} />
   </OperationForm>;
 }
 
 function Tests({ v,filters }: { v: Viewer; filters:Record<string,string> }) {
   const manage = ops(v);
   const data = v.role === "school" ? [] : rosterFor(v).filter(r => r.checked_at);
+  const versions=manage?rows("SELECT id,track,title,version FROM ops_assessment_versions WHERE state='published' ORDER BY title,version DESC"):[];
+  const code=(filters.maHoSo??"").trim().slice(0,64).toUpperCase();
+  const completed=data.filter(r=>r.digital==="done" && r.career==="done" && !r.released);
+  const profiles=paginate(completed.filter(r=>s(r.code).toUpperCase().includes(code)),Number(filters.hoSo),20);
   const banks=manage?rows(`SELECT b.id,b.track,b.title,b.version,${assessmentBankStatus} AS status,b.author,b.questions,b.published_at,k.answers,
     CASE WHEN b.document IS NULL THEN 0 ELSE 1 END as has_document FROM ops_banks b LEFT JOIN ops_bank_answer_keys k ON k.bank_id=b.id
     ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=b.id AND log.action LIKE 'tests.%'),b.rowid) DESC,b.rowid DESC`):[];
@@ -689,7 +714,37 @@ function Tests({ v,filters }: { v: Viewer; filters:Record<string,string> }) {
           </div></td></tr>)}
       </AssessmentTable>
     </Block>}
-    {v.role !== "school" && <Block title="Ghi nhận bài đánh giá">
+    {manage && <Block title="Đồng bộ bài đánh giá theo ngày hội">
+      <p className="supporting">Chỉ ghi nhận bài có câu trả lời, bắt đầu sau khi điểm danh trong ngày hội và khớp duy nhất một suất. Bài đã ghi nhận hoặc đang chờ nhập phiếu giấy được giữ nguyên.</p>
+      <OperationForm module="tests" operation="link-event" label="Lưu phân công" showCancel={false}>
+        <Select name="site" label="Điểm tổ chức" items={options(publishedSites())}/>
+        {["digital","career"].map(track=><Select key={track} name={track} label={trackLabel(track)}
+          items={versions.filter(r=>r.track===track).map(r=>({value:s(r.id),label:r.title+" · Phiên bản "+r.version}))}/>)}
+      </OperationForm>
+      {rows("SELECT s.label,v.title,v.version FROM ops_event_tests e JOIN ops_sites s ON s.id=e.site_id JOIN ops_assessment_versions v ON v.id=e.version_id ORDER BY s.day").map((r,i)=><p key={i}>{r.label} · {r.title} · Phiên bản {r.version}</p>)}
+    </Block>}
+    {(manage || v.role==="mentor") && completed.length>0 && <Block title="Hồ sơ năng lực chờ phát hành">
+      <form method="get" action="/quyen-quan-tri-admin#ho-so">
+        <input type="hidden" name="m" value="tests"/>
+        <label id="ho-so">Tìm theo mã học sinh<input name="maHoSo" maxLength={64} defaultValue={code}/></label>
+        <button className="festival-button outlined">Tìm hồ sơ</button>
+      </form>
+      {!profiles.total && <p>Không tìm thấy hồ sơ phù hợp.</p>}
+      {profiles.pages>1 && <nav className="admin-pagination" aria-label="Phân trang hồ sơ năng lực">
+        {profiles.page>1 && <Link prefetch={false} href={"?m=tests&maHoSo="+encodeURIComponent(code)+"&hoSo="+(profiles.page-1)+"#ho-so"}>Trang trước</Link>}
+        <span>Trang {profiles.page} / {profiles.pages}</span>
+        {profiles.page<profiles.pages && <Link prefetch={false} href={"?m=tests&maHoSo="+encodeURIComponent(code)+"&hoSo="+(profiles.page+1)+"#ho-so"}>Trang sau</Link>}
+      </nav>}
+      {profiles.items.map(r=><details key={s(r.id)}><summary>{r.code} · {r.site} · {r.profile?"Đã có bản nháp":"Chưa có nhận xét"}</summary>
+        <p>Năng lực số: {r.digital_score ?? "Chưa có điểm"}. Đã hoàn thành bài đánh giá nghề nghiệp.</p>
+        <OperationForm module="tests" operation="profile" label="Lưu bản nháp" showCancel={false}>
+          <input type="hidden" name="member" value={s(r.id)}/>
+          <label>Nhận xét và gợi ý nhóm ngành<textarea required name="summary" maxLength={4000} defaultValue={s(r.summary??"")}/></label>
+        </OperationForm>
+        {manage && !!r.profile && r.author!==v.id && <OperationForm module="tests" operation="release" record={s(r.id)} label="Duyệt và phát hành" confirmation={{message:"Phát hành hồ sơ cho học sinh?",actionLabel:"Phát hành"}}/>}
+      </details>)}
+    </Block>}
+    {permitted(v,"progress") && <Block title="Ghi nhận bài đánh giá">
       <AssessmentProgress members={data.map(r => ({
         id: s(r.id), code: s(r.code), site: s(r.site), digital: s(r.digital), career: s(r.career),
       }))} />
@@ -749,7 +804,7 @@ function ContestManagement({ v, r }: { v: Viewer; r: DataRow }) {
         <p className="ops-wrap">{r.rules}</p>
       </details> :
         !ended && !published && <ProgramEditDisclosure label="Chỉnh sửa nội dung và thể lệ">
-          <OperationForm editorial module="contests" operation="track-edit" record={id} label="Lưu bản nháp"><ProgramFields contest row={r} /></OperationForm>
+          <OperationForm editorial module="contests" operation="track-edit" record={id} label="Lưu bản nháp"><ProgramFields viewer={v} contest row={r} /></OperationForm>
         </ProgramEditDisclosure>}
       {published && <p className="supporting">Hạng mục đã công khai; không thể chỉnh sửa. Nếu cần nội dung khác, hãy xóa hạng mục và tạo hạng mục mới.</p>}
       <div className="admin-row-actions">
@@ -804,9 +859,9 @@ function Contests({v}:{v:Viewer}) {
     WHERE NOT EXISTS(SELECT 1 FROM ops_removed_tracks x WHERE x.track_id=e.track_id)
       ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=e.id AND log.action LIKE 'contests.%'),
         (SELECT MAX(recorded) FROM ops_contest_submissions x WHERE x.entry_id=e.id),e.rowid) DESC,e.rowid DESC`):
-    rows(`SELECT e.id,e.alias,e.submission,e.status,t.title,t.rules,m.score FROM ops_assignments a
+    rows(`SELECT e.id,e.alias,e.submission,e.status,t.title,t.rules,m.score,j.score AS draft_score,j.feedback FROM ops_assignments a
       JOIN ops_entries e ON e.id=a.entry_id JOIN ops_tracks t ON t.id=e.track_id
-      LEFT JOIN ops_marks m ON m.entry_id=e.id AND m.judge_id=a.judge_id WHERE a.judge_id=?
+      LEFT JOIN ops_marks m ON m.entry_id=e.id AND m.judge_id=a.judge_id LEFT JOIN ops_judge_reviews j ON j.entry_id=e.id AND j.judge_id=a.judge_id WHERE a.judge_id=?
       AND NOT EXISTS(SELECT 1 FROM ops_removed_tracks x WHERE x.track_id=e.track_id)
       ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=e.id AND log.action LIKE 'contests.%'),
         (SELECT MAX(recorded) FROM ops_contest_submissions x WHERE x.entry_id=e.id),e.rowid) DESC,e.rowid DESC`,v.id);
@@ -874,9 +929,18 @@ function Contests({v}:{v:Viewer}) {
             <RowDisclosure label="Bổ sung bài nộp" icon={Pencil}><OperationForm module="contests" operation="revise" record={s(r.id)} label="Lưu phiên bản mới">
               <TextArea name="submission" label="Nội dung bài nộp" value={s(r.submission)} maxLength={4000} />
             </OperationForm></RowDisclosure>}
-          {!all && r.status==="review" && <OperationForm module="contests" operation="mark" label="Lưu điểm" buttonIcon={<Save size={14} aria-hidden="true" />}>
-            <input type="hidden" name="entry" value={s(r.id)} /><Input name="score" label="Điểm / 100" type="number" min={0} max={100} value={s(r.score)} />
-          </OperationForm>}
+          {!all && permitted(v,"grade") && r.status==="review" && r.score==null && <>
+            <OperationForm module="contests" operation="mark-draft" label="Lưu điểm nháp" buttonIcon={<Save size={14} aria-hidden="true" />}>
+              <input type="hidden" name="entry" value={s(r.id)}/>
+              <Input name="score" label="Điểm / 100" type="number" min={0} max={100} value={s(r.draft_score)} />
+              <TextArea name="feedback" label="Nhận xét" value={s(r.feedback)} maxLength={2000} required={false}/>
+            </OperationForm>
+            {r.draft_score!=null && <OperationForm module="contests" operation="mark" label="Gửi điểm" showCancel={false}
+              confirmation={{message:"Gửi bản nháp đã lưu với "+r.draft_score+" điểm? Sau khi gửi, điểm sẽ bị khóa.",actionLabel:"Xác nhận gửi điểm"}}>
+              <input type="hidden" name="entry" value={s(r.id)}/><input type="hidden" name="score" value={s(r.draft_score)}/>
+              <input type="hidden" name="feedback" value={s(r.feedback)}/>
+            </OperationForm>}
+          </>}
           {all && pendingAssignments.has(s(r.id)) && <RowDisclosure label="Giám khảo chưa chấm" icon={UsersRound}>
             <PaginatedItems className="ops-pending-assignment-list" label="giám khảo chưa chấm">
               {pendingAssignments.get(s(r.id))?.map(assignment=><OperationForm key={assignment.judge_id} module="contests" operation="unassign" label="Hủy phân công"
@@ -932,10 +996,10 @@ function articlesForReview(v: Viewer) {
       WHERE action IN ('content.review','content.approve','content.return','content.publish','content.archive')
       GROUP BY target
     ) workflow ON workflow.target=a.id
-    WHERE ?=1
+    WHERE (?=1 OR (a.author<>? AND a.status IN ('review','approved','published')))
       AND (a.status IN ('review','approved','published','archived') OR (a.status='draft' AND workflow.was_returned=1))
     ORDER BY COALESCE(workflow.recorded,a.published_at,a.rowid) DESC,a.rowid DESC`,
-  Number(hasAdminAccess(v)));
+  Number(hasAdminAccess(v)),v.id);
 }
 
 const categoryOrder = Object.keys(pageCategories);
@@ -1369,6 +1433,9 @@ function Content({ v, category, article, query = "", state }: {
                   aria-label="Mở trong Duyệt Tin" title="Mở trong Duyệt Tin"><ClipboardCheck size={17} aria-hidden="true" /></Link>}
               {mayPublishOwn && row.status === "draft" && row.author === v.id &&
                 <OperationForm module="content" operation="publish" record={id} label="Xuất bản" iconOnly buttonIcon={<Upload size={17} aria-hidden="true" />} />}
+              {mayApprove && row.status==="archived" && <OperationForm module="content" operation="restore" record={id}
+                label="Khôi phục bài viết" iconOnly buttonIcon={<Upload size={17} aria-hidden="true"/>}
+                confirmation={{message:"Hiển thị lại bài viết này trên website?",actionLabel:"Khôi phục"}}/>}
               {mayApprove && row.status === "published" &&
                 <OperationForm module="content" operation="archive" record={id} label="Lưu trữ" iconOnly buttonIcon={<Archive size={17} aria-hidden="true" />} />}
               {administrator && <OperationForm module="content" operation="delete" record={id} label="Xóa" buttonTone="danger"
@@ -1393,7 +1460,7 @@ function zoneTargetOptions(kind: ZoneKind) {
 
 function Staff({ v }: { v: Viewer }) {
   const mayManageSuper = isAdministrator(v);
-  const people=rows(`SELECT a.id,a.username,a.label,a.role,a.active,a.scope AS scope_id,COALESCE('Zone · ' || z.label,s.label,h.label) AS scope,
+  const people=rows(`SELECT a.id,a.username,a.label,a.role,a.active,a.scope AS scope_id, (SELECT email FROM ops_contacts WHERE account=a.id) AS email, (SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=a.id AND log.action LIKE 'staff.%') AS updated,COALESCE('Zone · ' || z.label,s.label,h.label) AS scope,
     a.role='super' AND p.approved_at IS NULL AS pending, p.staff_id IS NULL AS needs_key, a.password_hash NOT LIKE 'scrypt-v1:%' AS needs_password
     FROM ops_staff a LEFT JOIN ops_super_admins p ON p.staff_id=a.id
     LEFT JOIN ops_sites s ON s.id=a.scope LEFT JOIN ops_schools h ON h.id=a.scope
@@ -1416,7 +1483,7 @@ function Staff({ v }: { v: Viewer }) {
     if (!isSuper && r.role !== "administrator") operation = r.active ? "disable" : mayManageSuper ? "enable" : undefined;
     const editable = mayManageSuper && r.role !== "administrator";
     return {
-      id: s(r.id), name: s(r.label), username: s(r.username), needsKey: Boolean(r.needs_key), needsPassword: Boolean(r.needs_password), role: s(r.role),
+      id: s(r.id), name: s(r.label), email:s(r.email), updated:r.updated?dateTime.format(Number(r.updated)):"", username: s(r.username), needsKey: Boolean(r.needs_key), needsPassword: Boolean(r.needs_password), role: s(r.role),
       scope: s(r.scope_id) === allScope ? "Toàn hệ thống" : s(r.scope) || "Theo vai trò", status, operation,
       edit: editable ? <StaffAccountForm record={s(r.id)}>
         <div className="ops-grid staff-account-fields">
@@ -1443,14 +1510,15 @@ function Staff({ v }: { v: Viewer }) {
       </StaffAccountForm> : undefined,
     });
   }
-  return <StaffDirectory accounts={accounts} roleLabels={roleLabels}>
+  return <><PermissionMatrix labels={roles} editable={mayManageSuper} restricted={rows("SELECT role,capability FROM ops_role_restrictions").map(r=>r.role+"/"+r.capability)}/>
+  <StaffDirectory accounts={accounts} roleLabels={roleLabels}>
     <StaffAccountForm><div className="ops-grid staff-account-fields">
         <Input name="label" label="Tên hiển thị" /><Input name="username" label="Tên đăng nhập" maxLength={64} />
         <StaffScopeFields roles={mayManageSuper ? [...regularRoles,{ value: "super", label: roles.super }] : regularRoles} sites={sites} schools={schools} />
         <StaffPassword required min={staffPasswordMin} max={staffPasswordMax}/>
         <StaffTotpField />
     </div></StaffAccountForm>
-  </StaffDirectory>;
+  </StaffDirectory></>;
 }
 
 function PersonalReports({viewer}:{viewer:Viewer}) {
@@ -1489,7 +1557,8 @@ function Reports({ v, chosen, from = "", to = "" }: { v: Viewer; chosen?: string
     {!dates && <p role="alert" className="form-error">Chọn ngày hợp lệ và đặt ngày kết thúc từ ngày bắt đầu trở đi.</p>}
   </>;
   if (!dates) return <Block title="Các báo cáo" icon={Activity}>{filter}</Block>;
-  const table = reportTable(v, selected, dates)!;
+  const aggregates=reportData(v,dates);
+  const table = reportTable(v, selected, dates,aggregates)!;
   const items = types.map(kind => {
     const params = reportDateParams(dates);
     params.set("loai", kind);
@@ -1497,9 +1566,40 @@ function Reports({ v, chosen, from = "", to = "" }: { v: Viewer; chosen?: string
       download: `${adminPath}/bao-cao/csv?${params}` };
   });
   return <>
+    <Block title="Vận hành ngày hội">
+      <div className="event-kpis">
+        {["Đã điểm danh","Đủ hai bài","Cần hỗ trợ","Đã trả hồ sơ"].map((label,i)=>{
+          const value=aggregates.reduce((n,r)=>n+[Number(r.checked),Number(r.complete),Number(r.checked)-Number(r.complete),Number(r.released)][i],0);
+          return <div key={label}><small>{label}</small><strong>{value.toLocaleString("vi-VN")}</strong></div>;
+        })}
+      </div>
+    </Block>
     <Block title="Các báo cáo" icon={Activity}>
       <ReportDownloadList filter={filter} key={JSON.stringify(dates)} items={items} active={selected} from={dates.from} to={dates.to} />
     </Block>
+    {hasAdminAccess(v) && <>
+    <Block title="Sự cố tại điểm tổ chức">
+      <OperationForm module="reports" operation="incident" label="Ghi nhận sự cố" showCancel={false}>
+        <Select name="site" label="Điểm tổ chức" items={options(publishedSites())}/>
+        <Input name="title" label="Mô tả sự cố, không ghi thông tin cá nhân" maxLength={300}/>
+      </OperationForm>
+      {rows("SELECT i.*,s.label FROM ops_incidents i JOIN ops_sites s ON s.id=i.site_id ORDER BY CASE WHEN resolved IS NULL THEN 0 ELSE 1 END,created DESC").map(r=>
+        <details key={r.id}><summary>{r.resolved?"Đã xử lý":"Đang mở"} · {r.label} · {r.title}</summary>
+          <p>{dateTime.format(Number(r.created))} · {r.resolution || "Chưa có kết quả xử lý"}</p>
+          {!r.resolved && <OperationForm module="reports" operation="resolve" record={s(r.id)} label="Đóng sự cố" showCancel={false}>
+            <Input name="resolution" label="Kết quả xử lý" maxLength={500}/>
+          </OperationForm>}
+        </details>)}
+    </Block>
+    <Block title="Báo cáo sau ngày hội">
+      <p className="supporting">Số liệu của các đoàn tại thời điểm lập báo cáo. Hạn lập là 48 giờ sau khi kết thúc ngày hội.</p>
+      <a href={adminPath+"/bao-cao/csv?sau-hoi=1"}>Tải tất cả báo cáo sau ngày hội (CSV)</a>
+      {rows("SELECT * FROM ops_event_reports ORDER BY created DESC").map(r=>{
+        const a=JSON.parse(s(r.summary));
+        return <p key={r.site_id}>{a.site} · {dateTime.format(Number(r.created))} · {Number(r.created)<=Number(r.deadline)?"Đúng hạn":"Trễ hạn"} · {a.complete}/{a.checked} đủ hai bài · {a.open} sự cố đang mở</p>;
+      })}
+    </Block>
+    </>}
     <Block id="chi-tiet-bao-cao" title={reportTitles[selected]} icon={Activity}>
       <Table key={JSON.stringify([selected, dates])} heads={table.headings} count={table.records.length}>{table.records.map((record,index) => <tr key={index}>
         {record.map((value,column) => <td key={column}>{value === "" || value === null ? "—" : value}</td>)}
@@ -1530,11 +1630,11 @@ export default function Panel({ filters={}, v, module, page, query, category, ar
     case "schools": return <Schools v={v} addingUnit={addingUnit} />;
     case "tests": return <Tests v={v} filters={filters}/>;
     case "contests": return <Contests v={v}/>;
-    case "news-categories": return <NewsCategories v={v} query={query} addingCategory={addingCategory} />;
+    case "news-categories": return <><NewsCategories v={v} query={query} addingCategory={addingCategory} />{hasAdminAccess(v) && <SiteSettings/>}</>;
     case "media": return <MediaLibrary files={libraryFiles(false,v)} manager={hasAdminAccess(v)} editor={hasAdminAccess(v) ? undefined : v.id} />;
     case "content": return <Content v={v} category={category} article={article} query={query} state={report} />;
     case "news-review": return <NewsReview v={v} article={article} query={query} category={category} author={author} state={report} />;
-    case "reports": return !hasAdminAccess(v) ? <PersonalReports viewer={v}/> : <Reports v={v} chosen={report} from={reportFrom} to={reportTo} />;
+    case "reports": return !can(v,"reports") ? <PersonalReports viewer={v}/> : <Reports v={v} chosen={report} from={reportFrom} to={reportTo} />;
     case "staff": return <Staff v={v}/>;
     case "participants": {
       const mode = verificationMode();

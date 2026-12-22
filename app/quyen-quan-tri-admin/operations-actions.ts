@@ -59,7 +59,9 @@ export async function operate(module: Module, _state: { ok: boolean; message: st
     return { ok: false, message: "Mạng của bạn chưa được phép truy cập cổng quản trị." };
   }
   const viewer = adminViewer((await cookies()).get(adminCookieName)?.value);
-  if (!viewer || !Object.hasOwn(permissions, module) || !can(viewer, module)) {
+  const task = module==="content" && String(form.get("operation")).startsWith("work-");
+  if (!viewer || !Object.hasOwn(permissions, module) || (!task && !can(viewer, module))) {
+    if (viewer) audit(viewer,"permission.denied",Object.hasOwn(permissions,module)?module:"unknown");
     return { ok: false, message: "Phiên đã hết hoặc bạn không có quyền thao tác." };
   }
   const operation=form.get("operation");
@@ -118,7 +120,7 @@ export async function operate(module: Module, _state: { ok: boolean; message: st
       revalidatePath("/danh-gia");
       revalidatePath("/danh-gia/bai/[id]", "page");
     }
-    if (module === "content") {
+    if (module === "content" && !String(operation).startsWith("work-")) {
       revalidatePath("/tin-tuc");
       revalidatePath("/tin-tuc/[id]", "page");
       revalidatePath("/tin-tuc/chuyen-muc/[id]", "page");

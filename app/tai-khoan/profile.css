@@ -179,3 +179,16 @@ img.profile-avatar { object-fit: cover; }
 .profile-activities li { padding-top: 12px; overflow-wrap: anywhere; }
 .profile-activities li > span:first-of-type { display: block; margin: 3px 0 6px; color: var(--profile-muted); }
 .profile-banner-actions .registration-qr-dialog { color: var(--festival-type); }
+
+.profile-page .setup-wrap { max-width: 760px; margin-inline: auto; }
+.setup-wrap .profile-edit-grid { grid-template-columns: minmax(0,1fr); }
+.setup-email { margin: 20px 0 12px; }
+.setup-wrap .setup-email input:disabled { color: #51596c; background: #edf0f5; border-color: #d9dee7; opacity: 1; cursor: not-allowed; }
+.setup-sms { margin: 22px 0; padding: 18px; background: #f5f3ff; border: 1px solid #e5defb; border-radius: 16px; color: #34265f; }
+.setup-sms h3 { margin: 0; font-size: 1rem; }
+.setup-sms p { line-height: 1.6; font-size: .92rem; margin: 6px 0; }
+.setup-sms .field { margin-top: 14px; }
+.setup-sms input { letter-spacing: .35em; font-weight: 700; }
+.setup-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
+.setup-actions .button { flex: 1 1 190px; }
+@media (max-width: 540px) { .setup-wrap .field-grid { grid-template-columns: minmax(0,1fr); } }

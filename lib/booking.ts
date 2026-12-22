@@ -1,3 +1,4 @@
+import { permitted } from "./access-policy";
 import { randomUUID } from "node:crypto";
 import { rows, audit, hasAdminAccess, publishedSites, type Viewer } from "./admin-operations";
 import { editorialData, programSchedule, validProgramDay } from "./program-editorial";
@@ -41,14 +42,42 @@ export function consultationDays() {
   }
   return [...days].filter(day => validProgramDay(day) && Date.parse(day+"T23:59:59+07:00") > Date.now()).sort();
 }
+export function recurringSlots(mentor:string){
+  return rows("SELECT * FROM ops_mentor_patterns WHERE mentor=? ORDER BY begins",mentor);
+}
+
+export function syncMentorDays(){
+  if(!rows("SELECT 1 FROM ops_mentor_patterns LIMIT 1").length) return 0;
+  return transaction(()=>{
+    const days=consultationDays();
+    let created=0;
+    const conn=db();
+    for(const pattern of rows("SELECT * FROM ops_mentor_patterns")){
+      const seen=new Set(rows("SELECT day FROM ops_mentor_pattern_days WHERE pattern=?",pattern.id).map(row=>row.day));
+      for(const day of days){
+        if(seen.has(day)) continue;
+        const starts=Date.parse(day+"T"+pattern.begins+":00+07:00");
+        const ends=Date.parse(day+"T"+pattern.finishes+":00+07:00");
+        if(starts<=Date.now() || rows("SELECT 1 FROM ops_mentor_slots WHERE mentor=? AND starts<? AND ends>?",pattern.mentor,ends,starts).length) continue;
+        conn.prepare("INSERT INTO ops_mentor_slots(id,mentor,starts,ends,venue) VALUES(?,?,?,?,?)")
+          .run(randomUUID(),pattern.mentor,starts,ends,pattern.venue);
+        conn.prepare("INSERT INTO ops_mentor_pattern_days VALUES(?,?)").run(pattern.id,day);
+        created++;
+      }
+    }
+    return created;
+  });
+}
+
 export function mentorSlots(mentorId?:string){
-  return rows(`SELECT s.*,m.name,r.first_name,r.last_name,r.phone,
+  const now=Date.now();
+  return rows(`SELECT s.*,CASE WHEN s.starts<=? THEN 1 ELSE 0 END AS started,(SELECT state FROM ops_consultations WHERE slot=s.id) AS consultation,m.name,r.first_name,r.last_name,r.phone,
     CASE WHEN s.participant IS NULL AND s.starts>? THEN 1 ELSE 0 END AS is_open FROM ops_mentor_slots s
     JOIN ops_mentors m ON m.id=s.mentor LEFT JOIN registrations r ON r.email=s.participant
-    ${mentorId === undefined ? "" : "WHERE s.mentor=?"} ORDER BY s.starts,m.name`, Date.now(), ...(mentorId === undefined ? [] : [mentorId]));
+    ${mentorId === undefined ? "" : "WHERE s.mentor=?"} ORDER BY s.starts,m.name`, now,now, ...(mentorId === undefined ? [] : [mentorId]));
 }
 export function publicSlots(email:string){
-  return rows(`SELECT s.id,s.mentor,s.starts,s.ends,s.venue,
+  return rows(`SELECT s.id,s.mentor,s.starts,s.ends,s.venue,(SELECT state FROM ops_consultations WHERE slot=s.id) AS consultation,
     CASE WHEN s.participant=? THEN 1 ELSE 0 END AS mine,
     CASE WHEN s.starts>? THEN 1 ELSE 0 END AS can_cancel
     FROM ops_mentor_slots s JOIN ops_mentors m ON m.id=s.mentor
@@ -60,27 +89,60 @@ export function slotTime(slot:ReturnType<typeof rows>[number]){
   const start=Number(slot.starts);
   return new Date(start).toLocaleDateString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh"})+" · "+clock.format(start)+" – "+clock.format(Number(slot.ends));
 }
-export function reserve(id:string,email:string,cancel=false){
+export function reserve(id:string,email:string,cancel=false,previous=""){
   return transaction(()=>{
-    const now=Date.now();
-    if(cancel) return !!db().prepare("UPDATE ops_mentor_slots SET participant=NULL,booked=NULL WHERE id=? AND participant=? AND starts>?").run(id,email,now).changes;
-    const [slot]=rows(`SELECT s.* FROM ops_mentor_slots s JOIN ops_mentors m ON s.mentor=m.id
-      WHERE s.id=? AND s.starts>? AND s.participant IS NULL AND m.visible=1`,id,now);
-    if(!slot || !rows("SELECT 1 FROM registrations WHERE email=? AND verified_at IS NOT NULL AND deleted_at IS NULL AND locked_at IS NULL AND delivery_mode=?",email,verificationMode()).length) return false;
-    if(rows("SELECT 1 FROM ops_mentor_slots WHERE participant=? AND starts<? AND ends>?",email,slot.ends,slot.starts).length) return false;
-    return !!db().prepare("UPDATE ops_mentor_slots SET participant=?,booked=? WHERE id=? AND participant IS NULL").run(email,now,id).changes;
+    const now=Date.now(), conn=db();
+    const old=cancel?id:previous;
+    if(old && !rows("SELECT 1 FROM ops_mentor_slots WHERE id=? AND participant=? AND starts>?",old,email,now).length) return false;
+    const queue=(slot:string,kind:string,due:number)=>conn.prepare(
+      "INSERT INTO ops_booking_mail(id,slot,email,kind,due) VALUES(?,?,?,?,?)"
+    ).run(randomUUID(),slot,email,kind,due);
+    if(!cancel){
+      const [slot]=rows(`SELECT s.* FROM ops_mentor_slots s JOIN ops_mentors m ON s.mentor=m.id
+        WHERE s.id=? AND s.starts>? AND s.participant IS NULL AND m.visible=1`,id,now);
+      if(!slot || !rows("SELECT 1 FROM registrations WHERE email=? AND verified_at IS NOT NULL AND deleted_at IS NULL AND locked_at IS NULL AND delivery_mode=?",email,verificationMode()).length) return false;
+      if(rows("SELECT 1 FROM ops_mentor_slots WHERE participant=? AND starts<? AND ends>? AND id<>?",email,slot.ends,slot.starts,old).length) return false;
+      if(!conn.prepare("UPDATE ops_mentor_slots SET participant=?,booked=? WHERE id=? AND participant IS NULL").run(email,now,id).changes) return false;
+      queue(id,old?"move":"book",now);
+      const due=Number(slot.starts)-86400000;
+      if(due>now) queue(id,"remind",due);
+    }
+    if(old){
+      if(!conn.prepare("UPDATE ops_mentor_slots SET participant=NULL,booked=NULL WHERE id=? AND participant=? AND starts>?").run(old,email,now).changes) throw new Error("Lịch hẹn đã thay đổi.");
+      conn.prepare("DELETE FROM ops_consultations WHERE slot=?").run(old);
+      conn.prepare("DELETE FROM ops_booking_mail WHERE slot=? AND email=? AND sent IS NULL").run(old,email);
+      if(cancel) queue(old,"cancel",now);
+    }
+    return true;
   });
 }
 export function manageMentor(viewer:Viewer, form:FormData,photo="",self=false){
-  if(!self && !hasAdminAccess(viewer)) return false;
+  if(self ? !permitted(viewer,"mentor") : !hasAdminAccess(viewer)) return false;
+
   const input=(key:string)=>String(form.get(key)??"").trim();
   const action=input("action");
-  if(self && !["edit","create","remove"].includes(action)) return false;
+  if(self && !["edit","create","remove","confirm","done","stop-repeat"].includes(action)) return false;
   return transaction(()=>{
     const conn=db();
     const own=self ? ownMentor(viewer) : undefined;
     if(self && (action==="create" ? !!own : !own)) return false;
     const id=action==="create" ? randomUUID() : input("id");
+    if(action==="stop-repeat"){
+      const pattern=rows("SELECT mentor FROM ops_mentor_patterns WHERE id=?",id)[0];
+      if(!pattern || (self && pattern.mentor!==own?.id)) return false;
+      conn.prepare("DELETE FROM ops_mentor_patterns WHERE id=?").run(id);
+      audit(viewer,"mentor.stop-repeat",id);
+      return true;
+    }
+    if(action==="confirm" || action==="done"){
+      const [slot]=rows("SELECT mentor,starts FROM ops_mentor_slots WHERE id=? AND participant IS NOT NULL",id);
+      if(!slot || (self && own?.id!==slot.mentor) || (action==="done" && Number(slot.starts)>Date.now())) return false;
+      const changed=conn.prepare(`INSERT INTO ops_consultations(slot,state,updated) VALUES(?,?,?)
+        ON CONFLICT(slot) DO UPDATE SET state=excluded.state,updated=excluded.updated WHERE ops_consultations.state<>'done'`)
+        .run(id,action==="done"?"done":"confirmed",Date.now()).changes;
+      if(changed) audit(viewer,"mentor."+action,id);
+      return !!changed;
+    }
     if(self && action==="edit" && own?.id!==id) return false;
     if(self && action==="remove" && !rows("SELECT 1 FROM ops_mentor_slots WHERE id=? AND mentor=?",id,own!.id).length) return false;
     const day=input("day"), start=input("start"), end=input("end"), venue=input("venue");
@@ -90,6 +152,7 @@ export function manageMentor(viewer:Viewer, form:FormData,photo="",self=false){
     if(addSlot){
       if(!venue||venue.length>300||![start,end].every(time=>/^([01]\d|2[0-3]):[0-5]\d$/.test(time))||end<=start) return false;
       if(action!=="create" && !rows("SELECT id FROM ops_mentors WHERE id=?",id).length) return false;
+      if(all && rows("SELECT 1 FROM ops_mentor_patterns WHERE mentor=? AND begins=?",id,start).length) return false;
       for(const date of all ? consultationDays() : [day]){
         if(!validProgramDay(date)) return false;
         const starts=Date.parse(date+"T"+start+":00+07:00"), ends=Date.parse(date+"T"+end+":00+07:00");
@@ -118,6 +181,11 @@ export function manageMentor(viewer:Viewer, form:FormData,photo="",self=false){
     }else if(action==="hide"||action==="show"){
       if(!conn.prepare("UPDATE ops_mentors SET visible=? WHERE id=?").run(action==="show"?1:0,id).changes) return false;
     }else if(action!=="slot") return false;
+    if(addSlot && all){
+      const pattern=randomUUID();
+      conn.prepare("INSERT INTO ops_mentor_patterns VALUES(?,?,?,?,?)").run(pattern,id,start,end,venue);
+      for(const day of consultationDays()) conn.prepare("INSERT INTO ops_mentor_pattern_days VALUES(?,?)").run(pattern,day);
+    }
     for(const {starts,ends} of slots){
       conn.prepare("INSERT INTO ops_mentor_slots(id,mentor,starts,ends,venue) VALUES(?,?,?,?,?)").run(randomUUID(),id,starts,ends,venue);
       if(action==="edit") audit(viewer,"mentor.slot",id);

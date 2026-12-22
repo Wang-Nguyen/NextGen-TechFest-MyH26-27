@@ -1,3 +1,5 @@
+import { profileReady, setupPath } from "@/lib/phone-verification";
+import ImagePermission from "./image-permission";
 import {
   ArrowRight, BadgeCheck, BookOpenCheck, BriefcaseBusiness, CalendarDays, ChevronRight, ClipboardCheck, ClipboardList, GraduationCap,
   LogOut, Mail, Pencil, Phone, Ticket, Trophy, UserRound,
@@ -15,7 +17,7 @@ import { accessAuthPath, accessContext, accessDestination, type AccessQuery } fr
 import { verificationMode } from "@/lib/mail";
 import { latestReleasedAssessments, onlineAssessmentHistory } from "@/lib/assessment-store";
 import { participantProfile } from "@/lib/participant-profile";
-import { studentIdLabel } from "@/lib/registration";
+
 import { legacyParticipantCookieName, participantCookieName, participantForSession } from "@/lib/store";
 import { signOutParticipant } from "../actions";
 import ProgramRegistrationQr from "../program-registration-qr";
@@ -84,6 +86,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
   const mode = verificationMode();
   const participant = participantForSession((session ?? jar.get(legacyParticipantCookieName))?.value, mode);
   if (!participant) redirect(accessAuthPath("/dang-nhap", context));
+  if (!profileReady(participant.email)) redirect(setupPath(context));
   if (context) redirect(accessDestination(context));
 
   const profile = participantProfile(participant.email, mode);
@@ -136,6 +139,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
               <h2 id="profile-programs-title">Chương trình đã đăng ký</h2>
             </div>
             <MyExperiences works={experiences}/>
+            <ImagePermission email={participant.email}/>
             {visits.length > 0 && <section className="profile-program-group">
               <h3><BookOpenCheck size={17} aria-hidden /> Đánh giá năng lực</h3>
               {visits.map(visit => <article key={visit.id} className="profile-pass">
@@ -228,7 +232,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
               }</dd></div>
               <div><dt><span className="profile-icon" aria-hidden="true"><Phone size={17} /></span>Số điện thoại</dt><dd>{profile.phone || "Chưa cung cấp"}</dd></div>
               <div><dt><span className="profile-icon" aria-hidden="true"><UserRound size={17} /></span>Giới tính</dt><dd>{gender}</dd></div>
-              <div><dt><span className="profile-icon" aria-hidden="true"><GraduationCap size={18} /></span>{studentIdLabel}</dt><dd>{participant.studentId || "Chưa cung cấp"}</dd></div>
+              <div><dt><span className="profile-icon" aria-hidden="true"><GraduationCap size={18} /></span>Mã số học sinh</dt><dd>{participant.studentId || "Chưa cung cấp"}</dd></div>
             </dl>
           </section>
           <nav className="profile-card profile-shortcuts" aria-labelledby="profile-shortcuts-title">

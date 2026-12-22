@@ -40,7 +40,7 @@ export default function SlotFields({ today, days }: { today: string; days: strin
     <label>Bắt đầu<input type="time" name="start"/></label>
     <label>Kết thúc<input type="time" name="end"/></label>
     <label>Địa điểm<input name="venue" maxLength={300} placeholder="Phòng hoặc khu vực tư vấn"/></label>
-    {all && <p role="status">Áp dụng cho các ngày đã công bố, bỏ qua giờ đã qua. {days.map(day=>day.split("-").reverse().join("/")).join(", ")}</p>}
+    {all && <p role="status">Tự thêm lịch cho cả ngày hội công bố sau này. Bỏ qua giờ đã qua và giờ trùng lịch. {days.map(day=>day.split("-").reverse().join("/")).join(", ")}</p>}
     {!days.length && <p>Chưa có ngày hội sắp diễn ra để áp dụng toàn thời gian.</p>}
   </fieldset>;
 }

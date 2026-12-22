@@ -1,3 +1,7 @@
+import { publicSeo } from "@/lib/public-seo";
+import { campaignActive, defaults } from "@/lib/site-options";
+import { siteSettings } from "@/lib/admin-operations";
+import { articleLibraryImagePath } from "@/lib/article-document";
 import NewsRows from "./news-rows";
 import Experiences from "./trai-nghiem/catalog";
 import PageNews from "./page-news";
@@ -15,6 +19,7 @@ import { ContestProgramList, EventProgramList } from "./program-directories";
 import HomeBanner from "./home-banner";
 import "./festival-home.css";
 
+export const metadata=publicSeo("/","NextGen TechFest 2027");
 export const dynamic = "force-dynamic";
 
 const announcementDate = new Intl.DateTimeFormat("vi-VN", {
@@ -39,6 +44,8 @@ const participation = [
 ] as const;
 
 export default async function Home() {
+  const {options}=siteSettings();
+  const campaign=campaignActive(options)?options:defaults;
   const events = publishedSites();
   const contests = publishedTracks();
   const assessments = publishedAssessments();
@@ -68,16 +75,22 @@ export default async function Home() {
         <div className="home-stage-copy" data-parallax-copy>
           <p className="home-stage-label">Ngày hội trải nghiệm công nghệ</p>
           <h1 id="techfest-title"><span>NEXTGEN</span>{" "}<span>TECHFEST <b>2027</b></span></h1>
-          <p className="home-stage-description">Trực tiếp trải nghiệm AI, Robotics và sáng tạo số. Thi đấu cùng bạn bè và khám phá năng lực của chính mình.</p>
+          <p className="home-stage-description">{campaign.intro}</p>
           <div className="action-row">
-            <Link href="/ngay-hoi#lich" className="festival-button stage-primary">Xem lịch ngày hội <ArrowUpRight size={18} aria-hidden="true" /></Link>
+            <Link href={campaign.destination} className="festival-button stage-primary">{campaign.cta} <ArrowUpRight size={18} aria-hidden="true" /></Link>
             <Link href="/cuoc-thi" className="festival-button stage-secondary">Khám phá cuộc thi <ArrowRight size={18} aria-hidden="true" /></Link>
           </div>
         </div>
-        <HomeBanner />
+        <HomeBanner key={campaign.banner} custom={campaign.banner?{src:articleLibraryImagePath+campaign.banner,alt:campaign.alt}:undefined}/>
       </div>
     </section>
 
+    {campaign.video && <section className="container home-broadcast">
+      <h2>{campaign.streamTitle}</h2>
+      <details><summary>Xem video trên YouTube</summary>
+        <iframe loading="lazy" title={campaign.streamTitle} src={"https://www.youtube-nocookie.com/embed/"+campaign.video} allowFullScreen referrerPolicy="strict-origin-when-cross-origin"/>
+      </details>
+    </section>}
     <nav className="home-section-nav" aria-label="Nội dung trên trang chủ"><div className="container">
       <a href="#tham-gia">Cách tham gia <ArrowDown size={15} aria-hidden="true" /></a>
       <a href="#trai-nghiem">Trải nghiệm <ArrowDown size={15} aria-hidden="true" /></a>

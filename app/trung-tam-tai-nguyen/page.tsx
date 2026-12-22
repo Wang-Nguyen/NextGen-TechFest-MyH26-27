@@ -1,10 +1,11 @@
+import { publicSeo } from "@/lib/public-seo";
 import { Download } from "lucide-react";
 import { libraryFiles } from "@/lib/admin-operations";
 import { articleLibraryImagePath } from "@/lib/article-document";
 import { InteriorHero } from "../festival-ui";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Trung tâm tài nguyên" };
+export const metadata = { title: "Trung tâm tài nguyên", ...publicSeo("/trung-tam-tai-nguyen","Trung tâm tài nguyên") };
 
 export default function Resources() {
   const files = libraryFiles(true);

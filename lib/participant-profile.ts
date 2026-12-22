@@ -1,17 +1,18 @@
+import { profileReady, verifiedPhone } from "./phone-verification";
 import { cookies } from "next/headers";
 import { verificationMode } from "./mail";
 import { type DeliveryMode, type Registration } from "./registration";
-import { db, legacyParticipantCookieName, participantCookieName, participantForSession } from "./store";
+import { db, legacyParticipantCookieName, participantCookieName, participantSessionHash, participantForSession } from "./store";
 
 export type ProfileGender = "male" | "female" | "";
 export type ProfileDetails = Omit<Registration, "email"> & { gender: ProfileGender; avatarAt: number | null };
 
-export async function profileSession() {
+export async function profileSession(allowPending = false) {
   const jar = await cookies();
   const token = (jar.get(participantCookieName) ?? jar.get(legacyParticipantCookieName))?.value;
   const mode = verificationMode();
   const participant = participantForSession(token, mode);
-  return token && participant ? { token, mode, email: participant.email } : null;
+  return token && participant && (allowPending || profileReady(participant.email)) ? { token, mode, email: participant.email } : null;
 }
 
 type ProfileSession = NonNullable<Awaited<ReturnType<typeof profileSession>>>;
@@ -31,15 +32,25 @@ export function participantAvatar(email: string) {
   return avatar instanceof Uint8Array ? avatar : undefined;
 }
 
-export function saveParticipantProfile(session: ProfileSession, data: Omit<ProfileDetails, "avatarAt">, avatar: Uint8Array | null | undefined) {
+export function studentIdInUse(email: string, mode: DeliveryMode, studentId: string) {
+  return !!db().prepare(`SELECT 1 FROM registrations WHERE student_id=? AND delivery_mode=?
+    AND verified_at IS NOT NULL AND deleted_at IS NULL AND email<>?`).get(studentId,mode,email);
+}
+
+export function saveParticipantProfile(session: ProfileSession, data: Omit<ProfileDetails, "avatarAt">, avatar: Uint8Array | null | undefined, sid?: string) {
   const { email, mode, token } = session;
   const connection = db();
   connection.exec("BEGIN IMMEDIATE");
   try {
     if (participantForSession(token, mode)?.email !== email) return "session-ended";
-    if (data.studentId && connection.prepare(`SELECT 1 FROM registrations WHERE student_id=? AND delivery_mode=?
-      AND verified_at IS NOT NULL AND deleted_at IS NULL AND email<>?`).get(data.studentId, mode, email)) return "student-id-in-use";
+    if (studentIdInUse(email,mode,data.studentId)) return "student-id-in-use";
 
+    if (!verifiedPhone(email, data.phone)) {
+      if (!sid || !connection.prepare("DELETE FROM participant_sms WHERE email=? AND phone=? AND sid=? AND session_hash=? AND sent_at>?")
+        .run(email,data.phone,sid,participantSessionHash(token),Date.now()-600000).changes) return "sms-required";
+      connection.prepare("INSERT INTO participant_phone_proofs VALUES(?,?,?) ON CONFLICT(email) DO UPDATE SET phone=excluded.phone,verified_at=excluded.verified_at")
+        .run(email,data.phone,Date.now());
+    }
     connection.prepare(`UPDATE registrations SET first_name=?, last_name=?, birth_date=?, phone=?, student_id=? WHERE email=?`)
       .run(data.firstName, data.lastName, data.birthDate, data.phone, data.studentId, email);
     connection.prepare(`

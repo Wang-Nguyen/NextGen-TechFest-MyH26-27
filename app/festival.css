@@ -330,3 +330,10 @@ main { min-width: 0; }
 .home-resources .site-news-categories { margin-bottom: 18px; }
 .site-news-categories a { display: inline-flex; align-items: center; gap: 10px; padding: 10px 15px; border: 1px solid #e4deef; border-radius: 999px; background: white; color: #6136a6; font-size: .9rem; font-weight: 650; text-decoration: none; overflow-wrap: anywhere; }
 .site-news-categories a:hover { border-color: #8053bf; }
+
+.analytics-choice { display:flex; align-items:center; gap:10px; min-height:44px; font-size:.85rem; }
+.festival-footer a { overflow-wrap:anywhere; }
+@media (prefers-reduced-motion:reduce) {
+  html:focus-within,html { scroll-behavior:auto; }
+  .festival-page *, .admin-workspace *, .festival-home * { transition-duration:0s!important; animation-duration:.01ms!important; animation-iteration-count:1!important; }
+}

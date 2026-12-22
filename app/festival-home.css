@@ -362,3 +362,7 @@
   .home-entry-details { min-height: 0; }
 }
 
+
+.home-broadcast { padding-block:28px; }
+.home-broadcast summary { color:var(--navy); font-weight:600; cursor:pointer; padding-block:14px; }
+.home-broadcast iframe { display:block; width:100%; aspect-ratio:16/9; border:0; border-radius:16px; }

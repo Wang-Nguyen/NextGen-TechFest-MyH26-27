@@ -1,11 +1,12 @@
+import ProgramWork from "./program-work";
 import { adminPath } from "@/lib/admin-path";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { forbidden, redirect } from "next/navigation";
 import { ShieldCheck, ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, ClipboardCheck, Plus, Ticket, UsersRound } from "lucide-react";
 import { isMailPreview, verificationMode } from "@/lib/mail";
-import { adminViewer, can, globalOperator, hasAdminAccess, isAdministrator, reportFor, roles } from "@/lib/admin-operations";
+import { adminViewer, audit, can, globalOperator, hasAdminAccess, isAdministrator, reportFor, roles } from "@/lib/admin-operations";
 import AdminLoginForm from "./login-form";
 import Enrollment from "./owner-enrollment";
 import { hasPasswordHash } from "@/lib/password";
@@ -37,7 +38,7 @@ const moduleIntro: Partial<Record<AdminModule, { title?: string; text: string }>
   audit: { text:"Tra cứu các thay đổi và người thực hiện." },
 };
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ security?:string; "chuyen-den"?: string; m?: string; trang?: string; q?: string | string[]; muc?: string; bai?: string; loai?: string; them?: string; tu?: string; den?: string; "tac-gia"?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ congViec?:string; security?:string; "chuyen-den"?: string; m?: string; trang?: string; q?: string | string[]; muc?: string; bai?: string; loai?: string; them?: string; tu?: string; den?: string; "tac-gia"?: string }> }) {
   const session = (await cookies()).get(adminCookieName)?.value;
   const viewer = adminViewer(session);
   const params = await searchParams;
@@ -81,13 +82,17 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const modules = links.map(({ key }) => key);
   const key = params.m && Object.hasOwn(moduleTitles, params.m) ? params.m as AdminModule : null;
   const allowed = !params.m || (key && canViewAdminModule(viewer, key));
+  if (!allowed) {
+    audit(viewer,"page.denied",key || "unknown");
+    forbidden();
+  }
   const verifiedCount = !params.m && hasAdminAccess(viewer) ? countVerified(verificationMode()) : null;
   const totals = !params.m && can(viewer,"reports") ? reportFor(viewer).reduce<{registered:number;checked:number;complete:number}>((sum,row) => ({
     registered: sum.registered + Number(row.registered), checked: sum.checked + Number(row.checked), complete: sum.complete + Number(row.complete),
   }), { registered:0, checked:0, complete:0 }) : null;
   const title = allowed && key ? moduleTitles[key] : "Tổng quan";
   const current = allowed ? key : null;
-  const intro = current==="reports" && !hasAdminAccess(viewer)
+  const intro = current==="reports" && !can(viewer,"reports")
     ? { title:"Báo cáo bài viết của tôi", text:"Chọn một trạng thái để xem các bài viết của bạn." }
     : current ? moduleIntro[current] : undefined;
   const { icon: IntroIcon, color } = adminNavigation[current ?? "overview"];
@@ -156,6 +161,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           addingUnit={creatingUnit} addingCategory={creatingCategory} />
       </div> :
         <p className="form-error" role="alert">Bạn không có quyền truy cập phần này.</p>)}
+      {!params.m && <ProgramWork viewer={viewer} selected={params.congViec}/>}
       {stats.length > 0 && <section className="admin-overview-metrics" aria-label="Số liệu vận hành">
         {stats.map(({ label, value, unit, icon: Icon, color, module }) => <article className="admin-overview-metric" key={label} data-color={color}>
           <div className="admin-metric-heading">

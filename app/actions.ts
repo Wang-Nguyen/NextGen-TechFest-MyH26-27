@@ -1,4 +1,6 @@
 "use server";
+import { profileReady, setupPath } from "@/lib/phone-verification";
+
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -41,6 +43,7 @@ export async function continueRegistration(form: FormData) {
   const sessionToken = (jar.get(participantCookieName) ?? jar.get(legacyParticipantCookieName))?.value;
   const participant = participantForSession(sessionToken, mode);
   if (!context || !participant || !sessionToken) redirect("/dang-nhap");
+  if (!profileReady(participant.email)) redirect(setupPath(context));
   if (!await setParticipantSession(participant.email, mode, { sessionToken })) redirect("/dang-nhap");
   redirect(accessDestination(context));
 }

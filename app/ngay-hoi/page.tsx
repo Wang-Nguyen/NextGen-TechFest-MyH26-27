@@ -1,3 +1,4 @@
+import { publicSeo } from "@/lib/public-seo";
 import { ArrowDown } from "lucide-react";
 import Experiences from "../trai-nghiem/catalog";
 import PageNews from "../page-news";
@@ -6,7 +7,7 @@ import { currentParticipant } from "@/lib/participant-access";
 import { EventProgramList } from "../program-directories";
 import { FaqList, InteriorHero, PageSections, SectionTitle } from "../festival-ui";
 
-export const metadata = { title: "Ngày hội" };
+export const metadata = { title: "Ngày hội", ...publicSeo("/ngay-hoi","Ngày hội") };
 export const dynamic = "force-dynamic";
 
 export default async function FestivalPage() {

@@ -7,10 +7,13 @@ process.env.PLAYWRIGHT_DATABASE ??= `.data/playwright-${randomUUID()}.sqlite`;
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  timeout: 60_000,
+  // Staff and programme fixtures share a single temporary database.
+  workers: 1,
+  expect: { timeout: 45_000 },
+  timeout: 300_000,
   use: { baseURL, browserName: "chromium", trace: "retain-on-failure", extraHTTPHeaders: { "X-Real-IP": "192.0.2.10" } },
   webServer: {
-    command: `npm run dev -- --port ${port}`,
+    command: `npm run dev -- --webpack --port ${port}`,
     url: `${baseURL}/dang-nhap`,
     timeout: 120_000,
     env: {

@@ -1,3 +1,4 @@
+import { sendBookingMail } from "../../lib/booking-mail";
 import { changeStaffSecurity } from "../../lib/staff-security";
 import { createHmac } from "node:crypto";
 import { hashPassword } from "../../lib/password";
@@ -8,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { manageMentor, ownMentor, mentorList, mentorSlots, reserve, publicSlots } from "../../lib/booking";
+import { syncMentorDays, manageMentor, ownMentor, mentorList, mentorSlots, reserve, publicSlots } from "../../lib/booking";
 import { bookingWorkbook } from "../../lib/mentor-workbook";
 import { adminViewer, perform, rows, can } from "../../lib/admin-operations";
 import { db, startAdminSession, administratorEmail, ownerUsername } from "../../lib/store";
@@ -16,7 +17,7 @@ import type { Viewer } from "../../lib/admin-operations";
 
 const globals = globalThis as typeof globalThis & { techfestDb?: ReturnType<typeof db> };
 const admin: Viewer = { id: "administrator", name: "Admin", role: "administrator", scope: null };
-const other: Viewer = { id: "editor", name: "Editor", role: "editor", scope: null };
+const other: Viewer = { id: "mentor", name: "Mentor", role: "mentor", scope: null };
 const now = Date.UTC(2026, 11, 1, 0);
 let directory: string;
 let database: DatabaseSync;
@@ -240,7 +241,12 @@ it("publishes personal profiles once, isolates bookings and adds unique publishe
   expect(manageMentor(other,form,"photo",true)).toBe(false);
   const id=String(ownMentor(other).id);
   expect(mentorSlots(id)).toHaveLength(3);
-  const second={...other,id:"two",role:"operations" as const};
+  database.exec("INSERT INTO ops_sites VALUES('later','New','New','2026-12-25',1,'published'); INSERT INTO ops_site_versions(site_id,version,label,venue,day,capacity,published_at) VALUES('later',1,'New','New','2026-12-25',1,1)");
+  expect(syncMentorDays()).toBe(1);
+  expect(syncMentorDays()).toBe(0);
+  expect(mentorSlots(id)).toHaveLength(4);
+  const second={...other,id:"two",role:"mentor" as const};
+  expect(manageMentor({...second,role:"auditor"},form,"photo",true)).toBe(false);
   expect(manageMentor(second,form,"photo")).toBe(false);
   expect(manageMentor(second,form,"photo",true)).toBe(true);
   const first=String(mentorSlots(id)[0].id);
@@ -256,6 +262,9 @@ it("publishes personal profiles once, isolates bookings and adds unique publishe
   form.set("id",String(mentorSlots(id)[1].id));
   expect(manageMentor(second,form,"",true)).toBe(false);
   expect(ownMentor(other).name).toBe("An");
+  expect(mentorSlots(id)).toHaveLength(4);
+  expect(manageMentor(other,form,"",true)).toBe(true);
+  expect(syncMentorDays()).toBe(0);
   expect(mentorSlots(id)).toHaveLength(3);
 });
 
@@ -335,3 +344,25 @@ it("recovers staff TOTP once and revokes existing sessions",async()=>{
   expect(await signInWithTotp("recover-test",password,codeAt(now+120000,255))).toBeUndefined();
   expect(await signInWithTotp("recover-test",password+"2",codeAt(now+120000,255))).toBeTruthy();
 },15000);
+
+it("moves an appointment atomically, sends one email and records consultation",async()=>{
+  const id=createMentor("An","AI");
+  createSlot(id,"09:00","10:00");
+  createSlot(id,"10:00","11:00");
+  const [a,b]=mentorSlots().map(row=>String(row.id));
+  const email="student@example.com";
+  expect(reserve(a,email)).toBe(true);
+  expect(reserve("missing",email,false,a)).toBe(false);
+  expect(mentorSlots()[0].participant).toBe(email);
+  expect(reserve(b,email,false,a)).toBe(true);
+  expect((await sendBookingMail()).sent).toBe(1);
+  expect((await sendBookingMail()).sent).toBe(0);
+  const action=new FormData();
+  action.set("id",b);action.set("action","confirm");
+  expect(manageMentor(admin,action)).toBe(true);
+  action.set("action","done");
+  expect(manageMentor(admin,action)).toBe(false);
+  vi.mocked(Date.now).mockReturnValue(Number(mentorSlots()[1].starts));
+  expect(manageMentor(admin,action)).toBe(true);
+  expect(mentorSlots()[1].consultation).toBe("done");
+});

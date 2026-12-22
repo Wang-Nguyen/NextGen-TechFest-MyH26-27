@@ -1,3 +1,4 @@
+import { publicSeo } from "@/lib/public-seo";
 import { ArrowDown, ArrowUpRight, Trophy } from "lucide-react";
 import Link from "next/link";
 import { InteriorHero, SectionTitle } from "../festival-ui";
@@ -6,7 +7,7 @@ import { pageNews, publishedTracks, registeredProgramIds } from "@/lib/admin-ope
 import { currentParticipant } from "@/lib/participant-access";
 import { ContestProgramList } from "../program-directories";
 
-export const metadata = { title: "Cuộc thi" };
+export const metadata = { title: "Cuộc thi", ...publicSeo("/cuoc-thi","Cuộc thi") };
 export const dynamic = "force-dynamic";
 export default async function Competitions() {
   const published=publishedTracks();

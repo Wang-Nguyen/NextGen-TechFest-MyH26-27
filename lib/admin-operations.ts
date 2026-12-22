@@ -1,3 +1,5 @@
+import { permitted, eligible, configurable, type Capability } from "./access-policy";
+import { defaults, navigation, publicPaths, type SiteOptions } from "./site-options";
 import { accountSchema } from "./account-schema.cjs";
 import { assessmentSchema } from "./assessment-schema.cjs";
 import { bookingSchema } from "./booking-schema.cjs";
@@ -38,7 +40,7 @@ export const roles = {
   auditor: "Kiểm tra báo cáo",
 } as const;
 export type Role = keyof typeof roles;
-export type Viewer = { id: string; name: string; role: Role; scope: string | null };
+export type Viewer = { revoked?: Capability[]; id: string; name: string; role: Role; scope: string | null };
 
 export const permissions = {
   events: ["operations", "coordinator"],
@@ -47,15 +49,18 @@ export const permissions = {
   attendance: ["operations", "coordinator", "checkin", "school", "mentor"],
   tests: ["operations", "coordinator", "mentor", "school"],
   contests: ["operations", "judge"],
-  content: ["operations", "coordinator", "checkin", "school", "mentor", "judge", "editor", "approver", "auditor"],
-  reports: [],
+  content: ["operations","editor","approver"],
+  reports: ["operations","coordinator","school","auditor"],
   staff: [],
   participants: [],
-  audit: ["auditor"],
+  audit: [],
 } satisfies Record<string, Role[]>;
 export type Module = keyof typeof permissions;
 
 export function can(viewer: Viewer, module: Module) {
+  if (!Object.hasOwn(permissions,module)) return false;
+  if (module==="reports") return permitted(viewer,"reports") && (viewer.role!=="school" || !!viewer.scope);
+  if (module==="content") return permitted(viewer,"author") || permitted(viewer,"moderate");
   return hasAdminAccess(viewer) || (permissions[module] as Role[]).includes(viewer.role);
 }
 
@@ -414,7 +419,8 @@ export function adminViewer(token?: string): Viewer | undefined {
     WHERE s.token_hash=? AND s.expires>? AND a.active=1 AND (a.role<>'super' OR p.approved_at IS NOT NULL)`,
     hash("password-totp:"+token), Date.now());
   if (row && row.role !== "administrator" && Object.hasOwn(roles,String(row.role))) {
-    return { id:String(row.id), name:String(row.label), role:row.role as Role, scope:row.scope as string|null };
+    const revoked=rows("SELECT capability FROM ops_role_restrictions WHERE role=?",row.role).map(r=>r.capability as Capability);
+    return { id:String(row.id), name:String(row.label), role:row.role as Role, scope:row.scope as string|null, ...(revoked.length?{revoked}:{}) };
   }
 }
 
@@ -467,10 +473,11 @@ export function audit(viewer: Viewer, action: string, target: string) {
 
 const scopedSites = new Set<Role>(["coordinator", "checkin", "mentor"]);
 export function siteScope(viewer: Viewer) {
+  if(viewer.role==="auditor") return viewer.scope || null;
   return scopedSites.has(viewer.role) ? viewer.scope === allScope ? null : viewer.scope || "" : null;
 }
 export function schoolScope(viewer: Viewer) {
-  return viewer.role === "school" ? viewer.scope === allScope ? null : viewer.scope || "" : null;
+  return viewer.role === "school" ? viewer.scope || "" : null;
 }
 export const globalOperator = (viewer: Viewer) => hasAdminAccess(viewer) || viewer.role === "operations";
 
@@ -693,8 +700,9 @@ function validateStaffUsername(username: string, staffId?: string) {
 }
 
 function validateStaffScope(role: Role, scope: string, preserveAll = false) {
-  const kind = scopedSites.has(role) ? "site" : role === "school" ? "school" : null;
-  requireRule(kind ? (preserveAll && scope === allScope || availableScopeTargets(kind).some(row => row.id === scope) ||
+  if(role==="auditor" && !scope) return;
+  const kind = (role==="auditor" || scopedSites.has(role)) ? "site" : role === "school" ? "school" : null;
+  requireRule(kind ? (role !== "school" && preserveAll && scope === allScope || availableScopeTargets(kind).some(row => row.id === scope) ||
     one("SELECT 1 FROM ops_zones WHERE id=? AND kind=?", scope, kind)) : !scope,
   "Chọn điểm, trường hoặc Zone phù hợp với vai trò.", "scope");
 }
@@ -764,6 +772,65 @@ function pruneUnusedProgramImages() {
       SELECT json_extract(e.details,'$.coverUrl') AS cover_url FROM ops_track_editorial e
     ) AS covers WHERE cover_url IS NOT NULL
   )`);
+}
+
+const workProgramsSql = `
+  SELECT 'events' AS kind,id,label AS title FROM ops_sites WHERE id NOT IN (SELECT site_id FROM ops_removed_sites)
+  UNION ALL SELECT 'contests',id,title FROM ops_tracks WHERE id NOT IN (SELECT track_id FROM ops_removed_tracks)
+  UNION ALL SELECT 'tests',id,title FROM ops_banks`;
+
+export function workStaff() {
+  return rows(`SELECT id,label,username,role FROM ops_staff WHERE active=1 AND role NOT IN ('super','administrator','auditor')
+    ORDER BY label,username`).filter(r => Object.hasOwn(roles,String(r.role)));
+}
+
+export function workPrograms(viewer: Viewer) {
+  if (!permitted(viewer,"work")) return [];
+  return rows(`SELECT p.*,
+    (SELECT COUNT(*) FROM ops_program_work t WHERE t.kind=p.kind AND t.program=p.id
+      AND t.assignee=? AND t.status IN ('assigned','returned')) AS mine,
+    (SELECT COUNT(*) FROM ops_program_work t WHERE t.kind=p.kind AND t.program=p.id AND t.status='submitted'
+      AND t.assignee<>? AND (?=1 OR EXISTS (SELECT 1 FROM ops_work_access g WHERE g.kind=p.kind
+        AND g.program=p.id AND g.staff=? AND g.permission='approve'))) AS pending
+    FROM (${workProgramsSql}) p WHERE ?=1
+    OR EXISTS (SELECT 1 FROM ops_work_access a WHERE a.kind=p.kind AND a.program=p.id AND a.staff=?)
+    OR EXISTS (SELECT 1 FROM ops_program_work w WHERE w.kind=p.kind AND w.program=p.id AND w.assignee=?)
+    ORDER BY mine DESC,pending DESC,p.kind,p.title,p.id`, viewer.id,viewer.id,Number(hasAdminAccess(viewer)),viewer.id,Number(hasAdminAccess(viewer)),viewer.id,viewer.id);
+}
+
+export function workPermissions(viewer: Viewer, kind: string, program: string) {
+  const grants = rows("SELECT permission FROM ops_work_access WHERE kind=? AND program=? AND staff=?",kind,program,viewer.id);
+  const allowed = (permission:string) => hasAdminAccess(viewer) || (permitted(viewer,"work") && permitted(viewer,"delegate") && grants.some(g=>g.permission===permission));
+  return { assign:allowed("assign"), approve:allowed("approve") };
+}
+
+export function programTasks(viewer:Viewer, kind:string, program:string) {
+  if (!permitted(viewer,"work")) return [];
+  const rights=workPermissions(viewer,kind,program);
+  return rows(`SELECT w.*,a.label FROM ops_program_work w LEFT JOIN ops_staff a ON a.id=w.assignee
+    WHERE w.kind=? AND w.program=? AND (?=1 OR w.assignee=?) ORDER BY w.updated DESC,w.id`,
+    kind,program,Number(rights.assign || rights.approve),viewer.id);
+}
+
+function saveWorkAccess(viewer: Viewer, kind: string, program: string, form: FormData) {
+  const staff = new Set(workStaff().filter(r=>eligible(r.role as Role,"delegate")).map(r=>r.id));
+  for (const permission of ["assign","approve"]) {
+    const selected = new Set(form.getAll("work-"+permission).map(String));
+    const previous = rows("SELECT staff FROM ops_work_access WHERE kind=? AND program=? AND permission=?",kind,program,permission);
+    for (const id of selected) {
+      requireRule(staff.has(id), "Chỉ chọn tài khoản nhân sự đang hoạt động.");
+      requireRule(id!==viewer.id || hasAdminAccess(viewer),"Bạn không thể tự cấp quyền cho mình.");
+      if (!previous.some(r=>r.staff===id)) {
+        run("INSERT INTO ops_work_access VALUES(?,?,?,?)",kind,program,id,permission);
+        notifyAccount(id,"Bạn được cấp quyền "+(permission==="assign"?"giao":"duyệt")+" việc. Xem Công việc chương trình trong Tổng quan.");
+        audit(viewer,"work.grant."+permission,kind+"/"+program+"/"+id);
+      }
+    }
+    for (const row of previous) if (!selected.has(String(row.staff))) {
+      run("DELETE FROM ops_work_access WHERE kind=? AND program=? AND staff=? AND permission=?",kind,program,row.staff,permission);
+      audit(viewer,"work.revoke."+permission,kind+"/"+program+"/"+row.staff);
+    }
+  }
 }
 
 export async function perform(viewer: Viewer, module: Module, form: FormData, mode: string, passwordHash?: string) {
@@ -916,7 +983,18 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
   }
   const operation = text("operation", 40);
   const id = randomUUID();
-  requireRule(can(viewer, module));
+  const work = module==="content" && operation.startsWith("work-");
+  const moderation = module==="content" && ["approve","return","publish","archive"].includes(operation);
+  const access = work ? permitted(viewer,"work") : !can(viewer,module) ? false :
+    module==="content" ? permitted(viewer,moderation?"moderate":"author") :
+    module==="reports" ? hasAdminAccess(viewer) :
+    module==="attendance" ? permitted(viewer,"check") :
+    module==="tests" && operation==="progress" ? permitted(viewer,"progress") :
+    module==="contests" && ["mark","mark-draft"].includes(operation) ? permitted(viewer,"grade") : true;
+  if (!access) {
+    audit(viewer,"permission.denied",module+"."+(/^[a-z-]+$/.test(operation)?operation:"unknown"));
+    requireRule(false);
+  }
   const uploads: { name: string; mime: string; format: string; bytes: Buffer }[] = [];
   if (module === "content" && operation === "media-upload") {
     const files = form.getAll("mediaFile");
@@ -985,6 +1063,16 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
   const connection = storage();
   connection.exec("BEGIN IMMEDIATE");
   try {
+    if(moderation && !hasAdminAccess(viewer)) requireRule(one("SELECT 1 FROM ops_content WHERE id=? AND author<>? AND status IN ('review','approved','published')",text("id",64),viewer.id));
+    const staffState=(key:string)=>one("SELECT role,scope,active FROM ops_staff WHERE id=?",key);
+    const previousStaff=module==="staff" && operation!=="policy" ? staffState(String(form.get("id")??"")) : undefined;
+    if(module==="staff" && ["disable","delete"].includes(operation)){
+      const key=text("id",64);
+      const bootstrap=configuredAdmin("super");
+      const enabled=rows("SELECT s.id FROM ops_staff s JOIN ops_super_admins a ON a.staff_id=s.id WHERE s.active=1 AND s.role='super' AND a.approved_at IS NOT NULL").map(r=>r.id);
+      if(bootstrap?.active) enabled.push(bootstrap.id);
+      requireRule(!enabled.includes(key) || enabled.length>1,"Không thể khóa hoặc xóa Super Admin cuối cùng đang hoạt động.");
+    }
     let target: string = id;
     let auditTarget: string | undefined;
     let enrolmentMessage: string | undefined;
@@ -1167,8 +1255,8 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         requireRule(/^\p{L}[\p{L}\p{M} .’'-]{1,99}$/u.test(contact), "Nhập họ tên người đại diện từ 2 đến 100 ký tự.");
         requireRule((email || phone) && (!email || isValidEmail(email)) && (!phone || /^\+84[1-9]\d{8,9}$/.test(phone)),
           "Nhập email hoặc số điện thoại Việt Nam hợp lệ của người đại diện.");
-        // Existing databases require a positive value in this retired column.
-        run("INSERT INTO ops_groups(id,site_id,school_id,expected) VALUES(?,?,?,1)", id, site, school);
+        const expected = form.has("expected") ? num("expected",1,100000) : 1;
+        run("INSERT INTO ops_groups(id,site_id,school_id,expected) VALUES(?,?,?,?)", id, site, school, expected);
         run("INSERT INTO ops_group_details(group_id,contact_name,contact_email,contact_phone) VALUES(?,?,?,?)",id,contact,email || null,phone || null);
         break;
       }
@@ -1177,6 +1265,11 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         target = text("id", 64);
         requireRule(run(`UPDATE ops_groups SET status='approved' WHERE id=? AND status='pending'
           AND site_id NOT IN (SELECT site_id FROM ops_removed_sites)`, target).changes, "Đoàn chưa sẵn sàng để duyệt.");
+        for(const staff of rows(`SELECT a.id,s.label FROM ops_staff a JOIN ops_groups g ON g.id=?
+          JOIN ops_sites s ON g.site_id=s.id WHERE a.active=1 AND a.role='school' AND
+          (a.scope=g.school_id OR EXISTS(SELECT 1 FROM ops_zone_schools z WHERE z.school_id=g.school_id AND z.zone_id=a.scope))`,target)){
+          notifyAccount(String(staff.id),"Đoàn của trường đã được xác nhận tại "+staff.label+".");
+        }
         break;
       }
       case "schools/close": {
@@ -1211,37 +1304,67 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         requireRule(group.closed_at === null, "Đoàn đã đóng cấp suất.");
         const entered = text("students", 26_000, false);
         requireRule(!importedStudents || !entered, "Chỉ dùng một cách nhập danh sách.", "students");
+        if (importedStudents && !importedStudents[0].legacy) {
+          const errors = new Map<string,number[]>();
+          function skip(line:number, reason:string) {
+            const lines=errors.get(reason) ?? [];
+            lines.push(line);
+            errors.set(reason,lines);
+          }
+          const existing=Number(one("SELECT COUNT(*) AS n FROM ops_roster WHERE site_id=?",group.site_id)?.n);
+          let issued=0;
+          for(let offset=0;offset<importedStudents.length;offset+=150){
+            const batch=importedStudents.slice(offset,offset+150);
+            const emails=batch.filter(row=>!row.issue).map(row=>row.email);
+            const accounts=new Map((emails.length ? rows(`SELECT a.email,m.school_id,r.id AS pass FROM registrations a
+              LEFT JOIN ops_school_members m ON m.email=a.email
+              LEFT JOIN ops_roster r ON r.email=a.email AND r.site_id=?
+              WHERE a.verified_at IS NOT NULL AND a.delivery_mode=? AND a.deleted_at IS NULL AND a.locked_at IS NULL
+                AND a.email IN (${emails.map(()=>"?").join(",")})`,group.site_id,mode,...emails) : [])
+              .map(row=>[String(row.email).toLowerCase(),row]));
+            const members:string[]=[];
+            const passes:string[]=[];
+            for(const row of batch){
+              if(row.issue){skip(row.line,row.issue);continue;}
+              const account=accounts.get(row.email);
+              if(!account || (account.school_id ? account.school_id!==group.school_id : !globalOperator(viewer)) || account.pass){
+                skip(row.line,"không đủ điều kiện hoặc đã có suất");continue;
+              }
+              if(existing+issued>=Number(group.capacity)){skip(row.line,"hết suất");continue;}
+              if(!account.school_id) members.push(String(account.email));
+              passes.push(randomUUID(),target,String(group.site_id),String(account.email),"TF-"+randomBytes(9).toString("hex").toUpperCase());
+              issued++;
+            }
+            if(members.length) run("INSERT INTO ops_school_members(email,school_id) VALUES "+members.map(()=>"(?,?)").join(","),...members.flatMap(email=>[email,group.school_id]));
+            if(passes.length) run("INSERT INTO ops_roster(id,group_id,site_id,email,code) VALUES "+Array(passes.length/5).fill("(?,?,?,?,?)").join(","),...passes);
+          }
+          const detail=Array.from(errors,([reason,lines])=>`Dòng ${lines.join(", ")}: ${reason}.`).join(" ");
+          requireRule(issued>0,"Không có suất mới. "+detail,"studentsFile");
+          enrolmentMessage=`Đã cấp ${issued} suất.`+(detail ? ` Bỏ qua ${importedStudents.length-issued} dòng. ${detail}` : "");
+          break;
+        }
         const identities = (importedStudents?.map(student => student.email || student.studentId) ?? entered.split(/[\s,;]+/).filter(Boolean))
           .map(value => value.includes("@") ? value.toLowerCase() : value.toUpperCase());
-        requireRule(identities.length > 0 && identities.length <= 100 &&
+        requireRule(identities.length > 0 && identities.length <= 1500 &&
           identities.every(value => value.includes("@") ? isValidEmail(value) : enrolmentIdPattern.test(value)),
-          "Nhập tối đa 100 mã số học sinh hoặc email hợp lệ.", importedStudents ? "studentsFile" : "students");
+          "Nhập tối đa 1.500 mã số học sinh hoặc email hợp lệ.", importedStudents ? "studentsFile" : "students");
         requireRule(new Set(identities).size === identities.length, "Danh sách có mã số học sinh hoặc email bị trùng.");
         const existing = one("SELECT COUNT(*) AS n FROM ops_roster WHERE site_id=?", group.site_id);
-        const byEmail = Boolean(importedStudents?.[0]?.email);
         let issued = 0;
         for (const identity of identities) {
-          const lookup = byEmail ? "email=?" : identity.includes("@") ? "email=? AND student_id=''" : "student_id=?";
+          const lookup = identity.includes("@") ? "email=? AND student_id=''" : "student_id=?";
           const account = one(`SELECT email FROM registrations WHERE ${lookup}
             AND verified_at IS NOT NULL AND delivery_mode=? AND deleted_at IS NULL AND locked_at IS NULL`, identity, mode);
-          if (byEmail && !account) continue;
           requireRule(account, "Có tài khoản không hợp lệ, chưa xác nhận hoặc đang bị khóa. Danh sách chưa được cấp suất.");
           const membership = one("SELECT school_id FROM ops_school_members WHERE email=?",account.email);
           requireRule(membership ? membership.school_id === group.school_id : globalOperator(viewer), "Có tài khoản chưa được xác minh thuộc trường này.");
           const hasPass = one("SELECT id FROM ops_roster WHERE site_id=? AND email=?", group.site_id, account.email);
-          if (byEmail && hasPass) continue;
           requireRule(!hasPass, "Có tài khoản đã có suất tại điểm này. Không thêm danh sách.");
           requireRule(Number(existing?.n) + issued < Number(group.capacity), "Điểm tổ chức không còn đủ sức chứa.");
           if (!membership) run("INSERT INTO ops_school_members VALUES(?,?)", account.email, group.school_id);
           run("INSERT INTO ops_roster(id,group_id,site_id,email,code) VALUES(?,?,?,?,?)",
             randomUUID(), target, group.site_id, account.email, "TF-" + randomBytes(9).toString("hex").toUpperCase());
           issued++;
-        }
-        if (byEmail) {
-          requireRule(issued > 0, "Không có suất mới. Các email chưa khớp tài khoản đủ điều kiện hoặc đã có suất.", "studentsFile");
-          const skipped = identities.length - issued;
-          enrolmentMessage = `Đã cấp ${issued} suất.` + (skipped
-            ? ` Bỏ qua ${skipped} email chưa khớp tài khoản đủ điều kiện hoặc đã có suất.` : "");
         }
         break;
       }
@@ -1260,7 +1383,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
           return "Suất này đã check-in trước đó.";
         }
         target = String(member.id);
-        run("UPDATE ops_roster SET checked_at=? WHERE id=? AND checked_at IS NULL", Date.now(), target);
+        requireRule(run("UPDATE ops_roster SET checked_at=? WHERE id=? AND checked_at IS NULL", Date.now(), target).changes,"Suất này đã điểm danh trước đó.");
         break;
       }
       case "attendance/program-clear": {
@@ -1286,6 +1409,31 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         if (typeof qrId === "string") run("DELETE FROM ops_activity_visits WHERE email=? AND token IN (SELECT token FROM ops_activity_qr WHERE qr_id=?)", email, qrId);
         if (typeof qrId === "string") run("DELETE FROM ops_program_guest_attendance WHERE qr_id=? AND email=?", qrId, email);
         if (kind === "events") run("UPDATE ops_roster SET checked_at=NULL WHERE site_id=? AND email=?", target, email);
+        break;
+      }
+      case "reports/incident": {
+        const site=text("site",64);
+        requireRule(hasAdminAccess(viewer) && one("SELECT id FROM ops_sites WHERE id=?",site));
+        run("INSERT INTO ops_incidents(id,site_id,title,created,reporter) VALUES(?,?,?,?,?)",id,site,text("title",300),Date.now(),viewer.id);
+        break;
+      }
+      case "reports/resolve": {
+        target=text("id",64);
+        requireRule(hasAdminAccess(viewer) && run("UPDATE ops_incidents SET resolved=?,resolution=? WHERE id=? AND resolved IS NULL",
+          Date.now(),text("resolution",500),target).changes,"Không tìm thấy sự cố đang mở.");
+        break;
+      }
+      case "tests/link-event": {
+        requireRule(globalOperator(viewer));
+        target=text("site",64);
+        requireProgramActive("events",target);
+        for(const track of ["digital","career"]){
+          const version=text(track,64);
+          requireRule(one("SELECT 1 FROM ops_assessment_versions WHERE id=? AND track=? AND state='published'",version,track),
+            "Chọn đúng bộ đề đang công bố cho từng bài.");
+          run(`INSERT INTO ops_event_tests(site_id,track,version_id) VALUES(?,?,?)
+            ON CONFLICT(site_id,track) DO UPDATE SET version_id=excluded.version_id`,target,track,version);
+        }
         break;
       }
       case "tests/progress": {
@@ -1584,17 +1732,24 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         requireRule(run(`DELETE FROM ops_assignments WHERE entry_id=? AND judge_id=?
           AND NOT EXISTS(SELECT 1 FROM ops_marks WHERE entry_id=? AND judge_id=?)`, target, judge, target, judge).changes,
           "Chỉ có thể hủy phân công chưa có điểm.");
+        run("DELETE FROM ops_judge_reviews WHERE entry_id=? AND judge_id=? AND submitted IS NULL",target,judge);
         auditTarget = JSON.stringify({ entry: target, judge });
         break;
       }
-      case "contests/mark":
+      case "contests/mark-draft":
+      case "contests/mark": {
         requireRule(viewer.role === "judge" && one("SELECT 1 FROM ops_staff WHERE id=? AND active=1 AND role='judge'", viewer.id));
         target = text("entry",64);
         contestEntryForScoring(target, "review", "Bài đã khóa hoặc không tồn tại.");
         requireRule(one("SELECT 1 FROM ops_assignments WHERE entry_id=? AND judge_id=?", target,viewer.id), "Bài chưa được phân công.");
-        run(`INSERT INTO ops_marks VALUES(?,?,?) ON CONFLICT(entry_id,judge_id)
-          DO UPDATE SET score=excluded.score`,target,viewer.id,num("score",0,100));
+        requireRule(!one("SELECT 1 FROM ops_marks WHERE entry_id=? AND judge_id=?",target,viewer.id),"Điểm đã gửi và được khóa.");
+        const score=num("score",0,100);
+        const final=operation==="mark";
+        run("INSERT INTO ops_judge_reviews VALUES(?,?,?,?,?) ON CONFLICT(entry_id,judge_id) DO UPDATE SET score=excluded.score,feedback=excluded.feedback,submitted=excluded.submitted",
+          target,viewer.id,score,text("feedback",2000,false),final?Date.now():null);
+        if(final) run("INSERT INTO ops_marks VALUES(?,?,?)",target,viewer.id,score);
         break;
+      }
       case "contests/approve": {
         requireRule(globalOperator(viewer));
         target = text("entry",64);
@@ -1614,6 +1769,68 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         const count = one("SELECT COUNT(*) AS n FROM ops_entries WHERE track_id=? AND finalist=1",entry.track_id);
         requireRule(!finalist || Number(count?.n) < Number(quota?.quota),"Hạng mục đã hết suất chung kết.");
         run("UPDATE ops_entries SET status='published',finalist=? WHERE id=?", finalist,target);
+        break;
+      }
+      case "content/work-access":
+      case "content/work-assign":
+      case "content/work-submit":
+      case "content/work-return":
+      case "content/work-approve": {
+        const kind=text("kind",16), program=text("program",64);
+        const parent=one(`SELECT title FROM (${workProgramsSql}) p WHERE p.kind=? AND p.id=?`,kind,program);
+        requireRule(parent,"Chương trình không còn tồn tại.");
+        const rights=workPermissions(viewer,kind,program);
+        if (operation==="work-access") {
+          requireRule(hasAdminAccess(viewer));
+          target=program;
+          saveWorkAccess(viewer,kind,program,form);
+        } else if (operation==="work-assign") {
+          requireRule(rights.assign);
+          const assignee=text("assignee",64), title=text("task",500);
+          requireRule(workStaff().some(r=>r.id===assignee),"Chọn nhân sự đang hoạt động.");
+          run("INSERT INTO ops_program_work VALUES(?,?,?,?,?,?,'assigned','','',NULL,?)",id,kind,program,title,assignee,viewer.id,Date.now());
+          notifyAccount(assignee,"Bạn có công việc mới trong "+parent.title+". Xem mục Tổng quan.");
+        } else {
+          target=text("id",64);
+          const task=one("SELECT * FROM ops_program_work WHERE id=? AND kind=? AND program=?",target,kind,program);
+          requireRule(task);
+          if(operation==="work-submit") {
+            requireRule(task.assignee===viewer.id);
+            requireRule(run("UPDATE ops_program_work SET result=?,status='submitted',updated=? WHERE id=? AND status IN ('assigned','returned')",
+              text("result",2000),Date.now(),target).changes,"Công việc đã được gửi.");
+            const reviewers=new Set(["administrator",...rows("SELECT staff FROM ops_work_access WHERE kind=? AND program=? AND permission='approve'",kind,program).map(r=>String(r.staff))]);
+            for(const recipient of reviewers) if(recipient!==viewer.id) notifyAccount(recipient,"Có công việc chờ duyệt trong "+parent.title+".");
+          } else {
+            requireRule(rights.approve && task.assignee!==viewer.id,"Bạn không có quyền duyệt hoặc đang duyệt công việc của chính mình.");
+            const back=operation==="work-return";
+            requireRule(run("UPDATE ops_program_work SET status=?,feedback=?,reviewer=?,updated=? WHERE id=? AND status='submitted' AND updated=?",
+              back?"returned":"approved",back?text("feedback",1000):"",viewer.id,Date.now(),target,Number(text("updated",18))).changes,"Kết quả đã thay đổi. Vui lòng tải lại.");
+            notifyAccount(String(task.assignee),"Công việc trong "+parent.title+(back?" cần chỉnh sửa.":" đã được duyệt."));
+          }
+        }
+        break;
+      }
+      case "content/site-settings": {
+        requireRule(hasAdminAccess(viewer));
+        const {revision}=siteSettings();
+        requireRule(num("baseRevision",0,99999999)===revision,"Cấu hình vừa được cập nhật. Hãy tải lại trang.");
+        const restore=text("restore",10,false);
+        const snapshot=restore ? one("SELECT settings FROM ops_site_settings WHERE revision=?",num("restore",1,revision)) : undefined;
+        requireRule(!restore || snapshot,"Không tìm thấy phiên bản cần khôi phục.");
+        const options:SiteOptions=snapshot ? JSON.parse(String(snapshot.settings)) : {
+          labels:navigation.map((_,i)=>text("menu"+i,24)),intro:text("intro",280),contact:text("contact",254,false),
+          banner:text("banner",64,false),alt:text("alt",160,false),cta:text("cta",48),destination:text("destination",64),
+          start:text("start",10,false),end:text("end",10,false),video:text("video",11,false),streamTitle:text("streamTitle",120,false)
+        };
+        requireRule(!options.contact || isValidEmail(options.contact),"Email liên hệ không hợp lệ.");
+        requireRule([...publicPaths,"/ngay-hoi#lich"].includes(options.destination),"Liên kết không hợp lệ.");
+        requireRule(!options.banner || (options.alt && libraryFileInfo(options.banner)?.mime.startsWith("image/")),"Chọn ảnh và nhập mô tả ảnh.");
+        requireRule(!options.video || (/^[a-zA-Z0-9_-]{11}$/.test(options.video) && options.streamTitle),"Nhập mã video YouTube gồm 11 ký tự và tiêu đề.");
+        requireRule(!(options.banner || options.video) || form.has("rights"),"Cần xác nhận quyền sử dụng hình ảnh.");
+        requireRule([options.start,options.end].every(day=>!day || validProgramDay(day)) &&
+          (!options.start || !options.end || options.start<=options.end),"Kiểm tra thời gian hiển thị.");
+        target=String(revision+1);
+        run("INSERT INTO ops_site_settings VALUES(?,?,?,?)",revision+1,JSON.stringify(options),viewer.id,Date.now());
         break;
       }
       case "content/category-add":
@@ -1740,7 +1957,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       }
       case "content/approve":
         target = text("id",64);
-        requireRule(hasAdminAccess(viewer));
+        requireRule(permitted(viewer,"moderate"));
         requireRule(run("UPDATE ops_content SET status='published',published_at=? WHERE id=? AND status='review'",
           Date.now(),target).changes,"Bài viết không còn chờ duyệt.");
         notifyAuthor(target,"Bài viết đã được duyệt và xuất bản");
@@ -1748,24 +1965,44 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         break;
       case "content/return":
         target = text("id",64);
-        requireRule(hasAdminAccess(viewer));
+        requireRule(permitted(viewer,"moderate"));
         requireRule(run("UPDATE ops_content SET status='draft' WHERE id=? AND status='review'",target).changes,"Bài viết không còn chờ duyệt.");
         notifyAuthor(target,"Bài viết cần chỉnh sửa. Lý do: "+text("reason",500));
         run("DELETE FROM ops_content_reviewers WHERE content_id=?", target);
         break;
       case "content/publish":
         target = text("id",64);
-        requireRule(hasAdminAccess(viewer));
+        requireRule(permitted(viewer,"moderate"));
         requireRule(run(`UPDATE ops_content SET status='published',published_at=? WHERE id=?
           AND (status='approved' OR (?=1 AND author=? AND status IN ('draft','review')))`,
           Date.now(), target, Number(hasAdminAccess(viewer)), viewer.id).changes,
         "Bài viết phải được duyệt hoặc đang chờ công bố.");
         break;
+      case "content/restore":
+        target=text("id",64);
+        requireRule(hasAdminAccess(viewer));
+        requireRule(run("UPDATE ops_content SET status='published' WHERE id=? AND status='archived' AND published_at IS NOT NULL",target).changes,
+          "Chỉ có thể khôi phục bài viết đã xuất bản và lưu trữ.");
+        break;
       case "content/archive":
         target = text("id",64);
-        requireRule(hasAdminAccess(viewer));
+        requireRule(permitted(viewer,"moderate"));
         requireRule(run("UPDATE ops_content SET status='archived' WHERE id=? AND status='published'",target).changes,"Bài viết chưa được xuất bản.");
         break;
+      case "staff/policy": {
+        requireRule(isAdministrator(viewer));
+        const role=text("role",32) as Role, capability=text("capability",32) as Capability;
+        const change=text("change",12);
+        requireRule(Object.hasOwn(roles,role) && !["administrator","super"].includes(role) &&
+          configurable.includes(capability) && eligible(role,capability) && ["grant","revoke"].includes(change));
+        const result=change==="grant"
+          ?run("DELETE FROM ops_role_restrictions WHERE role=? AND capability=?",role,capability)
+          :run("INSERT INTO ops_role_restrictions VALUES(?,?) ON CONFLICT DO NOTHING",role,capability);
+        requireRule(result.changes,"Quyền đã thay đổi. Vui lòng tải lại trang.");
+        target=role+"/"+capability+"/"+change;
+        run("DELETE FROM ops_staff_sessions WHERE staff_id IN (SELECT id FROM ops_staff WHERE role=?)",role);
+        break;
+      }
       case "staff/add": {
         requireRule(hasAdminAccess(viewer));
         requireRule(passwordHash,"Hãy đặt mật khẩu cho tài khoản.","password");
@@ -1836,6 +2073,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
           run("DELETE FROM ops_super_admins WHERE staff_id=?", target);
           run("DELETE FROM ops_totp WHERE account=?", target);
           run("DELETE FROM ops_contacts WHERE account=?",target);
+          run("DELETE FROM ops_work_access WHERE staff=?",target);
           run("DELETE FROM ops_notifications WHERE recipient=?",target);
           run("DELETE FROM ops_staff WHERE id=?", target);
         }
@@ -1938,9 +2176,26 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       }
       default: throw new RuleError("Thao tác không hợp lệ.");
     }
+    if(module==="staff" && operation!=="policy"){
+      const next=staffState(target);
+      if(previousStaff || next) {
+        run("INSERT INTO ops_staff_changes VALUES(?,?,?,?,?,?)",randomUUID(),target,viewer.id,Date.now(),
+          previousStaff?JSON.stringify(previousStaff):null,next?JSON.stringify(next):null);
+        if(previousStaff && (previousStaff.role!==next?.role || previousStaff.scope!==next?.scope || previousStaff.active!==next?.active)){
+          run("DELETE FROM ops_staff_sessions WHERE staff_id=?",target);
+          if(next && (previousStaff.role!==next.role || previousStaff.scope!==next.scope)) run("DELETE FROM ops_work_access WHERE staff=?",target);
+        }
+      }
+    }
+    if (form.has("work-access-form") && ((module==="events" && operation==="save") ||
+        (module==="contests" && ["track","track-edit"].includes(operation)) || (module==="tests" && operation==="bank"))) {
+      requireRule(hasAdminAccess(viewer) || (globalOperator(viewer) && target===id));
+      saveWorkAccess(viewer,module,target,form);
+    }
     if ((image && !articleSave) || replacedContestCover) pruneUnusedProgramImages();
     audit(viewer, `${module}.${operation}`, auditTarget ?? target);
     connection.exec("COMMIT");
+    if (operation.startsWith("work-")) return "Đã cập nhật công việc chương trình.";
     if (enrolmentMessage) return enrolmentMessage;
     if (module === "content" && operation === "category-delete-many") return `Đã xóa ${target} danh mục.`;
     if (module === "content" && operation === "media-upload") return `Đã tải lên ${uploads.length} tệp.`;
@@ -1968,6 +2223,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
     return "Đã lưu thay đổi.";
   } catch (error) {
     connection.exec("ROLLBACK");
+    if(error instanceof RuleError && /^[a-z-]+$/.test(operation)) audit(viewer,"operation.rejected",module+"."+operation);
     throw error;
   }
 }
@@ -1990,7 +2246,7 @@ export async function readEnrolmentWorkbook(file: File) {
     { columns: enrolmentImportColumns, headerLine: 5 },
     { columns: enrolmentImportColumns, headerLine: 1 },
     { columns: legacyEnrolmentColumns, headerLine: 1 },
-  ], 100, "studentsFile");
+  ], 1500, "studentsFile");
   const seen = new Set<string>();
   return rows.map(({ cells, columns, line }, index) => {
     const legacy = columns === legacyEnrolmentColumns;
@@ -1998,13 +2254,12 @@ export async function readEnrolmentWorkbook(file: File) {
     const value = typeof code === "string" ? code.trim().toUpperCase()
       : typeof code === "number" && Number.isSafeInteger(code) ? String(code) : "";
     const email = legacy ? "" : String(cells[5] ?? "").trim().toLowerCase();
-    requireRule(cells.slice(columns.length).every(cell => cell == null),
-      `Dòng ${line}: giữ đúng các cột của file mẫu.`, "studentsFile");
-    requireRule(legacy ? enrolmentIdPattern.test(value) : isValidEmail(email),
-      `Dòng ${line}: điền ${legacy ? "mã số học sinh/sinh viên" : "email đăng ký"} hợp lệ.`, "studentsFile");
     const identity = legacy ? value : email;
-    requireRule(!seen.has(identity), `Dòng ${line}: ${legacy ? "mã số học sinh/sinh viên" : "email"} bị trùng.`, "studentsFile");
-    seen.add(identity);
+    const issue = cells.slice(columns.length).some(cell=>cell!=null) ? "thừa cột"
+      : !(legacy ? enrolmentIdPattern.test(value) : isValidEmail(email)) ? (legacy ? "mã học sinh không hợp lệ" : "email không hợp lệ")
+      : seen.has(identity) ? "trùng trong tệp" : "";
+    if (legacy) requireRule(!issue, `Dòng ${line}: ${issue}.`, "studentsFile");
+    if (!issue) seen.add(identity);
     const text = (cell: unknown) => {
       if (cell == null) return "";
       if (cell instanceof Date && Number.isFinite(cell.getTime())) {
@@ -2013,6 +2268,7 @@ export async function readEnrolmentWorkbook(file: File) {
       return String(cell).trim();
     };
     return {
+      line, issue, legacy,
       number: text(cells[0]) || String(index + 1),
       name: text(cells[1]),
       studentId: legacy ? value : text(code),
@@ -2107,29 +2363,32 @@ export function assessmentDocumentResponse(id: string, includeUnpublished = fals
 }
 
 export function canExportSupport(viewer: Viewer) {
-  return globalOperator(viewer) || viewer.role === "coordinator" || viewer.role === "school";
+  return can(viewer,"reports") && (globalOperator(viewer) || viewer.role === "coordinator" || viewer.role === "school");
 }
 
 export function rosterFor(viewer: Viewer, supportOnly = false, siteId?: string) {
   if (!can(viewer,"attendance") || viewer.role === "checkin" || (supportOnly && !canExportSupport(viewer))) return [];
   const site = siteScope(viewer); const school = schoolScope(viewer);
   return rows(`SELECT r.id,r.code,r.checked_at,s.label AS site,s.day,h.label AS school,g.id AS group_id,
-    d.status AS digital,c.status AS career, a.student_id, p.member_id AS profile
+    d.status AS digital,c.status AS career, a.student_id, p.member_id AS profile,
+    CASE WHEN ?=1 OR p.released IS NOT NULL THEN p.summary END AS summary,p.released,p.author,
+    CASE WHEN ?=1 OR p.released IS NOT NULL THEN d.score END AS digital_score
     FROM ops_roster r JOIN ops_groups g ON r.group_id=g.id JOIN ops_sites s ON r.site_id=s.id
     JOIN ops_schools h ON g.school_id=h.id JOIN registrations a ON a.email=r.email
     LEFT JOIN ops_progress d ON d.member_id=r.id AND d.track='digital'
     LEFT JOIN ops_progress c ON c.member_id=r.id AND c.track='career'
     LEFT JOIN ops_profiles p ON p.member_id=r.id
     WHERE ${scopeFilter("s.id")} AND ${scopeFilter("h.id", "school")}
-      AND (? IS NULL OR s.id=?)
+      AND (CAST(? AS TEXT) IS NULL OR s.id=?)
+      AND a.deleted_at IS NULL AND a.locked_at IS NULL
       AND (?=0 OR (r.checked_at IS NOT NULL AND (d.status IS NULL OR d.status<>'done' OR c.status IS NULL OR c.status<>'done')))
-    ORDER BY r.rowid DESC`,site,school,siteId ?? null,siteId ?? null,supportOnly ? 1 : 0);
+    ORDER BY r.rowid DESC`,Number(viewer.role!=="school"),Number(viewer.role!=="school"),site,school,siteId ?? null,siteId ?? null,supportOnly ? 1 : 0);
 }
 
 export function reportFor(viewer: Viewer) {
-  if(!hasAdminAccess(viewer)) return [];
+  if(!can(viewer,"reports")) return [];
   const site = siteScope(viewer); const school = schoolScope(viewer);
-  return rows(`SELECT s.label AS site,s.day,h.label AS school,COUNT(r.id) AS registered,
+  return rows(`SELECT s.id AS site_id,s.label AS site,s.day,h.label AS school,COUNT(r.id) AS registered,
     COUNT(r.checked_at) AS checked,
     SUM(CASE WHEN r.checked_at IS NOT NULL AND d.status='done' THEN 1 ELSE 0 END) AS digital,
     SUM(CASE WHEN r.checked_at IS NOT NULL AND c.status='done' THEN 1 ELSE 0 END) AS career,
@@ -2145,8 +2404,8 @@ export function reportFor(viewer: Viewer) {
     LEFT JOIN ops_progress d ON d.member_id=r.id AND d.track='digital'
     LEFT JOIN ops_progress c ON c.member_id=r.id AND c.track='career'
     LEFT JOIN ops_profiles p ON p.member_id=r.id
-    WHERE ${scopeFilter("s.id")} AND ${scopeFilter("h.id", "school")}
-    GROUP BY g.id,s.label,s.day,h.label ORDER BY s.day DESC,h.label`, site,school);
+    WHERE ${scopeFilter("s.id")} AND ${scopeFilter("h.id", "school")} AND NOT EXISTS (SELECT 1 FROM ops_removed_sites x WHERE x.site_id=s.id)
+    GROUP BY g.id,s.id,s.label,s.day,h.label ORDER BY s.day DESC,h.label`, site,school);
 }
 
 export function publishedSites(id?: string) {
@@ -2181,8 +2440,8 @@ export function programRegistrationCode(kind: ProgramKind, id: string, email: st
 }
 
 export function canManageProgramAttendance(viewer: Viewer, kind: ProgramKind, id: string) {
-  return globalOperator(viewer) || (kind === "events" && (viewer.role === "checkin" || viewer.role === "coordinator") &&
-    matchesScope(siteScope(viewer), id));
+  return permitted(viewer,"check") && (globalOperator(viewer) || (kind === "events" && (viewer.role === "checkin" || viewer.role === "coordinator") &&
+    matchesScope(siteScope(viewer), id)));
 }
 
 const programNotStartedMessage = "Chưa tới thời gian bắt đầu chương trình.";
@@ -2615,6 +2874,13 @@ export function sitewideNews() {
     ORDER BY COALESCE(e.featured,0) DESC,COALESCE(p.display_at,a.published_at) DESC,a.id LIMIT 4`);
 }
 
+export function siteSettings(){
+  const current=one("SELECT settings,revision FROM ops_site_settings ORDER BY revision DESC LIMIT 1");
+  const options:SiteOptions=current ? JSON.parse(String(current.settings)) : defaults;
+  if(options.banner && !libraryFileInfo(options.banner)) options.banner="";
+  return {options,revision:Number(current?.revision??0)};
+}
+
 export function publishedContent({ home = false } = {}) {
   return rows(`SELECT a.id,a.title,a.body,COALESCE(p.display_at,a.published_at) AS published_at,c.alt AS cover_alt,e.slug,e.excerpt,e.featured
     FROM ops_content a LEFT JOIN ops_article_covers c ON c.article_id=a.id
@@ -2682,7 +2948,7 @@ export function articleCategoryIds(ids: string[]) {
 
 function canReadArticleMedia(article: Row | undefined, viewer?: Viewer) {
   return article && (article.status === "published" || (viewer && can(viewer, "content") &&
-    (hasAdminAccess(viewer) || article.author === viewer.id)));
+    (hasAdminAccess(viewer) || (permitted(viewer,"author") && article.author === viewer.id) || (permitted(viewer,"moderate") && article.author!==viewer.id && ["review","approved"].includes(String(article.status))))));
 }
 
 export function articleFileInfo(id: string, viewer?: Viewer) {

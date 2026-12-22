@@ -1,3 +1,4 @@
+import { publicSeo } from "@/lib/public-seo";
 import PageNews from "../page-news";
 import { pageNews } from "@/lib/admin-operations";
 import { ArrowRight } from "lucide-react";
@@ -5,7 +6,7 @@ import Link from "next/link";
 import { InteriorHero, SectionTitle, ZoneCards } from "../festival-ui";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Giới thiệu" };
+export const metadata = { title: "Giới thiệu", ...publicSeo("/gioi-thieu","Giới thiệu") };
 
 export default function About() {
   return <main className="festival-page">

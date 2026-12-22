@@ -1,0 +1,38 @@
+name: TechFest scheduled operations
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: techfest-operations
+  cancel-in-progress: false
+
+jobs:
+  operations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Run scheduled operations
+        env:
+          TECHFEST_APP_URL: ${{ secrets.TECHFEST_APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$TECHFEST_APP_URL" || -z "$CRON_SECRET" ]]; then
+            echo "Set the TECHFEST_APP_URL and CRON_SECRET repository secrets."
+            exit 1
+          fi
+          for attempt in 1 2 3; do
+            if curl --connect-timeout 10 --max-time 210 --fail-with-body --silent --show-error \
+              --request GET \
+              --header "Authorization: Bearer ${CRON_SECRET}" \
+              "${TECHFEST_APP_URL%/}/api/cron/operations"; then
+              exit 0
+            fi
+            if [[ "$attempt" -lt 3 ]]; then sleep 10; fi
+          done
+          exit 1

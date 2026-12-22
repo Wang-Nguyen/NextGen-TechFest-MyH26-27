@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { strToU8, zipSync } from "fflate";
-import { adminViewer, audit, can, canExportSupport } from "@/lib/admin-operations";
+import { adminViewer, audit, hasAdminAccess, rows, can, canExportSupport } from "@/lib/admin-operations";
 import { parseReportDates, reportData, reportTable, reportTitles, type ReportKind } from "@/lib/admin-reports";
 import { adminCookieName } from "@/lib/store";
 
@@ -16,14 +16,28 @@ function csv(table: { headings: readonly unknown[]; records: readonly (readonly 
 
 export async function GET(request: Request) {
   const viewer = adminViewer((await cookies()).get(adminCookieName)?.value);
-  if (!viewer || !can(viewer,"reports")) return new Response("Không có quyền xuất báo cáo.", {status:403});
+  if (!viewer) return new Response("Không có quyền xuất báo cáo.", {status:403});
   const params = new URL(request.url).searchParams;
+  if(params.has("sau-hoi")){
+    if(!hasAdminAccess(viewer)) return new Response(null,{status:403});
+    const records=rows("SELECT summary FROM ops_event_reports ORDER BY created DESC").map(r=>{
+      const a=JSON.parse(String(r.summary));
+      return [a.site,a.day,a.checked,a.complete,a.missing,a.paper,a.released,a.incidents,a.open];
+    });
+    audit(viewer,"reports.export","event-summary");
+    return new Response(csv({headings:["Điểm","Ngày","Đã điểm danh","Đủ hai bài","Cần hỗ trợ","Bài giấy","Đã trả hồ sơ","Sự cố","Chưa xử lý"],records}),
+      {headers:{"Content-Type":"text/csv; charset=utf-8","Content-Disposition":"attachment; filename=bao-cao-ngay-hoi.csv","Cache-Control":"private, no-store"}});
+  }
   const dates = parseReportDates(params.get("tu") ?? "", params.get("den") ?? "");
   if (!dates) return new Response("Khoảng ngày báo cáo không hợp lệ.",{status:400});
   const batch = params.get("nhom") === "1";
   const kinds = [...new Set(params.getAll("loai").filter(Boolean))];
   if (kinds.some(kind => !Object.hasOwn(reportTitles,kind)) || (batch ? !kinds.length : kinds.length > 1)) {
     return new Response("Loại báo cáo không hợp lệ.",{status:400});
+  }
+  if (!can(viewer,"reports")) {
+    audit(viewer,"reports.denied","scope");
+    return new Response("Không có quyền xuất báo cáo.",{status:403});
   }
   if (kinds.includes("ho-tro") && !canExportSupport(viewer)) {
     return new Response("Không có quyền xuất danh sách hỗ trợ.",{status:403});

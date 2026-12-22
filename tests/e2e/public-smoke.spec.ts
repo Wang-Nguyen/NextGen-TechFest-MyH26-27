@@ -37,7 +37,7 @@ test("home and admin sign-in fit the supported viewport widths", async ({ page }
       await expect(directories).toHaveCount(3);
       await expect(directories.getByRole("search", { includeHidden: true })).toHaveCount(0);
     }
-    for (const width of [360, 390, 768, 1024, 1440, 1920]) {
+    for (const width of [320, 360, 390, 768, 1024, 1366, 1440, 1920]) {
       await page.setViewportSize({ width, height: 900 });
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       if (name === "home") {
@@ -179,4 +179,14 @@ test("program lists search without accents and paginate by viewport width", asyn
     }
     database.close();
   }
+});
+
+test("sitemap only includes public content and cron endpoints require authentication",async({request})=>{
+  const sitemap=await request.get("/sitemap.xml");
+  expect(sitemap.ok()).toBe(true);
+  const xml=await sitemap.text();
+  expect(xml).toContain("/ngay-hoi");
+  expect(xml).not.toContain("quyen-quan-tri-admin");
+  expect((await request.get("/api/cron/operations")).status()).toBe(401);
+  expect(await (await request.get("/robots.txt")).text()).toContain("sitemap.xml");
 });

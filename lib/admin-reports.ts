@@ -1,4 +1,4 @@
-import { hasAdminAccess, canExportSupport, reportFor, rosterFor, type Viewer } from "./admin-operations";
+import { can, canExportSupport, reportFor, rosterFor, type Viewer } from "./admin-operations";
 
 export const reportTitles = {
   "cap-suat": "Cấp suất tham gia",
@@ -57,7 +57,7 @@ const summaryColumns: Record<Exclude<ReportKind, "ho-tro">, { headings: string[]
 };
 
 export function reportTable(viewer: Viewer, kind: ReportKind, dates: ReportDates = { from: "", to: "" }, data?: Aggregate[]) {
-  if (!hasAdminAccess(viewer)) return;
+  if (!can(viewer,"reports")) return;
   if (kind === "ho-tro") {
     if (!canExportSupport(viewer)) return;
     const progress = (value: Cell) => value === "done" ? "Đã hoàn tất" : value === "paper" ? "Chờ nhập phiếu giấy" : "Chưa hoàn tất";

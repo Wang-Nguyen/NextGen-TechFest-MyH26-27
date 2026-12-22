@@ -8,7 +8,7 @@ import { programId } from "@/lib/access-context";
 import { articleExcerpt } from "@/lib/article-document";
 import { articlePublicPath, articleRouteId } from "@/lib/article-editorial";
 import { articleFileLink } from "@/lib/article-file";
-import { appUrl } from "@/lib/mail";
+import { publicSeo } from "@/lib/public-seo";
 import ArticleBody from "../../article-body";
 import { NewsBreadcrumb, NewsDate, NewsList } from "../news-ui";
 import "../../article.css";
@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const id = programId((await params).id);
   const article = id && publishedArticle(articleRouteId(id));
   return article ? { title: String(article.title), description: String(article.excerpt || articleExcerpt(String(article.body), 160)) || undefined,
-    alternates: { canonical: new URL(articlePublicPath(article.id, article.slug), appUrl()) } }
+    ...publicSeo(articlePublicPath(article.id, article.slug),String(article.title)) }
     : { title: "Tin tức" };
 }
 

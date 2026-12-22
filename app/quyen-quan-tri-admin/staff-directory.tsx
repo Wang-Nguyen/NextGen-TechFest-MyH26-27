@@ -1,5 +1,7 @@
 "use client";
 
+import { capabilities,eligible,type Capability } from "@/lib/access-policy";
+import type { Role } from "@/lib/admin-operations";
 import QRCode from "qrcode";
 import { Eye, EyeOff, QrCode, UserPlus, Check, ChevronDown, Copy, KeyRound, Link2, LockKeyhole, LockKeyholeOpen, Pencil, Plus, Search, ShieldCheck, Trash2, UsersRound, X } from "lucide-react";
 import { useId, useRef, useState, type ReactNode } from "react";
@@ -13,6 +15,7 @@ export type StaffAccount = {
   id: string;
   name: string;
   username: string;
+  email?: string; updated?:string;
   role: string;
   scope: string;
   status: "active" | "pending" | "locked";
@@ -32,11 +35,11 @@ export function StaffScopeFields({ roles, sites, schools, defaultRole, defaultSc
 }) {
   const [role, setRole] = useState(defaultRole ?? roles[0]?.value ?? "");
   const [scope, setScope] = useState(defaultScope);
-  const hasLocationScope = role === "school" || ["coordinator", "checkin", "mentor"].includes(role);
-  const choices = role === "school" ? schools : ["coordinator", "checkin", "mentor"].includes(role) ? sites : [];
+  const hasLocationScope = role === "school" || ["coordinator", "checkin", "mentor", "auditor"].includes(role);
+  const choices = role === "school" ? schools : ["coordinator", "checkin", "mentor", "auditor"].includes(role) ? sites : [];
   const legacy = hasLocationScope && scope !== allScope && scope && scope === defaultScope && role === defaultRole &&
     !choices.some(item => item.value === scope);
-  const legacyAll = hasLocationScope && scope === allScope && defaultScope === allScope && role === defaultRole;
+  const legacyAll = role !== "school" && hasLocationScope && scope === allScope && defaultScope === allScope && role === defaultRole;
   return <>
     {!roleLocked && <OperationField required><span>Vai trò</span>
       <select name="role" required value={role} onChange={event => {
@@ -48,9 +51,9 @@ export function StaffScopeFields({ roles, sites, schools, defaultRole, defaultSc
       </select>
       <OperationFieldError name="role" />
     </OperationField>}
-    {hasLocationScope ? <OperationField required className="staff-scope"><span>Phạm vi</span>
-      <select name="scope" value={scope} required onChange={event => setScope(event.target.value)}>
-        <option value="" disabled>{role==="school"?"Chọn trường hoặc Zone trường":"Chọn điểm hoặc Zone điểm"}</option>
+    {hasLocationScope ? <OperationField required={role!=="auditor"} className="staff-scope"><span>Phạm vi</span>
+      <select name="scope" value={scope} required={role!=="auditor"} onChange={event => setScope(event.target.value)}>
+        <option value="" disabled={role!=="auditor"}>{role==="auditor"?"Tổng hợp toàn hệ thống":role==="school"?"Chọn trường hoặc Zone trường":"Chọn điểm hoặc Zone điểm"}</option>
         {legacyAll && <option value={allScope}>Toàn hệ thống (hiện tại)</option>}
         {legacy && <option value={defaultScope}>Phạm vi hiện tại</option>}
         {choices.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
@@ -58,6 +61,7 @@ export function StaffScopeFields({ roles, sites, schools, defaultRole, defaultSc
       {!choices.length && !legacy && !legacyAll && <small>Chưa có phạm vi phù hợp với vai trò này.</small>}
       <OperationFieldError name="scope" />
     </OperationField> : <input type="hidden" name="scope" value="" />}
+    {role && <small className="supporting">Quyền mặc định theo vai trò · {(Object.keys(capabilities) as Capability[]).filter(key=>eligible(role as Role,key)).map(key=>capabilities[key][0]).join(" · ")}. Phạm vi và quyền đã thu hồi vẫn được áp dụng.</small>}
   </>;
 }
 
@@ -224,6 +228,8 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
 }) {
   const [query, setQuery] = useState("");
   const [role, setRole] = useState("");
+  const [state,setState]=useState("");
+  const [area,setArea]=useState("");
   const [requestedPage, setRequestedPage] = useState(1);
   const [editingId, setEditingId] = useState<string>();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -241,8 +247,8 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
   const editing = accounts.find(account => account.id === editingId);
   const term = fold(query.trim());
   const results = accounts.filter(account =>
-    (!role || account.role === role) &&
-    (!term || fold([account.name, account.username, account.scope].join(" ")).includes(term))
+    (!role || account.role === role) && (!state || account.status===state) && (!area || account.scope===area) &&
+    (!term || fold([account.name, account.username, account.email, account.scope].join(" ")).includes(term))
   );
   const resultPage = paginate(results, requestedPage);
 
@@ -259,6 +265,16 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
     </section>
     {success && <div role="status" className="staff-success"><Check size={18}/>{success}
       <button type="button" aria-label="Đóng thông báo" onClick={()=>setSuccess("")}><X size={17}/></button></div>}
+    <div className="staff-extra-filters">
+      <label className="ops-field">Trạng thái<select value={state} onChange={e=>{setState(e.target.value);setRequestedPage(1);}}>
+        <option value="">Tất cả trạng thái</option>
+        {Object.entries(statusLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}
+      </select></label>
+      <label className="ops-field">Phạm vi quản lý<select value={area} onChange={e=>{setArea(e.target.value);setRequestedPage(1);}}>
+        <option value="">Tất cả phạm vi</option>
+        {[...new Set(accounts.map(r=>r.scope))].map(value=><option key={value}>{value}</option>)}
+      </select></label>
+    </div>
     <div className="admin-directory-toolbar admin-staff-filters">
       <label className="admin-directory-input">
         <Search size={18} aria-hidden="true" />
@@ -283,19 +299,21 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
     <section className="admin-directory-panel" aria-label="Nhân sự đã cấp quyền">
       <div className="table-scroll" role="region" aria-label="Danh sách tài khoản quản trị" tabIndex={0}>
         <table className="admin-directory-table">
-          <thead><tr>{["Nhân sự", "Tên đăng nhập", "Vai trò", "Phạm vi", "Trạng thái", "Thao tác"].map(heading =>
+          <thead><tr>{["STT", "Nhân sự", "Tên đăng nhập", "Vai trò", "Phạm vi", "Trạng thái", "Cập nhật gần nhất", "Thao tác"].map(heading =>
             <th key={heading} scope="col">{heading}</th>
           )}</tr></thead>
           <tbody>{resultPage.items.map(account => <tr key={account.id}>
+            <td>{results.indexOf(account)+1}</td>
             <td><div className="admin-account-cell">
               <span className="admin-avatar" aria-hidden="true">{Array.from(account.name.trim())[0]?.toUpperCase() || "T"}</span>
-              <strong>{account.name}</strong>
+              <span><strong>{account.name}</strong>{account.email && <><br/><small>{account.email}</small></>}</span>
             </div></td>
             <td>{account.username}{account.needsPassword && <><br/><small>Cần cấp mật khẩu</small></>}{account.needsKey && <><br/><small>Cần cấp khóa TOTP</small></>}</td>
             <td><span className="admin-role-badge" data-role={account.role}>{roleLabels[account.role]}</span></td>
             <td>{account.scope}</td>
             <td><span className="admin-status" data-active={account.status === "active"} data-program-state={account.status === "pending" ? "review" : undefined}>{statusLabels[account.status]}</span></td>
             <td>
+              {account.updated || "—"}</td><td>
               {account.signInLink && <SchoolLink url={account.signInLink} />}
               <div className="admin-row-actions">
                 {account.edit && <button className="festival-button outlined" type="button" onClick={() => {

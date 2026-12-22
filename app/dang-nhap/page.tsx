@@ -1,3 +1,5 @@
+import { profileReady, setupPath } from "@/lib/phone-verification";
+import { profileSession } from "@/lib/participant-profile";
 import { CircleAlert } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -14,6 +16,8 @@ export const metadata = { title: "Đăng nhập TechFest" };
 export default async function Login({ searchParams }: { searchParams: Promise<AccessQuery & { "loi-dang-nhap"?: string }> }) {
   const params = await searchParams;
   const context = accessContext(params);
+  const session = await profileSession(true);
+  if (session && !profileReady(session.email)) redirect(setupPath(context));
   const participant = await currentParticipant();
   if (participant && !context) redirect("/tai-khoan");
   if (participant && context?.destination === "diem-danh") redirect(accessDestination(context));
