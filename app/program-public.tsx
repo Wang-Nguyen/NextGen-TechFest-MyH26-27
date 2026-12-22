@@ -1,4 +1,6 @@
 import Link from "next/link";
+import Image from "next/image";
+import { ArrowUpRight, CheckCircle2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { ArrowRight, CalendarDays, MapPin, UsersRound, type LucideIcon } from "lucide-react";
 import { InteriorHero } from "./festival-ui";
@@ -44,6 +46,33 @@ export function ProgramCard({ href, title, info, time, venue, ended, registered,
   const end = homeDate?.end;
   const countLabel = `${registrationCount} người đăng ký trên TechFest${capacity === undefined ? "" : `, sức chứa ${capacity} người`}`;
   const registrationStatus = !ended && !registered ? programRegistrationStatus(info, registrationDeadline) : undefined;
+  if (homeDate) {
+    const shortDate = day && (!end || end.slice(0,7) === homeDate.day.slice(0,7));
+    const count = new Intl.NumberFormat("vi-VN");
+    const state = ended ? "Đã kết thúc" : registered ? "Đã đăng ký"
+      : registrationStatus === "closed" ? "Đã hết hạn đăng ký"
+      : registrationStatus === "scheduled" ? "Sắp mở đăng ký" : "";
+    return <article className="day-poster">
+      <Image unoptimized fill src={info.coverUrl || fallbackImage || "/techfest/prototype/event.webp"}
+        alt={info.coverUrl ? info.coverAlt || "" : ""} referrerPolicy="no-referrer" />
+      <div className="day-stamp" aria-label={time}>
+        {shortDate ? <><b>{day}{end && end !== homeDate.day && "–" + end.slice(8,10)}</b>
+          <span>Tháng {Number(month)}<br/>{year}</span></> : <b className="day-range">{time}</b>}
+      </div>
+      <div className="day-copy">
+        <h3><Link href={href}>{title}<ArrowUpRight aria-hidden size={21}/></Link></h3>
+        {venue && <p><MapPin size={18} aria-hidden/>{venue}</p>}
+        <div className="day-attendance" title={countLabel}>
+          <UsersRound size={18} aria-hidden/>
+          <span><strong>{count.format(registrationCount)}</strong> đã đăng ký</span>
+          {capacity !== undefined && <span>{count.format(capacity)} chỗ</span>}
+        </div>
+        {registrationStatus === "open" ?
+          <Link className="day-action" href={registrationHref}>Đăng ký <ArrowRight aria-hidden size={19}/></Link>
+          : state ? <span className="day-state">{registered && <CheckCircle2 size={18} aria-hidden/>}{state}</span> : null}
+      </div>
+    </article>;
+  }
   return <article className="program-list-card">
     <div className="program-card-cover">
       <img src={info.coverUrl || fallbackImage || `/techfest/prototype/${image}.webp`}
@@ -53,14 +82,11 @@ export function ProgramCard({ href, title, info, time, venue, ended, registered,
       <h3><Link href={href}>{title}
         <span className="program-card-arrow" aria-hidden="true"><ArrowRight size={18} /></span>
       </Link></h3>
-      {homeDate && day && (!end || end.slice(0,7)===homeDate.day.slice(0,7))
-        ? <p className="program-card-meta frame-date" aria-label={time}><b>{day}{end && end!==homeDate.day && " - "+end.slice(8,10)}</b><span>Th {Number(month)}<br/>{year}</span></p>
-        : <p className="program-card-meta"><CalendarDays size={17} aria-hidden="true" /><span>{time}</span></p>}
+      <p className="program-card-meta"><CalendarDays size={17} aria-hidden="true" /><span>{time}</span></p>
       {venue && <p className="program-card-meta"><MapPin size={17} aria-hidden="true" /><span>{venue}</span></p>}
       {info.summary && <p className="program-card-summary">{info.summary}</p>}
       <div className="program-card-footer">
         <div className="program-card-states">
-          {homeDate && !ended && !registered && (registrationStatus==="unavailable" || registrationStatus==="scheduled") && <Link className="frame-details" href={href}>Xem tất cả »</Link>}
           {ended && <span className="program-card-status program-registration-closed">Đã kết thúc</span>}
           {registered && <span className="program-card-status program-registered">Đã đăng ký</span>}
           {registrationStatus === "open" &&

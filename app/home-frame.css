@@ -276,3 +276,132 @@
   .festival-home .home-stage .home-stage-photos img{object-position:65% center}
   .festival-home .home-stage .home-stage-photos{mask-image:linear-gradient(90deg,transparent 15%,black 65%)}
 }
+.festival-home .home-calendar .program-directory-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  gap: clamp(18px, 1.65vw, 30px);
+}
+.festival-home .home-calendar .program-directory-item {
+  width: 100%;
+  max-width: 388px;
+  justify-self: center;
+  container-type: inline-size;
+}
+.day-poster {
+  --pad: clamp(16px, 6cqw, 25px);
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 92px;
+  min-height: max(440px, 139cqw);
+  height: 100%;
+  padding: var(--pad);
+  overflow: hidden;
+  border-radius: 24px;
+  background: #071c59;
+  color: white;
+  text-align: left;
+  box-shadow: 0 12px 32px -12px #0e289c52, 0 3px 8px #101b4014;
+}
+.day-poster > img { object-fit: cover; z-index: -2; }
+.day-poster::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg,#04183759,transparent 27%,#01134417 36%,#051644e8 65%,#081455 100%);
+}
+.day-stamp, .day-poster h3 svg {
+  border: 1px solid #ffffff57;
+  background: #061c50a8;
+  backdrop-filter: blur(14px);
+}
+.day-stamp {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  align-self: flex-start;
+  padding: 10px 13px;
+  border-radius: 15px;
+  max-width: calc(100% - 52px);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.day-stamp b { font-size: clamp(23px, 8.5cqw, 34px); letter-spacing: -.04em; line-height: 1.15; }
+.day-stamp .day-range { font-size: 16px; }
+.day-stamp span { border-left: 1px solid #ffffff66; padding-left: 11px; }
+.day-poster h3 { margin: 0; font-size: clamp(23px, 7.7cqw, 30px); line-height: 1.18; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.day-poster h3 a { color: white; text-decoration: none; }
+.day-poster h3 a::after { content: ""; position: absolute; inset: 0; }
+.day-poster h3 svg {
+  position: absolute;
+  right: var(--pad);
+  top: var(--pad);
+  padding: 10px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.day-copy p, .day-attendance {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: clamp(14px, 4.25cqw, 16px);
+  line-height: 1.5;
+  margin: 12px 0 0;
+  color: #f1f6ff;
+  overflow-wrap: anywhere;
+}
+.day-copy p svg,.day-attendance svg { margin-top: 2px; flex: none; color: #96eaff; }
+.day-attendance {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid #ffffff38;
+  font-size: 13px;
+  flex-wrap: wrap;
+  color: #dbe8ff;
+  font-variant-numeric: tabular-nums;
+}
+.day-attendance span:last-child:not(:only-of-type) { margin-left: auto; }
+.day-attendance strong { color: white; }
+.day-action,.day-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 13px;
+  min-height: 48px;
+  font-weight: 700;
+  margin-top: 18px;
+  background: #ffffff1f;
+  color: white;
+}
+.day-poster .day-action { position: relative; color: #101638; background: #eafa69; text-decoration: none; }
+.day-poster:has(h3 a:focus-visible),.day-action:focus-visible { outline: 3px solid #357cff; outline-offset: 4px; }
+@keyframes day-arrive {
+  from { opacity: 0; translate: 0 26px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .home-calendar .program-directory-item {
+      animation: day-arrive linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 32%;
+    }
+  }
+  .day-poster,.day-poster > img,.day-poster h3 svg,.day-action,.day-action svg {
+    transition: transform .38s cubic-bezier(.22,.68,.28,1), box-shadow .3s, background-color .3s, color .3s;
+  }
+  .day-poster > img { transition-duration: .65s; }
+  .day-poster .day-action:active { transform: scale(.965); }
+  @media (hover:hover) {
+    .day-poster:hover { transform: translateY(-6px); box-shadow: 0 20px 40px -12px #152eae66; }
+    .day-poster:hover > img { transform: scale(1.065); }
+    .day-poster:hover h3 svg { background: white; color: #1531ae; transform: rotate(10deg); }
+    .day-action:hover { background: #f2ff97; box-shadow: 0 4px 22px #dfff5840; }
+    .day-action:hover svg { transform: translateX(5px); }
+  }
+}
