@@ -1,4 +1,4 @@
-import { workAccessAccounts, workPrograms, programTasks, workPermissions } from "../../lib/admin-operations";
+import { adminViewer, startStaffSession, can, schoolsFor, reportFor, workStaff, workAccessAccounts, workPrograms, programTasks, workPermissions } from "../../lib/admin-operations";
 import { siteSettings } from "../../lib/admin-operations";
 import { defaults,campaignActive } from "../../lib/site-options";
 import { generateEventReports } from "../../lib/event-reports";
@@ -1120,6 +1120,70 @@ it.runIf(process.env.TECHFEST_LOAD_TEST==="1")("exercises 1500 check-ins, saves 
   expect(reportTable(admin,"danh-gia")?.records[0].slice(3,6)).toEqual([1500,1500,0]);
 },180000);
 
+it("isolates zone sessions, school data, work and approvals across assignments", async () => {
+  database.exec(`
+    INSERT INTO ops_schools VALUES('a','A'),('b','B');
+    INSERT INTO ops_staff(id,username,label,password_hash,role) VALUES
+      ('lead','lead','Lead','x','super'),('other','other','Other','x','operations'),
+      ('peer','peer','Peer','x','operations');
+    INSERT INTO ops_super_admins(staff_id,totp_secret,approved_at) VALUES('lead','x',1),('other','x',1),('peer','x',1);
+    INSERT INTO ops_sites VALUES('event','Event','Hall','2099-01-01',100,'published'),
+      ('private','Private','Hall','2099-01-01',100,'published');
+    INSERT INTO ops_groups VALUES('ga','event','a',2,'approved'),('gb','event','b',2,'approved'),
+      ('secret','private','a',2,'approved');
+  `);
+  const old = startStaffSession("lead");
+  await operate("schools","zone",{label:"North",schools:"a"});
+  await operate("schools","zone",{label:"South",schools:"b"});
+  const [north,south] = rows("SELECT id FROM ops_zones ORDER BY label").map(r=>String(r.id));
+  await expect(operate("schools","zone",{id:south,label:"South",schools:"a"})).rejects.toThrow();
+  const assign = new FormData();
+  assign.set("operation","zone-assign");
+  assign.set("zone",north);
+  for (const account of ["lead","peer"]) assign.append("accounts",account);
+  await perform(admin,"schools",assign,"smtp");
+  await operate("schools","zone-assign",{zone:south,accounts:"other"});
+  expect(adminViewer(old)).toBeUndefined();
+  const token = startStaffSession("lead");
+  const lead=adminViewer(token)!;
+  const other=adminViewer(startStaffSession("other"))!;
+  const peer=adminViewer(startStaffSession("peer"))!;
+  expect(lead.role).toBe("school");
+  expect(can(lead,"staff")).toBe(false);
+  expect(can(lead,"events")).toBe(false);
+  expect(schoolsFor(lead).map(r=>r.id)).toEqual(["a"]);
+  expect(schoolsFor(other).map(r=>r.id)).toEqual(["b"]);
+  expect(workPrograms(lead)).toEqual([]);
+  expect(reportFor(lead)).toEqual([]);
+  await expect(operate("schools","zone-assign",{zone:south,accounts:"lead"},lead)).rejects.toThrow();
+  database.exec(`INSERT INTO ops_work_access VALUES('events','event','lead','approve'),
+    ('events','event','lead','assign'),('events','event','other','approve')`);
+  expect(reportFor(lead).map(r=>r.school)).toEqual(["A"]);
+  expect(reportFor(other).map(r=>r.school)).toEqual(["B"]);
+  expect(workStaff(lead).map(r=>r.id)).toEqual(["peer"]);
+  const base={kind:"events",program:"event"};
+  const job={...base,task:"Prepare",assignee:"peer"};
+  await expect(operate("content","work-assign",{...job,assignee:"other"},lead)).rejects.toThrow();
+  await operate("content","work-assign",job,lead);
+  expect(workPrograms(peer).map(p=>p.id)).toEqual(["event"]);
+  database.prepare("INSERT INTO ops_audit(recorded,actor,role,action,target) VALUES(1,'lead','school','schools.group','ga')").run();
+  expect(reportFor(peer)).toEqual([]);
+  expect(reportFor(lead).map(r=>r.school)).toEqual(["A"]);
+  await expect(operate("schools","enrol",{group:"ga",students:"student@example.com"},peer)).rejects.toThrow("Không tìm thấy đoàn");
+  const id=String(programTasks(peer,"events","event")[0].id);
+  await operate("content","work-submit",{...base,id,result:"done"},peer);
+  expect(programTasks(other,"events","event")).toEqual([]);
+  expect(workPrograms(other)[0].pending).toBe(0);
+  const updated=String(programTasks(lead,"events","event")[0].updated);
+  await expect(operate("content","work-approve",{...base,id,updated},other)).rejects.toThrow();
+  await operate("content","work-approve",{...base,id,updated},lead);
+  await operate("schools","zone-assign",{zone:south,accounts:"peer"});
+  expect(workPrograms(adminViewer(startStaffSession("peer"))!)).toEqual([]);
+  await operate("schools","zone-assign",{zone:south,accounts:"lead"});
+  expect(adminViewer(token)).toBeUndefined();
+  expect(workPrograms(adminViewer(startStaffSession("lead"))!)).toEqual([]);
+});
+
 it("lists eligible work accounts and saves administrator selections", async () => {
   database.prepare("INSERT INTO ops_staff(id,username,label,role,password_hash,active) VALUES('locked','locked','Locked','mentor','x',0),('limited','limited','Limited','judge','x',1)").run();
   database.prepare("INSERT INTO ops_role_restrictions(role,capability) VALUES('judge','delegate')").run();
@@ -1147,7 +1211,8 @@ it("scopes work delegation, corrections and independent approvals to each progra
   expect(workPrograms(staff("other"))).toHaveLength(0);
   const program=String(workPrograms(admin).find(p=>p.kind==="events")!.id);
   const base={kind:"events",program};
-  expect(workPermissions({...admin,role:"super"},base.kind,program)).toEqual({assign:true,approve:true});
+  expect(workPermissions({...admin,id:"super1",role:"super"},base.kind,program)).toEqual({assign:false,approve:false});
+  expect(workPermissions(admin,base.kind,program)).toEqual({assign:true,approve:true});
   const job={...base,task:"Chuẩn bị",assignee:"worker"};
   await expect(operate("content","work-assign",job,staff("reviewer"))).rejects.toThrow();
   await operate("content","work-assign",job,staff("lead"));

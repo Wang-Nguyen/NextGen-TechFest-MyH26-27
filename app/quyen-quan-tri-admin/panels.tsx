@@ -10,7 +10,7 @@ import Form from "next/form";
 import { Activity, Archive, ArrowLeft, ArrowUpRight, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, CircleX, ClipboardCheck, ClipboardList, Clock3, Download, Eye, FileText, FolderOpen, FolderTree, History, ImageIcon, Inbox, LockKeyhole, Pencil, QrCode, Save, Search, Send, Square, Ticket, Trash2, Trophy, Upload, UserMinus, UserRound, UsersRound, X, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import DefinitionEditor from "./danh-gia-truc-tuyen/tao/editor";
-import { libraryFiles, articleCategoryIds, assessmentBankStatus, availableScopeTargets, can, canExportSupport, canManageProgramAttendance, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, programRegistrationResponseCount, programRegistrationResponses, publishedSites, rosterFor, rows, roles, schoolsFor, schoolScope, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
+import { libraryFiles, articleCategoryIds, assessmentBankStatus, availableScopeTargets, can, canExportSupport, canManageProgramAttendance, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, programRegistrationResponseCount, programRegistrationResponses, publishedSites, rosterFor, rows, roles, schoolsFor, groupAccess, zoneEventAccess, zoneManagers, schoolScope, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
 import { reportData, parseReportDates, reportDateParams, reportTable, reportTitles, type ReportKind } from "@/lib/admin-reports";
 import ReportDownloadList from "./report-download-list";
 import ExperiencePanel from "./trai-nghiem/panel";
@@ -489,11 +489,59 @@ function EventSlots({ site, capacity }: { site: string; capacity: number }) {
   </Block>;
 }
 
+function SchoolZones({ v, schools }: { v: Viewer; schools: DataRow[] }) {
+  const zones = rows("SELECT id,label FROM ops_zones WHERE kind='school' ORDER BY label");
+  const membership = new Map(rows("SELECT school_id,zone_id FROM ops_zone_schools").map(r=>[r.school_id,r.zone_id]));
+  const managers = zoneManagers(v);
+  const editor = (zone?: DataRow) => {
+    const choices = schools.filter(h=>!membership.has(h.id) || membership.get(h.id)===zone?.id);
+    return <OperationForm module="schools" operation="zone" record={zone ? s(zone.id) : undefined}
+      label={zone ? "Lưu thay đổi" : "Tạo vùng"} showCancel={false} submitDisabled={!choices.length}>
+      <Input name="label" label="Tên vùng" value={s(zone?.label)} />
+      <div className="zone-choices">
+        {choices.map(h=><label key={h.id}><input type="checkbox" name="schools" value={s(h.id)}
+          defaultChecked={!!zone && membership.get(h.id)===zone.id}/>{h.label}</label>)}
+        {!choices.length && <p>Chưa có trường hoặc đơn vị ngoài vùng.</p>}
+      </div>
+    </OperationForm>;
+  };
+  return <Block title="Vùng quản lý" id="vung-quan-ly">
+    <p className="supporting">Mỗi trường hoặc đơn vị thuộc một vùng. Tài khoản phụ trách chỉ xem được các đơn vị trong vùng và chương trình được phân công.</p>
+    <div className="zone-list">
+      <details><summary>Tạo vùng quản lý</summary>{editor()}</details>
+      {zones.map(zone=>{
+        const units = schools.filter(h=>membership.get(h.id)===zone.id);
+        const assigned = managers.filter(m=>m.scope===zone.id);
+        return <details key={zone.id}>
+          <summary>{zone.label} · {units.length} đơn vị · {assigned.length} tài khoản</summary>
+          <p>{units.map(h=>h.label).join(", ")}</p>
+          <p>{assigned.map(m=>m.label+" ("+m.username+")").join(", ") || "Chưa phân công"}</p>
+          <details><summary>Sửa tên và đơn vị trong vùng</summary>{editor(zone)}</details>
+        </details>;
+      })}
+      {!!zones.length && <details><summary>Gán tài khoản vào vùng</summary>
+        <OperationForm module="schools" operation="zone-assign" label="Gán vùng" showCancel={false}
+          confirmation={{message:"Tài khoản chuyển vùng sẽ đăng xuất, mất quyền chương trình cũ và các việc cũ sẽ được lưu trữ. Tiếp tục?",actionLabel:"Xác nhận gán vùng"}}>
+          <Select name="zone" label="Vùng quản lý" items={options(zones)} />
+          <div className="zone-choices">
+            {managers.map(m=><label key={m.id}><input type="checkbox" name="accounts" value={s(m.id)}/>
+              {m.label} · {m.username} · {roles[m.role as keyof typeof roles]} · {zones.find(z=>z.id===m.scope)?.label ?? schools.find(h=>h.id===m.scope)?.label ?? "Chưa gán vùng"}
+            </label>)}
+            {!managers.length && <p>Chưa có tài khoản nhân sự phù hợp đang hoạt động.</p>}
+          </div>
+        </OperationForm>
+      </details>}
+    </div>
+  </Block>;
+}
+
 function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
   const scope=siteScope(v); const school=schoolScope(v);
   const canManageUnits = ops(v);
   const pupils=v.role==="school" && v.scope ? rosterFor(v) : [];
-  const sites=v.role==="school" ? publishedSites().filter(row=>!row.ended_at) :
+  const events=zoneEventAccess(v);
+  const access=groupAccess(v);
+  const sites=v.role==="school" ? publishedSites().filter(row=>!row.ended_at && events?.has(String(row.id))!==false) :
     rows(`SELECT s.id,s.label FROM ops_sites s LEFT JOIN ops_program_endings p ON p.site_id=s.id
       WHERE p.ended_at IS NULL AND ${scopeFilter("s.id")} ORDER BY s.day,s.label`,scope);
   const schools = schoolsFor(v);
@@ -503,8 +551,8 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
     LEFT JOIN ops_group_details d ON d.group_id=g.id
     LEFT JOIN (SELECT group_id,COUNT(*) AS issued FROM ops_roster GROUP BY group_id) r ON r.group_id=g.id
     LEFT JOIN ops_program_endings p ON p.site_id=g.site_id
-    WHERE ${scopeFilter("s.id")} AND ${scopeFilter("h.id", "school")} AND s.id NOT IN (SELECT site_id FROM ops_removed_sites)
-    ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=g.id AND log.action LIKE 'schools.%'),g.rowid) DESC,g.rowid DESC`,scope,school);
+    WHERE ${scopeFilter("s.id")} AND ${scopeFilter("h.id", "school")} AND ${access.sql} AND s.id NOT IN (SELECT site_id FROM ops_removed_sites)
+    ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=g.id AND log.action LIKE 'schools.%'),g.rowid) DESC,g.rowid DESC`,scope,school,...access.values);
   const approved=groups.filter(r=>r.status==="approved" && r.closed_at===null && !r.ended_at).map(r=>({value:s(r.id),label:`${r.school} · ${r.site}`}));
   const delegationColumns = ["Trường hoặc đơn vị", "Điểm tổ chức", "Đã cấp", "Trạng thái", "Chi tiết"];
   const schoolTotals = new Map<string, { groups: number; issued: number }>();
@@ -522,6 +570,7 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
         <Input name="label" label="Tên trường hoặc đơn vị" />
       </OperationForm>
     </Block>}
+    {hasAdminAccess(v) && !addingUnit && <SchoolZones v={v} schools={schools}/>}
     <Block title="Danh sách trường và đơn vị" action={<span className="supporting school-directory-count">{schools.length} mục</span>}>
       <Table tableClassName="school-directory-table" heads={["Trường hoặc đơn vị", "Số đoàn", "Suất đã cấp", ...(canManageUnits ? ["Thao tác"] : [])]} count={schools.length}>
         {schools.map(row => <tr key={row.id} role="row"><td role="cell" className="school-directory-name">{row.label}</td>

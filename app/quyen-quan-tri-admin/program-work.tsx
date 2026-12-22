@@ -8,10 +8,10 @@ export function WorkAccess({viewer}:{viewer:Viewer}) {
   const staff = workAccessAccounts(viewer);
   return <div className="work-permissions">
     <input type="hidden" name="work-access-form" value="1"/>
-    <p className="supporting">Chọn một hoặc nhiều tài khoản cho từng quyền trong ngày hội. Quản trị viên luôn có cả hai quyền, kể cả khi chưa được chọn.</p>
+    <p className="supporting">Chọn một hoặc nhiều tài khoản cho từng quyền trong ngày hội. Tài khoản quản trị gốc luôn có cả hai quyền, kể cả khi chưa được chọn.</p>
     {!staff.length && <p>Chưa có tài khoản đủ điều kiện. Hãy kiểm tra vai trò và trạng thái tài khoản nhân sự.</p>}
     {staff.map(person=><fieldset key={String(person.id)}>
-      <legend>{person.label}{person.id === viewer.id ? " (Bạn)" : ""} · {person.username} · {roles[person.role as Role]}</legend>
+      <legend>{person.label}{person.id === viewer.id ? " (Bạn)" : ""} · {person.username} · {roles[person.role as Role]}{person.zone_label ? " · "+person.zone_label : ""}</legend>
       {["assign","approve"].map(permission=><label key={permission}>
         <input type="checkbox" name={"work-"+permission} value={String(person.id)}/>
         {permission==="assign"?"Giao việc":"Duyệt công việc"}
@@ -37,12 +37,16 @@ export default function ProgramWork({viewer,selected}:{viewer:Viewer;selected?:s
       </select></label>
       <button className="admin-primary">Xem công việc</button>
     </form>
+    <article>
+      <strong>{kinds[kind]} · {current.title}</strong>
+      {kind==="events" && <p>{String(current.day).split("-").reverse().join("/")} · {current.venue}</p>}
+    </article>
     {rights.assign && <details><summary>Giao việc</summary>
       <OperationForm module="content" operation="work-assign" label="Giao việc" showCancel={false}>
         {fields}
         <label className="ops-field">Người thực hiện<select name="assignee" required defaultValue="">
           <option value="">Chọn nhân sự</option>
-          {workStaff().map(p=><option key={String(p.id)} value={String(p.id)}>{p.label} · {p.username} · {roles[p.role as Role]}</option>)}
+          {workStaff(viewer).map(p=><option key={String(p.id)} value={String(p.id)}>{p.label} · {p.username} · {roles[p.role as Role]}{p.zone_label ? " · "+p.zone_label : ""}</option>)}
         </select></label>
         <label className="ops-field">Nội dung công việc<textarea name="task" required maxLength={500}/></label>
       </OperationForm>

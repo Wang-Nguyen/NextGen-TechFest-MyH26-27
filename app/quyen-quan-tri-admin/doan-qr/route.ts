@@ -2,7 +2,7 @@ import { cookies, headers } from "next/headers";
 import { strToU8, zipSync } from "fflate";
 import QRCode from "qrcode";
 import { adminCookieName } from "@/lib/store";
-import { adminViewer, audit, can, rows, scopeFilter, schoolScope, siteScope } from "@/lib/admin-operations";
+import { adminViewer, audit, can, groupAccess, rows, scopeFilter, schoolScope, siteScope } from "@/lib/admin-operations";
 import { isAdminNetworkAllowed } from "@/lib/admin-network";
 
 export async function GET(request:Request) {
@@ -10,11 +10,12 @@ export async function GET(request:Request) {
   if(!viewer || !can(viewer,"schools") || !isAdminNetworkAllowed(await headers())) return new Response(null,{status:403});
   const group=new URL(request.url).searchParams.get("group");
   if(!group || group.length>64) return new Response(null,{status:400});
+  const access=groupAccess(viewer);
   const passes=rows(`SELECT r.code,a.student_id FROM ops_roster r JOIN ops_groups g ON g.id=r.group_id
     JOIN registrations a ON r.email=a.email WHERE g.id=? AND g.status='approved' AND a.deleted_at IS NULL
     AND NOT EXISTS(SELECT 1 FROM ops_removed_sites x WHERE x.site_id=g.site_id)
     AND a.locked_at IS NULL AND a.verified_at IS NOT NULL AND ${scopeFilter("g.school_id","school")}
-    AND ${scopeFilter("g.site_id")} ORDER BY r.rowid`,group,schoolScope(viewer),siteScope(viewer));
+    AND ${scopeFilter("g.site_id")} AND ${access.sql} ORDER BY r.rowid`,group,schoolScope(viewer),siteScope(viewer),...access.values);
   if(!passes.length) return new Response(null,{status:404});
   const files:Record<string,Uint8Array>={};
   const index=["STT,Mã học sinh,Mã tham gia"];

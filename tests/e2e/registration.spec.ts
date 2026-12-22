@@ -2676,6 +2676,57 @@ test("admin can configure the homepage and view operations at mobile widths",asy
   }
 });
 
+test("school zone creation and manager assignment restrict the next login", async ({page})=>{
+  const root="/quyen-quan-tri-admin";
+  await page.goto(root);
+  await loginOwner(page);
+  await expect(page.getByRole("heading",{name:"Tổng quan"})).toBeVisible();
+  const db=new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  const account=randomUUID(), school=randomUUID(), outside=randomUUID(), zone=randomUUID();
+  const password=randomUUID();
+  try {
+    db.prepare("INSERT INTO ops_schools VALUES(?,?),(?,?)").run(school,school,outside,outside);
+    db.prepare("INSERT INTO ops_staff VALUES(?,?,?,?,'operations',NULL,1)").run(account,account,"Manager",await hashPassword(password));
+    db.prepare("INSERT INTO ops_super_admins(staff_id,totp_secret,approved_at) VALUES(?,?,1)").run(account,"A".repeat(32));
+    await page.goto(root+"?m=schools");
+    const panel=page.locator("#vung-quan-ly");
+    await panel.getByText("Tạo vùng quản lý",{exact:true}).click();
+    await panel.getByLabel("Tên vùng").fill(zone);
+    await panel.getByLabel(school).check();
+    await panel.getByRole("button",{name:"Tạo vùng",exact:true}).click();
+    await expect(panel.locator("summary").filter({hasText:zone})).toBeVisible();
+    await panel.getByText("Gán tài khoản vào vùng",{exact:true}).click();
+    await panel.locator("select[name=zone]").selectOption({label:zone});
+    await panel.getByLabel(account).check();
+    await panel.getByRole("button",{name:"Gán vùng",exact:true}).click();
+    await page.getByRole("button",{name:"Xác nhận gán vùng"}).click();
+    await expect(panel.locator("summary").filter({hasText:zone})).toContainText("1 tài khoản");
+    await page.context().clearCookies();
+    await page.goto(root);
+    const counter=Buffer.alloc(8);
+    counter.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)));
+    const mac=createHmac("sha1",Buffer.alloc(20)).update(counter).digest();
+    const code=String((mac.readUInt32BE(mac[19]&15)&0x7fffffff)%1000000).padStart(6,"0");
+    await page.locator("#login-name").fill(account);
+    await page.locator("#login-password").fill(password);
+    await page.locator("#login-code").fill(code);
+    await page.getByRole("button",{name:"Đăng nhập",exact:true}).click();
+    await expect(page.getByRole("heading",{name:"Tổng quan"})).toBeVisible();
+    await expect(page.getByRole("link",{name:"Công việc chương trình"})).toHaveCount(0);
+    await page.goto(root+"?m=schools");
+    await expect(page.getByText(school,{exact:true})).toBeVisible();
+    await expect(page.getByText(outside,{exact:true})).toHaveCount(0);
+    await expect(panel).toHaveCount(0);
+  } finally {
+    db.prepare("DELETE FROM ops_staff_sessions WHERE staff_id=?").run(account);
+    db.prepare("DELETE FROM ops_super_admins WHERE staff_id=?").run(account);
+    db.prepare("DELETE FROM ops_staff WHERE id=?").run(account);
+    db.prepare("DELETE FROM ops_zones WHERE label=?").run(zone);
+    db.prepare("DELETE FROM ops_schools WHERE id IN (?,?)").run(school,outside);
+    db.close();
+  }
+});
+
 test("program work permissions are available only when creating a festival",async({page})=>{
   const root="/quyen-quan-tri-admin";
   await page.goto(root);
@@ -2736,7 +2787,7 @@ test("all staff roles have scoped navigation and restricted report downloads", a
     ] as const) {
       const user=randomUUID();
       await page.context().clearCookies();
-      database.prepare("INSERT INTO ops_staff VALUES(?,?,?,?,?,?,1)").run(user,user,role,encoded,role,"scope-"+user);
+      database.prepare("INSERT INTO ops_staff VALUES(?,?,?,?,?,?,1)").run(user,user,role,encoded,role,["super","operations"].includes(role) ? null : "scope-"+user);
       database.prepare("INSERT INTO ops_super_admins(staff_id,totp_secret,approved_at) VALUES(?,?,1)").run(user,"A".repeat(32));
       await page.goto(root);
       const counter=Buffer.alloc(8);

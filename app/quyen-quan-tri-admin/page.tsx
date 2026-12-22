@@ -7,7 +7,7 @@ import Link from "next/link";
 import { forbidden, redirect } from "next/navigation";
 import { ShieldCheck, ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, ClipboardCheck, Plus, Ticket, UsersRound } from "lucide-react";
 import { isMailPreview, verificationMode } from "@/lib/mail";
-import { adminViewer, audit, can, globalOperator, hasAdminAccess, isAdministrator, reportFor, roles } from "@/lib/admin-operations";
+import { adminViewer, workPrograms, audit, can, globalOperator, hasAdminAccess, isAdministrator, reportFor, roles } from "@/lib/admin-operations";
 import AdminLoginForm from "./login-form";
 import Enrollment from "./owner-enrollment";
 import { hasPasswordHash } from "@/lib/password";
@@ -87,7 +87,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     audit(viewer,"page.denied",key || "unknown");
     forbidden();
   }
-  const showWork = permitted(viewer, "work");
+  const showWork = permitted(viewer, "work") && (isAdministrator(viewer) || workPrograms(viewer).length > 0);
+  if (!params.m && params.congViec && !showWork) forbidden();
   if (!params.m && params.congViec && showWork) {
     return <AdminWorkspace name={viewer.name} role={roles[viewer.role]} title="Công việc chương trình"
       current="work" links={links} mailPreview={mayOpenMailPreview} showWork>

@@ -129,7 +129,15 @@ Mỗi nhân sự xem bài viết, thư viện media và thống kê bài viết 
 
 Cả Quản trị viên và Super Admin có thể mời, sửa thông tin, khóa và mở khóa tài khoản người tham gia. Máy chủ kiểm tra quyền theo mục và tiếp tục kiểm tra phạm vi điểm, trường, người soạn hoặc hồ sơ được phân công trước khi thực hiện thao tác. [Quy tắc phân quyền](lib/admin-operations.ts)
 
-Trong **Tài khoản và quyền**, Phạm vi chỉ áp dụng cho Điều phối, check-in, mentor và đại diện trường; các tài khoản này chọn một điểm/trường hoặc Zone cùng loại để giới hạn dữ liệu. Các vai trò khác dùng quyền và phân công sẵn có. Quản trị viên có thể sửa thông tin tài khoản nhân sự; để trống ô khóa TOTP khi sửa để giữ nguyên khóa. Cấp lại khóa sẽ kết thúc các phiên của tài khoản đó. Các Zone đã cấu hình vẫn có thể được gán cho tài khoản, nhưng trang quản lý Zone hiện không hiển thị trong menu quản trị.
+Trong **Tài khoản và quyền**, Điều phối, check-in, mentor và đại diện trường có thể chọn điểm, trường hoặc vùng cùng loại. Khi sửa nhân sự, để trống ô khóa TOTP để giữ nguyên khóa. Cấp lại khóa sẽ kết thúc các phiên của tài khoản đó.
+
+#### Gán vùng và phân công chương trình
+
+1. Vào **Trường và đơn vị → Vùng quản lý → Tạo vùng quản lý**, đặt tên và chọn một hoặc nhiều đơn vị. Mỗi đơn vị thuộc tối đa một vùng trường. Mở tên vùng để sửa danh sách.
+2. Chọn **Gán tài khoản vào vùng**. Quản trị viên gốc có thể gán Super Admin nhân sự đã duyệt, Ban điều hành và Đại diện trường. Super Admin toàn hệ thống có thể gán hai nhóm sau. Tài khoản cấu hình trên máy chủ không nằm trong danh sách này.
+3. Gán vùng trước khi giao việc. Khi chuyển vùng, tài khoản phải đăng nhập lại, dùng quyền Đại diện trường trong vùng mới, mất quyền chương trình cũ và các việc đã nhận được lưu trữ. Quyền toàn hệ thống của tài khoản đó không còn hiệu lực trong vùng.
+4. Quản trị viên gốc có thể giao việc từ **Công việc chương trình** hoặc cấp quyền giao, duyệt khi tạo ngày hội. Tài khoản khác chỉ thấy chương trình sau khi nhận việc hoặc được cấp quyền tương ứng. Người giao theo dõi việc mình giao. Người duyệt xem bài đã gửi trong phạm vi và không được tự duyệt.
+5. Tài khoản vùng chỉ xem đoàn của đơn vị trong vùng tại ngày hội được phân công. Các đoàn do tài khoản đại diện khác tạo được ẩn cả trong báo cáo và tệp xuất.
 
 ### Kích hoạt TOTP
 
