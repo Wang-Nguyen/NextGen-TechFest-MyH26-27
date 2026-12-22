@@ -1,3 +1,4 @@
+import HomeBanner from "../home-banner";
 import { ArrowUpRight, ChevronRight } from "lucide-react";
 import NewsRows from "../news-rows";
 import Link from "next/link";
@@ -26,7 +27,8 @@ export function NewsBreadcrumb({ children }: { children: ReactNode }) {
 export function NewsMasthead({ title, categories, activeId }: {
   title: string; categories: NewsCategory[]; activeId?: string;
 }) {
-  return <header className="news-masthead">
+  return <header className="news-masthead motion-header">
+    <HomeBanner />
     <div className="container news-wrap">
       {activeId && <NewsBreadcrumb><span aria-current="page">{title}</span></NewsBreadcrumb>}
       <h1>{title}</h1>

@@ -1,0 +1,82 @@
+/* Shared fallback for public pages until they have individual artwork. */
+.festival-page .motion-header {
+  --page-accent: #2433ca;
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  align-items: center;
+  min-height: clamp(360px, 34vw, 600px);
+  padding-block: clamp(40px, 4vw, 75px);
+  color: #031654;
+  background: linear-gradient(110deg, #eff9ff, #cbe9ff);
+}
+.motion-header .home-stage-art {
+  position: absolute;
+  inset: 0 0 0 24%;
+  pointer-events: none;
+  z-index: -1;
+  mask-image: linear-gradient(to right, transparent, black 48%);
+}
+.festival-page .motion-header .home-stage-photos {
+  position: absolute;
+  inset: 0;
+  mask: none;
+  opacity: 1;
+  filter: none;
+}
+.motion-header .home-stage-photos :is(img,video) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: right center;
+}
+.motion-header video { opacity: 0; }
+.motion-header video[data-ready=true] { opacity: 1; }
+.festival-page .motion-header > .container {
+  width: min(89%, 1420px);
+  max-width: none;
+  padding-block: 0;
+  display: block;
+}
+.motion-header :is(.interior-hero-copy,.booking-hero-inner>div,.privacy-hero-inner>div:first-child),
+.motion-header.news-masthead .news-wrap > * { max-width: 50%; }
+.motion-header .privacy-hero-icon { display: none; }
+.festival-page .motion-header :is(h1,.breadcrumb a,.news-breadcrumb a) { color: #061858; }
+.festival-page .motion-header h1 {
+  font-size: clamp(2rem, 4.05vw, 4.4rem);
+  letter-spacing: -.045em;
+  line-height: 1.13;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.festival-page .motion-header :is(.breadcrumb,.news-breadcrumb,p,.booking-zone) { color: #223758; }
+.festival-page .motion-header :is(.breadcrumb [aria-current],.booking-eyebrow,h1 span) { color: #2936c1; }
+.festival-page .motion-header .festival-button:is(.filled,.program-registration-action) {
+  background: linear-gradient(105deg,#101ace,#8c21ed);
+  color: white;
+  border-color: transparent;
+}
+.festival-page .motion-header .festival-button.outlined {
+  color: #081a55;
+  background: #fff;
+  border-color: #98aefb;
+}
+.festival-page .motion-header .festival-button:hover { box-shadow: 0 6px 18px #1836c52b; }
+.festival-page .motion-header :is(a,button):focus-visible { outline-color: #1726c5; }
+@media (max-width: 820px) {
+  .festival-page .motion-header {
+    background: linear-gradient(#f3faff,#a6dcff);
+    padding: 32px 0 56vw;
+    min-height: 0;
+  }
+  .motion-header .home-stage-art {
+    inset: auto 0 0;
+    height: 57vw;
+    mask-image: linear-gradient(transparent, black 18%);
+  }
+  .motion-header :is(.interior-hero-copy,.booking-hero-inner>div,.privacy-hero-inner>div:first-child),
+  .motion-header.news-masthead .news-wrap > * { max-width: none; }
+}

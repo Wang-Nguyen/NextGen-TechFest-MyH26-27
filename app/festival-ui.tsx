@@ -1,3 +1,4 @@
+import HomeBanner from "./home-banner";
 import { ArrowDown, ArrowUpRight, CalendarDays, ChevronRight, Clock3, Compass, ListChecks, Monitor, MonitorCheck, Trophy } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -30,13 +31,15 @@ export function PrototypeImage({ name, className = "", sizes = "(max-width: 600p
   </figure>;
 }
 
-export function InteriorHero({ category, title, description, image, cover, hideImageOnMobile = false, children }: {
+export function InteriorHero({ category, title, description, cover, hideImageOnMobile = false, children }: {
   category: string; title: string; description: string; image?: PrototypeImageName;
   cover?: { src: string; alt: string }; hideImageOnMobile?: boolean; children?: ReactNode;
 }) {
   const photoClass = hideImageOnMobile ? "interior-photo mobile-text-only" : "interior-photo";
-  return <section className="interior-hero">
-    <div className={`container ${image || cover ? "interior-hero-grid" : ""}`}>
+  const motion = !cover;
+  return <section className={motion ? "interior-hero motion-header" : "interior-hero"}>
+    {motion && <HomeBanner />}
+    <div className={`container ${cover ? "interior-hero-grid" : ""}`}>
       <div className="interior-hero-copy" data-parallax-copy>
         <nav className="breadcrumb" aria-label="Đường dẫn trang"><Link href="/">Trang chủ</Link><ChevronRight size={14} aria-hidden="true" /><span aria-current="page">{category}</span></nav>
         <h1>{title}</h1>
@@ -45,8 +48,7 @@ export function InteriorHero({ category, title, description, image, cover, hideI
       </div>
       {cover ? <figure className={`prototype-photo ${photoClass}`}>
         <img src={cover.src} alt={cover.alt} referrerPolicy="no-referrer" />
-      </figure> : image && <PrototypeImage name={image} className={photoClass}
-        sizes="(max-width: 820px) 100vw, min(67vw, 50vw + 220px)" eager={!hideImageOnMobile} />}
+      </figure> : null}
     </div>
   </section>;
 }

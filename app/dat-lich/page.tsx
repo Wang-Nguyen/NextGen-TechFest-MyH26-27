@@ -1,6 +1,7 @@
+import HomeBanner from "../home-banner";
 import { publicSeo } from "@/lib/public-seo";
 import { redirect } from "next/navigation";
-import { CalendarCheck, CalendarClock, CalendarDays, Check, CircleAlert, Clock3, MapPin, MessageCircleMore, UserRoundSearch, UsersRound } from "lucide-react";
+import { CalendarCheck, CalendarClock, CalendarDays, CircleAlert, Clock3, MapPin, UserRoundSearch, UsersRound } from "lucide-react";
 import { mentorList, publicSlots, reserve, slotTime } from "@/lib/booking";
 import { currentParticipant } from "@/lib/participant-access";
 import { CancelBooking, Directory } from "./directory";
@@ -41,7 +42,8 @@ export default async function BookingPage({ searchParams }: { searchParams: Prom
     result === "busy" ? "Khung giờ này không còn phù hợp. Vui lòng chọn giờ khác." : "";
 
   return <main className="festival-page booking-page">
-    <section className="booking-hero">
+    <section className="booking-hero motion-header">
+      <HomeBanner />
       <div className="container booking-hero-inner">
         <div>
           <span className="booking-eyebrow"><UsersRound size={18}/>Tư vấn 1:1</span>
@@ -49,10 +51,7 @@ export default async function BookingPage({ searchParams }: { searchParams: Prom
           <p>Gặp gỡ chuyên gia, trao đổi về ý tưởng và tìm hướng đi cho dự án của bạn.</p>
           <span className="booking-zone"><Clock3 size={16}/>Giờ Việt Nam (GMT+7)</span>
         </div>
-        <div className="booking-art" aria-hidden="true">
-          <div className="booking-calendar">{Array.from({ length: 15 }, (_, i) => <i key={i}>{i === 8 && <Check/>}</i>)}</div>
-          <MessageCircleMore/><Check/>
-        </div>
+
       </div>
     </section>
     <div className="container booking-content" id="booking-content">

@@ -12,7 +12,11 @@ test("public pages render and legacy entry points resolve", async ({ request }) 
   for (const path of publicPaths) {
     const response = await request.get(path);
     expect(response.status(), path).toBe(200);
-    expect(await response.text(), path).toContain("<main");
+    const html = await response.text();
+    expect(html, path).toContain("<main");
+    if (["/gioi-thieu", "/ngay-hoi", "/cuoc-thi", "/danh-gia", "/tin-tuc", "/huong-dan", "/cong-truong"].includes(path)) {
+      expect(html, path).toContain("/techfest/home/hero.mp4");
+    }
   }
   for (const [path, destination] of [
     ["/login", "/dang-nhap"], ["/quyen-rieng-tu", "/chinh-sach-bao-mat"],

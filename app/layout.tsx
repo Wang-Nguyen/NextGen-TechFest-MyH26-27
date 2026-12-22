@@ -16,6 +16,7 @@ import "./festival.css";
 import "./festival-identity.css";
 import "./festival-pages.css";
 import "./page-arrival.css";
+import "./public-banner.css";
 import SiteHeader from "./site-header";
 import SiteFooter from "./site-footer";
 import ScrollEffects from "./scroll-effects";

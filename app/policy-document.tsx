@@ -1,3 +1,4 @@
+import HomeBanner from "./home-banner";
 import { ChevronRight, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -10,7 +11,8 @@ export default function PolicyDocument({ title, description, icon: DocumentIcon,
   topics: { id: string; title: string; icon: LucideIcon; content: ReactNode }[];
 }) {
   return <main className="festival-page privacy-page">
-    <header className="interior-hero privacy-hero">
+    <header className="interior-hero privacy-hero motion-header">
+      <HomeBanner />
       <div className="container privacy-container privacy-hero-inner">
         <div>
           <nav className="breadcrumb" aria-label="Đường dẫn trang">
