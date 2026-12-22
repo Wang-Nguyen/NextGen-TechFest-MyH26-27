@@ -22,6 +22,9 @@ import ScrollEffects from "./scroll-effects";
 import DateInputPolicy from "./date-input-policy";
 import ProgramUpdates from "./program-updates";
 
+// Site settings use the private PostgreSQL network, available only at runtime.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: { default: "NEXTGEN TECHFEST 2027", template: "%s | NEXTGEN TECHFEST 2027" },
   description: "Ngày hội công nghệ số dành cho học sinh THPT. Khám phá AI, Robotics, Drone mô phỏng, Game và sáng tạo số.",
