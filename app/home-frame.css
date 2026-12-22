@@ -628,21 +628,5 @@
   content:"";position:absolute;inset:0;
   background:linear-gradient(transparent 62%,#5665de4a 78%,#1217c4 100%);
 }
-.home-stage .banner-playback {
-  position:absolute;
-  z-index:3;
-  right:clamp(14px,2vw,36px);
-  bottom:18px;
-  display:grid;
-  place-items:center;
-  width:44px;height:44px;
-  border:1px solid #ffffff8c;
-  border-radius:50%;
-  color:white;background:#051b57aa;
-  pointer-events:auto;
-  cursor:pointer;
-}
-.home-stage .banner-playback:hover {background:#071557}
-.home-stage .banner-playback:focus-visible{outline:3px solid white;outline-offset:2px}
 @media(max-width:1099px){.home-stage-photos video{object-position:65% center}}
 @media(max-width:760px){.home-stage-photos video{object-position:right center}}

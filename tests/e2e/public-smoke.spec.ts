@@ -25,6 +25,16 @@ test("public pages render and legacy entry points resolve", async ({ request }) 
   }
 });
 
+test("homepage banner loops automatically without playback controls", async ({ page }) => {
+  await page.goto("/");
+  const video = page.locator(".home-stage video");
+  await expect(video).toHaveJSProperty("autoplay", true);
+  await expect(video).toHaveJSProperty("loop", true);
+  await expect(video).toHaveJSProperty("muted", true);
+  await expect(video).toHaveJSProperty("controls", false);
+  await expect(page.locator(".home-stage-art button")).toHaveCount(0);
+});
+
 test("homepage links have no hover underline and the header opens TechFest sign-in", async ({ page }) => {
   await page.goto("/");
   for (const selector of [".tf-btn", ".frame-tests a", ".frame-footer nav a", ".home-zone-copy a"]) {
