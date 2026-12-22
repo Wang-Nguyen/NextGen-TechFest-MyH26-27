@@ -55,7 +55,12 @@ export function Steps({ steps }: { steps: readonly (readonly [string, string])[]
   return <section className="tf-steps" aria-labelledby="home-steps-title">
     <h2 id="home-steps-title">5 bước tham gia</h2>
     <div className="tf-step-grid" data-selected={selected}>{steps.map(([title, description], index) => <button key={title} type="button"
-      aria-pressed={selected === index} onClick={() => setSelected(index)}
+      aria-label={`Bước ${index + 1}: ${title}`} aria-pressed={selected === index}
+      onPointerEnter={event => {
+        if (event.pointerType === "mouse") setSelected(index);
+      }}
+      onFocus={event => { if (event.currentTarget.matches(":focus-visible")) setSelected(index); }}
+      onClick={() => setSelected(index)}
       style={{ backgroundImage: `url(/techfest/home/step${index}.webp)` }}>
       <span>0{index + 1}</span><strong>{title}</strong>
       <small>{selected === index ? description : "Xem chi tiết"}</small>

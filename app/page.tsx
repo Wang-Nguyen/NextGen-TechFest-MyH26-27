@@ -4,7 +4,7 @@ import { siteSettings } from "@/lib/admin-operations";
 import { articleLibraryImagePath } from "@/lib/article-document";
 import Image from "next/image";
 import Experiences from "./trai-nghiem/catalog";
-import { ArrowRight, ArrowUpRight, CalendarDays, Check, Compass, School, Trophy } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Bot, BrainCircuit, CalendarDays, Check, Compass, Cpu, Gamepad2, Mouse, ScanFace, School, Trophy } from "lucide-react";
 import Link from "next/link";
 import { pageNews, publishedAssessments, publishedContent, publishedSites, publishedTracks, registeredProgramIds } from "@/lib/admin-operations";
 import { articleExcerpt } from "@/lib/article-document";
@@ -98,7 +98,12 @@ export default async function Home() {
       <div className="container">
         <SectionTitle title="Ba cụm trải nghiệm" />
         <div className="home-zone-grid">
-          <div className="home-zone-orbit" aria-hidden="true" />
+          <div className="home-zone-orbit" aria-hidden="true">
+            <span>NEXTGEN<strong>TECHFEST</strong></span>
+            <div className="orbit-track"><BrainCircuit/><Cpu/></div>
+            <div className="orbit-track"><ScanFace/><Bot/></div>
+            <div className="orbit-track"><Gamepad2/><Mouse/></div>
+          </div>
           {zones.map((zone, index) => <article className={`home-zone home-zone-${zone.letter.toLowerCase()}`} key={zone.letter}>
             <div className="home-zone-copy">
               <p className="home-zone-label">Cụm {zone.letter}</p>
@@ -193,7 +198,9 @@ export default async function Home() {
       </div></section>
     </div>
 
-    <section className="home-join"><div className="container">
+    <section className="home-join">
+      <div className="join-art" aria-hidden="true"><i/><i/><i/><i/><i/><i/></div>
+      <div className="container">
       <div><span className="frame-badge">✕　NEXTGEN TECHFEST 2027</span><h2>Sẵn sàng khám phá khả năng của bạn?</h2><p>Thử công nghệ. Chạm năng lực. Kiến tạo tương lai.</p></div>
       <div className="action-row"><Link className="festival-button filled" href="/dang-ky-ngay-hoi"><Compass size={18} aria-hidden="true" /> Đăng ký ngày hội</Link></div>
     </div></section>

@@ -25,6 +25,26 @@ test("public pages render and legacy entry points resolve", async ({ request }) 
   }
 });
 
+test("participation steps expand on hover and keyboard focus", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const steps = page.locator(".tf-step-grid button");
+  await expect(steps).toHaveCount(5);
+  for (const index of [0, 1, 2, 3, 4]) {
+    const step = steps.nth(index);
+    await step.hover();
+    await expect(step).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(() => step.evaluate(el => el.clientWidth)).toBeGreaterThan(350);
+  }
+  await page.mouse.move(0, 0);
+  await steps.first().focus();
+  await page.keyboard.press("Tab");
+  await expect(steps.nth(1)).toHaveAttribute("aria-pressed", "true");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator(".orbit-track").first()).toHaveCSS("animation-name", "none");
+  await expect(page.locator(".join-art i").first()).toHaveCSS("animation-name", "none");
+});
+
 test("home and admin sign-in fit the supported viewport widths", async ({ page }, testInfo) => {
   test.setTimeout(120_000);
   const pageErrors: string[] = [];
