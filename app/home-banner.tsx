@@ -1,64 +1,59 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { Pause, Play } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
-const standardPhotos = [
-  { src: "/techfest/home/sky.webp", alt: "Robot và máy bay không người lái mô phỏng tại ngày hội công nghệ" },
-] as const;
-
-const rotationDelay = 10_000;
-const motionPreference = "(prefers-reduced-motion: reduce)";
-
-function subscribeToMotionPreference(update: () => void) {
-  const preference = window.matchMedia(motionPreference);
-  preference.addEventListener("change", update);
-  return () => preference.removeEventListener("change", update);
-}
-
-const prefersLessMotion = () => window.matchMedia(motionPreference).matches;
-const initialMotionPreference = () => false;
-
-export default function HomeBanner({custom}:{custom?:{src:string;alt:string}}) {
-  const photos=custom?[custom]:standardPhotos;
-  const [slide, setSlide] = useState<{ active: number; previous: number | null }>({ active: 0, previous: null });
-  const { active, previous } = slide;
-  const reduceMotion = useSyncExternalStore(subscribeToMotionPreference, prefersLessMotion, initialMotionPreference);
+export default function HomeBanner({ custom }: { custom?: { src: string; alt: string } }) {
+  const player = useRef<HTMLVideoElement>(null);
+  const [enabled, setEnabled] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    if (reduceMotion || photos.length<2) return;
-    let timer: number | undefined;
-
-    function schedule() {
-      window.clearTimeout(timer);
-      if (!document.hidden) {
-        timer = window.setTimeout(() => {
-          setSlide(({ active }) => ({ active: (active + 1) % photos.length, previous: active }));
-        }, rotationDelay);
-      }
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    function update() {
+      setEnabled(!custom && !preference.matches);
+      setReady(false);
     }
+    update();
+    preference.addEventListener("change", update);
+    return () => preference.removeEventListener("change", update);
+  }, [custom]);
 
-    schedule();
-    document.addEventListener("visibilitychange", schedule);
+  useEffect(() => {
+    const video = player.current;
+    if (!enabled || !video || paused) {
+      video?.pause();
+      return;
+    }
+    let current = true;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) video.pause();
+      else video.play().catch(error => {
+        if (current && error.name !== "AbortError") setEnabled(false);
+      });
+    });
+    observer.observe(video);
     return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", schedule);
+      current = false;
+      observer.disconnect();
+      video.pause();
     };
-  }, [active, reduceMotion, photos.length]);
+  }, [enabled, paused]);
 
-  return <div className="home-stage-art" role="group" aria-label="Ảnh banner TechFest">
+  return <div className="home-stage-art">
     <div className="home-stage-photos">
-      {photos.map(({ src, alt }, index) => <div className="home-stage-slide" key={src}
-        data-active={index === active} data-previous={index === previous}
-        data-reveal={index === active && previous !== null} aria-hidden={index !== active}>
-        <Image unoptimized src={src} alt={alt} fill preload={index === 0}
-          sizes="100vw" />
-      </div>)}
+      <Image unoptimized fill preload sizes="100vw" src={custom?.src || "/techfest/home/sky.webp"}
+        alt={custom?.alt ?? "Robot và máy bay không người lái tại ngày hội công nghệ"} />
+      {enabled && <video ref={player} src="/techfest/home/hero.mp4" muted playsInline loop
+        aria-hidden="true" data-ready={ready} onPlaying={() => setReady(true)}
+        onError={() => setEnabled(false)} />}
     </div>
-    {photos.length>1 && <div className="home-stage-controls">
-      {photos.map(({ src }, index) => <button key={src} type="button" className="home-stage-dot"
-        aria-label={`Xem ảnh banner ${index + 1}`} aria-pressed={index === active}
-        onClick={() => setSlide(current => index === current.active ? current : { active: index, previous: current.active })} />)}
-    </div>}
+    {enabled && ready && <button className="banner-playback" type="button"
+      aria-label={paused ? "Phát tiếp video nền" : "Tạm dừng video nền"}
+      onClick={() => setPaused(value => !value)}>
+      {paused ? <Play size={18}/> : <Pause size={18}/>}
+    </button>}
   </div>;
 }

@@ -4,7 +4,7 @@ import { siteSettings } from "@/lib/admin-operations";
 import { articleLibraryImagePath } from "@/lib/article-document";
 import Image from "next/image";
 import Experiences from "./trai-nghiem/catalog";
-import { ArrowRight, ArrowUpRight, Bot, BrainCircuit, CalendarDays, Check, Compass, Cpu, Gamepad2, Mouse, ScanFace, School, Trophy } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CalendarDays, Check, Compass, School, Trophy } from "lucide-react";
 import Link from "next/link";
 import { pageNews, publishedAssessments, publishedContent, publishedSites, publishedTracks, registeredProgramIds } from "@/lib/admin-operations";
 import { articleExcerpt } from "@/lib/article-document";
@@ -70,7 +70,7 @@ export default async function Home() {
           <p className="home-stage-label">Ngày hội trải nghiệm công nghệ</p>
           <h1 id="techfest-title">
             <span className="home-stage-visually-hidden">NEXTGEN TECHFEST 2027</span>
-            <Image className="home-stage-title" src="/techfest/home/title.webp" alt="" width={1080} height={577} priority />
+            <Image className="home-stage-title" src="/techfest/home/title.svg" alt="" width={542} height={295} priority />
           </h1>
           <p className="home-stage-description">{campaign.intro}</p>
           <div className="action-row">
@@ -100,9 +100,10 @@ export default async function Home() {
         <div className="home-zone-grid">
           <div className="home-zone-orbit" aria-hidden="true">
             <span>NEXTGEN<strong>TECHFEST</strong></span>
-            <div className="orbit-track"><BrainCircuit/><Cpu/></div>
-            <div className="orbit-track"><ScanFace/><Bot/></div>
-            <div className="orbit-track"><Gamepad2/><Mouse/></div>
+            {[["brain", "cpu"], ["scan", "bot"], ["gamepad", "mouse"]].map(pair =>
+              <div key={pair[0]} className="orbit-track">
+                {pair.map(name => <Image key={name} src={`/techfest/home/orbit-${name}.svg`} alt="" width={64} height={64} unoptimized />)}
+              </div>)}
           </div>
           {zones.map((zone, index) => <article className={`home-zone home-zone-${zone.letter.toLowerCase()}`} key={zone.letter}>
             <div className="home-zone-copy">
