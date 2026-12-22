@@ -6,7 +6,7 @@ import { currentParticipant } from "@/lib/participant-access";
 import { CancelBooking, Directory } from "./directory";
 import "./booking.css";
 
-export const metadata = { title: "Đặt lịch Mentor", ...publicSeo("/dat-lich","Đặt lịch Mentor") };
+export function generateMetadata() { return { title: "Đặt lịch Mentor", ...publicSeo("/dat-lich","Đặt lịch Mentor") }; }
 const login = "/dang-nhap?chuyen-den=dat-lich";
 
 async function book(form: FormData) {

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { InteriorHero, SectionTitle, ZoneCards } from "../festival-ui";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Giới thiệu", ...publicSeo("/gioi-thieu","Giới thiệu") };
+export function generateMetadata() { return { title: "Giới thiệu", ...publicSeo("/gioi-thieu","Giới thiệu") }; }
 
 export default function About() {
   return <main className="festival-page">

@@ -6,7 +6,7 @@ import PageNews from "../page-news";
 import { pageNews, publishedAssessments } from "@/lib/admin-operations";
 import { onlineAssessmentCatalog } from "@/lib/assessment-store";
 
-export const metadata = { title: "Đánh giá năng lực", ...publicSeo("/danh-gia","Đánh giá năng lực") };
+export function generateMetadata() { return { title: "Đánh giá năng lực", ...publicSeo("/danh-gia","Đánh giá năng lực") }; }
 export const dynamic = "force-dynamic";
 
 export default function Assessments() {

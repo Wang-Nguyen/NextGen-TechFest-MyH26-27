@@ -7,7 +7,7 @@ import { pageNews, publishedTracks, registeredProgramIds } from "@/lib/admin-ope
 import { currentParticipant } from "@/lib/participant-access";
 import { ContestProgramList } from "../program-directories";
 
-export const metadata = { title: "Cuộc thi", ...publicSeo("/cuoc-thi","Cuộc thi") };
+export function generateMetadata() { return { title: "Cuộc thi", ...publicSeo("/cuoc-thi","Cuộc thi") }; }
 export const dynamic = "force-dynamic";
 export default async function Competitions() {
   const published=publishedTracks();

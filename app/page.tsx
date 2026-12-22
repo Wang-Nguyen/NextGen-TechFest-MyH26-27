@@ -19,7 +19,7 @@ import { ContestProgramList, EventProgramList } from "./program-directories";
 import HomeBanner from "./home-banner";
 import "./festival-home.css";
 
-export const metadata=publicSeo("/","NextGen TechFest 2027");
+export function generateMetadata() { return publicSeo("/","NextGen TechFest 2027"); }
 export const dynamic = "force-dynamic";
 
 const announcementDate = new Intl.DateTimeFormat("vi-VN", {

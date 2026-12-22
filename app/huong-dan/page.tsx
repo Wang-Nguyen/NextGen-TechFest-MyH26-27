@@ -8,7 +8,7 @@ import { FaqList, InteriorHero, PageSections, ResourceLinks, SectionTitle } from
 import "./guide.css";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Hướng dẫn", ...publicSeo("/huong-dan","Hướng dẫn") };
+export function generateMetadata() { return { title: "Hướng dẫn", ...publicSeo("/huong-dan","Hướng dẫn") }; }
 
 export default function Guide() {
   return <main className="festival-page" data-theme="guide">

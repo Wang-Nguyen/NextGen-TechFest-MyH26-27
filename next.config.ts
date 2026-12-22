@@ -7,7 +7,7 @@ const config: NextConfig = {
   devIndicators: false,
   deploymentId: process.env.RAILWAY_DEPLOYMENT_ID,
   turbopack: { root: process.cwd() },
-  experimental: { authInterrupts: true, serverActions: { bodySizeLimit: "25mb" } },
+  experimental: { cpus: 2, authInterrupts: true, serverActions: { bodySizeLimit: "25mb" } },
   logging: { incomingRequests: false, serverFunctions: false },
   poweredByHeader: false,
   async redirects() {

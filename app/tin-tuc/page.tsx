@@ -6,7 +6,7 @@ import { ResourceLinks, SectionTitle } from "../festival-ui";
 import { NewsList, NewsMasthead } from "./news-ui";
 import "../article.css";
 
-export const metadata = { title: "Tin tức và tài liệu", ...publicSeo("/tin-tuc","Tin tức và tài liệu") };
+export function generateMetadata() { return { title: "Tin tức và tài liệu", ...publicSeo("/tin-tuc","Tin tức và tài liệu") }; }
 export const dynamic = "force-dynamic";
 export default function News() {
   const announcements = publishedContent();

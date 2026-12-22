@@ -7,7 +7,7 @@ import { schoolSection } from "@/lib/festival";
 import { InteriorHero, SectionTitle } from "../festival-ui";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: schoolSection.label, ...publicSeo("/cong-truong",schoolSection.label) };
+export function generateMetadata() { return { title: schoolSection.label, ...publicSeo("/cong-truong",schoolSection.label) }; }
 
 const tasks = [
   [School, "Chuẩn bị đăng ký đoàn", "Thống nhất người đại diện của trường và chọn điểm tham gia phù hợp."],

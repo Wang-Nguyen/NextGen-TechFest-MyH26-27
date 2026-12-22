@@ -7,7 +7,7 @@ import { currentParticipant } from "@/lib/participant-access";
 import { EventProgramList } from "../program-directories";
 import { FaqList, InteriorHero, PageSections, SectionTitle } from "../festival-ui";
 
-export const metadata = { title: "Ngày hội", ...publicSeo("/ngay-hoi","Ngày hội") };
+export function generateMetadata() { return { title: "Ngày hội", ...publicSeo("/ngay-hoi","Ngày hội") }; }
 export const dynamic = "force-dynamic";
 
 export default async function FestivalPage() {
