@@ -29,7 +29,6 @@ export default function SiteHeader({ signedIn, categories, labels }: {
   categories: { id: string; name: string }[];
 }) {
   const path = usePathname();
-  const isHome = path === "/";
   const scrolled = useSyncExternalStore(subscribeToScroll, hasScrolled, startsAtTop);
   const [open, setOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -105,8 +104,8 @@ export default function SiteHeader({ signedIn, categories, labels }: {
             </Link>)}
           </div>
         </div> : <Link href="/dang-nhap" className="festival-button filled"
-          aria-current={!isHome && path === "/dang-nhap" ? "page" : undefined} onClick={close}>
-          {isHome ? "Đăng ký" : "Đăng nhập"}
+          aria-current={path === "/dang-nhap" ? "page" : undefined} onClick={close}>
+          Đăng nhập
         </Link>}
         <button ref={navButton} type="button" className="menu-toggle" aria-label={open ? "Đóng điều hướng" : "Mở điều hướng"} aria-expanded={open} aria-controls="festival-navigation" onClick={() => { setOpen(!open); setProfileOpen(false); }}>
           {open ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}

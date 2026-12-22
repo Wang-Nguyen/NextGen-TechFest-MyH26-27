@@ -25,6 +25,19 @@ test("public pages render and legacy entry points resolve", async ({ request }) 
   }
 });
 
+test("homepage links have no hover underline and the header opens TechFest sign-in", async ({ page }) => {
+  await page.goto("/");
+  for (const selector of [".tf-btn", ".frame-tests a", ".frame-footer nav a", ".home-zone-copy a"]) {
+    const link = page.locator(selector).first();
+    await link.hover();
+    await expect(link).toHaveCSS("text-decoration-line", "none");
+  }
+  const login = page.locator(".festival-header").getByRole("link", { name: "Đăng nhập", exact: true });
+  await expect(login).toHaveAttribute("href", "/dang-nhap");
+  await login.click();
+  await expect(page).toHaveURL(/\/dang-nhap$/);
+});
+
 test("participation steps expand on hover and keyboard focus", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");

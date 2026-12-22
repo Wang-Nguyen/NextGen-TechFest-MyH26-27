@@ -471,7 +471,7 @@ test("the browser can navigate to Google from the home page login link", async (
   await page.context().route("https://accounts.google.com/**", route =>
     route.fulfill({ contentType: "text/html", body: "<h1>Google sign-in</h1>" }));
   await page.goto("/");
-  await page.locator(".festival-header").getByRole("link", { name: "Đăng ký", exact: true }).click();
+  await page.locator(".festival-header").getByRole("link", { name: "Đăng nhập", exact: true }).click();
   await expect(page).toHaveURL(/\/dang-nhap$/);
   await expect(page.locator("main")).not.toContainText("st.vhu.edu.vn");
   const navigation = page.waitForRequest(request => request.isNavigationRequest() && googleAuthorization.test(request.url()));
@@ -490,8 +490,8 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
   }
   await page.goto("/");
   const header = page.locator(".festival-header");
-  await expect(header.getByRole("link", { name: "Đăng ký", exact: true })).toHaveAttribute("href", "/dang-nhap");
-  await header.getByRole("link", { name: "Đăng ký", exact: true }).click();
+  await expect(header.getByRole("link", { name: "Đăng nhập", exact: true })).toHaveAttribute("href", "/dang-nhap");
+  await header.getByRole("link", { name: "Đăng nhập", exact: true }).click();
   await expect(page).toHaveURL(/\/dang-nhap$/);
   await mockSignIn(page, { email, objectId, unverified: true });
   await page.getByRole("button", { name: googleButton }).click();
