@@ -3,7 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
 
-test("places published page news below the home experiences or the interior banner", async ({ page }, testInfo) => {
+test("places published page news after home experiences or below the interior banner", async ({ page }, testInfo) => {
   test.setTimeout(120_000);
   await page.goto("/");
   const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
@@ -18,7 +18,8 @@ test("places published page news below the home experiences or the interior bann
       ["/cuoc-thi", "Cuộc thi"], ["/danh-gia", "Đánh giá năng lực"], ["/huong-dan", "Hướng dẫn"], ["/cong-truong", "Trường học"]]) {
       database.prepare("INSERT INTO ops_article_category_links SELECT ?,id FROM ops_article_categories WHERE name=?").run(id, name);
       await page.goto(path);
-      const section = page.locator(path === "/" ? "#trai-nghiem + .page-news" : ".interior-hero + .page-news");
+      const section = page.locator(path === "/" ? ".home-news-area .page-news" : ".interior-hero + .page-news");
+      if (path === "/") await expect(page.locator("#chuong-trinh-noi-bat ~ .home-news-area")).toHaveCount(1);
       await expect(section.getByRole("link", { name: title })).toBeVisible();
       await expect(page.getByRole("heading", { name: title })).toHaveCount(1);
       await expect(section.getByRole("link", { name: "Xem tất cả tin" })).toHaveAttribute("href", /tin-tuc\/chuyen-muc/);

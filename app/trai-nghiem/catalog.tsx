@@ -4,6 +4,7 @@ import { catalog, myTeams, quizOptions } from "@/lib/experience";
 import { rows } from "@/lib/admin-operations";
 import { clusters, registrationStatus, stamp, localTime } from "@/lib/experience-model";
 import { SectionTitle, ZoneCards } from "../festival-ui";
+import { Highlights } from "../home-interactive";
 import { Enroll } from "./forms";
 import "./experience.css";
 
@@ -36,12 +37,27 @@ export default function Experiences({
   );
   const quiz = tasks.find((t) => t.id === "digital")?.quiz;
   const active = quiz && quizOptions().some((o) => o.id === quiz);
+  const statusById = new Map(
+    tasks.map((task) => [
+      task.id,
+      task.id === "digital" && !active ? "Chưa mở" : registrationStatus(task, counts.get(task.id) ?? 0),
+    ]),
+  );
+  const highlights = tasks.map((task) => ({
+    group: task.group,
+    title: task.title,
+    status: statusById.get(task.id)!,
+    description: task.config.instruction,
+    href: "/ngay-hoi#chuong-trinh-noi-bat",
+    mode: task.config.mode === "solo" ? "Cá nhân" : task.config.mode === "team" ? "Theo đội" : "Cá nhân hoặc đội",
+  }));
   return (
     <section id="chuong-trinh-noi-bat" className="xp section container">
-      <SectionTitle label="Thực hành tại TechFest" title="Chương trình nổi bật" />
+      {!compact && <SectionTitle label="Thực hành tại TechFest" title="Chương trình nổi bật" />}
       {!compact && <ZoneCards />}
-      {(["A", "B", "C"] as const).map((group) => (
-        <details key={group} className="xp-cluster" open={!compact && group === "A"}>
+      {compact && <Highlights activities={highlights} names={["AI & Năng lực số", "Robotics và Drone ảo", "Game và đồ họa số"]} />}
+      {!compact && (["A", "B", "C"] as const).map((group) => (
+        <details key={group} className="xp-cluster" open={group === "A"}>
           <summary>
             Cụm {group} · {clusters[group]} <small>{tasks.filter((t) => t.group === group).length} hoạt động</small>
           </summary>
@@ -50,7 +66,7 @@ export default function Experiences({
               .filter((t) => t.group === group)
               .map((t) => {
                 const c = t.config;
-                const status = t.id === "digital" && !active ? "Chưa mở" : registrationStatus(t, counts.get(t.id) ?? 0);
+                const status = statusById.get(t.id)!;
                 return (
                   <article id={"experience-" + t.id} key={t.id} className="xp-task">
                     <div>

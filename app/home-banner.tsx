@@ -4,9 +4,9 @@ import Image from "next/image";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 const standardPhotos = [
+  { src: "/techfest/home/sky.webp", alt: "Robot và máy bay không người lái mô phỏng tại ngày hội công nghệ" },
   { src: "/techfest/techfest-stage.webp", alt: "Học sinh cùng lắp ráp robot tại khu trải nghiệm công nghệ" },
   { src: "/techfest/techfest-stage-workshop.webp", alt: "Nhóm học sinh dùng máy tính để phát triển sản phẩm công nghệ" },
-  { src: "/techfest/techfest-stage-showcase.webp", alt: "Học sinh trình diễn xe robot trên đường thử" },
 ] as const;
 
 const rotationDelay = 10_000;
