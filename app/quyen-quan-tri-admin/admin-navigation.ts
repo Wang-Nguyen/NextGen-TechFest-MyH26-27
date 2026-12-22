@@ -1,5 +1,5 @@
 import {
-  BookOpenCheck, CalendarDays, FileChartColumn, FileText, FolderTree, History, ImagePlus, Inbox,
+  ClipboardList, BookOpenCheck, CalendarDays, FileChartColumn, FileText, FolderTree, History, ImagePlus, Inbox,
   UserRound, LayoutDashboard, School, ShieldCheck, Trophy, UsersRound,
 } from "lucide-react";
 import type { Module } from "@/lib/admin-operations";
@@ -18,6 +18,7 @@ export const assessmentCreation = { label: "Tạo bài đánh giá", href: docum
 export const adminNavigation = {
   "my-mentor": { icon: UserRound, color: "violet" },
   mentor: { icon: CalendarDays, color: "violet" },
+  work: { icon: ClipboardList, color: "violet" },
   overview: { icon: LayoutDashboard, color: "blue" },
   events: { icon: CalendarDays, color: "sky" },
   schools: { icon: School, color: "mint" },
@@ -32,4 +33,4 @@ export const adminNavigation = {
   participants: { icon: UsersRound, color: "sky" },
   audit: { icon: History, color: "blue" },
   mail: { icon: Inbox, color: "mint" },
-} as const satisfies Record<AdminModule | "overview" | "mail", { icon: typeof LayoutDashboard; color: string }>;
+} as const satisfies Record<AdminModule | "overview" | "work" | "mail", { icon: typeof LayoutDashboard; color: string }>;

@@ -1,4 +1,5 @@
 import ProgramWork from "./program-work";
+import { permitted } from "@/lib/access-policy";
 import { adminPath } from "@/lib/admin-path";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
@@ -86,6 +87,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     audit(viewer,"page.denied",key || "unknown");
     forbidden();
   }
+  const showWork = permitted(viewer, "work");
+  if (!params.m && params.congViec && showWork) {
+    return <AdminWorkspace name={viewer.name} role={roles[viewer.role]} title="Công việc chương trình"
+      current="work" links={links} mailPreview={mayOpenMailPreview} showWork>
+      <ProgramWork viewer={viewer} selected={params.congViec}/>
+    </AdminWorkspace>;
+  }
   const verifiedCount = !params.m && hasAdminAccess(viewer) ? countVerified(verificationMode()) : null;
   const totals = !params.m && can(viewer,"reports") ? reportFor(viewer).reduce<{registered:number;checked:number;complete:number}>((sum,row) => ({
     registered: sum.registered + Number(row.registered), checked: sum.checked + Number(row.checked), complete: sum.complete + Number(row.complete),
@@ -120,7 +128,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   ] as const : [];
   return (
     <AdminWorkspace name={viewer.name} role={roles[viewer.role]} title={title} current={current}
-      links={links} mailPreview={mayOpenMailPreview}>
+      links={links} mailPreview={mayOpenMailPreview} showWork={showWork}>
       {!params.m && isAdministrator(viewer) && !ownerAuthenticator() && (hasPasswordHash(adminCredentials("administrator").passwordHash)
         ? <Enrollment username={ownerUsername}/>
         : <p className="supporting">Cấu hình mật khẩu quản trị trên máy chủ trước khi kích hoạt TOTP.</p>)}
@@ -161,7 +169,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           addingUnit={creatingUnit} addingCategory={creatingCategory} />
       </div> :
         <p className="form-error" role="alert">Bạn không có quyền truy cập phần này.</p>)}
-      {!params.m && <ProgramWork viewer={viewer} selected={params.congViec}/>}
       {stats.length > 0 && <section className="admin-overview-metrics" aria-label="Số liệu vận hành">
         {stats.map(({ label, value, unit, icon: Icon, color, module }) => <article className="admin-overview-metric" key={label} data-color={color}>
           <div className="admin-metric-heading">

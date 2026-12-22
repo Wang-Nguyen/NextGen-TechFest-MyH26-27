@@ -1,4 +1,4 @@
-import { workPrograms, programTasks, workPermissions } from "../../lib/admin-operations";
+import { workAccessAccounts, workPrograms, programTasks, workPermissions } from "../../lib/admin-operations";
 import { siteSettings } from "../../lib/admin-operations";
 import { defaults,campaignActive } from "../../lib/site-options";
 import { generateEventReports } from "../../lib/event-reports";
@@ -1119,6 +1119,17 @@ it.runIf(process.env.TECHFEST_LOAD_TEST==="1")("exercises 1500 check-ins, saves 
   console.log("Load test milliseconds", {checkIn:Math.round(checked-start),assessments:Math.round(performance.now()-checked)});
   expect(reportTable(admin,"danh-gia")?.records[0].slice(3,6)).toEqual([1500,1500,0]);
 },180000);
+
+it("lists eligible work accounts and saves administrator selections", async () => {
+  database.prepare("INSERT INTO ops_staff(id,username,label,role,password_hash,active) VALUES('locked','locked','Locked','mentor','x',0),('limited','limited','Limited','judge','x',1)").run();
+  database.prepare("INSERT INTO ops_role_restrictions(role,capability) VALUES('judge','delegate')").run();
+  const ids = workAccessAccounts(admin).map(account => account.id);
+  expect(ids).toContain(admin.id);
+  expect(ids).not.toContain("locked");
+  expect(ids).not.toContain("limited");
+  await operate("events","save",{label:"Ngày hội",venue:"Hội trường",day:"2099-06-03",capacity:"10","work-access-form":"1","work-approve":admin.id});
+  expect(database.prepare("SELECT staff,permission FROM ops_work_access").all()).toEqual([{staff:admin.id,permission:"approve"}]);
+});
 
 it("scopes work delegation, corrections and independent approvals to each program", async () => {
   for (const person of ["lead","worker","reviewer","other"]) {

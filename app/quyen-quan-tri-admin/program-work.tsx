@@ -1,18 +1,17 @@
-import { eligible } from "@/lib/access-policy";
-import { programTasks, roles, workPermissions, workPrograms, workStaff, type Viewer, type Role } from "@/lib/admin-operations";
+import { workAccessAccounts, programTasks, roles, workPermissions, workPrograms, workStaff, type Viewer, type Role } from "@/lib/admin-operations";
 import OperationForm from "./operation-form";
 
 const kinds: Record<string,string> = {events:"Ngày hội", contests:"Cuộc thi", tests:"Đánh giá năng lực"};
 const statuses: Record<string,string> = {assigned:"Đã giao",submitted:"Chờ duyệt",returned:"Cần chỉnh sửa",approved:"Đã duyệt"};
 
 export function WorkAccess({viewer}:{viewer:Viewer}) {
-  const staff = workStaff().filter(r=>r.id!==viewer.id && eligible(r.role as Role,"delegate"));
+  const staff = workAccessAccounts(viewer);
   return <div className="work-permissions">
     <input type="hidden" name="work-access-form" value="1"/>
-    <p className="supporting">Chọn tài khoản nhân sự được giao việc hoặc duyệt công việc trong ngày hội này.</p>
-    {!staff.length && <p>Chưa có nhân sự khác đang hoạt động.</p>}
+    <p className="supporting">Chọn một hoặc nhiều tài khoản cho từng quyền trong ngày hội. Quản trị viên luôn có cả hai quyền, kể cả khi chưa được chọn.</p>
+    {!staff.length && <p>Chưa có tài khoản đủ điều kiện. Hãy kiểm tra vai trò và trạng thái tài khoản nhân sự.</p>}
     {staff.map(person=><fieldset key={String(person.id)}>
-      <legend>{person.label} · {person.username} · {roles[person.role as Role]}</legend>
+      <legend>{person.label}{person.id === viewer.id ? " (Bạn)" : ""} · {person.username} · {roles[person.role as Role]}</legend>
       {["assign","approve"].map(permission=><label key={permission}>
         <input type="checkbox" name={"work-"+permission} value={String(person.id)}/>
         {permission==="assign"?"Giao việc":"Duyệt công việc"}
@@ -25,7 +24,7 @@ export default function ProgramWork({viewer,selected}:{viewer:Viewer;selected?:s
   const programs=workPrograms(viewer);
   const key=(row:typeof programs[number])=>row.kind+"/"+row.id;
   const current=programs.find(p=>key(p)===selected) ?? programs[0];
-  if(!current) return null;
+  if(!current) return <section className="ops-block"><h1>Công việc chương trình</h1><p>Chưa có chương trình trong phạm vi của bạn.</p></section>;
   const kind=String(current.kind),program=String(current.id);
   const rights=workPermissions(viewer,kind,program);
   const tasks=programTasks(viewer,kind,program);
