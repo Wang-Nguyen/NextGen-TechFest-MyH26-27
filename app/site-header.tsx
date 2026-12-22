@@ -29,6 +29,7 @@ export default function SiteHeader({ signedIn, categories, labels }: {
   categories: { id: string; name: string }[];
 }) {
   const path = usePathname();
+  const isHome = path === "/";
   const scrolled = useSyncExternalStore(subscribeToScroll, hasScrolled, startsAtTop);
   const [open, setOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -62,7 +63,7 @@ export default function SiteHeader({ signedIn, categories, labels }: {
     };
   }, [open, profileOpen, newsOpen]);
 
-  return <header className="festival-header" data-scrolled={scrolled}>
+  return <header id="dau-trang" className="festival-header" data-scrolled={scrolled}>
     <div className="container header-inner">
       <Link href="/" className="festival-brand" aria-label="NEXTGEN TECHFEST 2027, trang chủ" onClick={close}><SiteLogo /></Link>
       <nav ref={navigation} id="festival-navigation" className={`festival-nav ${open ? "is-open" : ""}`} aria-label="Điều hướng chính">
@@ -103,7 +104,10 @@ export default function SiteHeader({ signedIn, categories, labels }: {
               {label} <ArrowUpRight size={15} aria-hidden="true" />
             </Link>)}
           </div>
-        </div> : <Link href="/dang-nhap" className="festival-button filled" aria-current={path === "/dang-nhap" ? "page" : undefined} onClick={close}>Đăng nhập</Link>}
+        </div> : <Link href="/dang-nhap" className="festival-button filled"
+          aria-current={!isHome && path === "/dang-nhap" ? "page" : undefined} onClick={close}>
+          {isHome ? "Đăng ký" : "Đăng nhập"}
+        </Link>}
         <button ref={navButton} type="button" className="menu-toggle" aria-label={open ? "Đóng điều hướng" : "Mở điều hướng"} aria-expanded={open} aria-controls="festival-navigation" onClick={() => { setOpen(!open); setProfileOpen(false); }}>
           {open ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
         </button>

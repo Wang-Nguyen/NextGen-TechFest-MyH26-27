@@ -5,10 +5,12 @@ import { editorialData, eventRegistrationDeadline } from "@/lib/program-editoria
 import ProgramDirectory from "./program-directory";
 import { ProgramCard, programDate, programDateTime } from "./program-public";
 
-export function EventProgramList({ heading, sites, registered, showSearch = true }: {
+export function EventProgramList({ heading, sites, registered, showSearch = true, homeVariant = false, limit }: {
   heading: ReactNode; sites: ReturnType<typeof publishedSites>; registered: Set<string>; showSearch?: boolean;
+  homeVariant?: boolean; limit?: number;
 }) {
-  const items = sites.map(site => {
+  const eventSites = limit === undefined ? sites : sites.slice(0, limit);
+  const items = eventSites.map((site, index) => {
     const id = String(site.id);
     const title = String(site.label);
     const venue = String(site.venue);
@@ -19,7 +21,9 @@ export function EventProgramList({ heading, sites, registered, showSearch = true
     return { id, searchText: [title, venue, info.summary].join(" "),
       content: <ProgramCard href={`/ngay-hoi/${id}`} image="event" title={title} time={dates} venue={venue}
         info={info} ended={Boolean(site.ended_at)} registrationCount={Number(site.registration_count)} capacity={Number(site.capacity)}
-        registered={registered.has(id)} registrationHref={festivalEntryPath(id)} registrationDeadline={eventRegistrationDeadline(day, info.endDay)} /> };
+        registered={registered.has(id)} registrationHref={festivalEntryPath(id)} registrationDeadline={eventRegistrationDeadline(day, info.endDay)}
+        homeDate={homeVariant ? { day, end: info.endDay } : undefined}
+        fallbackImage={homeVariant ? `/techfest/home/day${index % 4}.webp` : undefined} /> };
   });
   return <ProgramDirectory heading={heading} items={items} label="ngày hội" placeholder={showSearch ? "Tên ngày hội hoặc địa điểm" : undefined}
     empty="Chưa có ngày hội nào được công bố." />;

@@ -48,7 +48,7 @@ export default function Experiences({
     title: task.title,
     status: statusById.get(task.id)!,
     description: task.config.instruction,
-    href: "/ngay-hoi#chuong-trinh-noi-bat",
+    href: "/ngay-hoi#experience-" + task.id,
     mode: task.config.mode === "solo" ? "Cá nhân" : task.config.mode === "team" ? "Theo đội" : "Cá nhân hoặc đội",
   }));
   return (

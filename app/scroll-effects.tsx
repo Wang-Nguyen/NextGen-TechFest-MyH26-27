@@ -18,7 +18,7 @@ export default function ScrollEffects() {
   const inAdmin = pathname === adminPath || pathname.startsWith(`${adminPath}/`);
 
   useEffect(() => {
-    if (inAdmin) return;
+    if (inAdmin || pathname === "/") return;
     const content = document.getElementById("noi-dung");
     if (!content) return;
 
@@ -107,7 +107,7 @@ export default function ScrollEffects() {
       window.removeEventListener("scroll", queueBannerUpdate);
       bannerCopy?.style.removeProperty("--parallax-position");
     };
-  }, [inAdmin]);
+  }, [inAdmin, pathname]);
 
   return null;
 }

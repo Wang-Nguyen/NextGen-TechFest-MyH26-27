@@ -63,11 +63,30 @@ export function ZoneCards() {
   </div>;
 }
 
-export function AssessmentCards({ heading, published, online = [], showSearch = true }: {
-  heading: ReactNode; published: ReturnType<typeof publishedAssessments>; showSearch?: boolean;
+export function AssessmentCards({ home = false, heading, published, online = [], showSearch = true }: {
+  home?: boolean; heading: ReactNode; published: ReturnType<typeof publishedAssessments>; showSearch?: boolean;
   online?: { id: string; title: string; track: "digital" | "career"; count: number; minutes: number }[];
 }) {
   const icons = { monitor: Monitor, compass: Compass };
+  if (home) return <div className="program-directory">
+    <div className="program-directory-heading">{heading}</div>
+    <div className="frame-tests">
+      {assessments.map(({title,icon},index)=>{
+        const Icon=icons[icon];
+        const track=index===0?"digital":"career";
+        const quiz=online.find(item=>item.track===track);
+        const document=published.find(item=>item.track===track);
+        const href=quiz?"/danh-gia/truc-tuyen/"+quiz.id:document?"/danh-gia/bai/"+document.id:"/danh-gia#bai-danh-gia";
+        return <article key={track}>
+          <div><Icon/><span>BÀI 0{index+1}</span></div>
+          <h3>{title}</h3>
+          <p>{index===0?"Tìm hiểu cách bạn dùng AI, kiểm chứng thông tin, bảo vệ dữ liệu và sáng tạo nội dung số.":"Nhìn lại sở thích, cách bạn học, làm việc cùng người khác và giải quyết vấn đề."}</p>
+          <div>{(index===0?["Tư duy AI","An toàn dữ liệu","Sáng tạo số"]:["Sở thích","Làm việc nhóm","Giải quyết vấn đề"]).map(tag=><span key={tag}>{tag}</span>)}</div>
+          <Link href={href}>Kiểm tra năng lực »</Link>
+        </article>;
+      })}
+    </div>
+  </div>;
   const items = [...online.map(item => ({ ...item, availableOnline: true as const })), ...published.map(item => ({ ...item, availableOnline: false as const }))].map(bank => {
     const category = assessments[bank.track === "digital" ? 0 : 1];
     const Icon = icons[category.icon];
@@ -122,8 +141,10 @@ export function ResourceLinks() {
   </ul>;
 }
 
-export function FaqList() {
+export function FaqList({ firstOpen = false }: { firstOpen?: boolean }) {
   return <div className="faq-list">
-    {faqs.map(([question, answer]) => <details key={question}><summary>{question}</summary><p>{answer}</p></details>)}
+    {faqs.map(([question, answer], index) => <details key={question} open={firstOpen && index === 0}>
+      <summary>{question}</summary><p>{answer}</p>
+    </details>)}
   </div>;
 }

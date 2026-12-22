@@ -3,7 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
 
-test("places published page news after home experiences or below the interior banner", async ({ page }, testInfo) => {
+test("places published page news in the homepage cards or below the interior banner", async ({ page }, testInfo) => {
   test.setTimeout(120_000);
   await page.goto("/");
   const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
@@ -18,11 +18,12 @@ test("places published page news after home experiences or below the interior ba
       ["/cuoc-thi", "Cuộc thi"], ["/danh-gia", "Đánh giá năng lực"], ["/huong-dan", "Hướng dẫn"], ["/cong-truong", "Trường học"]]) {
       database.prepare("INSERT INTO ops_article_category_links SELECT ?,id FROM ops_article_categories WHERE name=?").run(id, name);
       await page.goto(path);
-      const section = page.locator(path === "/" ? ".home-news-area .page-news" : ".interior-hero + .page-news");
-      if (path === "/") await expect(page.locator("#chuong-trinh-noi-bat ~ .home-news-area")).toHaveCount(1);
+      const section = page.locator(path === "/" ? ".home-news-area" : ".interior-hero + .page-news");
+      if (path === "/") await expect(page.locator("#chuong-trinh-noi-bat ~ .home-news-faq .home-news-area")).toHaveCount(1);
       await expect(section.getByRole("link", { name: title })).toBeVisible();
       await expect(page.getByRole("heading", { name: title })).toHaveCount(1);
-      await expect(section.getByRole("link", { name: "Xem tất cả tin" })).toHaveAttribute("href", /tin-tuc\/chuyen-muc/);
+      if (path === "/") await expect(section.getByRole("link", { name: "Xem thêm" })).toHaveAttribute("href", "/tin-tuc");
+      else await expect(section.getByRole("link", { name: "Xem tất cả tin" })).toHaveAttribute("href", /tin-tuc\/chuyen-muc/);
     }
     for (const width of [1280, 375]) {
       await page.setViewportSize({ width, height: 850 });
@@ -38,8 +39,8 @@ test("places published page news after home experiences or below the interior ba
       await news.screenshot({ path: testInfo.outputPath(`news-${width}.png`), animations: "disabled" });
     }
     database.prepare("UPDATE ops_content SET status='draft' WHERE id=?").run(id);
-    await page.reload();
-    await expect(page.locator(".page-news")).toHaveCount(0);
+    await page.goto("/");
+    await expect(page.locator(".home-news-area")).not.toContainText(title);
   } finally {
     database.prepare("DELETE FROM ops_content WHERE id=?").run(id);
     database.close();

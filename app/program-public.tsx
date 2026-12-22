@@ -35,26 +35,32 @@ export function ProgramSection({ title, text, children, icon: Icon, tone = "blue
   </section>;
 }
 
-export function ProgramCard({ href, title, info, time, venue, ended, registered, registrationHref, registrationDeadline, image, registrationCount, capacity }: {
+export function ProgramCard({ href, title, info, time, venue, ended, registered, registrationHref, registrationDeadline, image, registrationCount, capacity, fallbackImage, homeDate }: {
   href:string; title:string; info:Record<string,string>; time:string; venue?:string; ended?:boolean;
-  registered?:boolean; registrationHref:string; registrationDeadline:number; image:"event" | "robot"; registrationCount:number; capacity?:number;
+  registered?:boolean; registrationHref:string; registrationDeadline:number; image:"event" | "robot"; registrationCount:number;
+  capacity?:number; fallbackImage?:string; homeDate?:{day:string;end?:string};
 }) {
+  const [year, month, day] = homeDate?.day.split("-") ?? [];
+  const end = homeDate?.end;
   const countLabel = `${registrationCount} người đăng ký trên TechFest${capacity === undefined ? "" : `, sức chứa ${capacity} người`}`;
   const registrationStatus = !ended && !registered ? programRegistrationStatus(info, registrationDeadline) : undefined;
   return <article className="program-list-card">
     <div className="program-card-cover">
-      <img src={info.coverUrl || `/techfest/prototype/${image}.webp`}
+      <img src={info.coverUrl || fallbackImage || `/techfest/prototype/${image}.webp`}
         alt={info.coverUrl ? info.coverAlt || "" : ""} loading="lazy" decoding="async" referrerPolicy="no-referrer" />
     </div>
     <div className="program-card-content">
       <h3><Link href={href}>{title}
         <span className="program-card-arrow" aria-hidden="true"><ArrowRight size={18} /></span>
       </Link></h3>
-      <p className="program-card-meta"><CalendarDays size={17} aria-hidden="true" /><span>{time}</span></p>
+      {homeDate && day && (!end || end.slice(0,7)===homeDate.day.slice(0,7))
+        ? <p className="program-card-meta frame-date" aria-label={time}><b>{day}{end && end!==homeDate.day && " - "+end.slice(8,10)}</b><span>Th {Number(month)}<br/>{year}</span></p>
+        : <p className="program-card-meta"><CalendarDays size={17} aria-hidden="true" /><span>{time}</span></p>}
       {venue && <p className="program-card-meta"><MapPin size={17} aria-hidden="true" /><span>{venue}</span></p>}
       {info.summary && <p className="program-card-summary">{info.summary}</p>}
       <div className="program-card-footer">
         <div className="program-card-states">
+          {homeDate && !ended && !registered && (registrationStatus==="unavailable" || registrationStatus==="scheduled") && <Link className="frame-details" href={href}>Xem tất cả »</Link>}
           {ended && <span className="program-card-status program-registration-closed">Đã kết thúc</span>}
           {registered && <span className="program-card-status program-registered">Đã đăng ký</span>}
           {registrationStatus === "open" &&

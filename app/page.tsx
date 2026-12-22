@@ -3,30 +3,25 @@ import { campaignActive, defaults } from "@/lib/site-options";
 import { siteSettings } from "@/lib/admin-operations";
 import { articleLibraryImagePath } from "@/lib/article-document";
 import Image from "next/image";
-import NewsRows from "./news-rows";
 import Experiences from "./trai-nghiem/catalog";
-import PageNews from "./page-news";
-import { categoryPage } from "@/lib/page-categories";
-import { NewsCategories } from "./site-news";
-import { ArrowRight, ArrowUpRight, CalendarDays, Check, Compass, School, Trophy, UsersRound } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CalendarDays, Check, Compass, School, Trophy } from "lucide-react";
 import Link from "next/link";
-import { articleCategories, pageNews, publishedAssessments, publishedContent, publishedSites, publishedTracks, registeredProgramIds } from "@/lib/admin-operations";
+import { pageNews, publishedAssessments, publishedContent, publishedSites, publishedTracks, registeredProgramIds } from "@/lib/admin-operations";
 import { articleExcerpt } from "@/lib/article-document";
 import { articlePublicPath } from "@/lib/article-editorial";
-import { guides, journey, schoolSection, zones } from "@/lib/festival";
+import { journey, schoolSection, zones } from "@/lib/festival";
 import { currentParticipant } from "@/lib/participant-access";
 import { AssessmentCards, FaqList, SectionTitle } from "./festival-ui";
 import { ContestProgramList, EventProgramList } from "./program-directories";
 import HomeBanner from "./home-banner";
+import { onlineAssessmentCatalog } from "@/lib/assessment-store";
 import { Steps } from "./home-interactive";
 import "./festival-home.css";
+import "./home-frame.css";
 
 export function generateMetadata() { return publicSeo("/","NextGen TechFest 2027"); }
 export const dynamic = "force-dynamic";
 
-const announcementDate = new Intl.DateTimeFormat("vi-VN", {
-  dateStyle: "short", timeZone: "Asia/Ho_Chi_Minh",
-});
 const participation = [
   {
     icon: CalendarDays, theme: "day", title: "Ngày hội", audience: "Dành cho học sinh THPT",
@@ -60,18 +55,15 @@ export default async function Home() {
   ] as const;
   const news = pageNews("/");
   const pinned = new Set(news?.items.map(item => item.id));
-  const announcements = publishedContent({ home: true }).filter(item => !pinned.has(item.id)).slice(0, 3);
-  const categories = announcements.length ? [] : articleCategories().filter(category => !categoryPage(category.name)).slice(0, 6);
-  const resources = announcements.length ? announcements.map(notice => ({
-    href: articlePublicPath(notice.id, notice.slug),
-    label: (Number(notice.featured) ? "Nổi bật · " : "") + announcementDate.format(Number(notice.published_at)),
-    title: notice.title,
-    description: String(notice.excerpt || articleExcerpt(String(notice.body ?? ""))),
-  })) : guides.map(guide => ({
-    href: guide.href, label: guide.category, title: guide.title, description: guide.description,
+  const announcements = publishedContent({ home: true }).filter(item => !pinned.has(item.id)).slice(0, 6);
+  const homeStories = [...(news?.items ?? []), ...announcements].slice(0, 6).map(item => ({
+    href: articlePublicPath(item.id, item.slug),
+    cover: item.cover_alt ? "/media-bai-viet/" + item.id : undefined,
+    title: String(item.title ?? ""),
+    description: String(item.excerpt || articleExcerpt(String(item.body ?? ""))),
   }));
 
-  return <main className="festival-home">
+  return <main id="home-top" className="festival-home">
     <section className="home-stage" aria-labelledby="techfest-title">
       <div className="container home-stage-inner">
         <div className="home-stage-copy" data-parallax-copy>
@@ -104,10 +96,10 @@ export default async function Home() {
 
     <section id="trai-nghiem" className="section home-experiences">
       <div className="container">
-        <SectionTitle label="Khám phá TechFest" title="Ba cụm trải nghiệm" />
+        <SectionTitle title="Ba cụm trải nghiệm" />
         <div className="home-zone-grid">
+          <div className="home-zone-orbit" aria-hidden="true" />
           {zones.map((zone, index) => <article className={`home-zone home-zone-${zone.letter.toLowerCase()}`} key={zone.letter}>
-            <Image src={`/techfest/prototype/${zone.image}.webp`} alt="" width={720} height={410} />
             <div className="home-zone-copy">
               <p className="home-zone-label">Cụm {zone.letter}</p>
               <h3>{["AI & Năng lực số", "Robotics & Drone ảo", "Game & Đồ họa số"][index]}</h3>
@@ -145,64 +137,65 @@ export default async function Home() {
 
     <section id="lich-techfest" className="section home-calendar">
       <div className="container">
-        <EventProgramList sites={events} registered={registeredProgramIds("events", participant?.email)} showSearch={false} heading={<>
-          <SectionTitle title="Lịch ngày hội" />
-          <Link className="home-section-link" href="/ngay-hoi#lich">Xem toàn bộ lịch ngày hội <ArrowUpRight size={18} aria-hidden="true" /></Link>
-        </>} />
+        <EventProgramList sites={events} registered={registeredProgramIds("events", participant?.email)}
+          showSearch={false} homeVariant limit={4} heading={<SectionTitle title="Lịch ngày hội" />} />
+        <Link className="festival-button home-directory-cta" href="/ngay-hoi#lich">Xem tất cả</Link>
       </div>
     </section>
 
-    <section className="section home-assessment"><div className="container">
-      <AssessmentCards published={assessments} showSearch={false} heading={<>
+    <div className="frame-assessments"><section className="section home-assessment"><div className="container">
+      <AssessmentCards home online={onlineAssessmentCatalog()} published={assessments} showSearch={false} heading={
         <SectionTitle title="Đánh giá năng lực" text="Khám phá cách bạn sử dụng công nghệ và tìm hướng đi phù hợp với sở thích của mình." />
-        <Link className="home-section-link" href="/danh-gia">Tìm hiểu đánh giá <ArrowUpRight size={18} aria-hidden="true" /></Link>
-      </>} />
+      } />
     </div></section>
 
     <section id="hang-muc-noi-bat" className="section home-contests">
       <div className="container">
-        <ContestProgramList tracks={contests} registered={registeredProgramIds("contests", participant?.email)} showSearch={false} heading={<>
-          <SectionTitle title="Hạng mục dự thi" text="Bạn thích sáng tạo cùng AI hay lập trình robot trên đường đua? Chọn thử thách phù hợp với sở thích của bạn." />
-          <Link className="home-section-link" href="/cuoc-thi">Tất cả hạng mục <ArrowUpRight size={18} aria-hidden="true" /></Link>
-        </>} />
+        <ContestProgramList tracks={contests} registered={registeredProgramIds("contests", participant?.email)} showSearch={false}
+          heading={<SectionTitle title="Hạng mục dự thi" text="Bạn thích sáng tạo cùng AI hay lập trình robot trên đường đua? Chọn thử thách phù hợp với sở thích của bạn." />} />
       </div>
     </section>
 
+    </div>
     <section className="section home-steps"><div className="container"><Steps steps={journey} /></div></section>
 
     <section className="section home-audience">
       <div className="container">
-        <SectionTitle label="Cùng đồng hành" title="Nhà trường và phụ huynh" />
+        <SectionTitle title="Nhà trường và phụ huynh" />
         <div className="home-audience-grid">
-          <article><School size={26} aria-hidden="true" /><div><h3>Dành cho nhà trường</h3><p>Chuẩn bị danh sách và lên kế hoạch tham gia theo đoàn.</p><Link href={schoolSection.href}>Cổng trường <ArrowUpRight size={16} aria-hidden="true" /></Link></div></article>
-          <article><UsersRound size={26} aria-hidden="true" /><div><h3>Dành cho phụ huynh</h3><p>Cùng con chọn hoạt động và theo dõi lịch ngày hội.</p><Link href="/huong-dan">Hướng dẫn phụ huynh <ArrowUpRight size={16} aria-hidden="true" /></Link></div></article>
+          <article><div><h3>Dành cho nhà trường</h3><p>Chuẩn bị danh sách và lên kế hoạch tham gia theo đoàn.</p><Link href={schoolSection.href}>Cổng trường <ArrowUpRight size={16} aria-hidden="true" /></Link></div></article>
+          <article><div><h3>Dành cho phụ huynh</h3><p>Cùng con chọn hoạt động và theo dõi lịch ngày hội.</p><Link href="/huong-dan">Hướng dẫn phụ huynh <ArrowUpRight size={16} aria-hidden="true" /></Link></div></article>
         </div>
       </div>
     </section>
 
-    <section className="home-news-area" aria-label="Tin tức và thông báo">
-      <PageNews news={news} />
-      <section className="section container home-resources" id="tin-tuc">
-        <div className="home-section-head">
-          <SectionTitle label={announcements.length ? "Thông báo chính thức" : "Tài liệu tham gia"} title={announcements.length ? "Thông tin mới" : "Tin tức và tài liệu"} />
-          <Link className="home-section-link" href="/tin-tuc">Tin tức và tài liệu <ArrowUpRight size={18} aria-hidden="true" /></Link>
-        </div>
-        {!announcements.length && <NewsCategories categories={categories} />}
-        <div className="home-resources-grid">
-          <div className="home-resource-list"><NewsRows items={resources} /></div>
+    <div className="home-news-faq">
+      <section className="home-news-area" id="tin-tuc" aria-label="Tin tức">
+        <div className="container">
+          <div className="home-section-head">
+            <SectionTitle title="Tin tức" />
+          </div>
+          {homeStories.length ? <div className="home-news-grid">
+            {homeStories.map((story, index) => <article className="home-news-card" key={story.href}>
+              <Link href={story.href} aria-label={story.title}>
+                <Image unoptimized={!!story.cover} src={story.cover || `/techfest/home/news${index}.webp`} alt="" width={640} height={360} />
+                <div><h3>{story.title}</h3><p>{story.description}</p></div>
+              </Link>
+            </article>)}
+          </div> : <p className="home-news-empty">Chưa có tin tức được công bố.</p>}
+          <Link className="festival-button home-directory-cta" href="/tin-tuc">Xem thêm</Link>
         </div>
       </section>
-    </section>
 
-    <section className="section home-faq"><div className="container">
-      <div className="home-section-head"><SectionTitle label="Hỗ trợ" title="Câu hỏi thường gặp" /><Link className="home-section-link" href="/huong-dan">Xem hướng dẫn <ArrowUpRight size={18} aria-hidden="true" /></Link></div>
-      <FaqList />
-    </div></section>
+      <section id="hoi-dap" className="section home-faq"><div className="container">
+        <SectionTitle title="Câu hỏi thường gặp" />
+        <FaqList firstOpen />
+      </div></section>
+    </div>
 
     <section className="home-join"><div className="container">
-      <div><h2>Sẵn sàng khám phá khả năng của bạn?</h2><p>Thử công nghệ. Chạm năng lực. Kiến tạo tương lai.</p></div>
-      <div className="action-row"><Link className="festival-button filled" href="/ngay-hoi#lich"><Compass size={18} aria-hidden="true" /> Xem lịch ngày hội</Link>
-        <Link className="festival-button outlined" href="/dang-ky-du-thi"><Trophy size={18} aria-hidden="true" /> Đăng ký dự thi</Link></div>
+      <div><span className="frame-badge">✕　NEXTGEN TECHFEST 2027</span><h2>Sẵn sàng khám phá khả năng của bạn?</h2><p>Thử công nghệ. Chạm năng lực. Kiến tạo tương lai.</p></div>
+      <div className="action-row"><Link className="festival-button filled" href="/dang-ky-ngay-hoi"><Compass size={18} aria-hidden="true" /> Đăng ký ngày hội</Link></div>
     </div></section>
   </main>;
 }

@@ -20,7 +20,6 @@ export function Highlights({ activities, names }: { activities: Activity[]; name
   return <section className="tf-highlights" aria-labelledby="home-highlights-title">
     <div className="home-section-head">
       <h2 id="home-highlights-title">Chương trình nổi bật</h2>
-      <Link className="home-section-link" href="/ngay-hoi#trai-nghiem">Xem tất cả <ArrowUpRight size={18} aria-hidden="true" /></Link>
     </div>
     <div className="tf-tabs" role="tablist" aria-label="Cụm trải nghiệm">
       {names.map((name, index) => <button key={name} id={`home-highlight-tab-${index}`} type="button" role="tab"
@@ -41,20 +40,21 @@ export function Highlights({ activities, names }: { activities: Activity[]; name
           <div className="tf-feature-body">
             <div className="tf-feature-meta"><span data-open={status === "Đang mở"}>{status}</span><b>{mode}</b></div>
             <h3>{title}</h3><p>{description}</p>
-            <strong>Dành cho học sinh THPT</strong>
+            <strong>Dành cho thành viên TechFest</strong>
             <Link className="tf-btn" href={href}>{status === "Đang mở" ? "Đăng ký tham gia" : "Xem chi tiết"} <ArrowUpRight size={16} aria-hidden="true" /></Link>
           </div>
         </article>)}
       {!activities.some(item => item.group === group) && <p className="tf-empty">Chưa có chương trình nổi bật trong cụm này.</p>}
     </div>
+    <Link className="festival-button home-directory-cta" href="/ngay-hoi#trai-nghiem">Xem tất cả</Link>
   </section>;
 }
 
 export function Steps({ steps }: { steps: readonly (readonly [string, string])[] }) {
-  const [selected, setSelected] = useState(0);
+  const [selected, setSelected] = useState(1);
   return <section className="tf-steps" aria-labelledby="home-steps-title">
     <h2 id="home-steps-title">5 bước tham gia</h2>
-    <div className="tf-step-grid">{steps.map(([title, description], index) => <button key={title} type="button"
+    <div className="tf-step-grid" data-selected={selected}>{steps.map(([title, description], index) => <button key={title} type="button"
       aria-pressed={selected === index} onClick={() => setSelected(index)}
       style={{ backgroundImage: `url(/techfest/home/step${index}.webp)` }}>
       <span>0{index + 1}</span><strong>{title}</strong>

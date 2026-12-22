@@ -41,12 +41,9 @@ test("home and admin sign-in fit the supported viewport widths", async ({ page }
       await page.setViewportSize({ width, height: 900 });
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       if (name === "home") {
-        const offsets = await page.locator(".festival-home .home-section-link").evaluateAll(links => links.map(link => {
-          const heading = link.parentElement!;
-          return Math.abs(heading.getBoundingClientRect().right - link.getBoundingClientRect().right);
-        }));
-        expect(offsets).toHaveLength(6);
-        expect(Math.max(...offsets)).toBeLessThan(1);
+        await expect(page.locator(".home-zone")).toHaveCount(3);
+        expect(await page.locator(".home-calendar .program-directory-item").count()).toBeLessThanOrEqual(4);
+        await expect(page.locator(".tf-highlights").getByRole("link", { name: "Xem tất cả", exact: true })).toBeVisible();
       }
       if (name === "admin-login") {
         const homeLink = page.locator(".admin-login-home");

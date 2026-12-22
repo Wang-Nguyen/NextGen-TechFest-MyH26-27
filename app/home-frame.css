@@ -1,0 +1,278 @@
+/* Figma Home page 2:2. All desktop measurements are relative to the 1440px frame. */
+.festival-home {
+  --frame-button: linear-gradient(105deg,#0916d3,#a22dfb);
+  background:#f5f5f5;
+}
+.festival-home .section-title h2,.festival-home .tf-highlights h2,.festival-home .tf-steps h2 {
+  background:linear-gradient(105deg,#1214de,#9132ff);
+  color:transparent;background-clip:text;font-weight:700;letter-spacing:-.035em;
+}
+.festival-home :is(.home-experiences,.home-contests,.home-faq) h2{background:none;color:#fff}
+.festival-home .tf-tabs button {color:white;background:none;border:0}
+.festival-home .tf-tabs button[aria-selected=true]{background:linear-gradient(white,#ffffff42 32%,transparent);color:white}
+.festival-home .tf-tabs button:hover{background-color:#ffffff24}
+.festival-home .tf-photo{background-size:cover;background-position:center}
+.festival-home .tf-btn svg,.festival-home .home-stage .action-row svg,.home-join .action-row svg,.home-audience-grid a svg{display:none}
+.festival-home .tf-step-grid button{position:relative;overflow:hidden;background-size:cover;background-position:center;isolation:isolate}
+.festival-home .tf-step-grid button:before{content:"";position:absolute;inset:0;background:#0005;z-index:-1}
+.festival-home .tf-step-grid button[aria-pressed=true]:before{background:linear-gradient(#fff4,#ffffffe6 48%,transparent 65%)}
+.festival-home .tf-step-grid button[aria-pressed=true] small{display:none}
+.festival-home .home-news-faq{background:#f5f5f5 url('/techfest/home/waves.webp') center /100% 100% no-repeat}
+.festival-home .home-faq h2{color:white}
+.festival-home .home-stage:after,.festival-home .home-zone-orbit{display:none}
+.festival-home .home-zone-a{background:#ffffff24;color:white}
+.festival-home .home-zone-a :is(h3,p:not(.home-zone-label)){color:white}
+.home-zone-a .home-zone-label{color:#181840}
+.frame-badge{display:inline-flex;align-items:center;justify-content:center;border:1px solid #ffffff59;border-radius:99px;background:#ffffff17;font-size:clamp(12px,1.25vw,18px);padding:.4em 1.3em;color:white;font-weight:600}
+.festival-home .home-join .festival-button{background:white;color:#051857}
+.festival-home .home-entry[data-theme=contest]{background:linear-gradient(225deg,#d7fbfc,white 60%);border-bottom:5px solid blue}
+.festival-home .home-entry[data-theme=school]{background:linear-gradient(225deg,#d3f2da,white 60%);border-bottom:5px solid #00e700}
+.festival-home .home-entry[data-theme=day]{background:linear-gradient(225deg,#fdf2eb,white 60%);border-bottom:5px solid #ff6100}
+@media(min-width:1100px){
+  body:has(.festival-home) .festival-header .header-inner,.festival-home .container,body:has(.festival-home) .festival-footer .container{width:88.89%;max-width:none;margin-inline:auto}
+  body:has(.festival-home) .festival-header .header-inner{min-height:5.97vw;height:5.97vw;justify-content:space-between;gap:1vw}
+  body:has(.festival-home) .festival-header .festival-brand{width:12.15vw;flex:0 0 12.15vw}
+  body:has(.festival-home) .festival-header .festival-logo{width:100%}
+  body:has(.festival-home) .festival-header .festival-nav{gap:2.15vw;flex:0 1 auto;margin:0}
+  body:has(.festival-home) .festival-header .festival-nav .festival-nav-news-link>a,
+  body:has(.festival-home) .festival-header .festival-nav>a{font-size:1.25vw;padding:0;font-weight:600;color:#011459}
+  body:has(.festival-home) .festival-header .festival-nav-news-link button{position:absolute;left:100%;width:1.45vw}
+  body:has(.festival-home) .festival-header .nav-actions .festival-button.filled{width:10.42vw;min-height:3.2vw;padding:0;font-size:1.25vw;border-radius:.55vw;background:var(--frame-button,linear-gradient(110deg,#0916d3,#a22dfb))}
+  .festival-home .home-stage-inner{min-height:0;height:55.5556vw;width:100%;padding:0;display:block}
+  .festival-home .home-stage{min-height:0}
+  .festival-home .home-stage-copy{position:absolute;left:5.42vw;top:14.93vw;padding:0;width:37.64vw;max-width:none;margin:0}
+  .festival-home .home-stage-title{width:100%;height:auto;max-width:none;display:block}
+  .festival-home .home-stage h1{margin:0;line-height:0}
+  .festival-home .home-stage-description{max-width:34.72vw;font-size:1.25vw;line-height:1.5;margin:2.08vw 0 1.95vw .14vw;color:black}
+  .festival-home .home-stage .action-row{gap:1.67vw;margin:0 0 0 .14vw}
+  .festival-home :is(.home-stage,.home-join) .festival-button,.festival-home .home-directory-cta,.festival-home .tf-btn,.festival-home .home-audience-grid a{
+    height:3.2vw;min-height:0;border-radius:.55vw;padding:0 1.65vw;font-size:1.25vw;letter-spacing:0;font-weight:600;display:inline-flex;align-items:center;justify-content:center
+  }
+  .festival-home .stage-primary{min-width:14.23vw}
+  .festival-home .stage-secondary{min-width:15.07vw}
+  .festival-home .home-facts{padding:2.98vw 0 0;background:url('/techfest/home/orbit.webp') center top/100% auto no-repeat}
+  .festival-home .home-facts dl{gap:1.6vw}
+  .festival-home .home-facts dl>div{padding:0;height:10.84vw;min-height:0;background:#ffffff20;border:1px solid #ffffff65;border-radius:0;display:flex;justify-content:center;flex-direction:column-reverse;gap:.7vw}
+  .festival-home .home-facts dt{font-size:1.66vw;line-height:1.3}
+  .festival-home .home-facts dd{font-size:4.44vw;line-height:1.15;margin:0}
+  .festival-home :is(.section-title,.home-section-head,.tf-steps) h2{font-size:3.333vw;line-height:1.25;margin:0;text-align:center}
+  .festival-home .section-title{margin:0 auto;text-align:center;max-width:none}
+  .festival-home .home-experiences{padding:5.83vw 0 0;min-height:0;background:#f5f5f5 url('/techfest/home/orbit.webp') center -13.82vw/100% auto no-repeat}
+  .festival-home .home-zone-grid{height:58.75vw;min-height:0;margin:0;max-width:none}
+  .festival-home .home-zone{width:21vw;min-height:21vw;border-radius:1.11vw;border:1px solid #ffffff50;backdrop-filter:blur(12px);box-shadow:none}
+  .festival-home .home-zone-a{inset:4.72vw auto auto 7.57vw}
+  .festival-home .home-zone-b{inset:37.25vw auto auto 22.57vw;background:#f6efebcf}
+  .festival-home .home-zone-c{inset:11.8vw 7.57vw auto auto;background:#ffffff24}
+  .festival-home .home-zone-copy{gap:1.2vw;padding:1.67vw}
+  .festival-home .home-zone-copy h3{font-size:1.66vw}
+  .festival-home .home-zone-copy>p:not(.home-zone-label),.festival-home .home-zone-copy>a,.festival-home .home-zone-label{font-size:1.25vw;line-height:1.5;text-align:justify}
+  .festival-home .home-zone-label{padding:.55vw 1.1vw}
+  .festival-home .home-participation{padding:5.36vw 0 5.35vw}
+  .festival-home .home-entry-grid{gap:1.67vw;margin-top:3.55vw}
+  .festival-home .home-entry{padding:1.66vw;min-height:24.65vw;border-radius:1.1vw}
+  .festival-home .home-entry h3,.festival-home .home-audience h3{font-size:1.66vw}
+  .festival-home .home-entry-heading p,.festival-home .home-entry .home-entry-action,.festival-home .home-audience p{font-size:1.25vw}
+  .festival-home .home-entry-details li{font-size:.98vw;line-height:1.5;gap:.75vw}
+  .festival-home .home-entry-details svg{width:1.33vw}
+  .festival-home #chuong-trinh-noi-bat{max-width:none;width:100%;padding:0;margin:0;background:url('/techfest/home/programs.webp') center 7.65vw/100% auto no-repeat}
+  .festival-home .tf-highlights{width:88.89%;max-width:none;margin:auto;padding:0;text-align:center}
+  .festival-home .tf-highlights .home-section-head{margin:0 0 5.88vw}
+  .festival-home .tf-tabs{gap:1.66vw;background:none;padding:0;display:grid;grid-template-columns:repeat(3,1fr)}
+  .festival-home .tf-tabs button{border-radius:1.1vw;font-size:1.67vw;min-height:0;height:5.83vw}
+  .festival-home .tf-features{grid-template-columns:1.455fr 1fr 1fr;grid-template-rows:minmax(29.86vw,auto) minmax(19.03vw,auto);gap:1.66vw;padding:0;margin:1.66vw 0 0;background:none;text-align:left}
+  .festival-home .tf-features>article{border-radius:.56vw}
+  .festival-home .tf-features>article:first-child{background:#fff7f7}
+  .festival-home .tf-features>article:first-child .tf-photo{min-height:30.62vw;flex:0 0 auto}
+  .festival-home .tf-features>article:last-child{grid-column:2/4;display:grid;grid-template-columns:48% 52%;background:#fffdf2}
+  .festival-home .tf-features>article:last-child .tf-photo{aspect-ratio:auto;height:100%;width:100%}
+  .festival-home .tf-photo{aspect-ratio:2.29}
+  .festival-home .tf-feature-body{padding:1.1vw;gap:.74vw}
+  .festival-home .tf-feature-body h3,.festival-home .tf-feature-meta b{font-size:1.25vw}
+  .festival-home .tf-feature-body p,.festival-home .tf-feature-body strong,.festival-home .tf-feature-meta span{font-size:.97vw;line-height:1.5}
+  .festival-home .tf-features>article:first-child .tf-feature-body{padding:1.66vw;gap:1vw}
+  .festival-home .tf-features>article:first-child h3{font-size:1.66vw}
+  .festival-home .tf-features>article:first-child :is(p,strong){font-size:1.25vw}
+  .festival-home .home-directory-cta{display:flex;margin:3.13vw auto 0;min-width:13.47vw}
+  .festival-home .tf-highlights .home-directory-cta{background:white;color:#001357;border:1px solid #1455ff}
+}
+
+.frame-assessments{background:#f5f5f5 url('/techfest/home/test.webp') center/100% 100% no-repeat}
+.festival-home .frame-assessments section{background:none}
+.frame-tests{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6.66vw;margin:13.2vw auto 0;width:min(100%,76.67vw)}
+.frame-tests article{--accent:#4935ef;--tint:#efedff;background:#fff;color:#141a34;padding:1.67vw;border-radius:1.1vw;font-size:1.25vw;line-height:1.5;min-height:24.3vw}
+.frame-tests article+article{--accent:#007a70;--tint:#e0f9f4}
+.frame-tests article div{display:flex;gap:1vw;color:var(--accent);align-items:center}
+.frame-tests article div:first-child{justify-content:space-between}
+.frame-tests article :is(span,svg){background:var(--tint);font-size:.97vw;padding:.45vw 1.2vw;border-radius:.55vw;font-weight:600}
+.frame-tests article svg{padding:.65vw;width:3.75vw;height:3.75vw}
+.frame-tests article h3{font-size:2.2vw;text-transform:uppercase;margin:1.75vw 0 .6vw;line-height:1.2;letter-spacing:-.035em}
+.frame-tests article p{margin:0 0 .55vw}
+.frame-tests article a{display:inline-block;color:#f65d00;font-weight:600;margin-top:2vw}
+.frame-footer{position:relative;background:#573fff url('/techfest/home/foot.webp') center/100% 100% no-repeat;min-height:40.14vw;color:white;font-size:1.25vw;padding:3vw 5.28vw 1.4vw}
+.frame-links{display:grid;grid-template-columns:30vw 17.7vw 18.7vw auto 3.8vw;line-height:1.96}
+.frame-links p{max-width:17vw;margin:.6vw 0;line-height:1.5}
+.frame-links nav{padding-top:1.3vw}
+.frame-footer h2{color:white;font-size:inherit;margin:0 0 1.2vw}
+.frame-footer a{display:block;color:white;text-decoration:none}
+.frame-footer a:hover{text-decoration:underline}
+.frame-footer .frame-logo{width:17.4vw;height:6.9vw}
+.frame-links div a:last-child,.frame-links>a{display:inline-grid;place-items:center;background:linear-gradient(100deg,#1115dc,#9830f8);height:3.2vw;border-radius:.55vw;padding:0 1.66vw}
+.frame-links>a{margin-top:1.3vw;width:3.8vw;height:3.8vw;border-radius:50%;color:#121043;background:white;padding:0}
+.frame-policy{position:absolute;bottom:1.4vw;left:5.28vw;right:5.28vw;font-size:.97vw;display:flex;gap:3vw}
+.frame-policy span{margin-right:auto}
+@media(min-width:1100px){
+  .festival-home .home-calendar{padding:9.72vw 0 5.55vw}
+  .festival-home .home-calendar .program-directory-header{margin:0 0 3.54vw}
+  .festival-home .home-calendar .program-directory-grid{gap:1.66vw}
+  .festival-home .home-calendar .program-list-card{position:relative;min-height:29.1vw;isolation:isolate;overflow:hidden}
+  .festival-home .home-calendar .program-card-cover{position:absolute;inset:0;aspect-ratio:auto;height:100%;z-index:-1}
+  .festival-home .home-calendar .program-card-cover img{width:100%;height:100%;object-fit:cover}
+  .festival-home .home-calendar .program-card-content{display:flex;flex-direction:column;justify-content:flex-end;min-height:29.1vw;padding:1.11vw;gap:.4vw;background:linear-gradient(transparent 58%,#ffffff92)}
+  .festival-home .home-calendar .program-directory-item:first-child .program-card-content{background:linear-gradient(transparent 56%,#1029c9cb)}
+  .festival-home .home-calendar .program-list-card h3{font-size:1.66vw;line-height:1.25;margin:0}
+  .festival-home .home-calendar .program-card-meta{font-size:.97vw}
+  .festival-home .home-calendar .program-card-meta:first-of-type{position:absolute;top:1vw;left:1.5vw;font-size:1.4vw;font-weight:700}
+  .festival-home .home-calendar .program-card-summary,.festival-home .home-calendar .program-card-meta:first-of-type svg{display:none}
+  .festival-home .home-calendar .program-card-footer{font-size:.98vw;flex-direction:row-reverse}
+  .festival-home .home-calendar .program-card-status{font-size:inherit}
+  .festival-home .home-assessment{padding:3.47vw 0 8.54vw}
+  .festival-home .home-assessment .program-directory-heading{display:block}
+  .festival-home .home-assessment .section-description{font-size:1.25vw;max-width:none;margin:1.2vw auto 0;text-align:center}
+  .festival-home .home-assessment .section-title h2{color:transparent}
+  .festival-home .home-contests{padding:0 0 5.56vw}
+  .festival-home .home-contests .program-directory{display:grid;grid-template-columns:51% 49%;min-height:28.1vw;border-radius:1.11vw;border:1px solid #ffffff70;background:#ffffff38;backdrop-filter:blur(10px)}
+  .festival-home .home-contests .program-directory-header,.festival-home .home-contests .program-directory-grid{margin:0;padding:0 1.67vw;background:none;border:0;align-content:start;align-items:start}
+  .festival-home .home-contests .program-directory-header{padding-top:2vw}
+  .festival-home .home-contests .section-title{max-width:32vw;margin:0}
+  .festival-home .home-contests .section-title h2{color:white;text-align:left}
+  .festival-home .home-contests .section-description{font-size:1.25vw;margin-top:1.9vw;text-align:left}
+  .festival-home .home-contests .program-list-card h3 a{font-size:1.67vw;min-height:6.4vw}
+  .festival-home .home-contests .program-list-card h3 a:after{font-size:1.25vw}
+  .festival-home .home-steps{padding:5.55vw 0}
+  .festival-home .tf-step-grid{display:flex;gap:1.67vw;margin-top:3.55vw}
+  .festival-home .tf-step-grid button{display:block;text-align:left;flex:1;min-width:0;padding:0;height:27.85vw;min-height:0;border:0;border-radius:1.11vw;transition:flex .32s ease}
+  .festival-home .tf-step-grid button[aria-pressed=true]{flex:2.13;box-shadow:0 0 1.5vw #48e9e9}
+  .festival-home .tf-step-grid button span{position:absolute;left:1.67vw;top:1.67vw;line-height:1.2;font-size:3.33vw}
+  .festival-home .tf-step-grid button[aria-pressed=true] span{left:3.45vw;top:4vw;font-size:6.66vw}
+  .festival-home .tf-step-grid button[aria-pressed=true] strong{position:absolute;left:3.45vw;top:12.4vw;font-size:1.25vw}
+  .festival-home .home-audience{padding:3.47vw 0}
+  .festival-home .home-audience-grid{gap:1.67vw;margin-top:3.55vw}
+  .festival-home .home-audience-grid article{min-height:15.97vw;padding:1.67vw}
+  .festival-home .home-audience-grid article>div{padding:0}
+  .festival-home .home-audience-grid a{margin-top:3.2vw}
+  .festival-home .home-news-area{padding:6.1vw 0 0}
+  .festival-home .home-news-grid{margin-top:3.55vw;gap:1.66vw;grid-template-columns:repeat(4,minmax(0,1fr))}
+  .festival-home .home-news-card:nth-child(3n+1){grid-column:span 2}
+  .festival-home .home-news-card{background:white;border-radius:1.11vw;overflow:hidden}
+  .festival-home .home-news-card img{width:100%;height:20.83vw;object-fit:cover}
+  .festival-home .home-news-card:nth-child(3n+1) img{height:17.71vw}
+  .festival-home .home-news-card a>div{padding:.85vw}
+  .festival-home .home-news-card h3{font-size:1.25vw;line-height:1.5}
+  .festival-home .home-news-card:nth-child(3n+1) h3{font-size:1.67vw}
+  .festival-home .home-news-card:nth-child(3n+1) a>div{padding:1.67vw}
+  .festival-home .home-news-card p{font-size:1.25vw;line-height:1.5;-webkit-line-clamp:2}
+  .festival-home .home-news-card:not(:nth-child(3n+1)) p{display:none}
+  .festival-home .home-news-area .home-directory-cta{min-width:18.8vw}
+  .festival-home .home-faq{padding:5.55vw 0 0!important}
+  .festival-home .home-faq .faq-list{max-width:73.6vw;gap:1.1vw;margin:3.54vw auto 0}
+  .festival-home .home-faq details{border-radius:1.1vw}
+  .festival-home .home-faq summary{min-height:6.38vw;font-size:1.25vw;padding:1vw 1.66vw}
+  .festival-home .home-faq summary:after{width:3vw;height:3vw}
+  .festival-home .home-faq details[open] p{font-size:1.25vw;line-height:1.5;padding:1.1vw 0;margin:0 1.66vw;border-top:1px solid white}
+  .festival-home .home-join{width:90%;min-height:32.2vw;margin:8.3vw auto 11.1vw;padding:4vw 0;background-size:100% 100%;border-radius:3vw}
+  .festival-home .home-join h2{max-width:44vw;margin:1.8vw auto .6vw;font-size:3.33vw;line-height:1.3}
+  .festival-home .home-join p{font-size:1.66vw;margin:0}
+  .festival-home .home-join .action-row{margin:3vw 0 0}
+}
+@media(max-width:1099px){
+  .frame-tests{width:100%;gap:16px;margin-top:100px}
+  .frame-tests article{font-size:15px;padding:18px;border-radius:16px}
+  .frame-tests article h3{font-size:21px;margin:16px 0 8px}
+  .frame-tests article div{gap:6px;flex-wrap:wrap}
+  .frame-tests article span{font-size:12px;padding:5px 8px}
+  .frame-tests article svg{width:40px;height:40px;padding:8px}
+  .frame-tests article a{margin-top:16px}
+  .festival-home .home-experiences{background:#f5f5f5 url('/techfest/home/orbit.webp') center top/cover no-repeat}
+  .festival-home .home-zone-grid{background:none}
+  .festival-home .home-zone-a{background:#552dbaaa}
+  .festival-home .home-zone-c{background:#ffffffdb}
+  .festival-home .tf-step-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .frame-footer{font-size:14px;background:linear-gradient(120deg,#1253df,#7923e0);padding:30px 6%}
+  .frame-links{grid-template-columns:1fr 1fr;gap:22px}
+  .frame-links p{max-width:28em}
+  .frame-footer .frame-logo{width:180px;height:66px;background:url('/techfest/home/logo.webp') center/120% auto no-repeat}
+  .frame-links>a{position:absolute;top:30px;right:6%;height:42px;width:42px}
+  .frame-links div a:last-child{height:44px;padding:0 14px}
+  .frame-policy{position:static;margin-top:30px;flex-wrap:wrap;font-size:12px}
+}
+@media(max-width:720px){
+  .frame-tests{grid-template-columns:1fr;margin-top:25px}
+  .frame-assessments{background:linear-gradient(#f5f5f5,#5045fe 65%,#433add)}
+  .festival-home .tf-step-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .festival-home .tf-step-grid button[aria-pressed=true]{grid-column:span 2}
+  .frame-links div{grid-column:span 2}
+}
+
+.festival-home .home-join .container>div:first-child:before{display:none}
+.festival-home .home-join h2{text-transform:uppercase;letter-spacing:-.025em}
+.festival-home .home-audience .section-title h2{color:transparent}
+.festival-home .home-news-empty{color:#172557;background:white;border-radius:16px;padding:18px}
+.festival-home .program-directory-footer[data-empty=true]{display:block;text-align:center}
+.festival-home .home-contests .program-directory-footer[data-empty=true]{color:white;grid-column:2;grid-row:1;align-self:center}
+.festival-home .home-contests .program-directory-footer[data-empty=true] p{color:inherit}
+.festival-home .home-contests .program-directory-grid:empty{display:none}
+.festival-home .home-contests .program-directory-footer:has(nav){display:flex;grid-column:1/-1;padding:12px}
+.festival-home .home-calendar .program-card-cover{pointer-events:none}
+@media(max-width:760px){
+ .festival-home .home-stage-photos img{object-position:100% center}
+ .festival-home .home-stage-art{height:46%;mask-image:linear-gradient(transparent,#000 14%)}
+ .festival-home .tf-step-grid{display:flex;flex-wrap:wrap}
+ .festival-home .tf-step-grid button{width:calc(25% - 8px);min-width:0;padding:6px;min-height:145px}
+ .festival-home .tf-step-grid button[aria-pressed=true]{order:-1;width:100%;height:240px;text-align:left}
+ .festival-home .home-contests .program-directory-footer[data-empty=true]{grid-column:auto;grid-row:auto}
+ .festival-home .home-contests .section-title h2{color:white}
+ .festival-home .home-news-empty{background:#ffffffdf;border-radius:12px;padding:12px}
+}
+
+.festival-home .home-calendar .program-card-footer{margin-top:.3vw}
+.frame-date b{font-size:1.75em;line-height:1.1}
+.frame-date span{font-size:.87em;line-height:1.2}
+.frame-details{color:#ff6400}
+.festival-home .home-news-grid{width:100%;max-width:none}
+.festival-home .home-news-card a{display:block}
+.festival-home .home-news-card a p{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical}
+.festival-home .home-news-card h3{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.festival-home .home-news-card:nth-child(3n+1) h3{-webkit-line-clamp:1}
+@media(min-width:1100px){
+  .festival-home .home-news-card{min-height:27.9vw}
+  .festival-home .home-news-card h3,.festival-home .home-news-card p{margin:0}
+  .festival-home .home-news-card p{margin-top:.45vw}
+  .festival-home .home-contests .program-card-content{padding:0}
+  .festival-home .home-contests .program-directory-grid{gap:0;padding-bottom:1.66vw}
+  .festival-home .home-contests .program-list-card h3 a{min-height:6.55vw}
+  .festival-home .home-contests .program-list-card h3 a:after{white-space:nowrap}
+  .festival-home .home-audience{padding-bottom:2.5vw}
+  .festival-home .home-join h2{max-width:40vw}
+  .festival-home .home-faq{padding-top:6.6vw!important}
+  .festival-home .home-calendar .program-card-footer{margin-top:.45vw}
+  .festival-home .home-calendar .program-card-count:after{content:" thành viên"}
+  .festival-home .home-calendar .frame-date{gap:1.2vw}
+  .festival-home .home-calendar .program-card-content{gap:.55vw}
+  .festival-home .home-stage-copy:has(.home-stage-description){max-width:38vw}
+}
+
+@media(max-width:1099px){
+  .festival-home .home-stage-art{width:100%;min-width:0;left:0;right:0}
+  .festival-home .home-stage-photos img{object-position:right center}
+  .festival-home .tf-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+  .festival-home .tf-tabs button{white-space:normal;font-size:clamp(11px,2.9vw,16px);min-width:0;padding:4px;line-height:1.25}
+}
+
+.festival-home .home-stage .home-stage-photos{mask-image:none;opacity:1;filter:none}
+@media(max-width:1099px){
+  .festival-home .home-stage .home-stage-art{margin:0;left:50%;right:auto;width:100vw;transform:translateX(-50%)}
+}
+@media(min-width:761px) and (max-width:1099px){
+  .festival-home .home-stage .home-stage-photos img{object-position:65% center}
+  .festival-home .home-stage .home-stage-photos{mask-image:linear-gradient(90deg,transparent 15%,black 65%)}
+}
