@@ -8,9 +8,16 @@ export default function HomeBanner({ custom }: { custom?: { src: string; alt: st
   useEffect(() => {
     const video = player.current;
     if (!video) return;
-    function resume() {
-      if (!document.hidden && video?.paused) void video.play().catch(() => {});
-    }
+    // Native autoplay can start before React attaches the playing handler.
+    const resume = () => {
+      if (document.hidden) return;
+      void video.play().then(() => {
+        video.dataset.ready = "true";
+      }).catch(() => {
+        // Keep the poster when the browser blocks playback.
+        delete video.dataset.ready;
+      });
+    };
     resume();
     document.addEventListener("visibilitychange", resume);
     window.addEventListener("pageshow", resume);
