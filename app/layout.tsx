@@ -17,6 +17,8 @@ import "./festival-identity.css";
 import "./festival-pages.css";
 import "./page-arrival.css";
 import "./public-banner.css";
+import "./techfest-ui.css";
+import "./site-footer.css";
 import SiteHeader from "./site-header";
 import SiteFooter from "./site-footer";
 import ScrollEffects from "./scroll-effects";

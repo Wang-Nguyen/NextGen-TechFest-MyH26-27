@@ -13,6 +13,8 @@ test("public pages render and legacy entry points resolve", async ({ request }) 
     const response = await request.get(path);
     expect(response.status(), path).toBe(200);
     const html = await response.text();
+    expect(html, path).toContain('class="frame-footer"');
+    expect(html, path).toContain('href="/#hoi-dap"');
     expect(html, path).toContain("<main");
     if (["/gioi-thieu", "/ngay-hoi", "/cuoc-thi", "/danh-gia", "/tin-tuc", "/huong-dan", "/cong-truong"].includes(path)) {
       expect(html, path).toContain("/techfest/home/hero.mp4");

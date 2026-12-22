@@ -1,0 +1,167 @@
+:root {
+  --tf-brand: linear-gradient(108deg, #1329cf, #7224df);
+  --tf-ink: #101d4e;
+  --tf-accent: #3932cc;
+  --tf-muted: #515d7b;
+  --tf-line: #dce2f6;
+  --tf-soft: #edf0ff;
+  --tf-paper: #f6f8ff;
+  --tf-shadow: 0 12px 34px -14px #202b7e30;
+  --tf-stage: repeating-radial-gradient(circle at 100% 125%, transparent 0 36px, #ffffff17 37px 38px, transparent 39px 46px),
+    linear-gradient(110deg, #081754 3%, #233ac5 65%, #6420c2);
+}
+
+:is(.festival-page, .account-auth, .profile-page, .site-news, .festival-header) {
+  --festival-purple: var(--tf-accent);
+  --festival-type: var(--tf-ink);
+  --festival-lavender: var(--tf-soft);
+  --festival-lime: #edff70;
+  --ink: var(--tf-ink);
+  --blue: var(--tf-accent);
+  --border: var(--tf-line);
+  --muted: var(--tf-muted);
+  --page: var(--tf-paper);
+}
+
+.site-content :is(.festival-page, .profile-page, .account-auth), body .site-news {
+  --profile-edge: var(--tf-line);
+  --profile-muted: var(--tf-muted);
+  --account-edge: var(--tf-line);
+  background: radial-gradient(ellipse 75% 420px at 12% 0, #e5ebff, transparent), var(--tf-paper);
+  color: var(--tf-ink);
+}
+.site-content .festival-page .section-title h2, .site-news .site-news-heading h2 {
+  letter-spacing: -.035em;
+  text-wrap: balance;
+  line-height: 1.24;
+}
+.site-content .festival-page .section-title h2::before, .site-news .site-news-heading h2::before {
+  content: "";
+  display: block;
+  width: 52px;
+  height: 5px;
+  border-radius: 6px;
+  margin-bottom: 14px;
+  background: var(--tf-brand);
+}
+
+.site-content :is(.festival-page, .profile-page, .account-auth) :is(.tile, .program-list-card, .profile-card, .account-auth-layout, .faq-list details, .xp-task, .assessment-card) {
+  border-color: var(--tf-line);
+  border-radius: 20px;
+  box-shadow: var(--tf-shadow);
+}
+.site-content .profile-page .profile-banner, .admin-theme .admin-login .admin-login-brand {
+  background: var(--tf-stage);
+  color: white;
+}
+.site-content .techfest-login .account-auth-art {
+  background: linear-gradient(170deg, #1335e531, #2813a44f 40%, #081552 100%),
+    url("/techfest/techfest-stage-workshop.webp") center / cover, #081552;
+}
+.site-content .account-auth .account-auth-layout {
+  box-shadow: 0 20px 60px -20px #1930ac45;
+  overflow: hidden;
+}
+.site-content .festival-page .faq-list details[open] {
+  border-color: #a3abff;
+  box-shadow: inset 4px 0 var(--tf-accent), var(--tf-shadow);
+}
+body .news-list-item > a {
+  border-radius: 14px;
+  transition: background-color .2s;
+}
+body .news-list-item > a:is(:hover,:focus-visible) {
+  background: var(--tf-soft);
+}
+body .news-list-item > a:is(:hover,:focus-visible) h3 {
+  color: var(--tf-accent);
+  text-decoration: none;
+}
+.site-content :is(.festival-page, .account-auth, .profile-page) :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=hidden]), textarea, select):not([aria-invalid=true]):focus-visible {
+  outline: 2px solid var(--tf-accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px #4937ed12;
+}
+body .festival-header .festival-button.filled,
+.site-content :is(.festival-page, .account-auth, .profile-page) :is(.festival-button.filled, .button.primary),
+.admin-theme :is(.admin-workspace, .admin-login) .admin-primary:not(:disabled),
+.admin-theme .admin-sidebar .admin-brand-icon {
+  background: var(--tf-brand);
+  color: white;
+  border-color: transparent;
+  border-radius: 12px;
+  box-shadow: 0 6px 16px -6px #3125d966;
+}
+.site-content :is(.festival-page, .account-auth, .profile-page) .festival-button.outlined {
+  border-radius: 12px;
+}
+
+/* Retain native light/dark selection as well as the staff theme switch. */
+.admin-theme :is(.admin-workspace, .admin-login) {
+  --admin-bg: light-dark(var(--tf-paper), #10142a);
+  --admin-surface: light-dark(white, #1b203b);
+  --admin-overlay: light-dark(white, #232945);
+  --admin-ink: light-dark(var(--tf-ink), #f3f5ff);
+  --admin-muted: light-dark(var(--tf-muted), #bfc7e5);
+  --admin-line: light-dark(var(--tf-line), #353d60);
+  --admin-blue: light-dark(var(--tf-accent), #becaff);
+  --admin-primary: light-dark(#3430bf, #5148ca);
+  --admin-primary-hover: light-dark(#252095, #6157d4);
+  --admin-hover: light-dark(var(--tf-soft), #2c3356);
+  --admin-field-line: light-dark(#ccd4ef, #566089);
+  --admin-field-bg: light-dark(#fafbff, #191e36);
+  --admin-shadow: 0 8px 25px -12px light-dark(#23277814, #04081b55);
+  --admin-radius: 16px;
+}
+.admin-theme .admin-login {
+  background: radial-gradient(ellipse at left top, #546eff29, transparent 54%),
+    radial-gradient(ellipse at right bottom, #9235ff20, transparent 55%), var(--admin-bg);
+}
+.admin-theme .admin-login .admin-login-card {
+  border: 1px solid var(--admin-line);
+  border-radius: 24px;
+  box-shadow: 0 20px 65px -20px #19246747;
+}
+.admin-theme .admin-side-navigation a[aria-current="page"] {
+  background: var(--admin-hover);
+  color: var(--admin-blue);
+  box-shadow: inset 3px 0 currentColor;
+}
+.admin-theme .admin-workspace .admin-topbar {
+  border-bottom: 1px solid var(--admin-line);
+  box-shadow: 0 4px 20px #07165808;
+}
+.admin-theme .admin-workspace :is(.ops-block, .admin-overview-metric) {
+  border-radius: var(--admin-radius);
+  border-color: var(--admin-line);
+  box-shadow: var(--admin-shadow);
+}
+.admin-theme .admin-workspace table thead th {
+  background-color: var(--admin-hover);
+  color: var(--admin-ink);
+}
+.admin-theme .admin-workspace tbody tr:hover {
+  background-color: var(--admin-hover);
+}
+
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .site-content :is(.festival-page, .profile-page, .account-auth) :is(.program-list-card, a.tile, .festival-button, .button.primary),
+  .admin-theme :is(.admin-primary, .admin-side-navigation a) {
+    transition: transform .22s ease, box-shadow .22s ease, filter .22s ease, background-color .22s ease;
+  }
+  .site-content .festival-page :is(.program-list-card, a.tile):hover {
+    transform: translateY(-4px);
+    box-shadow: 0 18px 40px -16px #202b7e45;
+  }
+  .site-content :is(.festival-page, .profile-page, .account-auth) :is(.festival-button, .button.primary):enabled:hover,
+  .site-content .festival-page a.festival-button:hover,
+  .admin-theme .admin-primary:enabled:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.09);
+  }
+}
+@media (max-width: 640px) {
+  .site-content :is(.festival-page, .profile-page, .account-auth) :is(input, select, textarea) { font-size: 1rem; }
+  .site-content :is(.festival-page, .profile-page, .account-auth) .festival-button { min-height: 44px; }
+  .frame-footer .frame-links nav a { padding-block: 6px; line-height: 1.5; }
+}

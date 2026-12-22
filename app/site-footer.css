@@ -1,0 +1,38 @@
+.frame-footer{position:relative;background:#573fff url('/techfest/home/foot.webp') center/100% 100% no-repeat;min-height:40.14vw;color:white;font-size:1.25vw;padding:3vw 5.28vw 1.4vw}
+.frame-links{display:grid;grid-template-columns:30vw 17.7vw 18.7vw auto 3.8vw;line-height:1.96}
+.frame-links p{max-width:17vw;margin:.6vw 0;line-height:1.5}
+.frame-links nav{padding-top:1.3vw}
+.frame-footer h2{color:white;font-size:inherit;margin:0 0 1.2vw}
+.frame-footer a{display:block;color:white;text-decoration:none}
+.frame-footer a:hover{color:#ecff78;text-decoration:none}
+.frame-footer .frame-logo{width:17.4vw;height:6.9vw}
+.frame-links div a:last-child,.frame-links>a{display:inline-grid;place-items:center;background:linear-gradient(100deg,#1115dc,#9830f8);height:3.2vw;border-radius:.55vw;padding:0 1.66vw}
+.frame-links>a{margin-top:1.3vw;width:3.8vw;height:3.8vw;border-radius:50%;color:#121043;background:white;padding:0}
+.frame-policy{position:absolute;bottom:1.4vw;left:5.28vw;right:5.28vw;font-size:.97vw;display:flex;gap:3vw}
+.frame-policy span{margin-right:auto}
+@media(max-width:1099px){
+  .frame-footer{font-size:14px;background:linear-gradient(120deg,#1253df,#7923e0);padding:30px 6%}
+  .frame-links{grid-template-columns:1fr 1fr;gap:22px}
+  .frame-links p{max-width:28em}
+  .frame-footer .frame-logo{width:180px;height:66px;background:url('/techfest/home/logo.webp') center/120% auto no-repeat}
+  .frame-links>a{position:absolute;top:30px;right:6%;height:42px;width:42px}
+  .frame-links div a:last-child{height:44px;padding:0 14px}
+  .frame-policy{position:static;margin-top:30px;flex-wrap:wrap;font-size:12px}
+}
+@media(max-width:720px){
+  .frame-links div{grid-column:span 2}
+}
+@media(prefers-reduced-motion:no-preference){
+  .frame-footer::after {
+    content:""; position:absolute; width:1.1vw; aspect-ratio:1; background:white;
+    clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);
+    left:37%;top:56%;animation:footer-spark 4s ease-in-out infinite; pointer-events:none;
+  }
+}
+@keyframes footer-spark {
+  0%,100% {opacity:0;transform:translate(-6vw,4vw) scale(.3)}
+  50% {opacity:1;transform:translate(0,0) scale(1)}
+  95% {opacity:0;transform:translate(8vw,-3vw) scale(.4)}
+}
+@media(max-width:1099px){.frame-footer::after{display:none}}
+.frame-links>a:hover{background:#ecff78;color:#121043}
