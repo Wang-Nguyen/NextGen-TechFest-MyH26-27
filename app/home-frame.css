@@ -364,7 +364,6 @@
   color: #dbe8ff;
   font-variant-numeric: tabular-nums;
 }
-.day-attendance span:last-child:not(:only-of-type) { margin-left: auto; }
 .day-attendance strong { color: white; }
 .day-action,.day-state {
   display: flex;

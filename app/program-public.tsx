@@ -64,8 +64,7 @@ export function ProgramCard({ href, title, info, time, venue, ended, registered,
         {venue && <p><MapPin size={18} aria-hidden/>{venue}</p>}
         <div className="day-attendance" title={countLabel}>
           <UsersRound size={18} aria-hidden/>
-          <span><strong>{count.format(registrationCount)}</strong> đã đăng ký</span>
-          {capacity !== undefined && <span>{count.format(capacity)} chỗ</span>}
+          <strong>{count.format(registrationCount)}{capacity !== undefined && `/${count.format(capacity)}`}</strong>
         </div>
         {registrationStatus === "open" ?
           <Link className="day-action" href={registrationHref}>Đăng ký <ArrowRight aria-hidden size={19}/></Link>
