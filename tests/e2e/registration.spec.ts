@@ -2324,7 +2324,7 @@ test("schedules a festival and uses shared and activity QR codes through partici
     await dialog.screenshot({ path: testInfo.outputPath("shared-program-qr.png") });
 
     const details = `/ngay-hoi/${id}`;
-    const scanButton = attendeePage.getByRole("button", { name: "Quét QR check-in/check-out" });
+    const scanButton = attendeePage.getByRole("button", { name: /Quét QR/i });
     expect((await attendeePage.goto(details))?.status()).toBe(200);
     await expect(scanButton).toHaveCount(0);
     await attendeePage.goto(inUrl);
