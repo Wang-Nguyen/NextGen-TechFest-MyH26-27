@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUpRight, CalendarDays, ChevronRight, Clock3, Compass, ListChecks, Monitor, Trophy } from "lucide-react";
+import { ArrowDown, ArrowUpRight, CalendarDays, ChevronRight, Clock3, Compass, ListChecks, Monitor, MonitorCheck, Trophy } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -71,8 +71,16 @@ export function AssessmentCards({ home = false, heading, published, online = [],
   if (home) return <div className="program-directory">
     <div className="program-directory-heading">{heading}</div>
     <div className="frame-tests">
+      <div className="test-branches" aria-hidden="true">
+        <svg viewBox="0 0 600 92" preserveAspectRatio="none" fill="none">
+          <path d="M300 0C220 21 0 14 0 92" stroke="#7664ee" />
+          <path d="M300 0C380 21 600 14 600 92" stroke="#1997a7" />
+        </svg>
+        <i/><i/>
+        <strong><b>X</b> NEXTGEN</strong>
+      </div>
       {assessments.map(({title,icon},index)=>{
-        const Icon=icons[icon];
+        const Icon=icon==="monitor" ? MonitorCheck : Compass;
         const track=index===0?"digital":"career";
         const quiz=online.find(item=>item.track===track);
         const document=published.find(item=>item.track===track);
@@ -82,7 +90,7 @@ export function AssessmentCards({ home = false, heading, published, online = [],
           <h3>{title}</h3>
           <p>{index===0?"Tìm hiểu cách bạn dùng AI, kiểm chứng thông tin, bảo vệ dữ liệu và sáng tạo nội dung số.":"Nhìn lại sở thích, cách bạn học, làm việc cùng người khác và giải quyết vấn đề."}</p>
           <div>{(index===0?["Tư duy AI","An toàn dữ liệu","Sáng tạo số"]:["Sở thích","Làm việc nhóm","Giải quyết vấn đề"]).map(tag=><span key={tag}>{tag}</span>)}</div>
-          <Link href={href}>Kiểm tra năng lực »</Link>
+          <Link href={href} aria-label={"Kiểm tra năng lực – "+title}>Kiểm tra năng lực »</Link>
         </article>;
       })}
     </div>

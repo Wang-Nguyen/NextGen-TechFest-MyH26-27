@@ -98,7 +98,7 @@
 
 .frame-assessments{background:#f5f5f5 url('/techfest/home/test.webp') center/100% 100% no-repeat}
 .festival-home .frame-assessments section{background:none}
-.frame-tests{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6.66vw;margin:13.2vw auto 0;width:min(100%,76.67vw)}
+.frame-tests{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));position:relative;--test-gap:6.66vw;gap:var(--test-gap);margin:13.2vw auto 0;width:min(100%,76.67vw)}
 .frame-tests article{--accent:#4935ef;--tint:#efedff;background:#fff;color:#141a34;padding:1.67vw;border-radius:1.1vw;font-size:1.25vw;line-height:1.5;min-height:24.3vw}
 .frame-tests article+article{--accent:#007a70;--tint:#e0f9f4}
 .frame-tests article div{display:flex;gap:1vw;color:var(--accent);align-items:center}
@@ -185,7 +185,7 @@
   .festival-home .home-join .action-row{margin:3vw 0 0}
 }
 @media(max-width:1099px){
-  .frame-tests{width:100%;gap:16px;margin-top:100px}
+  .frame-tests{width:100%;--test-gap:16px;margin-top:160px}
   .frame-tests article{font-size:15px;padding:18px;border-radius:16px}
   .frame-tests article h3{font-size:21px;margin:16px 0 8px}
   .frame-tests article div{gap:6px;flex-wrap:wrap}
@@ -206,7 +206,7 @@
   .frame-policy{position:static;margin-top:30px;flex-wrap:wrap;font-size:12px}
 }
 @media(max-width:720px){
-  .frame-tests{grid-template-columns:1fr;margin-top:25px}
+  .frame-tests{grid-template-columns:1fr;margin-top:130px;--test-gap:44px}
   .frame-assessments{background:linear-gradient(#f5f5f5,#5045fe 65%,#433add)}
   .festival-home .tf-step-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .festival-home .tf-step-grid button[aria-pressed=true]{grid-column:span 2}
@@ -404,3 +404,58 @@
     .day-action:hover svg { transform: translateX(5px); }
   }
 }
+
+/* Anchor the two branches to the card centers, independent of the background. */
+.test-branches {
+  position: absolute;
+  bottom: 100%;
+  width: calc((100% + var(--test-gap)) / 2);
+  left: 50%;
+  transform: translateX(-50%);
+  height: max(64px, 6.4vw);
+  pointer-events: none;
+}
+.test-branches svg { width:100%; height:100%; opacity:.55; }
+.test-branches strong {
+  position:absolute; left:50%; bottom:calc(100% - 3px); transform:translateX(-50%);
+  display:flex; align-items:center; gap:.4em; white-space:nowrap;
+  color:white; background:linear-gradient(110deg,#144cf4,#7625fa);
+  border:4px solid white; border-radius:50px; padding:.36em .86em;
+  font-size:max(18px,1.67vw); line-height:1.25;
+  box-shadow:0 0 0 5px #6f65ee20,0 6px 18px #4842ba26;
+}
+.test-branches b { color:#71f9ff; font-weight:900; }
+.test-branches i {
+  position:absolute; left:12%; top:34%; width:9px; height:9px;
+  border-radius:50%; background:#65fafa; box-shadow:0 0 6px white;
+  transform:translate(-50%,-50%);
+}
+.test-branches i+i {left:88%;background:#68ff82}
+.frame-tests article{position:relative;box-shadow:0 12px 30px #15167912}
+.frame-tests article:before {
+  content:""; position:absolute; top:0; left:50%; transform:translate(-50%,-50%);
+  width:clamp(14px,1.25vw,22px); aspect-ratio:1; border-radius:50%;
+  background:white; border:3px solid var(--accent); box-shadow:0 0 0 6px var(--tint);
+}
+.frame-tests article div:first-child span {border-radius:99px;min-width:6em;text-align:center}
+.frame-tests article a{text-decoration:none}
+.frame-tests article a:hover,.frame-tests article a:focus-visible{text-decoration:underline;text-underline-offset:4px}
+@media(max-width:720px){
+  .test-branches svg,.test-branches i+i{display:none}
+  .test-branches,.frame-tests article+article:after {
+    background:linear-gradient(#7256fc,#1ec8c5);width:2px;
+  }
+  .test-branches i{left:50%;top:50%}
+  .frame-tests article+article:after{
+    content:"";position:absolute;bottom:calc(100% + 14px);left:calc(50% - 1px);
+    height:calc(var(--test-gap) - 14px);
+  }
+}
+@media(prefers-reduced-motion:no-preference){
+  .test-branches i{animation:node-glow 2.4s ease-in-out infinite}
+  .test-branches i+i{animation-delay:-1.2s}
+  .frame-tests article,.frame-tests article a{transition:box-shadow .25s,transform .25s}
+  .frame-tests article:is(:hover,:focus-within){box-shadow:0 16px 38px #18167c36}
+  .frame-tests article a:hover{transform:translateX(4px)}
+}
+@keyframes node-glow{50%{box-shadow:0 0 0 5px #ffffff50,0 0 15px white}}
