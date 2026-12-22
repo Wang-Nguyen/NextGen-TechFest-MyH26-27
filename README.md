@@ -357,11 +357,9 @@ Cây dưới đây liệt kê đầy đủ các tệp được Git theo dõi tro
 │       │   ├── ai.webp
 │       │   ├── drone.webp
 │       │   ├── event.webp
-│       │   ├── hero.webp
 │       │   ├── maker.webp
 │       │   ├── robot.webp
 │       │   └── team.webp
-│       ├── festival-hero.webp
 │       ├── techfest-stage-showcase.webp
 │       ├── techfest-stage-workshop.webp
 │       └── techfest-stage.webp

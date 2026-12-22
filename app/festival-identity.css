@@ -100,7 +100,6 @@
   background: transparent;
 }
 .interior-hero .interior-photo > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 41%; }
-.interior-hero .interior-photo > img[src*="hero.webp"] { object-position: right 40%; }
 .interior-hero .festival-button.filled { background: var(--festival-lime); color: var(--festival-night); box-shadow: none; }
 .interior-hero .festival-button.filled:hover { background: #f0ffaa; }
 .interior-hero .festival-button.outlined { color: #fff; background: #ffffff0e; border-color: #cfb9df; }
@@ -131,9 +130,6 @@
     width: calc(100% + 2 * var(--banner-gutter));
     margin-inline: calc(-1 * var(--banner-gutter));
     aspect-ratio: 1.85;
-  }
-  .interior-hero .interior-photo > img[src*="hero.webp"] {
-    mask-image: linear-gradient(to right, #0003, #000 58%), var(--banner-image-mask);
   }
   .header-inner { min-height: 64px; }
   .festival-footer .footer-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }

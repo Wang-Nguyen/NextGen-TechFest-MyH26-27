@@ -1,5 +1,4 @@
 export const prototypeImages = {
-  hero: "Hình minh họa học sinh thao tác robot tại khu triển lãm công nghệ",
   robot: "Hình minh họa thử thách điều khiển robot trên sa bàn",
   event: "Hình minh họa sân khấu và các cụm trải nghiệm TechFest",
   ai: "Hình minh họa học sinh thực hành tại khu trải nghiệm AI",
