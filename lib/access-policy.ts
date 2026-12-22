@@ -18,7 +18,6 @@ export const capabilities = {
   accounts: ["Tài khoản và phân quyền", ""],
 } as const;
 export type Capability = keyof typeof capabilities;
-export const configurable: Capability[] = ["reports","author","moderate","check","progress","grade","mentor","work","delegate"];
 export function eligible(role: Role, key: Capability) {
   if (!Object.hasOwn(capabilities,key)) return false;
   return role==="administrator" || role==="super" || capabilities[key][1].split(" ").includes(role);

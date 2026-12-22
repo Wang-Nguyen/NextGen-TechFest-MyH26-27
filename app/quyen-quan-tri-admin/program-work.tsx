@@ -1,22 +1,20 @@
 import { eligible } from "@/lib/access-policy";
-import { hasAdminAccess, programTasks, roles, rows, workPermissions, workPrograms, workStaff, type Viewer, type Role } from "@/lib/admin-operations";
+import { programTasks, roles, workPermissions, workPrograms, workStaff, type Viewer, type Role } from "@/lib/admin-operations";
 import OperationForm from "./operation-form";
 
 const kinds: Record<string,string> = {events:"Ngày hội", contests:"Cuộc thi", tests:"Đánh giá năng lực"};
 const statuses: Record<string,string> = {assigned:"Đã giao",submitted:"Chờ duyệt",returned:"Cần chỉnh sửa",approved:"Đã duyệt"};
 
-export function WorkAccess({viewer,kind,program=""}:{viewer:Viewer;kind:string;program?:string}) {
+export function WorkAccess({viewer}:{viewer:Viewer}) {
   const staff = workStaff().filter(r=>r.id!==viewer.id && eligible(r.role as Role,"delegate"));
-  const grants = program ? rows("SELECT staff,permission FROM ops_work_access WHERE kind=? AND program=?",kind,program) : [];
   return <div className="work-permissions">
     <input type="hidden" name="work-access-form" value="1"/>
-    <p className="supporting">Quản trị viên có quyền cao nhất, tiếp theo là Super Admin. Hai vai trò này quản lý mọi chương trình. Quyền bên dưới chỉ áp dụng cho công việc của chương trình này.</p>
+    <p className="supporting">Chọn tài khoản nhân sự được giao việc hoặc duyệt công việc trong ngày hội này.</p>
     {!staff.length && <p>Chưa có nhân sự khác đang hoạt động.</p>}
     {staff.map(person=><fieldset key={String(person.id)}>
       <legend>{person.label} · {person.username} · {roles[person.role as Role]}</legend>
       {["assign","approve"].map(permission=><label key={permission}>
-        <input type="checkbox" name={"work-"+permission} value={String(person.id)}
-          defaultChecked={grants.some(g=>g.staff===person.id && g.permission===permission)}/>
+        <input type="checkbox" name={"work-"+permission} value={String(person.id)}/>
         {permission==="assign"?"Giao việc":"Duyệt công việc"}
       </label>)}
     </fieldset>)}
@@ -40,11 +38,6 @@ export default function ProgramWork({viewer,selected}:{viewer:Viewer;selected?:s
       </select></label>
       <button className="admin-primary">Xem công việc</button>
     </form>
-    {hasAdminAccess(viewer) && <details><summary>Phân quyền công việc</summary>
-      <OperationForm editorial module="content" operation="work-access" label="Lưu phân quyền" showCancel={false}>
-        {fields}<WorkAccess viewer={viewer} kind={kind} program={program}/>
-      </OperationForm>
-    </details>}
     {rights.assign && <details><summary>Giao việc</summary>
       <OperationForm module="content" operation="work-assign" label="Giao việc" showCancel={false}>
         {fields}

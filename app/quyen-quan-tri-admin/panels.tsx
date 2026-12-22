@@ -1,4 +1,3 @@
-import PermissionMatrix from "./permission-matrix";
 import { permitted } from "@/lib/access-policy";
 import { WorkAccess } from "./program-work";
 import SiteSettings from "./site-settings";
@@ -211,7 +210,7 @@ function ProgramFields({ viewer,row, contest=false }: { viewer:Viewer; row?:Data
       <ProgramCoverInput current={info.coverUrl} alt={info.coverAlt} />
       {paragraph("contact","Đại diện hoặc kênh hỗ trợ công khai", "Ví dụ: tên bộ phận, email, số điện thoại và giờ hỗ trợ.")}
     </> },
-    ...(!row || hasAdminAccess(viewer) ? [{title:"Phân quyền công việc", icon:<FileText size={15} aria-hidden/>, content:<WorkAccess viewer={viewer} kind={contest?"contests":"events"} program={row?s(row.id):undefined}/>}] : []),
+    ...(!contest && !row ? [{title:"Phân quyền công việc", icon:<FileText size={15} aria-hidden/>, content:<WorkAccess viewer={viewer}/>}] : []),
   ]} />;
 }
 
@@ -658,7 +657,7 @@ export function AssessmentCreationForm({ viewer }: { viewer: Viewer }) {
       <AssessmentQuestionTabs />
       {!direct && <p className="supporting">Sau khi lưu, bài đánh giá sẽ được gửi duyệt.</p>}
     </Block>
-    </>},{title:"Phân quyền công việc",icon:<FileText size={15} aria-hidden/>,content:<WorkAccess viewer={viewer} kind="tests"/>}]} />
+    </>}]} />
   </OperationForm>;
 }
 
@@ -1510,7 +1509,7 @@ function Staff({ v }: { v: Viewer }) {
       </StaffAccountForm> : undefined,
     });
   }
-  return <><PermissionMatrix labels={roles} editable={mayManageSuper} restricted={rows("SELECT role,capability FROM ops_role_restrictions").map(r=>r.role+"/"+r.capability)}/>
+  return <>
   <StaffDirectory accounts={accounts} roleLabels={roleLabels}>
     <StaffAccountForm><div className="ops-grid staff-account-fields">
         <Input name="label" label="Tên hiển thị" /><Input name="username" label="Tên đăng nhập" maxLength={64} />

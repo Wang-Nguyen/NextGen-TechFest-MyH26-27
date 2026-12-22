@@ -2446,17 +2446,6 @@ dialog.delete-dialog {
 .work-permissions label { display:inline-flex; gap:8px; align-items:center; margin-right:20px; min-height:36px; }
 .work-permissions input[type=checkbox] { width:18px; height:18px; accent-color:#5444be; }
 
-.permission-matrix { min-width:0; }
-.permission-matrix summary { cursor:pointer; font-weight:700; }
-.permission-matrix table { min-width:1560px; width:100%; border-collapse:separate; border-spacing:0; }
-.permission-matrix .table-scroll { max-height:62vh; margin-top:14px; }
-.permission-matrix th,.permission-matrix td { padding:10px; border-bottom:1px solid var(--admin-line); }
-.permission-matrix th { text-align:left; position:sticky; background:var(--admin-surface); z-index:1; }
-.permission-matrix thead th { top:0; }
-.permission-matrix th:first-child { left:0; min-width:150px; max-width:190px; white-space:normal; }
-.permission-matrix thead th:first-child { z-index:2; }
-.permission-matrix .ops-form-controls { display:none; }
-.permission-matrix .ops-submit { margin:0; padding:0; }
 .staff-extra-filters { display:flex; flex-wrap:wrap; gap:12px; margin-block:12px; }
 .staff-extra-filters label { flex:1 1 200px; min-width:0; }
 .staff-extra-filters select { max-width:100%; }

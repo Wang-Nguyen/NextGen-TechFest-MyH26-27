@@ -1130,9 +1130,9 @@ it("scopes work delegation, corrections and independent approvals to each progra
   await expect(operate("events","save",{...event,...grants,"work-assign":"participant@example.com"})).rejects.toThrow();
   expect(workPrograms(admin)).toHaveLength(0);
   await operate("events","save",{...event,...grants});
-  await operate("contests","track",{title:"Robot",deadline:"2099-06-03T13:30",quota:"2",...grants});
-  await operate("tests","bank",{title:"Đề",track:"career",questions:Array.from({length:12},(_,i)=>"Câu "+i).join("\n"),...grants});
-  expect(workPrograms(staff("lead"))).toHaveLength(3);
+  await expect(operate("contests","track",{title:"Robot",deadline:"2099-06-03T13:30",quota:"2",...grants})).rejects.toThrow();
+  await expect(operate("tests","bank",{title:"Đề",track:"career",questions:Array.from({length:12},(_,i)=>"Câu "+i).join("\n"),...grants})).rejects.toThrow();
+  expect(workPrograms(staff("lead"))).toHaveLength(1);
   expect(workPrograms(staff("other"))).toHaveLength(0);
   const program=String(workPrograms(admin).find(p=>p.kind==="events")!.id);
   const base={kind:"events",program};
@@ -1152,9 +1152,9 @@ it("scopes work delegation, corrections and independent approvals to each progra
   await operate("content","work-submit",{...entry,result:"Đã sửa"},staff("worker"));
   await operate("content","work-approve",{...entry,updated:String(get().updated)},staff("reviewer"));
   expect(get().status).toBe("approved");
-  await operate("content","work-access",base);
-  await expect(operate("content","work-assign",job,staff("lead"))).rejects.toThrow();
-  expect(workPrograms(staff("lead"))).toHaveLength(2);
+  await expect(operate("content","work-access",base)).rejects.toThrow();
+  await expect(operate("events","save",{...event,id:program,"work-access-form":"1"})).rejects.toThrow();
+  expect(workPermissions(staff("lead"),"events",program).assign).toBe(true);
 });
 
 it("refuses writes by auditors and protects the last approved Super Admin",async()=>{
@@ -1166,7 +1166,7 @@ it("refuses writes by auditors and protects the last approved Super Admin",async
   for(const op of ["delete","disable"]) await expect(operate("staff",op,{id:"root2"})).rejects.toThrow("cuối cùng");
 });
 
-it("invalidates active sessions on restrictions and protects the role ceiling",async()=>{
+it("keeps existing restrictions and rejects manual role policy changes",async()=>{
   database.exec("INSERT INTO ops_staff VALUES('editor1','editor1','Editor','x','editor',NULL,1); INSERT INTO ops_super_admins(staff_id,totp_secret) VALUES('editor1','test')");
   const {startStaffSession,adminViewer,can}=await import("../../lib/admin-operations");
   const token=startStaffSession("editor1");
@@ -1176,9 +1176,8 @@ it("invalidates active sessions on restrictions and protects the role ceiling",a
   await expect(operate("staff","policy",{...change,role:"administrator"})).rejects.toThrow();
   await expect(operate("staff","policy",{...change,role:"super"})).rejects.toThrow();
   await expect(operate("staff","policy",{...change,role:"auditor",change:"grant"})).rejects.toThrow();
-  await operate("staff","policy",change);
-  expect(adminViewer(token)).toBeUndefined();
+  await expect(operate("staff","policy",change)).rejects.toThrow();
+  database.exec("INSERT INTO ops_role_restrictions VALUES('editor','author')");
+  await expect(operate("staff","policy",{...change,change:"grant"})).rejects.toThrow();
   expect(can(adminViewer(startStaffSession("editor1"))!,"content")).toBe(false);
-  await operate("staff","policy",{...change,change:"grant"});
-  expect(can(adminViewer(startStaffSession("editor1"))!,"content")).toBe(true);
 });

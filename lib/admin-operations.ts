@@ -1,4 +1,4 @@
-import { permitted, eligible, configurable, type Capability } from "./access-policy";
+import { permitted, eligible, type Capability } from "./access-policy";
 import { defaults, navigation, publicPaths, type SiteOptions } from "./site-options";
 import { accountSchema } from "./account-schema.cjs";
 import { assessmentSchema } from "./assessment-schema.cjs";
@@ -1771,7 +1771,6 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         run("UPDATE ops_entries SET status='published',finalist=? WHERE id=?", finalist,target);
         break;
       }
-      case "content/work-access":
       case "content/work-assign":
       case "content/work-submit":
       case "content/work-return":
@@ -1780,11 +1779,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         const parent=one(`SELECT title FROM (${workProgramsSql}) p WHERE p.kind=? AND p.id=?`,kind,program);
         requireRule(parent,"Chương trình không còn tồn tại.");
         const rights=workPermissions(viewer,kind,program);
-        if (operation==="work-access") {
-          requireRule(hasAdminAccess(viewer));
-          target=program;
-          saveWorkAccess(viewer,kind,program,form);
-        } else if (operation==="work-assign") {
+        if (operation==="work-assign") {
           requireRule(rights.assign);
           const assignee=text("assignee",64), title=text("task",500);
           requireRule(workStaff().some(r=>r.id===assignee),"Chọn nhân sự đang hoạt động.");
@@ -1989,20 +1984,6 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         requireRule(permitted(viewer,"moderate"));
         requireRule(run("UPDATE ops_content SET status='archived' WHERE id=? AND status='published'",target).changes,"Bài viết chưa được xuất bản.");
         break;
-      case "staff/policy": {
-        requireRule(isAdministrator(viewer));
-        const role=text("role",32) as Role, capability=text("capability",32) as Capability;
-        const change=text("change",12);
-        requireRule(Object.hasOwn(roles,role) && !["administrator","super"].includes(role) &&
-          configurable.includes(capability) && eligible(role,capability) && ["grant","revoke"].includes(change));
-        const result=change==="grant"
-          ?run("DELETE FROM ops_role_restrictions WHERE role=? AND capability=?",role,capability)
-          :run("INSERT INTO ops_role_restrictions VALUES(?,?) ON CONFLICT DO NOTHING",role,capability);
-        requireRule(result.changes,"Quyền đã thay đổi. Vui lòng tải lại trang.");
-        target=role+"/"+capability+"/"+change;
-        run("DELETE FROM ops_staff_sessions WHERE staff_id IN (SELECT id FROM ops_staff WHERE role=?)",role);
-        break;
-      }
       case "staff/add": {
         requireRule(hasAdminAccess(viewer));
         requireRule(passwordHash,"Hãy đặt mật khẩu cho tài khoản.","password");
@@ -2187,9 +2168,8 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         }
       }
     }
-    if (form.has("work-access-form") && ((module==="events" && operation==="save") ||
-        (module==="contests" && ["track","track-edit"].includes(operation)) || (module==="tests" && operation==="bank"))) {
-      requireRule(hasAdminAccess(viewer) || (globalOperator(viewer) && target===id));
+    if (form.has("work-access-form")) {
+      requireRule(module==="events" && operation==="save" && target===id && globalOperator(viewer));
       saveWorkAccess(viewer,module,target,form);
     }
     if ((image && !articleSave) || replacedContestCover) pruneUnusedProgramImages();

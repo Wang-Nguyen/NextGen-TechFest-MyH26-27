@@ -2676,7 +2676,7 @@ test("admin can configure the homepage and view operations at mobile widths",asy
   }
 });
 
-test("program work permissions are available across all creation forms",async({page})=>{
+test("program work permissions are available only when creating a festival",async({page})=>{
   const root="/quyen-quan-tri-admin";
   await page.goto(root);
   await loginOwner(page);
@@ -2687,7 +2687,13 @@ test("program work permissions are available across all creation forms",async({p
     db.prepare("INSERT INTO ops_staff(id,username,label,password_hash,role,active) VALUES(?,?,?,'x','mentor',1)").run(id,id,"Nhân sự thử nghiệm");
     for(const path of ["/chuong-trinh/tao/ngay-hoi","/chuong-trinh/tao/cuoc-thi","/bai-danh-gia/tao"]) {
       await page.goto(root+path);
-      await page.getByRole("button",{name:"Phân quyền công việc"}).click();
+      const tab=page.getByRole("button",{name:"Phân quyền công việc"});
+      if(!path.endsWith("/ngay-hoi")) {
+        await expect(page.locator("main")).toBeVisible();
+        await expect(tab).toHaveCount(0);
+        continue;
+      }
+      await tab.click();
       const person=page.locator(".work-permissions fieldset").filter({hasText:id});
       await person.getByLabel("Giao việc").check();
       await person.getByLabel("Duyệt công việc").check();
@@ -2697,6 +2703,7 @@ test("program work permissions are available across all creation forms",async({p
     db.prepare("INSERT INTO ops_sites(id,label,venue,day,capacity) VALUES(?,?,'Hội trường','2099-06-03',100)").run(program,"Ngày hội phân quyền");
     await page.goto(root+"?congViec=events/"+program);
     const board=page.locator("#cong-viec");
+    await expect(board.getByText("Phân quyền công việc")).toHaveCount(0);
     await board.locator("summary").filter({hasText:"Giao việc"}).click();
     await board.getByLabel("Người thực hiện").selectOption(id);
     await board.getByLabel("Nội dung công việc").fill("Kiểm tra danh sách tham gia");
@@ -2717,8 +2724,7 @@ test("all staff roles have scoped navigation and restricted report downloads", a
   await loginOwner(page);
   await expect(page.getByRole("heading",{name:"Tổng quan"})).toBeVisible();
   await page.goto(root+"?m=staff");
-  await page.getByText("Ma trận phân quyền · 11 vai trò").click();
-  await expect(page.locator(".permission-matrix thead th")).toHaveCount(12);
+  await expect(page.getByText(/Ma trận phân quyền/)).toHaveCount(0);
   const password=randomUUID(), encoded=await hashPassword(password);
   const database=new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
   try {
