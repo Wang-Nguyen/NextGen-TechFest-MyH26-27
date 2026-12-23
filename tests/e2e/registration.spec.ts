@@ -1966,6 +1966,17 @@ test("admin uploads and publishes an assessment document without a separate revi
   await assessment.getByRole("button", { name: "Công bố", exact: true }).click();
   await page.getByRole("dialog", { name: "Công bố", exact: true }).getByRole("button", { name: "Công bố bài" }).click();
   await expect(assessment.getByText("Đang công bố", { exact: true })).toBeVisible();
+  const viewport = page.viewportSize()!;
+  await assessment.getByRole("button", {name:/Hiện QR bài đánh giá/}).click();
+  const qr = page.getByRole("dialog", {name:"Mã QR bài đánh giá"});
+  await expect(qr.getByRole("img")).toBeVisible();
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({width, height:800});
+    await expect.poll(() => qr.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+    await qr.screenshot({path:testInfo.outputPath("qr-" + width + ".png")});
+  }
+  await qr.getByRole("button",{name:"Đóng",exact:true}).click();
+  await page.setViewportSize(viewport);
 
   await page.goto("/danh-gia");
   await page.getByRole("link", { name: title }).click();
@@ -1973,7 +1984,7 @@ test("admin uploads and publishes an assessment document without a separate revi
   await expect(page.getByRole("link", { name: "Tải đề bài PDF" })).toHaveAttribute("href", `${publicPath}/tai-ve`, { timeout: 15_000 });
   expect(await (await request.get(`${publicPath}/tai-ve`)).body()).toEqual(pdf);
   await page.goto("/");
-  await expect(page.getByRole("link", { name: title })).toHaveAttribute("href", publicPath);
+  await expect(page.locator(".home-assessment").getByRole("link", { name: /^Kiểm tra năng lực/ }).first()).toHaveAttribute("href", publicPath);
   await page.goto(`${admin}?m=tests`);
   const actions = assessment.locator(".assessment-actions");
   const buttons = await actions.locator("a:visible, button[aria-label]:visible").evaluateAll(nodes => nodes.map(node => {
@@ -1981,7 +1992,8 @@ test("admin uploads and publishes an assessment document without a separate revi
     return { width, height, top, text: node.textContent };
   }));
   await expect(actions.getByRole("button",{name:/Hiện QR bài đánh giá/})).toBeVisible();
-  expect(buttons).toHaveLength(6);
+  await expect(actions.getByRole("link", { name: "Thiết lập tự chấm" })).toBeVisible();
+  expect(buttons).toHaveLength(7);
   expect(buttons[0].width).toBeGreaterThanOrEqual(40);
   expect(buttons[0].width).toBe(buttons[0].height);
   expect(buttons.every(button => button.text === "" && button.width === buttons[0].width &&

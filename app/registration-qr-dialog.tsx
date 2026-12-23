@@ -56,8 +56,9 @@ export default function RegistrationQrDialog({ image, title, code, issuedPass = 
       onClick={event => {
         if (event.target === event.currentTarget) dialog.current?.close();
       }}>
-      <div className="registration-qr-dialog-panel">
+      <div className="registration-qr-dialog-panel" data-assessment={!!images?.assessment}>
         <header className="registration-qr-dialog-heading">
+          {images?.assessment && <QrCode className="qr-assessment-icon" size={22} aria-hidden />}
           <div>
             <h2 id={`${id}-title`}>{images?.assessment ? "Mã QR bài đánh giá" : program ? "Mã QR chương trình" : issuedPass ? "Mã QR suất tham gia" : "Mã QR đăng ký"}</h2>
             <p>{title}</p>
@@ -86,7 +87,8 @@ export default function RegistrationQrDialog({ image, title, code, issuedPass = 
           {code && <code>{code}</code>}
           <p id={`${id}-help`} role={!source ? (pending ? "status" : "alert") : undefined}>{!source
             ? pending ? "Đang mở mã QR…" : images?.message ?? "Chưa mở được mã QR."
-            : activity || images?.assessment ? "Chiếu mã này để người tham gia quét và ghi nhận tham gia."
+            : images?.assessment ? "Quét mã để điểm danh."
+            : activity ? "Chiếu mã này để người tham gia quét và ghi nhận tham gia."
             : program ? `Chiếu mã này để người tham gia tự ${checkout ? "check-out" : "check-in"}.`
             : "Xuất trình mã này cho Ban tổ chức khi check-in và check-out."}</p>
         </div>
