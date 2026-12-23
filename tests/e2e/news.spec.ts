@@ -3,7 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
 
-test("places published page news in the homepage cards or below the interior banner", async ({ page }, testInfo) => {
+test("limits published page news to the school page", async ({ page }, testInfo) => {
   test.setTimeout(120_000);
   await page.goto("/");
   const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
@@ -18,24 +18,22 @@ test("places published page news in the homepage cards or below the interior ban
       ["/cuoc-thi", "Cuộc thi"], ["/danh-gia", "Đánh giá năng lực"], ["/huong-dan", "Hướng dẫn"], ["/cong-truong", "Trường học"]]) {
       database.prepare("INSERT INTO ops_article_category_links SELECT ?,id FROM ops_article_categories WHERE name=?").run(id, name);
       await page.goto(path);
-      if (path === "/cuoc-thi") {
-        await expect(page.locator(".page-news, .site-news")).toHaveCount(0);
+      if (path !== "/cong-truong" && path !== "/ngay-hoi") {
+        await expect(page.locator(".home-news-area, .page-news, .site-news")).toHaveCount(0);
         continue;
       }
       if (path === "/ngay-hoi") {
-        await expect(page.locator(".page-news, .site-news")).toHaveCount(0);
+        await expect(page.locator(".home-news-area, .page-news, .site-news")).toHaveCount(0);
         const banner = page.locator(".events-hero video");
         await expect(banner).toHaveJSProperty("muted", true);
         await expect(banner).toHaveJSProperty("loop", true);
         await expect(banner).toHaveJSProperty("autoplay", true);
         continue;
       }
-      const section = page.locator(path === "/" ? ".home-news-area" : ".interior-hero + .page-news");
-      if (path === "/") await expect(page.locator("#chuong-trinh-noi-bat ~ .home-news-faq .home-news-area")).toHaveCount(1);
+      const section = page.locator(".interior-hero + .page-news");
       await expect(section.getByRole("link", { name: title })).toBeVisible();
       await expect(page.getByRole("heading", { name: title })).toHaveCount(1);
-      if (path === "/") await expect(section.getByRole("link", { name: "Xem thêm" })).toHaveAttribute("href", "/tin-tuc");
-      else await expect(section.getByRole("link", { name: "Xem tất cả tin" })).toHaveAttribute("href", /tin-tuc\/chuyen-muc/);
+      await expect(section.getByRole("link", { name: "Xem tất cả tin" })).toHaveAttribute("href", /tin-tuc\/chuyen-muc/);
     }
     for (const width of [1280, 375]) {
       await page.setViewportSize({ width, height: 850 });
@@ -52,7 +50,7 @@ test("places published page news in the homepage cards or below the interior ban
     }
     database.prepare("UPDATE ops_content SET status='draft' WHERE id=?").run(id);
     await page.goto("/");
-    await expect(page.locator(".home-news-area")).not.toContainText(title);
+    await expect(page.locator(".home-news-area")).toHaveCount(0);
   } finally {
     database.prepare("DELETE FROM ops_content WHERE id=?").run(id);
     database.close();
@@ -96,17 +94,17 @@ test("lists published news by date and keeps portrait covers in proportion", asy
         key === "draft" ? "draft" : "published", key === "draft" ? null : Date.now() - index * 86_400_000);
       link.run(ids[key], ids.category);
     }
-    await page.goto("/huong-dan");
+    await page.goto("/trai-nghiem");
     await expect(page.locator(".site-news-categories").getByRole("link", { name: "Thông báo thử nghiệm" })).toBeVisible();
     const placement = database.prepare("INSERT INTO ops_article_presentation(article_id,sitewide) VALUES(?,1)");
     placement.run(ids.newest);
     placement.run(ids.draft);
     await page.goto("/");
-    await expect(page.locator("#tin-tuc")).toContainText(titles.newest);
+    await expect(page.locator(".home-news-area, .site-news")).toHaveCount(0);
     await page.goto("/gioi-thieu");
     await expect(page.locator(".about-hero")).toBeVisible();
-    await expect(page.locator(".page-news, .site-news")).toHaveCount(0);
-    await page.goto("/huong-dan");
+    await expect(page.locator(".home-news-area, .page-news, .site-news")).toHaveCount(0);
+    await page.goto("/trai-nghiem");
     const news = page.locator(".site-news");
     await expect(news).toContainText(titles.newest);
     await expect(news).not.toContainText(titles.older);

@@ -1,6 +1,4 @@
 import { publicSeo } from "@/lib/public-seo";
-import PageNews from "../page-news";
-import { pageNews } from "@/lib/admin-operations";
 import { ArrowDown } from "lucide-react";
 import Link from "next/link";
 import { journey } from "@/lib/festival";
@@ -15,7 +13,6 @@ export default function Guide() {
     <InteriorHero category="Hướng dẫn" title="Chuẩn bị tham gia TechFest" description="Tìm cách đăng ký, kiểm tra lịch và làm quen với các hoạt động trước ngày hội." image="drone">
       <Link href="#cac-buoc" className="festival-button filled">Xem các bước tham gia <ArrowDown size={17} aria-hidden="true" /></Link>
     </InteriorHero>
-    <PageNews news={pageNews("/huong-dan")} />
     <PageSections sections={[["cac-buoc", "Các bước tham gia"], ["tai-lieu", "Tài liệu"], ["faq", "Hỏi đáp"]]} />
     <section className="section container guide-steps" id="cac-buoc">
       <SectionTitle title="Năm bước dành cho học sinh" />

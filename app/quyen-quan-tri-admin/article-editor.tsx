@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Image from "next/image";
-import { CalendarDays, ClipboardCheck, Eye, File as DocumentIcon, FileText, Globe, House, ImagePlus, Link2, RefreshCw, Upload, Video, X } from "lucide-react";
+import { CalendarDays, ClipboardCheck, Eye, File as DocumentIcon, FileText, Globe, ImagePlus, Link2, RefreshCw, Upload, Video, X } from "lucide-react";
 import { Editor as TinyMCE } from "@tinymce/tinymce-react";
 import type { Editor } from "tinymce";
 import { generateHTML, generateJSON } from "@tiptap/react";
@@ -74,12 +74,10 @@ export function ArticlePreviewButton() {
 export function ArticlePlacement({ placement }: { placement: "news" | "home" | "all" }) {
   return <fieldset className="article-placement">
     <legend>Nơi hiển thị bài viết</legend>
-    <label><input type="radio" name="articlePlacement" value="news" defaultChecked={placement === "news"} />
+    <label><input type="radio" name="articlePlacement" value="news" defaultChecked={placement !== "all"} />
       <FileText size={16} aria-hidden="true" /><span><strong>Chỉ mục Tin tức</strong><small>Hiển thị trong Tin tức và trên các trang được chọn ở phần phân loại.</small></span></label>
-    <label><input type="radio" name="articlePlacement" value="home" defaultChecked={placement === "home"} />
-      <House size={16} aria-hidden="true" /><span><strong>Tin tức và trang chủ</strong><small>Hiển thị trong mục Tin tức và trên trang chủ.</small></span></label>
     <label><input type="radio" name="articlePlacement" value="all" defaultChecked={placement === "all"} />
-      <Globe size={16} aria-hidden="true" /><span><strong>Tất cả các trang</strong><small>Hiển thị trong mục Tin tức trên trang chủ và các trang công khai khác.</small></span></label>
+      <Globe size={16} aria-hidden="true" /><span><strong>Các trang có khối tin</strong><small>Hiển thị trong mục Tin tức và các trang có khối tin chung.</small></span></label>
   </fieldset>;
 }
 

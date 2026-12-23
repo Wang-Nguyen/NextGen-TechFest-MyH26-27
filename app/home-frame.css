@@ -17,7 +17,7 @@
 .festival-home .tf-step-grid button:before{content:"";position:absolute;inset:0;background:#0005;z-index:-1}
 .festival-home .tf-step-grid button[aria-pressed=true]:before{background:linear-gradient(#fff4,#ffffffe6 48%,transparent 65%)}
 .festival-home .tf-step-grid button[aria-pressed=true] small{display:none}
-.festival-home .home-news-faq{background:#f5f5f5 url('/techfest/home/waves.webp') center /100% 100% no-repeat}
+.festival-home .home-news-faq{background:#f5f5f5 url('/techfest/home/waves.webp') center /100% 165% no-repeat}
 .festival-home .home-faq h2{color:white}
 .festival-home .home-stage:after{display:none}
 .festival-home .home-zone-a{background:#ffffff24;color:white}

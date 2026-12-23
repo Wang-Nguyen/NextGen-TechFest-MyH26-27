@@ -2,8 +2,7 @@ import { publicSeo } from "@/lib/public-seo";
 import { ArrowDown, ArrowUpRight, LockKeyhole } from "lucide-react";
 import { AssessmentCards, InteriorHero, SectionTitle } from "../festival-ui";
 import Link from "next/link";
-import PageNews from "../page-news";
-import { pageNews, publishedAssessments } from "@/lib/admin-operations";
+import { publishedAssessments } from "@/lib/admin-operations";
 import { onlineAssessmentCatalog } from "@/lib/assessment-store";
 
 export function generateMetadata() { return { title: "Đánh giá năng lực", ...publicSeo("/danh-gia","Đánh giá năng lực") }; }
@@ -14,7 +13,6 @@ export default function Assessments() {
     <InteriorHero category="Đánh giá năng lực" title="Khám phá năng lực của chính bạn" description="Tìm hiểu năng lực số và sở thích nghề nghiệp qua các bài đánh giá. Học sinh đã check-in có thể nhận hồ sơ kết quả riêng tư." image="ai">
       <Link href="#bai-danh-gia" className="festival-button filled">Xem các bài đánh giá <ArrowDown size={17} aria-hidden="true" /></Link>
     </InteriorHero>
-    <PageNews news={pageNews("/danh-gia")} />
     <section id="bai-danh-gia" className="section container">
       <AssessmentCards published={publishedAssessments()} online={onlineAssessmentCatalog()} heading={<SectionTitle title="Các bài đánh giá"
         text="Ban tổ chức hướng dẫn thực hiện các bài đánh giá tại điểm ngày hội. Kết quả được cập nhật trong hồ sơ cá nhân sau khi phát hành." />} />

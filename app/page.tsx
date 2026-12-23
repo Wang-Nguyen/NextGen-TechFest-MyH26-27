@@ -7,9 +7,7 @@ import Image from "next/image";
 import Experiences from "./trai-nghiem/catalog";
 import { ArrowRight, ArrowUpRight, CalendarDays, Check, School, Trophy } from "lucide-react";
 import Link from "next/link";
-import { pageNews, publishedAssessments, publishedContent, publishedSites, publishedTracks, registeredProgramIds } from "@/lib/admin-operations";
-import { articleExcerpt } from "@/lib/article-document";
-import { articlePublicPath } from "@/lib/article-editorial";
+import { publishedAssessments, publishedSites, publishedTracks, registeredProgramIds } from "@/lib/admin-operations";
 import { journey, schoolSection, zones } from "@/lib/festival";
 import { currentParticipant } from "@/lib/participant-access";
 import { AssessmentCards, FaqList, SectionTitle } from "./festival-ui";
@@ -54,16 +52,6 @@ export default async function Home() {
     [String(zones.length).padStart(2, "0"), "Cụm trải nghiệm"],
     [assessments.length, "Bài đánh giá năng lực"],
   ] as const;
-  const news = pageNews("/");
-  const pinned = new Set(news?.items.map(item => item.id));
-  const announcements = publishedContent({ home: true }).filter(item => !pinned.has(item.id)).slice(0, 6);
-  const homeStories = [...(news?.items ?? []), ...announcements].slice(0, 6).map(item => ({
-    href: articlePublicPath(item.id, item.slug),
-    cover: item.cover_alt ? "/media-bai-viet/" + item.id : undefined,
-    title: String(item.title ?? ""),
-    description: String(item.excerpt || articleExcerpt(String(item.body ?? ""))),
-  }));
-
   return <main id="home-top" className="festival-home">
     <section className="home-stage" aria-labelledby="techfest-title">
       <div className="container home-stage-inner">
@@ -152,23 +140,6 @@ export default async function Home() {
     </section>
 
     <div className="home-news-faq">
-      <section className="home-news-area" id="tin-tuc" aria-label="Tin tức">
-        <div className="container">
-          <div className="home-section-head">
-            <SectionTitle title="Tin tức" />
-          </div>
-          {homeStories.length ? <div className="home-news-grid">
-            {homeStories.map((story, index) => <article className="home-news-card" key={story.href}>
-              <Link href={story.href} aria-label={story.title}>
-                <Image unoptimized={!!story.cover} src={story.cover || `/techfest/home/news${index}.webp`} alt="" width={640} height={360} />
-                <div><h3>{story.title}</h3><p>{story.description}</p></div>
-              </Link>
-            </article>)}
-          </div> : <p className="home-news-empty">Chưa có tin tức được công bố.</p>}
-          <Link className="festival-button home-directory-cta" href="/tin-tuc">Xem thêm</Link>
-        </div>
-      </section>
-
       <section id="hoi-dap" className="section home-faq"><div className="container">
         <SectionTitle title="Câu hỏi thường gặp" />
         <FaqList firstOpen />

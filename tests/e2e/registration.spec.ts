@@ -899,7 +899,8 @@ test("manages news categories separately from articles", async ({ page }, testIn
   await confirmSave(page);
   const table = page.getByRole("table", { name: "Danh sách danh mục tin tức" });
   await expect(table.getByText("Giới thiệu", { exact: true })).toHaveCount(0);
-  for (const name of ["Trang chủ", "Ngày hội", "Cuộc thi", "Đánh giá năng lực", "Hướng dẫn", "Trường học"]) {
+  for (const name of ["Trang chủ", "Ngày hội", "Cuộc thi", "Đánh giá năng lực", "Hướng dẫn"]) await expect(table.getByRole("link", {name, exact:true})).toHaveCount(0);
+  for (const name of ["Trường học"]) {
     const fixed = table.getByRole("row").filter({ has: page.getByRole("link", { name, exact: true }) });
     await expect(fixed.getByTitle("Danh mục bắt buộc")).toBeVisible();
     await expect(fixed.getByRole("checkbox")).toHaveCount(0);
@@ -907,7 +908,7 @@ test("manages news categories separately from articles", async ({ page }, testIn
   }
   const row = table.getByRole("row").filter({ has: page.getByRole("link", { name: title, exact: true }) });
   await expect(table.getByRole("columnheader")).toHaveText(["", "STT", "Tên danh mục", "Bài viết", "Thao tác"]);
-  await expect(row.getByRole("cell").nth(1)).toHaveText("7");
+  await expect(row.getByRole("cell").nth(1)).toHaveText("2");
   await expect(row.getByRole("checkbox", { name: `Chọn ${title}` })).toBeVisible();
   await expect(row).toBeVisible();
   await expect(row.getByRole("cell", { name: "0", exact: true })).toBeVisible();
@@ -994,7 +995,7 @@ test("manages news categories separately from articles", async ({ page }, testIn
   await page.getByRole("link", { name: "Tạo bài viết", exact: true }).click();
   const picker = page.getByRole("group", { name: "Phân loại bài viết" });
   await expect(picker.getByRole("checkbox", { name: "Trường học", exact: true })).toBeChecked();
-  await expect(picker.getByTitle("Danh mục bắt buộc")).toHaveCount(7);
+  await expect(picker.getByTitle("Danh mục bắt buộc")).toHaveCount(1);
   await expect(page.getByRole("radio", { name: /Chỉ mục Tin tức/ })).toBeChecked();
 });
 
@@ -1457,7 +1458,7 @@ test("publishes uploaded article files and edits the display date and byline", a
     await expect(page.locator(".article-media-selected")).toContainText(name);
     await page.getByLabel("Ngày xuất bản", { exact: true }).fill("2026-11-19");
     await page.getByLabel("Tác giả biên tập").fill("Ban biên tập TechFest");
-    await page.getByRole("radio", { name: type === "Video" ? /Tin tức và trang chủ/ : /Chỉ mục Tin tức/ }).check();
+    await page.getByRole("radio", { name: /Chỉ mục Tin tức/ }).check();
     await page.getByRole("switch", { name: /Tin nổi bật/ }).check();
     if (type !== "Video") await page.getByRole("radio", { name: "Xuất bản", exact: true }).check();
     await page.getByRole("button", { name: "Xem trước" }).click();
@@ -1487,15 +1488,14 @@ test("publishes uploaded article files and edits the display date and byline", a
     await expect(page.getByLabel("Ngày xuất bản", { exact: true })).toHaveValue("2026-11-19");
     await page.getByLabel("Ngày xuất bản", { exact: true }).fill("2026-11-21");
     await page.getByLabel("Tác giả biên tập").fill("Nhóm nội dung TechFest");
-    if (type === "Video") await page.getByRole("radio", { name: /Tất cả các trang/ }).check();
+    if (type === "Video") await page.getByRole("radio", { name: /Các trang có khối tin/ }).check();
     await page.getByRole("button", { name: "Lưu thông tin xuất bản" }).click();
     await confirmSave(page);
     await expect(page.getByRole("status")).toContainText("Đã");
     await page.goto("/");
     const homeArticle = page.locator(".home-news-grid").getByText(title, { exact: true });
-    if (type === "Video") await expect(homeArticle).toBeVisible();
-    else await expect(homeArticle).toHaveCount(0);
-    await page.goto("/huong-dan");
+    await expect(homeArticle).toHaveCount(0);
+    await page.goto("/trai-nghiem");
     const shared = page.locator(".site-news").getByText(title, { exact: true });
     if (type === "Video") await expect(shared).toBeVisible();
     else await expect(shared).toHaveCount(0);
@@ -2657,22 +2657,14 @@ test("ADMIN01 editing keeps the login fixed and protects security changes",async
   await expect(dialog).not.toBeVisible();
 });
 
-test("admin can configure the homepage and view operations at mobile widths",async({page})=>{
+test("admin hides site configuration and displays operations at mobile widths",async({page})=>{
   const admin="/quyen-quan-tri-admin";
   await page.goto(admin);
   await loginOwner(page);
   await page.goto(admin+"?m=news-categories");
-  const settings=page.locator(".site-settings");
-  await settings.locator("summary").click();
-  await settings.locator("[name=intro]").fill("Cùng trải nghiệm công nghệ tại TechFest.");
-  await settings.getByRole("button",{name:"Áp dụng cấu hình"}).click();
-  await page.getByRole("dialog").getByRole("button",{name:"Áp dụng",exact:true}).click();
-  await expect(settings.locator("summary")).toContainText("Phiên bản 1");
-  await page.goto("/");
-  await expect(page.locator(".home-stage-description")).toHaveText("Cùng trải nghiệm công nghệ tại TechFest.");
+  await expect(page.locator(".site-settings")).toHaveCount(0);
   for(const tab of ["schools","tests","reports","news-categories"]){
     await page.goto(admin+"?m="+tab);
-    if(tab==="news-categories") await page.locator(".site-settings summary").click();
     for(const width of [320,390,768,1366]){
       await page.setViewportSize({width,height:880});
       await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth),{timeout:3000,message:tab+" "+width}).toBeLessThanOrEqual(width);
@@ -2693,6 +2685,7 @@ test("school zone creation and manager assignment restrict the next login", asyn
     db.prepare("INSERT INTO ops_staff VALUES(?,?,?,?,'operations',NULL,1)").run(account,account,"Manager",await hashPassword(password));
     db.prepare("INSERT INTO ops_super_admins(staff_id,totp_secret,approved_at) VALUES(?,?,1)").run(account,"A".repeat(32));
     await page.goto(root+"?m=schools");
+    await page.getByRole("link",{name:"Vùng quản lý"}).click();
     const panel=page.locator("#vung-quan-ly");
     await panel.getByText("Tạo vùng quản lý",{exact:true}).click();
     await panel.getByLabel("Tên vùng").fill(zone);
@@ -2701,7 +2694,12 @@ test("school zone creation and manager assignment restrict the next login", asyn
     await expect(panel.locator("summary").filter({hasText:zone})).toBeVisible();
     await panel.getByText("Gán tài khoản vào vùng",{exact:true}).click();
     await panel.locator("select[name=zone]").selectOption({label:zone});
-    await panel.getByLabel(account).check();
+    await panel.getByRole("button",{name:"Chọn người"}).click();
+    const search = panel.getByRole("searchbox");
+    await search.fill(account);
+    await expect(search).toHaveCSS("outline-style","none");
+    await expect(panel.locator(".work-search")).toHaveCSS("outline-style","solid");
+    await panel.locator(".work-options button").filter({hasText:account}).click();
     await panel.getByRole("button",{name:"Gán vùng",exact:true}).click();
     await page.getByRole("button",{name:"Xác nhận gán vùng"}).click();
     await expect(panel.locator("summary").filter({hasText:zone})).toContainText("1 tài khoản");

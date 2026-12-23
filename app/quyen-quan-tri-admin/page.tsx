@@ -39,7 +39,7 @@ const moduleIntro: Partial<Record<AdminModule, { title?: string; text: string }>
   audit: { text:"Tra cứu các thay đổi và người thực hiện." },
 };
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ congViec?:string; security?:string; "chuyen-den"?: string; m?: string; trang?: string; q?: string | string[]; muc?: string; bai?: string; loai?: string; them?: string; tu?: string; den?: string; "tac-gia"?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ congViec?:string; security?:string; "chuyen-den"?: string; m?: string; trang?: string; q?: string | string[]; muc?: string; bai?: string; loai?: string; them?: string; view?: string; tu?: string; den?: string; "tac-gia"?: string }> }) {
   const session = (await cookies()).get(adminCookieName)?.value;
   const viewer = adminViewer(session);
   const params = await searchParams;
@@ -99,16 +99,17 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const totals = !params.m && can(viewer,"reports") ? reportFor(viewer).reduce<{registered:number;checked:number;complete:number}>((sum,row) => ({
     registered: sum.registered + Number(row.registered), checked: sum.checked + Number(row.checked), complete: sum.complete + Number(row.complete),
   }), { registered:0, checked:0, complete:0 }) : null;
-  const title = allowed && key ? moduleTitles[key] : "Tổng quan";
+  const zonesPage = allowed && key === "schools" && params.view === "vung" && hasAdminAccess(viewer);
+  const title = zonesPage ? "Vùng quản lý" : allowed && key ? moduleTitles[key] : "Tổng quan";
   const current = allowed ? key : null;
-  const intro = current==="reports" && !can(viewer,"reports")
+  const intro = zonesPage ? {title, text:"Tạo vùng, sắp xếp trường và đơn vị, phân công tài khoản phụ trách."} : current==="reports" && !can(viewer,"reports")
     ? { title:"Báo cáo bài viết của tôi", text:"Chọn một trạng thái để xem các bài viết của bạn." }
     : current ? moduleIntro[current] : undefined;
   const { icon: IntroIcon, color } = adminNavigation[current ?? "overview"];
   const creatingUnit = current === "schools" && params.them === "don-vi" && globalOperator(viewer);
   const creatingCategory = current === "news-categories" && params.them === "danh-muc" && globalOperator(viewer);
   if (current === "tests" && params.bai === "tao" && globalOperator(viewer)) redirect(assessmentCreation.href);
-  const createAction = !fullModule ? null : current === "mentor" && hasAdminAccess(viewer) ? { label:"Thêm Mentor", href:`${adminPath}/mentor/tao` } :
+  const createAction = zonesPage || !fullModule ? null : current === "mentor" && hasAdminAccess(viewer) ? { label:"Thêm Mentor", href:`${adminPath}/mentor/tao` } :
     (current === "events" || current === "contests") && globalOperator(viewer) ? programCreation[current] :
     current === "schools" && globalOperator(viewer) && !creatingUnit ? { label: "Thêm đơn vị", href: `${adminPath}?m=schools&them=don-vi#them-don-vi` } :
     current === "news-categories" && hasAdminAccess(viewer) && !creatingCategory
@@ -165,7 +166,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </Link>}
       </div>}
       {params.m && (current ? <div className="admin-panel-body" data-color={color}>
-        {myPrograms.length > 0 && <section className="ops-block work-links">
+        {!zonesPage && myPrograms.length > 0 && <section className="ops-block work-links">
           <h2>Chương trình được phân công</h2>
           {myPrograms.map(p => <Link key={String(p.id)} href={workPath(p.kind as WorkKind,String(p.id))}>
             <strong>{p.title}</strong>
@@ -174,7 +175,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </section>}
         {fullModule && <Panel filters={Object.fromEntries(Object.entries(params).filter(([,value])=>typeof value==="string")) as Record<string,string>} v={viewer} module={current} page={Number(params.trang)} query={typeof params.q === "string" ? params.q.trim().slice(0, 254) : ""}
           category={params.muc} article={params.bai} author={params["tac-gia"]} report={params.loai} reportFrom={params.tu} reportTo={params.den}
-          addingUnit={creatingUnit} addingCategory={creatingCategory} />}
+          zonesPage={zonesPage} addingUnit={creatingUnit} addingCategory={creatingCategory} />}
       </div> :
         <p className="form-error" role="alert">Bạn không có quyền truy cập phần này.</p>)}
       {stats.length > 0 && <section className="admin-overview-metrics" aria-label="Số liệu vận hành">

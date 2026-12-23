@@ -2,8 +2,8 @@ import { permitted } from "@/lib/access-policy";
 import { WorkAccess } from "./program-work";
 import { workPrograms } from "@/lib/admin-operations";
 import { workPath } from "./work-path";
-import SiteSettings from "./site-settings";
 import AdminBackLink from "./admin-back-link";
+import WorkPeople from "./work-people";
 import { categoryPage, pageCategories } from "@/lib/page-categories";
 import { adminPath } from "@/lib/admin-path";
 import Image from "next/image";
@@ -500,6 +500,7 @@ function SchoolZones({ v, schools }: { v: Viewer; schools: DataRow[] }) {
     return <OperationForm module="schools" operation="zone" record={zone ? s(zone.id) : undefined}
       label={zone ? "Lưu thay đổi" : "Tạo vùng"} showCancel={false} submitDisabled={!choices.length}>
       <Input name="label" label="Tên vùng" value={s(zone?.label)} />
+      <strong>Trường và đơn vị trong vùng</strong>
       <div className="zone-choices">
         {choices.map(h=><label key={h.id}><input type="checkbox" name="schools" value={s(h.id)}
           defaultChecked={!!zone && membership.get(h.id)===zone.id}/>{h.label}</label>)}
@@ -507,17 +508,22 @@ function SchoolZones({ v, schools }: { v: Viewer; schools: DataRow[] }) {
       </div>
     </OperationForm>;
   };
-  return <Block title="Vùng quản lý" id="vung-quan-ly">
+  return <Block title="Danh sách vùng" id="vung-quan-ly" action={<AdminBackLink href={adminPath+"?m=schools"} destination="danh sách trường và đơn vị" />}>
     <p className="supporting">Mỗi trường hoặc đơn vị thuộc một vùng. Tài khoản phụ trách chỉ xem được các đơn vị trong vùng và chương trình được phân công.</p>
+    <div className="zone-stats">
+      <div><strong>{zones.length}</strong>Vùng quản lý</div>
+      <div><strong>{schools.filter(h=>!membership.has(h.id)).length}</strong>Đơn vị chưa gán</div>
+      <div><strong>{managers.filter(m=>zones.some(z=>z.id===m.scope)).length}</strong>Tài khoản phụ trách</div>
+    </div>
     <div className="zone-list">
       <details><summary>Tạo vùng quản lý</summary>{editor()}</details>
       {zones.map(zone=>{
         const units = schools.filter(h=>membership.get(h.id)===zone.id);
         const assigned = managers.filter(m=>m.scope===zone.id);
         return <details key={zone.id}>
-          <summary>{zone.label} · {units.length} đơn vị · {assigned.length} tài khoản</summary>
-          <p>{units.map(h=>h.label).join(", ")}</p>
-          <p>{assigned.map(m=>m.label+" ("+m.username+")").join(", ") || "Chưa phân công"}</p>
+          <summary>{zone.label} <span>{units.length} đơn vị · {assigned.length} tài khoản</span></summary>
+          <p><b>Đơn vị</b> · {units.map(h=>h.label).join(", ") || "Chưa có đơn vị"}</p>
+          <p><b>Phụ trách</b> · {assigned.map(m=>m.label+" ("+m.username+")").join(", ") || "Chưa phân công"}</p>
           <details><summary>Sửa tên và đơn vị trong vùng</summary>{editor(zone)}</details>
         </details>;
       })}
@@ -525,12 +531,12 @@ function SchoolZones({ v, schools }: { v: Viewer; schools: DataRow[] }) {
         <OperationForm module="schools" operation="zone-assign" label="Gán vùng" showCancel={false}
           confirmation={{message:"Tài khoản chuyển vùng sẽ đăng xuất, mất quyền chương trình cũ và các việc cũ sẽ được lưu trữ. Tiếp tục?",actionLabel:"Xác nhận gán vùng"}}>
           <Select name="zone" label="Vùng quản lý" items={options(zones)} />
-          <div className="zone-choices">
-            {managers.map(m=><label key={m.id}><input type="checkbox" name="accounts" value={s(m.id)}/>
-              {m.label} · {m.username} · {roles[m.role as keyof typeof roles]} · {zones.find(z=>z.id===m.scope)?.label ?? schools.find(h=>h.id===m.scope)?.label ?? "Chưa gán vùng"}
-            </label>)}
-            {!managers.length && <p>Chưa có tài khoản nhân sự phù hợp đang hoạt động.</p>}
-          </div>
+          {managers.length ? <WorkPeople key={managers.map(m=>m.scope).join(",")} name="accounts" label="Tài khoản phụ trách"
+            description="Tìm theo tên, tài khoản hoặc đơn vị để chọn người phụ trách."
+            people={managers.map(m=>({
+              id:s(m.id), name:s(m.label),
+              detail:[m.username,roles[m.role as keyof typeof roles],zones.find(z=>z.id===m.scope)?.label ?? schools.find(h=>h.id===m.scope)?.label ?? "Chưa gán vùng"].join(" · ")
+            }))} /> : <p>Chưa có tài khoản nhân sự phù hợp đang hoạt động.</p>}
         </OperationForm>
       </details>}
     </div>
@@ -572,8 +578,8 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
         <Input name="label" label="Tên trường hoặc đơn vị" />
       </OperationForm>
     </Block>}
-    {hasAdminAccess(v) && !addingUnit && <SchoolZones v={v} schools={schools}/>}
-    <Block title="Danh sách trường và đơn vị" action={<span className="supporting school-directory-count">{schools.length} mục</span>}>
+    <Block title="Danh sách trường và đơn vị" action={<div className="zone-actions"><span className="supporting school-directory-count">{schools.length} mục</span>
+        {hasAdminAccess(v) && <Link className="admin-primary" href={adminPath+"?m=schools&view=vung"}>Vùng quản lý</Link>}</div>}>
       <Table tableClassName="school-directory-table" heads={["Trường hoặc đơn vị", "Số đoàn", "Suất đã cấp", ...(canManageUnits ? ["Thao tác"] : [])]} count={schools.length}>
         {schools.map(row => <tr key={row.id} role="row"><td role="cell" className="school-directory-name">{row.label}</td>
           <td role="cell"><span className="school-directory-mobile-label">Số đoàn</span>{schoolTotals.get(s(row.id))?.groups ?? 0}</td>
@@ -600,7 +606,7 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
             <fieldset className="ops-delegation-group">
               <legend>Thông tin đoàn</legend>
               <div className="ops-delegation-fields">
-                <label>Số học sinh dự kiến<input name="expected" type="number" min="1" max="100000" required /></label>
+                <Input label="Số học sinh dự kiến" name="expected" type="number" min={1} max={100000} />
                 <Select name="school" label="Trường hoặc đơn vị" items={options(schools)} emptyLabel="Chọn trường hoặc đơn vị" />
                 <Select name="site" label="Điểm tổ chức" items={options(sites)} emptyLabel="Chọn điểm tổ chức" />
               </div>
@@ -1111,7 +1117,6 @@ function NewsCategories({ v, query = "", addingCategory }: { v: Viewer; query?: 
       </OperationForm>
     </Block>}
     <div className="admin-directory-panel news-category-directory">
-      <p className="supporting"><CategoryStar /> Danh mục bắt buộc, không thể đổi tên hoặc xóa.</p>
       <NewsSelectionTable key={query} itemName="danh mục" label="Danh sách danh mục tin tức" className="admin-directory-table news-category-table"
         filters={
           <Form action={adminPath} role="search" className="admin-directory-input news-category-toolbar">
@@ -1232,7 +1237,7 @@ function NewsReview({ v, state, article, query = "", category, author }: ReviewF
         <div className="news-review-byline">
           {reviewBadge(selected)}
           <span>{s(selected.byline) || articleAuthor(selected, v)}</span><span>{categoryNames(id)}</span>
-          <span>{Number(selected.sitewide) === 1 ? "Tất cả các trang" : selected.show_on_home == null || Number(selected.show_on_home) === 1 ? "Tin tức và trang chủ" : "Chỉ mục Tin tức"}</span>
+          <span>{Number(selected.sitewide) === 1 ? "Các trang có khối tin" : "Chỉ mục Tin tức"}</span>
           {Boolean(selected.featured) && <span>Tin nổi bật</span>}
         </div>
         {Boolean(selected.excerpt) && <p className="supporting">{s(selected.excerpt)}</p>}
@@ -1403,7 +1408,6 @@ function Content({ v, category, article, query = "", state }: {
               <input type="checkbox" name="category" value={item.id} defaultChecked={newPost ? item.id === filter : selectedCategories.includes(item.id)} />
               <span>{item.name}{categoryPage(item.name) && <CategoryStar />}</span>
             </label>) : <p className="article-category-empty">Chưa có danh mục. {hasAdminAccess(v) && <Link href={`${newsCategoryPath}&them=danh-muc`}>Tạo danh mục</Link>}</p>}
-            <p className="supporting"><CategoryStar /> Chọn danh mục bắt buộc để đưa tin lên trang tương ứng. Tin trên Trang chủ nằm dưới ba cụm trải nghiệm. Các trang khác hiển thị tin ngay dưới banner.</p>
             <OperationFieldError name="category" />
           </div>} />
       </OperationForm> : <Block title={s(selected?.title)} icon={FileText}
@@ -1671,19 +1675,19 @@ function Audit({v}:{v:Viewer}) {
   </Table></Block>;
 }
 
-export default function Panel({ filters={}, v, module, page, query, category, article, author, report, reportFrom, reportTo, addingUnit, addingCategory }: {
+export default function Panel({ filters={}, v, module, page, query, category, article, author, report, reportFrom, reportTo, zonesPage, addingUnit, addingCategory }: {
   filters?:Record<string,string>; v: Viewer; module: AdminModule; page: number; query?: string; category?: string; article?: string; author?: string; report?: string;
-  addingUnit?: boolean; addingCategory?: boolean; reportFrom?: string; reportTo?: string;
+  zonesPage?: boolean; addingUnit?: boolean; addingCategory?: boolean; reportFrom?: string; reportTo?: string;
 }) {
   if(!canViewAdminModule(v,module)) return null;
   switch(module) {
     case "my-mentor": return <PersonalMentor viewer={v} result={filters.result}/>;
     case "mentor": return hasAdminAccess(v) ? <MentorPanel filters={filters}/> : null;
     case "events": return <Events v={v}/>;
-    case "schools": return <Schools v={v} addingUnit={addingUnit} />;
+    case "schools": return zonesPage && hasAdminAccess(v) ? <SchoolZones v={v} schools={schoolsFor(v)} /> : <Schools v={v} addingUnit={addingUnit} />;
     case "tests": return <Tests v={v} filters={filters}/>;
     case "contests": return <Contests v={v}/>;
-    case "news-categories": return <><NewsCategories v={v} query={query} addingCategory={addingCategory} />{hasAdminAccess(v) && <SiteSettings/>}</>;
+    case "news-categories": return <NewsCategories v={v} query={query} addingCategory={addingCategory} />;
     case "media": return <MediaLibrary files={libraryFiles(false,v)} manager={hasAdminAccess(v)} editor={hasAdminAccess(v) ? undefined : v.id} />;
     case "content": return <Content v={v} category={category} article={article} query={query} state={report} />;
     case "news-review": return <NewsReview v={v} article={article} query={query} category={category} author={author} state={report} />;
