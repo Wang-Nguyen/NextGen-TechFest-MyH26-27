@@ -1,6 +1,5 @@
 "use server";
 
-import { pageCategories } from "@/lib/page-categories";
 import { adminPath } from "@/lib/admin-path";
 import { isAdminNetworkAllowed } from "@/lib/admin-network";
 import { cookies, headers } from "next/headers";
@@ -124,7 +123,6 @@ export async function operate(module: Module, _state: { ok: boolean; message: st
       revalidatePath("/tin-tuc");
       revalidatePath("/tin-tuc/[id]", "page");
       revalidatePath("/tin-tuc/chuyen-muc/[id]", "page");
-      for (const path of Object.keys(pageCategories)) revalidatePath(path);
     }
   } catch (error) {
     return { ok: false, ...operationError(error) };

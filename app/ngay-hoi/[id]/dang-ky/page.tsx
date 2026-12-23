@@ -13,6 +13,6 @@ export default async function FestivalRegistrationPage({ params }: { params: Pro
   if (!site) notFound();
   const info = editorialData(site.details);
   if (!site.ended_at && info.registrationMode !== "internal" && !info.registrationUrl) notFound();
-  return <ProgramEntry kind="events" id={id} title={String(site.label)} info={info} ended={Boolean(site.ended_at)}
+  return <ProgramEntry kind="events" event={site} id={id} title={String(site.label)} info={info} ended={Boolean(site.ended_at)}
     deadline={eventRegistrationDeadline(String(site.day), info.endDay)} />;
 }

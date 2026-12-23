@@ -29,15 +29,7 @@
 .festival-home .home-entry[data-theme=school]{background:linear-gradient(225deg,#d3f2da,white 60%);border-bottom:5px solid #00e700}
 .festival-home .home-entry[data-theme=day]{background:linear-gradient(225deg,#fdf2eb,white 60%);border-bottom:5px solid #ff6100}
 @media(min-width:1100px){
-  body:has(.festival-home) .festival-header .header-inner,.festival-home .container,body:has(.festival-home) .festival-footer .container{width:88.89%;max-width:none;margin-inline:auto}
-  body:has(.festival-home) .festival-header .header-inner{min-height:5.97vw;height:5.97vw;justify-content:space-between;gap:1vw}
-  body:has(.festival-home) .festival-header .festival-brand{width:12.15vw;flex:0 0 12.15vw}
-  body:has(.festival-home) .festival-header .festival-logo{width:100%}
-  body:has(.festival-home) .festival-header .festival-nav{gap:2.15vw;flex:0 1 auto;margin:0}
-  body:has(.festival-home) .festival-header .festival-nav .festival-nav-news-link>a,
-  body:has(.festival-home) .festival-header .festival-nav>a{font-size:1.25vw;padding:0;font-weight:600;color:#011459}
-  body:has(.festival-home) .festival-header .festival-nav-news-link button{position:absolute;left:100%;width:1.45vw}
-  body:has(.festival-home) .festival-header .nav-actions .festival-button.filled{width:10.42vw;min-height:3.2vw;padding:0;font-size:1.25vw;border-radius:.55vw;background:var(--frame-button,linear-gradient(110deg,#0916d3,#a22dfb))}
+  .festival-home .container,body:has(.festival-home) .festival-footer .container{width:88.89%;max-width:none;margin-inline:auto}
   .festival-home .home-stage-inner{min-height:0;height:55.5556vw;width:100%;padding:0;display:block}
   .festival-home .home-stage{min-height:0}
   .festival-home .home-stage-copy{position:absolute;left:5.42vw;top:14.93vw;padding:0;width:37.64vw;max-width:none;margin:0}

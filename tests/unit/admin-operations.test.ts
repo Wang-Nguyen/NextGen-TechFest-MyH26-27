@@ -835,29 +835,20 @@ describe("articles", () => {
     expect(rows("SELECT body FROM ops_content")[0].body).toContain(src);
   });
 
-  it("protects active page categories and prevents recreating the retired About category", async () => {
-    const categories = articleCategories();
-    expect(categories.map(item => item.name).sort()).toEqual(
-      ["Trang chủ", "Ngày hội", "Cuộc thi", "Đánh giá năng lực", "Hướng dẫn", "Trường học"].sort());
-    await expect(operate("content", "category-add", { categoryName: "GIỚI THIỆU" })).rejects.toThrow("Giới thiệu");
-    await operate("content", "category-add", { categoryName: "Bản tin" });
-    const custom = articleCategories().find(item => item.name === "Bản tin")!;
-    for (const { id } of categories) {
-      await expect(operate("content", "category-edit", { id, categoryName: "Thay tên" })).rejects.toThrow("bắt buộc");
-      await expect(operate("content", "category-delete", { id })).rejects.toThrow("bắt buộc");
-      const form = new FormData();
-      form.set("operation", "category-delete-many");
-      form.append("selectedId", custom.id);
-      form.append("selectedId", id);
-      await expect(perform(admin, "content", form, "smtp")).rejects.toThrow("bắt buộc");
+  it("keeps page categories out of the news directory", async () => {
+    expect(articleCategories()).toEqual([]);
+    for (const categoryName of ["Trang chủ", "GIỚI THIỆU", "Ngày hội", "Cuộc thi", "Đánh giá năng lực", "Hướng dẫn", "Trường học"]) {
+      await expect(operate("content", "category-add", { categoryName })).rejects.toThrow("không còn sử dụng");
     }
-    expect(articleCategories()).toHaveLength(categories.length + 1);
+    await operate("content", "category-add", { categoryName: "Bản tin" });
+    expect(articleCategories().map(item => item.name)).toEqual(["Bản tin"]);
   });
 
   it("publishes a formatted article in several categories and retains it when one category is deleted", async () => {
     await operate("content","category-add",{ categoryName: "Bản tin" });
     await expect(operate("content","category-add",{ categoryName: "BẢN TIN" })).rejects.toThrow("UNIQUE");
-    const categories = ["Bản tin", "Cuộc thi"].map(name => articleCategories().find(item => item.name === name)!);
+    await operate("content","category-add",{ categoryName: "Thông báo" });
+    const categories = ["Bản tin", "Thông báo"].map(name => articleCategories().find(item => item.name === name)!);
     // The editor uses repeated inputs named category.
     const form = new FormData();
     form.set("operation","draft");

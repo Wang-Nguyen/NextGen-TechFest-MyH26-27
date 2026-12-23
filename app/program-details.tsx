@@ -69,9 +69,16 @@ export function EventProgram({ record: site, coverSrc, entryHref, registered, at
         ended={Boolean(site.ended_at)} registered={registered} />
       {attendance}
     </ProgramHero>
-    <div className="section container program-detail">
+    <EventInformation record={site} />
+  </>;
+}
+
+export function EventInformation({ record: site, showSummary }: { record: Program; showSummary?: boolean }) {
+  const info = editorialData(site.details);
+  const day = String(site.day);
+  return <div className="section container program-detail event-information">
       <div>
-        <ProgramSection title="Giới thiệu chương trình" text={info.description} icon={BookOpen} />
+        <ProgramSection title="Giới thiệu chương trình" text={[showSummary && info.summary !== info.description && info.summary, info.description].filter(Boolean).join("\n\n")} icon={BookOpen} />
         <ProgramSection title="Điểm nổi bật" text={info.highlights} icon={Sparkles} tone="purple" />
         {info.agenda && <ProgramSection title="Lịch hoạt động" icon={CalendarDays} tone="amber"><Schedule value={info.agenda} firstDay={day} /></ProgramSection>}
         <ProgramSection title="Cách tham gia và check-in" text={info.participation} icon={Ticket} tone="green">
@@ -98,8 +105,7 @@ export function EventProgram({ record: site, coverSrc, entryHref, registered, at
         </ProgramSection>
         <ProgramSection title="Liên hệ" text={info.contact} icon={Headset} tone="teal" />
       </div>
-    </div>
-  </>;
+    </div>;
 }
 
 export function ContestProgram({ record: contest, coverSrc, preview = false, registered, attendance }: DetailProps & { preview?: boolean }) {

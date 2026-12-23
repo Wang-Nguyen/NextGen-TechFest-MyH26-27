@@ -108,7 +108,7 @@ export function EventDirectory({ events }: { events: EventSite[] }) {
   </div>;
 }
 
-export function EventSignup({ events, forms }: { events: EventSite[]; forms: Record<string, React.ReactNode> }) {
+export function EventSignup({ events }: { events: EventSite[] }) {
   const [id, setId] = useState("");
   const selected = events.find(e => e.id === id);
   return <section id="dang-ky" className="events-signup">
@@ -134,12 +134,10 @@ export function EventSignup({ events, forms }: { events: EventSite[]; forms: Rec
             <dd>{selected.count.toLocaleString("vi-VN")} / {selected.capacity.toLocaleString("vi-VN")}</dd></div>
           <div><dt><MapPin aria-hidden size={19}/>Địa chỉ</dt><dd>{selected.venue}</dd></div>
         </dl>}
-        {selected && forms[selected.id] ? forms[selected.id] : <>
         {!selected && <p className="events-hint">Biểu mẫu và yêu cầu tham gia được hiển thị theo từng điểm tổ chức.</p>}
         <div className="events-actions">
           {events.length ? selected ? <Link href={selected.entry}>Tiếp tục đăng ký</Link> : <button disabled>Tiếp tục đăng ký</button> : <Link href="#lich">Xem lịch ngày hội</Link>}
         </div>
-        </>}
       </div>
     </div>
   </section>;

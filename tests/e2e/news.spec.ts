@@ -3,78 +3,25 @@ import { DatabaseSync } from "node:sqlite";
 import { expect, test } from "@playwright/test";
 import sharp from "sharp";
 
-test("limits published page news to the school page", async ({ page }, testInfo) => {
-  test.setTimeout(120_000);
-  await page.goto("/");
-  const database = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
-  database.exec("PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON");
-  const id = randomUUID();
-  const title = "Tin kiểm thử " + id;
-  try {
-    database.prepare("INSERT INTO ops_content(id,title,body,author,status,published_at) VALUES(?,?,?,'test','published',?)")
-      .run(id, title, "Thông báo của Ban tổ chức.", Date.now());
-    database.prepare("INSERT INTO ops_article_presentation(article_id,sitewide) VALUES(?,1)").run(id);
-    for (const [path, name] of [["/", "Trang chủ"], ["/ngay-hoi", "Ngày hội"],
-      ["/cuoc-thi", "Cuộc thi"], ["/danh-gia", "Đánh giá năng lực"], ["/huong-dan", "Hướng dẫn"], ["/cong-truong", "Trường học"]]) {
-      database.prepare("INSERT INTO ops_article_category_links SELECT ?,id FROM ops_article_categories WHERE name=?").run(id, name);
-      await page.goto(path);
-      if (path !== "/cong-truong" && path !== "/ngay-hoi") {
-        await expect(page.locator(".home-news-area, .page-news, .site-news")).toHaveCount(0);
-        continue;
-      }
-      if (path === "/ngay-hoi") {
-        await expect(page.locator(".home-news-area, .page-news, .site-news")).toHaveCount(0);
-        const banner = page.locator(".events-hero video");
-        await expect(banner).toHaveJSProperty("muted", true);
-        await expect(banner).toHaveJSProperty("loop", true);
-        await expect(banner).toHaveJSProperty("autoplay", true);
-        continue;
-      }
-      const section = page.locator(".interior-hero + .page-news");
-      await expect(section.getByRole("link", { name: title })).toBeVisible();
-      await expect(page.getByRole("heading", { name: title })).toHaveCount(1);
-      await expect(section.getByRole("link", { name: "Xem tất cả tin" })).toHaveAttribute("href", /tin-tuc\/chuyen-muc/);
+test("only news routes show article feeds", async ({page}) => {
+  for (const path of ["/", "/ngay-hoi", "/cuoc-thi", "/danh-gia", "/huong-dan", "/cong-truong", "/trai-nghiem"]) {
+    await page.goto(path);
+    await expect(page.locator(".home-news-area, .page-news, .site-news")).toHaveCount(0);
+    if (path === "/ngay-hoi") {
+      const banner = page.locator(".events-hero video");
+      for (const property of ["muted","loop","autoplay"]) await expect(banner).toHaveJSProperty(property,true);
     }
-    for (const width of [1280, 375]) {
-      await page.setViewportSize({ width, height: 850 });
-      const news = page.locator(".page-news");
-      const row = news.locator(".news-list-item").first();
-      await expect(row.locator("img")).toHaveCount(0);
-      await expect(row.locator(".news-row-label")).toContainText("Trường học");
-      await expect(row.locator(".news-row-excerpt")).toHaveText("Thông báo của Ban tổ chức.");
-      const arrow = (await row.locator("svg").boundingBox())!;
-      const heading = (await row.getByRole("heading").boundingBox())!;
-      expect(arrow.x).toBeGreaterThan(heading.x + heading.width);
-      expect(await news.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
-      await news.screenshot({ path: testInfo.outputPath(`news-${width}.png`), animations: "disabled" });
-    }
-    database.prepare("UPDATE ops_content SET status='draft' WHERE id=?").run(id);
-    await page.goto("/");
-    await expect(page.locator(".home-news-area")).toHaveCount(0);
-  } finally {
-    database.prepare("DELETE FROM ops_content WHERE id=?").run(id);
-    database.close();
   }
 });
 
-test("puts Trường học first under news on desktop and mobile", async ({ page }) => {
-  for (const width of [1280, 375]) {
-    await page.setViewportSize({ width, height: 850 });
+test("school information stays accessible through the footer", async ({page}) => {
+  for (const width of [1280,375]) {
+    await page.setViewportSize({width,height:850});
     await page.goto("/tin-tuc");
-    const sections = page.getByRole("navigation", { name: "Chuyên mục tin tức" });
-    await expect(sections.getByRole("link", { name: "Trường học", exact: true })).toHaveAttribute("href", /^\/tin-tuc\/chuyen-muc\//);
-    await expect(sections.getByRole("link").first()).toHaveText("Tất cả tin");
-    if (width === 375) await page.getByRole("button", { name: "Mở điều hướng" }).click();
-
-    const navigation = page.getByRole("navigation", { name: "Điều hướng chính" });
-    await expect(navigation.locator(":scope > a[href='/cong-truong']")).toHaveCount(0);
-    await navigation.getByRole("button", { name: "Mở chuyên mục Tin tức" }).click();
-    const school = navigation.locator("#news-category-menu").getByRole("link").first();
-    await expect(school).toHaveText("Trường học");
-    await school.click();
+    await expect(page.locator("#news-category-menu a[href='/cong-truong']")).toHaveCount(0);
+    await page.locator(".frame-footer").getByRole("link",{name:"Trường học"}).click();
     await expect(page).toHaveURL(/\/cong-truong$/);
-    await expect(page).toHaveTitle(/Trường học/);
-    await expect(page.getByRole("heading", { name: "Dành cho giáo viên và nhà trường" })).toBeVisible();
+    await expect(page.getByRole("heading",{name:"Dành cho giáo viên và nhà trường"})).toBeVisible();
   }
 });
 
@@ -94,7 +41,7 @@ test("lists published news by date and keeps portrait covers in proportion", asy
         key === "draft" ? "draft" : "published", key === "draft" ? null : Date.now() - index * 86_400_000);
       link.run(ids[key], ids.category);
     }
-    await page.goto("/trai-nghiem");
+    await page.goto("/tin-tuc");
     await expect(page.locator(".site-news-categories").getByRole("link", { name: "Thông báo thử nghiệm" })).toBeVisible();
     const placement = database.prepare("INSERT INTO ops_article_presentation(article_id,sitewide) VALUES(?,1)");
     placement.run(ids.newest);
@@ -105,11 +52,7 @@ test("lists published news by date and keeps portrait covers in proportion", asy
     await expect(page.locator(".about-hero")).toBeVisible();
     await expect(page.locator(".home-news-area, .page-news, .site-news")).toHaveCount(0);
     await page.goto("/trai-nghiem");
-    const news = page.locator(".site-news");
-    await expect(news).toContainText(titles.newest);
-    await expect(news).not.toContainText(titles.older);
-    await expect(news).not.toContainText(titles.draft);
-    await expect(news).toContainText("Thông báo thử nghiệm");
+    await expect(page.locator(".site-news")).toHaveCount(0);
     const portrait = await sharp("public/techfest/techfest-stage-workshop.webp").resize(540, 960).webp().toBuffer();
     database.prepare("INSERT INTO ops_article_covers VALUES(?,?,?)").run(ids.newest, "Học sinh thực hành công nghệ", portrait);
 
@@ -118,7 +61,7 @@ test("lists published news by date and keeps portrait covers in proportion", asy
     const sections = page.getByRole("navigation", { name: "Chuyên mục tin tức" });
     await sections.getByRole("link", { name: "Thông báo thử nghiệm" }).click();
     await expect(page).toHaveURL(`/tin-tuc/chuyen-muc/${ids.category}`);
-    await expect(sections.getByRole("link", { name: "Trường học", exact: true })).toHaveAttribute("href", /^\/tin-tuc\/chuyen-muc\//);
+    await expect(sections.getByRole("link", { name: "Trường học", exact: true })).toHaveCount(0);
     const entries = page.locator(".news-list-item");
     await expect(entries.getByRole("heading")).toHaveText([titles.newest, titles.older]);
     await expect(entries.locator("img")).toHaveCount(0);

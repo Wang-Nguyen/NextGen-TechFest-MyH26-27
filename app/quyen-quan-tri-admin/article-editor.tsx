@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Image from "next/image";
-import { CalendarDays, ClipboardCheck, Eye, File as DocumentIcon, FileText, Globe, ImagePlus, Link2, RefreshCw, Upload, Video, X } from "lucide-react";
+import { CalendarDays, ClipboardCheck, Eye, File as DocumentIcon, FileText, ImagePlus, Link2, RefreshCw, Upload, Video, X } from "lucide-react";
 import { Editor as TinyMCE } from "@tinymce/tinymce-react";
 import type { Editor } from "tinymce";
 import { generateHTML, generateJSON } from "@tiptap/react";
@@ -71,16 +71,6 @@ export function ArticlePreviewButton() {
   </button>;
 }
 
-export function ArticlePlacement({ placement }: { placement: "news" | "home" | "all" }) {
-  return <fieldset className="article-placement">
-    <legend>Nơi hiển thị bài viết</legend>
-    <label><input type="radio" name="articlePlacement" value="news" defaultChecked={placement !== "all"} />
-      <FileText size={16} aria-hidden="true" /><span><strong>Chỉ mục Tin tức</strong><small>Hiển thị trong Tin tức và trên các trang được chọn ở phần phân loại.</small></span></label>
-    <label><input type="radio" name="articlePlacement" value="all" defaultChecked={placement === "all"} />
-      <Globe size={16} aria-hidden="true" /><span><strong>Các trang có khối tin</strong><small>Hiển thị trong mục Tin tức và các trang có khối tin chung.</small></span></label>
-  </fieldset>;
-}
-
 export function ArticlePublicationFields({ byline, publishedDate }: { byline: string; publishedDate: string }) {
   return <div className="article-publication-fields">
     <OperationField required={false}><span className="article-field-label"><CalendarDays size={16} aria-hidden="true" /> Ngày xuất bản</span>
@@ -102,10 +92,10 @@ const contentFormats = [
 
 export default function ArticleEditor({ body = "", cover = "", coverAlt = "", title = "", slug = "", excerpt = "", featured = false,
   author, status, creating, mayPublish, categories, publishedDate = "", initialFormat = "rich", initialMediaUrl = "",
-  initialMediaFile, placement = "all" }: {
+  initialMediaFile }: {
   body?: string; cover?: string; coverAlt?: string; title?: string; slug?: string; excerpt?: string; featured?: boolean;
   author: string; status: string; creating: boolean; mayPublish: boolean; categories?: ReactNode;
-  publishedDate?: string; initialFormat?: ArticleFormat; initialMediaUrl?: string; placement?: "all" | "home" | "news";
+  publishedDate?: string; initialFormat?: ArticleFormat; initialMediaUrl?: string;
   initialMediaFile?: ArticleFileLink;
 }) {
   const id = useId();
@@ -415,7 +405,6 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
         </div>
         <div className="article-compose-card article-publishing" role="group" aria-labelledby={id + "-publishing"}>
           <h2 id={id + "-publishing"} className="article-card-heading"><ClipboardCheck size={17} aria-hidden="true" /> Xuất bản và trạng thái</h2>
-          <ArticlePlacement placement={placement} />
           {creating || !mayPublish ? <fieldset className="article-intent"><legend>Trạng thái khi lưu</legend>
             {[["draft", "Bản nháp"], ["review", "Gửi duyệt"], ...(mayPublish ? [["published", "Xuất bản"]] : [])].map(([value, label]) =>
               <label className="article-intent-option" key={value}>

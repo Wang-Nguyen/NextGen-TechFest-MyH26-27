@@ -1,0 +1,60 @@
+﻿/* Shared public shell, including program detail and registration routes. */
+body .festival-header .nav-actions .festival-button.filled {
+  border:0; border-radius:8px; background:linear-gradient(110deg,#0916d3,#9630fa);
+  box-shadow:none; white-space:nowrap;
+}
+body .festival-header .festival-nav-submenu,
+body .festival-header .profile-choices { border:1px solid #e2e7ff; border-radius:14px; box-shadow:0 12px 36px #15247c1a; }
+body .festival-header .festival-nav-submenu a:is(:hover,[aria-current=page]) { color:#391bf0; background:#f1f3ff; }
+@media(min-width:1100px) {
+  body .festival-header .header-inner {
+    width:88.89%; max-width:none; margin-inline:auto; height:5.97vw; min-height:5.97vw;
+    justify-content:space-between; gap:1vw;
+  }
+  body .festival-header .festival-brand { width:12.15vw; flex:0 0 12.15vw; }
+  body .festival-header .festival-brand .festival-logo { width:100%; }
+  body .festival-header #festival-navigation {
+    position:static; display:flex; flex-direction:row; gap:2.15vw; flex:0 1 auto; margin:0;
+    padding:0; border:0; background:transparent; box-shadow:none; overflow:visible; max-height:none;
+  }
+  body .festival-header .menu-toggle { display:none; }
+  body .festival-header #festival-navigation .festival-nav-news-link>a,
+  body .festival-header #festival-navigation>a {
+    font-size:1.25vw; padding:0; font-weight:600; color:#011459; box-shadow:none; white-space:nowrap;
+  }
+  body .festival-header #festival-navigation :is(.festival-nav-news-link>a,a):is(:hover,[aria-current=page]) { color:#4a21e9; background:#f8f8ff; }
+  body .festival-header #festival-navigation .festival-nav-news-link button { position:absolute; left:100%; width:1.45vw; }
+  body .festival-header .header-inner .nav-actions .festival-button.filled {
+    width:10.42vw; min-height:3.2vw; padding:0; font-size:1.25vw; border-radius:.55vw;
+  }
+}
+@media(max-width:1099px) {
+  body .festival-header .header-inner { width:92%; min-height:66px; gap:8px; }
+  body .festival-header .festival-brand .festival-logo { width:min(36vw,150px); }
+  body .festival-header .header-inner .nav-actions .festival-button.filled { min-height:38px; padding:0 12px; font-size:14px; }
+  body .festival-header .nav-actions { gap:6px; }
+}
+.frame-footer { font-family:"Be Vietnam Pro",sans-serif; }
+.frame-links nav a { width:fit-content; max-width:100%; }
+.frame-footer .frame-links nav a:hover { color:#fff; text-shadow:0 0 10px #ffffff77; }
+.frame-footer .frame-links nav a:focus-visible { outline-color:white; }
+@media(max-width:720px) {
+  .frame-links { gap:24px 14px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .frame-links nav:last-of-type { grid-column:1/-1; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:14px; }
+  .frame-links nav:last-of-type h2 { grid-column:1/-1; }
+  .frame-policy { padding-top:18px; border-top:1px solid #ffffff55; gap:12px; }
+  .frame-policy span { width:100%; }
+}
+.festival-program-detail .event-information { gap:clamp(16px,2vw,30px); padding-block:clamp(24px,4vw,64px); }
+.event-information .program-section { border:1px solid #e1e7fc; border-radius:18px; box-shadow:0 8px 26px #1635800a; }
+.event-information .program-section h2 { color:#071957; }
+.event-information .program-section .rule-details dt { color:#53638a; font-weight:500; }
+.event-information .program-section .rule-details dd { color:#0a2264; }
+.event-information > div:last-child .program-section:first-child { background:linear-gradient(135deg,#f1f6ff,#fbfaff); }
+.event-entry #bieu-mau { scroll-margin-top:max(90px,7vw); }
+@media(max-width:760px) {
+  .event-information > div:last-child { grid-row:1; }
+}
+.event-information > div:first-child:empty { display:none; }
+.event-information:has(> div:first-child:empty) { grid-template-columns:minmax(0,1fr); }
+.event-information:has(> div:first-child:empty) .rule-details { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:16px; }

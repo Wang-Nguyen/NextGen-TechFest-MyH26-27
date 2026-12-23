@@ -12,7 +12,7 @@ import sharp from "sharp";
 import { articleAttachmentId, articleAttachmentIds, articleAttachmentPath, articleImageMaxBytes, articleImageUrl, encodeArticleDocument, maxArticleUploads, readArticleDocument } from "./article-document";
 import { articleFormat, parseArticleDate } from "./article-editorial";
 import { articleFileError, readArticleFile } from "./article-file-server";
-import { categoryKey, categoryPage, pageCategories, type NewsPage } from "./page-categories";
+import { categoryKey } from "./page-categories";
 import { assessmentChoices, assessmentLetters, assessmentImportColumns, enrolmentImportColumns, legacyEnrolmentColumns } from "./admin-import-columns";
 import { readAdminWorkbook, type WorkbookLayout } from "./admin-workbook";
 import { encodeAssessmentMcq } from "./assessment-mcq";
@@ -74,22 +74,18 @@ export function isAdministrator(viewer: Viewer | undefined): viewer is Viewer & 
 
 let initialized: ReturnType<typeof db> | undefined;
 
-const retiredKeys = ["Giới thiệu", "Trang chủ", "Ngày hội", "Cuộc thi", "Đánh giá năng lực", "Hướng dẫn"].map(categoryKey);
+const retiredKeys = ["Giới thiệu", "Trang chủ", "Ngày hội", "Cuộc thi", "Đánh giá năng lực", "Hướng dẫn", "Trường học"].map(categoryKey);
 
 function initializePageCategories(connection: ReturnType<typeof db>) {
   // The foreign key cascades only to category links, preserving the articles.
   connection.prepare("DELETE FROM ops_article_categories WHERE name_key IN (" + retiredKeys.map(() => "?").join(",") + ")").run(...retiredKeys);
-  const names = Object.values(pageCategories);
-  connection.prepare(`INSERT INTO ops_article_categories(id,name,name_key)
-    VALUES ${names.map(() => "(?,?,?)").join(",")} ON CONFLICT(name_key) DO NOTHING`)
-    .run(...names.flatMap(name => [randomUUID(), name, categoryKey(name)]));
   initialized = connection;
   return connection;
 }
 
 function requireCustomCategory(id: string) {
   const category = articleCategory(id);
-  requireRule(category && !categoryPage(category.name), "Không thể đổi tên hoặc xóa danh mục bắt buộc.");
+  requireRule(category, "Danh mục không còn tồn tại.");
 }
 
 function storage() {
@@ -1049,7 +1045,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       }
       run(`INSERT INTO ops_article_presentation(article_id,format,media_url,show_on_home,sitewide) VALUES(?,?,?,?,?)
         ON CONFLICT(article_id) DO UPDATE SET format=excluded.format,media_url=excluded.media_url,show_on_home=excluded.show_on_home,sitewide=excluded.sitewide`,
-      articleId, contentFormat, url, Number(form.get("articlePlacement") !== "news"), Number(form.get("articlePlacement") === "all"));
+      articleId, contentFormat, url, 0, 0);
       if (articleFile) {
         run(`INSERT INTO ops_article_files(id,article_id,kind,name,mime,content) VALUES(?,?,?,?,?,?)
           ON CONFLICT(article_id) DO UPDATE SET id=excluded.id,kind=excluded.kind,name=excluded.name,mime=excluded.mime,content=excluded.content`,
@@ -2078,12 +2074,6 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         requireRule(one("SELECT id FROM ops_content WHERE id=? AND published_at IS NOT NULL",target),
           "Bài viết từng được xuất bản mới có thể cập nhật thông tin công khai.");
         saveArticlePublication(target);
-        if (form.has("articlePlacement")) {
-          const placement = text("articlePlacement", 10);
-          requireRule(["news", "home", "all"].includes(placement), "Chọn nơi hiển thị bài viết.");
-          run("UPDATE ops_article_presentation SET show_on_home=?,sitewide=? WHERE article_id=?",
-            Number(placement !== "news"), Number(placement === "all"), target);
-        }
         break;
       }
       case "content/delete":
@@ -3006,16 +2996,6 @@ export function publishedProgramImage(id: string) {
       AND json_extract(e.details,'$.coverUrl')=?)
     )`).get(id,now,url,now,now,url) as { mime:string; content:Uint8Array } | undefined;
 }
-export function sitewideNews() {
-  return rows(`SELECT a.id,a.title,a.body,e.excerpt,e.slug,e.featured,COALESCE(p.display_at,a.published_at) AS published_at,
-    (SELECT c.name FROM ops_article_category_links l JOIN ops_article_categories c ON c.id=l.category_id
-      WHERE l.article_id=a.id ORDER BY c.name_key,c.id LIMIT 1) AS category
-    FROM ops_content a JOIN ops_article_presentation p ON p.article_id=a.id
-    LEFT JOIN ops_article_editorial e ON e.article_id=a.id
-    WHERE a.status='published' AND p.sitewide=1
-    ORDER BY COALESCE(e.featured,0) DESC,COALESCE(p.display_at,a.published_at) DESC,a.id LIMIT 4`);
-}
-
 export function siteSettings(){
   const current=one("SELECT settings,revision FROM ops_site_settings ORDER BY revision DESC LIMIT 1");
   const options:SiteOptions=current ? JSON.parse(String(current.settings)) : defaults;
@@ -3023,12 +3003,12 @@ export function siteSettings(){
   return {options,revision:Number(current?.revision??0)};
 }
 
-export function publishedContent({ home = false } = {}) {
+export function publishedContent() {
   return rows(`SELECT a.id,a.title,a.body,COALESCE(p.display_at,a.published_at) AS published_at,c.alt AS cover_alt,e.slug,e.excerpt,e.featured
     FROM ops_content a LEFT JOIN ops_article_covers c ON c.article_id=a.id
     LEFT JOIN ops_article_editorial e ON e.article_id=a.id
     LEFT JOIN ops_article_presentation p ON p.article_id=a.id
-    WHERE a.status='published' ${home ? "AND COALESCE(p.show_on_home,1)=1" : ""}
+    WHERE a.status='published'
     ORDER BY COALESCE(e.featured,0) DESC,COALESCE(p.display_at,a.published_at) DESC,a.id LIMIT 30`);
 }
 
@@ -3049,15 +3029,6 @@ export function articleCategories() {
 
 export function articleCategory(id: string) {
   return one("SELECT id,name FROM ops_article_categories WHERE id=?", id) as { id: string; name: string } | undefined;
-}
-
-export function pageNews(path: NewsPage) {
-  const name = pageCategories[path];
-  const category = one("SELECT id FROM ops_article_categories WHERE name_key=?", categoryKey(name));
-  if (!category) return null;
-  const id = String(category.id);
-  const items = publishedCategoryArticles(id, 3);
-  return items.length ? { id, name, items } : null;
 }
 
 export function publishedCategoryArticles(categoryId: string, limit?: number) {

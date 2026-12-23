@@ -1,10 +1,8 @@
 import Link from "next/link";
 import { publicSeo } from "@/lib/public-seo";
 import { publishedSites, registeredProgramIds } from "@/lib/admin-operations";
-import { currentParticipant, participantProfileComplete } from "@/lib/participant-access";
-import { editorialData, eventRegistrationDeadline, programRegistrationStatus, registrationQuestions } from "@/lib/program-editorial";
-import ProgramRegistrationForm from "../program-registration-form";
-import { registerForProgram } from "../program-registration-action";
+import { currentParticipant } from "@/lib/participant-access";
+import { editorialData, eventRegistrationDeadline, programRegistrationStatus } from "@/lib/program-editorial";
 import { festivalEntryPath } from "@/lib/access-context";
 import { programDate } from "../program-public";
 import { FaqList, SectionTitle } from "../festival-ui";
@@ -30,7 +28,6 @@ async function loadEventDirectory() {
   const user = await currentParticipant();
   const registered = registeredProgramIds("events", user?.email);
   const now = Date.now();
-  const forms: Record<string, React.ReactNode> = {};
   const events = publishedSites().map(site => {
     const id = String(site.id);
     const day = String(site.day);
@@ -43,11 +40,6 @@ async function loadEventDirectory() {
     const state = registered.has(id) ? "Đã đăng ký" : ended ? "Đã kết thúc"
       : status === "closed" ? "Đã đóng" : status === "scheduled" ? "Sắp mở"
       : status === "unavailable" ? "Chưa mở" : count >= capacity ? "Đã đủ chỗ" : "Đang mở";
-    if (state === "Đang mở" && info.registrationMode === "internal" && user && participantProfileComplete(user)) {
-      forms[id] = <ProgramRegistrationForm key={id} questions={registrationQuestions(info.registrationQuestions)}
-        action={registerForProgram.bind(null, "events", id, info.registrationQuestions, undefined)}
-        participant={{ name: `${user.lastName} ${user.firstName}`, email: user.email, studentId: user.studentId }} />;
-    }
     return {
       id, title: String(site.label), venue: String(site.venue), day, state, ended,
       dates: programDate(day) + (info.endDay && info.endDay !== day ? " – " + programDate(info.endDay) : ""),
@@ -55,11 +47,11 @@ async function loadEventDirectory() {
     };
   });
 
-  return { events, forms };
+  return { events };
 }
 
 export default async function FestivalPage() {
-  const { events, forms } = await loadEventDirectory();
+  const { events } = await loadEventDirectory();
   return <main className="festival-home events">
     <section className="events-hero interior-hero" data-page-intro>
       <video src="/techfest/events/banner.mp4" poster="/techfest/events/calendar.webp" autoPlay loop muted playsInline aria-hidden="true" />
@@ -79,7 +71,7 @@ export default async function FestivalPage() {
         <li key={time}><time>{time}</time><div><strong>{title}</strong>{text}</div></li>)}</ol>
     </section>
     <ExperienceZones local />
-    <EventSignup events={events.filter(e => e.state === "Đang mở")} forms={forms} />
+    <EventSignup events={events.filter(e => e.state === "Đang mở")} />
     <section id="hoi-dap" className="section home-faq">
       <div className="container"><SectionTitle title="Câu hỏi thường gặp" /><FaqList firstOpen /></div>
     </section>

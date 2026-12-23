@@ -4,7 +4,6 @@ import { workPrograms } from "@/lib/admin-operations";
 import { workPath } from "./work-path";
 import AdminBackLink from "./admin-back-link";
 import WorkPeople from "./work-people";
-import { categoryPage, pageCategories } from "@/lib/page-categories";
 import { adminPath } from "@/lib/admin-path";
 import Image from "next/image";
 import Link from "next/link";
@@ -52,7 +51,7 @@ import type { AdminModule } from "./admin-navigation";
 import ArticleBody from "../article-body";
 import AssessmentQuestionList from "../assessment-question-list";
 import RegistrationQrDialog from "../registration-qr-dialog";
-import ArticleEditor, { ArticlePreviewButton, ArticlePlacement, ArticlePublicationFields } from "./article-editor";
+import ArticleEditor, { ArticlePreviewButton, ArticlePublicationFields } from "./article-editor";
 import CreateBlock from "./create-block";
 import { PaginatedItems, PaginatedTable } from "./paginated-list";
 import MediaLibrary from "./media-library";
@@ -1025,7 +1024,7 @@ function Contests({v}:{v:Viewer}) {
 
 function managedArticles(v: Viewer) {
   return rows(`SELECT a.*,c.alt AS cover_alt,staff.label AS author_label,e.slug,e.excerpt,e.featured,
-    p.display_at,p.byline,p.format,p.media_url,p.show_on_home,p.sitewide,m.id AS media_id,m.name AS media_name
+    p.display_at,p.byline,p.format,p.media_url,m.id AS media_id,m.name AS media_name
     FROM ops_content a
     LEFT JOIN ops_article_covers c ON c.article_id=a.id
     LEFT JOIN ops_article_editorial e ON e.article_id=a.id
@@ -1038,7 +1037,7 @@ function managedArticles(v: Viewer) {
 }
 
 function articlesForReview(v: Viewer) {
-  return rows(`SELECT a.*,c.alt AS cover_alt,staff.label AS author_label,e.excerpt,e.featured,p.byline,p.format,p.media_url,p.show_on_home,p.sitewide,
+  return rows(`SELECT a.*,c.alt AS cover_alt,staff.label AS author_label,e.excerpt,e.featured,p.byline,p.format,p.media_url,
     m.id AS media_id,m.name AS media_name,
     workflow.recorded AS workflow_at,
     CASE WHEN a.status='draft' THEN 'returned' ELSE a.status END AS review_status
@@ -1061,18 +1060,11 @@ function articlesForReview(v: Viewer) {
   Number(hasAdminAccess(v)),v.id);
 }
 
-const categoryOrder = Object.keys(pageCategories);
-function pageOrder(name: string) {
-  const path = categoryPage(name);
-  return path ? categoryOrder.indexOf(path) : categoryOrder.length;
-}
-
 function managedArticleCategories() {
   return rows(`SELECT c.id,c.name FROM ops_article_categories c
     ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log
       WHERE log.target=c.id AND log.action LIKE 'content.category-%'),c.rowid) DESC,c.rowid DESC`)
-    .map(row => ({ id: s(row.id), name: s(row.name) }))
-    .sort((a, b) => pageOrder(a.name) - pageOrder(b.name));
+    .map(row => ({ id: s(row.id), name: s(row.name) }));
 }
 
 const uncategorizedArticles = { id: "chua-phan-muc", name: "Chưa phân mục" };
@@ -1089,10 +1081,6 @@ function articleAdminPath(categoryId?: string, articleId?: string, query?: strin
 
 function newsSearchText(value: string) {
   return value.toLocaleLowerCase("vi").normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d").replace(/\s+/g, " ").trim();
-}
-
-function CategoryStar() {
-  return <span className="category-star" aria-hidden="true" title="Danh mục bắt buộc">★</span>;
 }
 
 function NewsCategories({ v, query = "", addingCategory }: { v: Viewer; query?: string; addingCategory?: boolean }) {
@@ -1129,15 +1117,14 @@ function NewsCategories({ v, query = "", addingCategory }: { v: Viewer; query?: 
         operation={mayManage ? "category-delete-many" : undefined} columns={["Tên danh mục", "Bài viết", "Thao tác"]}
         rows={matches.map(item => {
           const href = articleAdminPath(item.id);
-          const required = Boolean(categoryPage(item.name));
-          const editable = !required && item.id !== uncategorizedArticles.id;
+          const editable = item.id !== uncategorizedArticles.id;
           const articleCount = counts.get(item.id) ?? 0;
           const categoryDeleteMessage = articleCount > 0
             ? `Hiện danh mục “${item.name}” đang có ${articleCount} bài viết. Bạn có chắc chắn muốn xóa danh mục này không? Các bài viết vẫn được giữ lại.`
             : `Xóa danh mục “${item.name}”? Các bài viết vẫn có trong danh sách bài viết.`;
           return { id: item.id, label: item.name, selectable: editable, cells: <>
             <th className="news-category-title" scope="row" role="rowheader"><Link className="news-category-name" href={href}>
-              <FolderOpen size={17} aria-hidden="true" /><span>{item.name}{required && <CategoryStar />}</span></Link></th>
+              <FolderOpen size={17} aria-hidden="true" /><span>{item.name}</span></Link></th>
             <td className="news-category-count" role="cell">{articleCount.toLocaleString("vi-VN")}</td>
             <td className="admin-details-cell" role="cell">
               {mayManage && editable ? <div className="admin-row-actions news-category-actions">
@@ -1237,7 +1224,6 @@ function NewsReview({ v, state, article, query = "", category, author }: ReviewF
         <div className="news-review-byline">
           {reviewBadge(selected)}
           <span>{s(selected.byline) || articleAuthor(selected, v)}</span><span>{categoryNames(id)}</span>
-          <span>{Number(selected.sitewide) === 1 ? "Các trang có khối tin" : "Chỉ mục Tin tức"}</span>
           {Boolean(selected.featured) && <span>Tin nổi bật</span>}
         </div>
         {Boolean(selected.excerpt) && <p className="supporting">{s(selected.excerpt)}</p>}
@@ -1302,7 +1288,7 @@ function NewsReview({ v, state, article, query = "", category, author }: ReviewF
         <label className="admin-directory-input admin-role-filter"><FolderTree size={17} aria-hidden="true" />
           <select name="muc" aria-label="Danh mục bài duyệt" defaultValue={activeCategory ?? ""}>
             <option value="">Tất cả danh mục</option>
-            {categories.map(item => <option key={item.id} value={item.id}>{item.name}{categoryPage(item.name) ? " ★" : ""}</option>)}
+            {categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select><ChevronDown className="admin-select-chevron" size={15} aria-hidden="true" />
         </label>
         <label className="admin-directory-input admin-role-filter"><UserRound size={17} aria-hidden="true" />
@@ -1375,8 +1361,6 @@ function Content({ v, category, article, query = "", state }: {
     row.status === "published" || row.status === "archived";
   const mayEdit = (row: DataRow) => !wasPublic(row) &&
     (administrator || (mayWrite && row.status === "draft" && row.author === v.id));
-  const placement = !selected ? (categoryPage(activeCategory?.name ?? "") ? "news" : "all")
-    : Number(selected.sitewide) === 1 ? "all" : Number(selected.show_on_home ?? 1) === 1 ? "home" : "news";
   const newPost = article === "tao" && mayWrite;
   const edit = newPost || (selected && mayEdit(selected));
   const editorOpen = Boolean(edit || selected);
@@ -1400,13 +1384,12 @@ function Content({ v, category, article, query = "", state }: {
           author={selected ? s(selected.byline) || articleAuthor(selected, v) : v.name} status={status(editorState)}
           publishedDate={articleDateValue(selected?.display_at)} initialFormat={articleFormat(selected?.format)} initialMediaUrl={s(selected?.media_url)}
           initialMediaFile={articleFileLink(selected?.media_id, selected?.media_name, true)}
-          placement={placement}
           creating={newPost} mayPublish={mayPublishOwn}
           categories={<div className="article-compose-card article-category-picker" role="group" aria-labelledby="article-category-heading">
             <h2 className="article-card-heading" id="article-category-heading"><FolderTree size={17} aria-hidden="true" /> Phân loại bài viết</h2>
             {categories.length > 0 ? categories.map(item => <label className="check-option" key={item.id}>
               <input type="checkbox" name="category" value={item.id} defaultChecked={newPost ? item.id === filter : selectedCategories.includes(item.id)} />
-              <span>{item.name}{categoryPage(item.name) && <CategoryStar />}</span>
+              <span>{item.name}</span>
             </label>) : <p className="article-category-empty">Chưa có danh mục. {hasAdminAccess(v) && <Link href={`${newsCategoryPath}&them=danh-muc`}>Tạo danh mục</Link>}</p>}
             <OperationFieldError name="category" />
           </div>} />
@@ -1415,7 +1398,6 @@ function Content({ v, category, article, query = "", state }: {
         {selected?.published_at != null && administrator &&
           <OperationForm key={s(selected.id)} module="content" operation="edit-publication" record={s(selected.id)} editorial
             label="Lưu thông tin xuất bản" cancelHref={articleAdminPath(filter, undefined, query, activeState)}>
-            <ArticlePlacement placement={placement} />
             <ArticlePublicationFields byline={s(selected.byline)} publishedDate={articleDateValue(selected.display_at ?? selected.published_at)} />
           </OperationForm>}
         {selectedCover && <Image className="article-cover-preview" src={selectedCover} alt={s(selected?.cover_alt)} width={480} height={270} unoptimized />}
@@ -1441,7 +1423,7 @@ function Content({ v, category, article, query = "", state }: {
               <FolderOpen size={17} aria-hidden="true" />
               <select name="muc" aria-label="Danh mục bài viết" defaultValue={filter ?? ""}>
                 <option value="">Tất cả danh mục</option>
-                {categories.map(item => <option key={item.id} value={item.id}>{item.name}{categoryPage(item.name) ? " ★" : ""}</option>)}
+                {categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
                 <option value={uncategorizedArticles.id}>{uncategorizedArticles.name}</option>
               </select>
               <ChevronDown className="admin-select-chevron" size={15} aria-hidden="true" />

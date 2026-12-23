@@ -15,8 +15,8 @@ export default function SiteFooter({contact}:{contact:string}) {
         <p>Ngày hội trải nghiệm công nghệ dành cho học sinh THPT.</p>
         <a href={contact?"mailto:"+contact:"/huong-dan"}>Liên hệ ban tổ chức</a>
       </div>
-      <nav><h2>Khám phá</h2><Link href="/gioi-thieu">Giới thiệu</Link><Link href="/ngay-hoi#lich">Lịch và địa điểm</Link><Link href="/#trai-nghiem">Ba cụm trải nghiệm</Link><Link href="/dang-nhap">Đăng nhập</Link><Link href="/tin-tuc">Tin tức và media</Link></nav>
-      <nav><h2>Tham gia</h2><Link href="/dang-ky-ngay-hoi">Đăng ký ngày hội</Link><Link href="/cuoc-thi">Các cuộc thi</Link><Link href="/danh-gia">Đánh giá năng lực</Link><Link href="/dang-ky-du-thi">Đăng ký dự thi</Link><Link href="/tai-khoan">Hồ sơ dự thi</Link></nav>
+      <nav><h2>Khám phá</h2><Link href="/gioi-thieu">Giới thiệu</Link><Link href="/ngay-hoi#lich">Lịch và địa điểm</Link><Link href="/trai-nghiem">Ba cụm trải nghiệm</Link><Link href="/tin-tuc">Tin tức</Link></nav>
+      <nav><h2>Tham gia</h2><Link href="/ngay-hoi#dang-ky">Đăng ký ngày hội</Link><Link href="/cuoc-thi">Các cuộc thi</Link><Link href="/danh-gia">Đánh giá năng lực</Link><Link href="/tai-khoan">Hồ sơ của tôi</Link></nav>
       <nav><h2>Hỗ trợ</h2><Link href="/huong-dan">Hướng dẫn tham gia</Link><Link href={schoolSection.href}>{schoolSection.label}</Link><Link href="/huong-dan">Dành cho phụ huynh</Link><Link href="/#hoi-dap">Câu hỏi thường gặp</Link></nav>
       <a href={path === "/" ? "#home-top" : "#noi-dung"} aria-label="Lên đầu trang"><ArrowUp/></a>
     </div>

@@ -526,7 +526,13 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
       database.prepare("INSERT INTO ops_schools VALUES(?,?)").run(id, `Trường ${id}`);
       database.prepare("INSERT INTO ops_groups VALUES(?,?,?,1,'approved')").run(id, id, id);
 
-      await page.goto(`/ngay-hoi/${id}/dang-ky`);
+      await page.goto("/ngay-hoi");
+      await page.locator("#events-site").selectOption(id);
+      await page.getByRole("link",{name:"Tiếp tục đăng ký"}).click();
+      await expect(page).toHaveURL(`/ngay-hoi/${id}/dang-ky`);
+      await expect(page.getByRole("heading",{name:"Thông tin ngày hội"})).toBeVisible();
+      await expect(page.locator(".event-information")).toContainText("Hội trường");
+      await expect(page.locator(".page-news,.site-news")).toHaveCount(0);
       await page.getByRole("textbox", { name: /Trường của bạn/ }).fill("Trường kiểm thử");
       await page.getByRole("button", { name: "Gửi đăng ký", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Bạn đã đăng ký thành công" })).toBeVisible({ timeout: 15_000 });
@@ -899,16 +905,10 @@ test("manages news categories separately from articles", async ({ page }, testIn
   await confirmSave(page);
   const table = page.getByRole("table", { name: "Danh sách danh mục tin tức" });
   await expect(table.getByText("Giới thiệu", { exact: true })).toHaveCount(0);
-  for (const name of ["Trang chủ", "Ngày hội", "Cuộc thi", "Đánh giá năng lực", "Hướng dẫn"]) await expect(table.getByRole("link", {name, exact:true})).toHaveCount(0);
-  for (const name of ["Trường học"]) {
-    const fixed = table.getByRole("row").filter({ has: page.getByRole("link", { name, exact: true }) });
-    await expect(fixed.getByTitle("Danh mục bắt buộc")).toBeVisible();
-    await expect(fixed.getByRole("checkbox")).toHaveCount(0);
-    await expect(fixed.getByRole("button", { name: "Xóa danh mục" })).toHaveCount(0);
-  }
+  for (const name of ["Trang chủ", "Ngày hội", "Cuộc thi", "Đánh giá năng lực", "Hướng dẫn", "Trường học"]) await expect(table.getByRole("link", {name, exact:true})).toHaveCount(0);
   const row = table.getByRole("row").filter({ has: page.getByRole("link", { name: title, exact: true }) });
   await expect(table.getByRole("columnheader")).toHaveText(["", "STT", "Tên danh mục", "Bài viết", "Thao tác"]);
-  await expect(row.getByRole("cell").nth(1)).toHaveText("2");
+  await expect(row.getByRole("cell").nth(1)).toHaveText("1");
   await expect(row.getByRole("checkbox", { name: `Chọn ${title}` })).toBeVisible();
   await expect(row).toBeVisible();
   await expect(row.getByRole("cell", { name: "0", exact: true })).toBeVisible();
@@ -991,12 +991,7 @@ test("manages news categories separately from articles", async ({ page }, testIn
   await confirmDelete.getByRole("button", { name: "Xác nhận xóa" }).click();
   await expect(renamedLink).toHaveCount(0);
   await page.goto(path + "?m=news-categories");
-  await table.getByRole("link", { name: "Trường học", exact: true }).click();
-  await page.getByRole("link", { name: "Tạo bài viết", exact: true }).click();
-  const picker = page.getByRole("group", { name: "Phân loại bài viết" });
-  await expect(picker.getByRole("checkbox", { name: "Trường học", exact: true })).toBeChecked();
-  await expect(picker.getByTitle("Danh mục bắt buộc")).toHaveCount(1);
-  await expect(page.getByRole("radio", { name: /Chỉ mục Tin tức/ })).toBeChecked();
+  await expect(table.getByTitle("Danh mục bắt buộc")).toHaveCount(0);
 });
 
 test("manages multiple Medias files, filters, resources and stable links", async ({ page, request }, testInfo) => {
@@ -1458,7 +1453,6 @@ test("publishes uploaded article files and edits the display date and byline", a
     await expect(page.locator(".article-media-selected")).toContainText(name);
     await page.getByLabel("Ngày xuất bản", { exact: true }).fill("2026-11-19");
     await page.getByLabel("Tác giả biên tập").fill("Ban biên tập TechFest");
-    await page.getByRole("radio", { name: /Chỉ mục Tin tức/ }).check();
     await page.getByRole("switch", { name: /Tin nổi bật/ }).check();
     if (type !== "Video") await page.getByRole("radio", { name: "Xuất bản", exact: true }).check();
     await page.getByRole("button", { name: "Xem trước" }).click();
@@ -1488,7 +1482,6 @@ test("publishes uploaded article files and edits the display date and byline", a
     await expect(page.getByLabel("Ngày xuất bản", { exact: true })).toHaveValue("2026-11-19");
     await page.getByLabel("Ngày xuất bản", { exact: true }).fill("2026-11-21");
     await page.getByLabel("Tác giả biên tập").fill("Nhóm nội dung TechFest");
-    if (type === "Video") await page.getByRole("radio", { name: /Các trang có khối tin/ }).check();
     await page.getByRole("button", { name: "Lưu thông tin xuất bản" }).click();
     await confirmSave(page);
     await expect(page.getByRole("status")).toContainText("Đã");
@@ -1496,12 +1489,10 @@ test("publishes uploaded article files and edits the display date and byline", a
     const homeArticle = page.locator(".home-news-grid").getByText(title, { exact: true });
     await expect(homeArticle).toHaveCount(0);
     await page.goto("/trai-nghiem");
-    const shared = page.locator(".site-news").getByText(title, { exact: true });
-    if (type === "Video") await expect(shared).toBeVisible();
-    else await expect(shared).toHaveCount(0);
+    await expect(page.locator(".site-news")).toHaveCount(0);
     await page.goto("/tin-tuc");
     await page.getByRole("link", { name: title, exact: true }).click();
-    const media = type === "Video" ? page.locator("video") : page.getByRole("link", { name, exact: true });
+    const media = type === "Video" ? page.locator("video.article-video") : page.getByRole("link", { name, exact: true });
     const url = await media.getAttribute(type === "Video" ? "src" : "href");
     expect(url).toMatch(/^\/media-bai-viet\/tep\//);
     const response = await page.request.get(url!, { headers: { range: "bytes=1-8" } });
