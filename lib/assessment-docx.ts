@@ -3,7 +3,7 @@ import { SaxesParser } from "saxes";
 import { assessmentChoices, assessmentLetters } from "./admin-import-columns";
 import type { AssessmentMcq } from "./assessment-mcq";
 
-function documentText(bytes: Uint8Array) {
+export function documentText(bytes: Uint8Array) {
   const path = "word/document.xml";
   let text = "";
   try {

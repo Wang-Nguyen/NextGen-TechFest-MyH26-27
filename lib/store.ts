@@ -273,6 +273,10 @@ export function allowVerificationAttempt(token: string, mode: DeliveryMode) {
   return Boolean(recordLimitedAction(token, `verify-email:${mode}`, Date.now(), verificationDuration, 8, 60));
 }
 
+export function allowAssessmentRecognition(actor: string) {
+  return Boolean(recordLimitedAction(actor, "assessment-ai", Date.now(), 60 * minute, 20, 10));
+}
+
 function recordLimitedAction(identity: string, scope: string, now: number, interval: number, perIdentity: number, perMinute: number) {
   const connection = db();
   const endOfWindow = (interval: number) => (Math.floor(now / interval) + 1) * interval;

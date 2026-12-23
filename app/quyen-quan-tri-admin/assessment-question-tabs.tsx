@@ -1,9 +1,10 @@
 "use client";
 
-import { RemoveDraftItem } from "./delete-dialog";
+import { recognizeAssessment, type RecognizedQuestion } from "./assessment-ai";
+import { ConfirmationDialog, RemoveDraftItem } from "./delete-dialog";
 
 import AssessmentSelect from "./assessment-select";
-import { ChevronDown, ChevronUp, FileUp, ListChecks, Plus, X } from "lucide-react";
+import { ChevronDown, ChevronUp, FileUp, ListChecks, Sparkles, Plus, X } from "lucide-react";
 import { useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { assessmentChoices, assessmentLetters } from "@/lib/admin-import-columns";
 import AdminImportFile from "./admin-import-file";
@@ -12,6 +13,7 @@ import { OperationField, OperationFieldError } from "./operation-field-error";
 const tabs = [
   { label: "Tải file lên", icon: FileUp },
   { label: "Soạn câu trắc nghiệm", icon: ListChecks },
+  { label: "Nhận diện bằng AI", icon: Sparkles },
 ] as const;
 
 const subscribe = () => () => {};
@@ -27,7 +29,8 @@ export default function AssessmentQuestionTabs() {
   function navigate(event: KeyboardEvent<HTMLButtonElement>) {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
-    const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : 1 - active;
+    const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 :
+      (active + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length;
     setActive(next);
     tabButtons.current[next]?.focus();
   }
@@ -62,13 +65,76 @@ export default function AssessmentQuestionTabs() {
         <Plus size={16} aria-hidden="true" /> Thêm câu hỏi
       </button>
     </fieldset>
+    <fieldset className="assessment-question-panel" id={`${id}-panel-2`} role="tabpanel" aria-labelledby={`${id}-tab-2`}
+      hidden={active !== 2} disabled={active !== 2}>
+      <AiQuestions />
+    </fieldset>
   </div>;
 }
 
-function QuestionCard({ index, children }: { index: number; children: ReactNode }) {
+function AiQuestions() {
+  const [items, setItems] = useState<(RecognizedQuestion & { key: number })[]>([]);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const reset = useRef<HTMLDialogElement>(null);
+  const source = useRef<HTMLInputElement>(null);
+  const next = useRef(0);
+  const prompts = items.map(item => item.prompt.trim().toLocaleLowerCase("vi"));
+  const duplicates = prompts.flatMap((p,i) => p && prompts.indexOf(p) !== i ? [i+1] : []);
+  async function analyze() {
+    const file = source.current?.files?.[0];
+    if (!file || file.size > 4194304) return setError("Chọn tệp tối đa 4 MB.");
+    const data = new FormData();
+    data.set("source", file);
+    setBusy(true);
+    setError("");
+    try {
+      const result = await recognizeAssessment(data);
+      if ("error" in result) return setError(result.error);
+      setItems(result.questions.map(q => ({ ...q, key: next.current++ })));
+    } catch {
+      setError("Không kết nối được máy chủ. Vui lòng thử lại.");
+    } finally { setBusy(false); }
+  }
+  return <>
+    {!items.length ? <div className="assessment-ai-source">
+      <label className="ops-field">Đề trắc nghiệm · Tối đa 4 MB
+        <input ref={source} type="file" required disabled={busy} accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.webp"
+          onChange={event => { event.target.setCustomValidity("Bấm Nhận diện đề trước khi lưu."); setError(""); }} />
+      </label>
+      <button type="button" className="admin-primary" disabled={busy} onClick={analyze}>
+        <Sparkles size={16} aria-hidden />{busy ? "Đang nhận diện…" : "Nhận diện đề"}
+      </button>
+      <small>PDF, ảnh, TXT hoặc văn bản DOCX · Tối đa 20 câu. Tệp hoặc nội dung được gửi đến Google Gemini khi bấm nhận diện.</small>
+      {error && <p role="alert">{error}</p>}
+    </div> : <>
+      <div className="bank-heading">
+        <strong>{items.length} câu · Kiểm tra nội dung và đáp án trước khi lưu</strong>
+        <button type="button" className="festival-button outlined admin-button-refined" onClick={() => reset.current?.showModal()}>
+          <FileUp size={16} aria-hidden /> Nhập lại
+        </button>
+        <ConfirmationDialog dialog={reset} kind="discard" title="Nhập lại đề?" message="Các câu vừa nhận diện và thay đổi chưa lưu sẽ bị bỏ." actionLabel="Nhập lại" onConfirm={() => setItems([])} />
+      </div>
+      {!!duplicates.length && <p role="status">Trùng nội dung với câu trước · Câu {duplicates.join(", ")}</p>}
+      <p className="supporting">Năng lực số cần 20 câu, nghề nghiệp cần 12 câu. Mỗi câu chọn một đáp án đúng.</p>
+      <OperationFieldError name="manualQuestions" />
+      {items.map((item, index) => <QuestionCard key={item.key} index={index} initial={item} onPrompt={prompt => setItems(rows => rows.map(q => q.key === item.key ? {...q,prompt} : q))}>
+        <RemoveDraftItem label={`Xóa câu ${index+1}`} showText onRemove={() => setItems(list => list.filter(q => q.key !== item.key))} />
+      </QuestionCard>)}
+      <button type="button" className="festival-button outlined admin-button-refined assessment-add-question"
+        disabled={items.length >= 20} onClick={() => setItems([...items, { key:next.current++, prompt:"", options:[], answer:"" }])}>
+        <Plus size={16} aria-hidden /> Thêm câu hỏi
+      </button>
+    </>}
+  </>;
+}
+
+type CardProps = { onPrompt?: (prompt: string) => void; index: number; initial?: RecognizedQuestion; children: ReactNode };
+
+function QuestionCard({ index, initial, children, onPrompt }: CardProps) {
   const id = useId();
   const [collapsed, setCollapsed] = useState(false);
-  const [prompt, setPrompt] = useState("");
+  const [prompt, setPrompt] = useState(initial?.prompt ?? "");
   const Chevron = collapsed ? ChevronDown : ChevronUp;
   return <fieldset className="assessment-question-card" aria-labelledby={`${id}-title`}
     onInvalidCapture={() => setCollapsed(false)}>
@@ -83,23 +149,23 @@ function QuestionCard({ index, children }: { index: number; children: ReactNode 
     <div id={id} className="assessment-question-body" hidden={collapsed}>
       <OperationField>
         <textarea id={`${id}-prompt`} aria-label={`Câu hỏi ${index + 1}`} placeholder="Nhập nội dung câu hỏi"
-          name="mcqPrompt" rows={2} maxLength={500} required value={prompt} onChange={event => setPrompt(event.target.value)} />
+          name="mcqPrompt" rows={2} maxLength={500} required value={prompt} onChange={event => { setPrompt(event.target.value); onPrompt?.(event.target.value); }} />
       </OperationField>
-      <QuestionAnswers index={index}>{children}</QuestionAnswers>
+      <QuestionAnswers index={index} initial={initial}>{children}</QuestionAnswers>
     </div>
   </fieldset>;
 }
 
-function QuestionAnswers({ index, children }: { index: number; children: ReactNode }) {
-  const [count, setCount] = useState<number>(assessmentChoices.length);
+function QuestionAnswers({ index, initial, children }: CardProps) {
+  const [count, setCount] = useState(Math.max(assessmentChoices.length, initial?.options.length ?? 0));
   const letters = assessmentLetters.slice(0, count);
-  const [answer, setAnswer] = useState("");
+  const [answer, setAnswer] = useState(initial?.answer ?? "");
 
   return <>
     {letters.map((letter, position) => <div key={letter} className="assessment-answer-row">
       <OperationField>
         <span>Đáp án {letter}</span>
-        <input name={position < assessmentChoices.length ? `mcqOption${letter}` : `mcqExtra${index}`} maxLength={500} required />
+        <input defaultValue={initial?.options[position]} name={position < assessmentChoices.length ? `mcqOption${letter}` : `mcqExtra${index}`} maxLength={500} required />
       </OperationField>
       {position >= assessmentChoices.length && position === count - 1 &&
         <button type="button" className="admin-icon-button admin-details-trigger" aria-label={`Bỏ đáp án ${letter}`}
@@ -111,7 +177,7 @@ function QuestionAnswers({ index, children }: { index: number; children: ReactNo
     {count < assessmentLetters.length && <button type="button" className="assessment-add-answer"
       onClick={() => setCount(count + 1)}><Plus size={16} aria-hidden />Thêm đáp án</button>}
     <div className="assessment-question-footer">
-      <OperationField><span>Đáp án đúng</span>
+      <OperationField><span>Đáp án đúng{initial && !answer && " · Cần kiểm tra"}</span>
         <AssessmentSelect name="mcqAnswer" value={answer} onChange={event => setAnswer(event.target.value)} required>
           <option value="" disabled>Chọn đáp án</option>
           {letters.map(letter => <option key={letter} value={letter}>Đáp án {letter}</option>)}

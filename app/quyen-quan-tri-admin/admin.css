@@ -2520,3 +2520,21 @@ dialog.delete-dialog {
   .zone-tools a, .zone-tabs button { height:auto; align-self:stretch; padding:9px 6px; gap:5px; font-size:.81rem; line-height:1.4; text-align:center; white-space:normal; }
   .zone-directory .admin-row-actions { justify-content:flex-end; }
 }
+
+.assessment-ai-source {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  padding: 16px;
+  background: var(--admin-field-bg);
+  border: 1px solid var(--admin-line);
+  border-radius: 12px;
+}
+.assessment-ai-source :is(input, button) { min-height: 46px; width: 100%; min-width: 0; }
+.assessment-ai-source :is(small, p) { grid-column: 1 / -1; margin: 0; line-height: 1.55; }
+.assessment-ai-source small { color: var(--admin-muted); }
+.assessment-ai-source [role=alert] { color: #bd2342; }
+@container (max-width: 540px) {
+  .assessment-ai-source { grid-template-columns: minmax(0, 1fr); }
+}

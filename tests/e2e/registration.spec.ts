@@ -1638,6 +1638,37 @@ test("admin enforces the IP allowlist and retired Microsoft endpoints stay unava
   expect((await request.get("/quyen-quan-tri-admin/bao-cao/csv",{headers:blocked,maxRedirects:0})).status()).toBe(403);
 });
 
+test("Gemini preview requires review before saving imported questions", async ({page}) => {
+  const path = "/quyen-quan-tri-admin";
+  await page.goto(path);
+  await loginOwner(page);
+  await expect(page.getByRole("heading", {name:"Tổng quan"})).toBeVisible();
+  await page.goto(path + "/bai-danh-gia/tao");
+  const title = "Đề AI " + randomUUID();
+  await page.getByLabel("Tên bộ đề").fill(title);
+  await page.getByRole("radio", {name:"Nghề nghiệp"}).check();
+  const ai = page.getByRole("tab",{name:"Nhận diện bằng AI"});
+  await ai.click();
+  await page.setViewportSize({width:375,height:850});
+  await page.locator(".assessment-ai-source input").setInputFiles({name:"de.txt",mimeType:"text/plain",buffer:Buffer.from("Câu hỏi")});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+  await page.getByRole("button",{name:"Nhận diện đề"}).click();
+  const panel = page.getByRole("tabpanel", {name:"Nhận diện bằng AI"});
+  await expect(panel.locator("textarea")).toHaveCount(12);
+  const first = panel.getByRole("group",{name:"Câu 1",exact:true});
+  await expect(first.getByLabel("Đáp án đúng")).toHaveValue("");
+  await first.getByLabel("Đáp án đúng").selectOption("A");
+  await first.getByLabel("Câu hỏi").fill("Nội dung đã sửa");
+  await page.getByRole("tab",{name:"Soạn câu trắc nghiệm"}).click();
+  await ai.click();
+  await expect(first.getByLabel("Câu hỏi")).toHaveValue("Nội dung đã sửa");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+  await page.setViewportSize({width:1280,height:850});
+  await page.getByRole("button",{name:"Lưu",exact:true}).click();
+  await confirmSave(page);
+  await expect(page.getByRole("row").filter({hasText:title})).toBeVisible();
+});
+
 test("authors multiple-choice assessments and keeps inputs when switching tabs", async ({ page }, testInfo) => {
   const path = "/quyen-quan-tri-admin";
   await page.goto(path);

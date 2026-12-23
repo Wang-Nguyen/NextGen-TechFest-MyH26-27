@@ -5,12 +5,23 @@ const tenant = process.env.MICROSOFT_TENANT_ID;
 const authority = `https://login.microsoftonline.com/${tenant}`;
 const fetchNetwork = globalThis.fetch;
 let keys;
+process.env.GEMINI_API_KEY = "test-gemini";
 process.env.TWILIO_ACCOUNT_SID = "test";
 process.env.TWILIO_AUTH_TOKEN = "test";
 process.env.TWILIO_VERIFY_SERVICE_SID = "VA" + "0".repeat(32);
 
 globalThis.fetch = async (input, init) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  if (url.startsWith("https://generativelanguage.googleapis.com/")) {
+    const req = new Request(input, init);
+    const body = await req.json();
+    if (req.headers.get("x-goog-api-key") !== "test-gemini" || !body.contents[0].parts[0].text)
+      return new Response(null, {status:403});
+    const questions = Array.from({length:12}, (_,i) => ({
+      prompt: "Câu nhận diện " + (i+1), options:["Một","Hai","Ba","Bốn"], answer:i ? "B" : "",
+    }));
+    return Response.json({ candidates:[{ finishReason:"STOP", content:{ parts:[{text:JSON.stringify({questions})}] } }] });
+  }
   if (url.startsWith("https://verify.twilio.com/")) {
     const params = new URLSearchParams(await new Request(input, init).text());
     const to = params.get("To") || "+84901234567";
