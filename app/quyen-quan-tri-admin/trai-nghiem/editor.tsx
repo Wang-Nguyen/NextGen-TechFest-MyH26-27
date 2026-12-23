@@ -8,6 +8,7 @@ import { ClipboardPenLine, Eye, Save, Plus, UserRoundPlus, Settings2, Globe, Eye
 import { copyLinkedQuiz, createQuizDraft, manage, updateListing, openWork } from "./actions";
 import type { Task, Notice } from "@/lib/experience-model";
 import { stamp, stages } from "@/lib/experience-model";
+import ConfirmAction from "../../trai-nghiem/confirm-action";
 import Gallery from "../../trai-nghiem/gallery";
 import WorkPeople, { type WorkPerson } from "../work-people";
 import RowDetailsDialog from "../row-details-dialog";
@@ -409,17 +410,7 @@ export function ReviewButton({ id, student, stage }: { id: string; student: stri
                       </button>
                       </>}
                       {data.manager && data.work.state === "graded" && (
-                        <button
-                          disabled={busy}
-                          name="intent"
-                          value="release"
-                          formNoValidate
-                          onClick={(e) => {
-                            if (!confirm("Công bố kết quả và khóa điểm?")) e.preventDefault();
-                          }}
-                        >
-                          Công bố kết quả
-                        </button>
+                        <ConfirmAction intent="release" disabled={busy} />
                       )}
                     </div>
                   </form>

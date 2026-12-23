@@ -8,41 +8,22 @@ import "./experience.css";
 
 export default function MyExperiences({
   works,
-  results = false,
 }: {
   works: ReturnType<typeof mine>;
-  results?: boolean;
 }) {
   const now = new Date().getTime();
-  const list = works.filter((w) => !results || w.result);
-  if (!list.length) return null;
+  if (!works.length) return null;
   const tasks = catalog();
-  const entries = results ? new Map<string, never>() : latestEntries(list);
+  const entries = latestEntries(works);
   return (
     <section className="xp xp-stack">
-      <h3>{results ? "Kết quả hoạt động trải nghiệm" : "Hoạt động trải nghiệm"}</h3>
-      {list.map((w) => {
+      <h3>Hoạt động trải nghiệm</h3>
+      {works.map((w) => {
         const task = tasks.find((t) => t.id === w.activity)!;
         const c = task.config;
         const editable = w.owner && ["new", "draft", "revise"].includes(w.state);
         const entry = entries.get(w.id);
-        return results && w.result ? (
-          <article className="profile-pass xp-result" key={w.id}>
-            <strong>
-              Cụm {task.group} · {task.title}
-            </strong>
-            <p>{stamp(w.registered)} · Hoàn thành</p>
-            <b><Award size={18} aria-hidden />
-              {w.team ? "Điểm đội " + w.team : "Điểm cá nhân"} · {w.result.score}/{w.result.maximum}
-            </b>
-            {w.result.outcome.map((x, i) => (
-              <p key={i}>{x}</p>
-            ))}
-            {w.result.feedback.map((x, i) => (
-              <p className="xp-comment" key={i}><strong>Nhận xét của Mentor</strong>{x}</p>
-            ))}
-          </article>
-        ) : (
+        return (
           <TaskPanel
             key={w.id}
             id={"task-" + task.id}
@@ -50,6 +31,15 @@ export default function MyExperiences({
             status={stages[w.state]}
             canSubmit={editable && !task.quiz && localTime(c.start) <= now && (!c.end || localTime(c.end) >= now)}
           >
+            {w.result && <section className="xp-result" aria-label="Kết quả hoạt động">
+              <div className="xp-score">
+                <Award size={28} aria-hidden/>
+                <strong>{w.team ? "Điểm đội " + w.team : "Điểm cá nhân"}</strong>
+                <b>{w.result.score}<small>/{w.result.maximum}</small></b>
+              </div>
+              {w.result.outcome.map((x,i) => <p key={i}>{x}</p>)}
+              {w.result.feedback.map((x,i) => <p key={i}><strong>Nhận xét của Mentor</strong>{x}</p>)}
+            </section>}
             <dl className="xp-facts">
               <div><dt><Hash size={16} aria-hidden />Mã tham gia</dt><dd>{w.code}</dd></div>
               <div><dt><CalendarClock size={16} aria-hidden />Hạn nộp</dt><dd>{c.end ? stamp(localTime(c.end)) : "Chưa đặt hạn nộp"}</dd></div>
@@ -96,7 +86,6 @@ export default function MyExperiences({
                 </>
               )
             )}
-            {w.result && <a href="#hanh-trinh-danh-gia">Xem kết quả trong hồ sơ năng lực</a>}
           </TaskPanel>
         );
       })}

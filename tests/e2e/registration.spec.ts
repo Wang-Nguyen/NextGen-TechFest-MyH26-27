@@ -2563,7 +2563,7 @@ test("experience photo upload, draft, review and release",async({page,browser,ba
   const work=page.locator("#task-prompt");
   await work.getByRole("button",{name:/^Nộp bài · Cụm A · Prompt Lab/}).click();
   await expect(work.locator('input[type="url"]')).toHaveCount(0);
-  await work.locator('button[value="submit"]').click();
+  await work.getByRole("button",{name:"Nộp bài",exact:true}).click();
   await expect(work.getByText("Chọn ít nhất một ảnh minh chứng trước khi nộp.")).toBeVisible();
   const buffer=await sharp({create:{width:120,height:130,channels:3,background:"blue"}}).png().toBuffer();
   const file={name:"proof.png",mimeType:"image/png",buffer};
@@ -2599,8 +2599,12 @@ test("experience photo upload, draft, review and release",async({page,browser,ba
   try{
     expect((await staff.request.get(src!)).status()).toBe(404);
     await work.screenshot({path:info.outputPath("xp-mobile.png")});
-    page.on("dialog",d=>d.accept());
     await work.getByRole("button",{name:"Nộp bài",exact:true}).click();
+    const confirmation = work.getByRole("dialog",{name:"Nộp bài?"});
+    await confirmation.getByRole("button",{name:"Hủy"}).click();
+    await expect(work.getByLabel("Ghi chú bài làm")).toHaveValue("Sản phẩm AI");
+    await work.getByRole("button",{name:"Nộp bài",exact:true}).click();
+    await confirmation.getByRole("button",{name:"Xác nhận nộp"}).click();
     await expect(work).toContainText("Đã nộp bài");
     await expect(work.getByRole("button",{name:/^Nộp bài/})).toHaveCount(0);
     const toggleWork = work.getByRole("button",{name:/Xem chi tiết|Thu gọn/});
@@ -2644,6 +2648,7 @@ test("experience photo upload, draft, review and release",async({page,browser,ba
     await expect(work).toContainText("Bổ sung ví dụ");
     await work.getByLabel("Ghi chú bài làm").fill("Sản phẩm AI có ví dụ");
     await work.getByRole("button",{name:"Nộp bài",exact:true}).click();
+    await work.getByRole("dialog",{name:"Nộp bài?"}).getByRole("button",{name:"Xác nhận nộp"}).click();
     await expect(work).toContainText("Đã nộp bài");
     await expect(work.getByRole("button",{name:/^Nộp bài/})).toHaveCount(0);
     const reviewer = await browser.newContext({baseURL});
@@ -2695,17 +2700,21 @@ test("experience photo upload, draft, review and release",async({page,browser,ba
       await expect(marking.getByText("Công bố kết quả")).toHaveCount(0);
     } finally { await reviewer.close(); }
     await page.reload();
-    await expect(page.locator("#hanh-trinh-danh-gia")).not.toContainText("Lập luận rõ");
+    await expect(work).not.toContainText("Lập luận rõ");
     await admin.reload();
     await admin.locator("#experiences").getByRole("button",{name:/^Chấm điểm · /}).first().click();
-    admin.on("dialog",d=>d.accept());
     await dialog.getByRole("button",{name:"Công bố kết quả",exact:true}).click();
+    await dialog.getByRole("button",{name:"Hủy",exact:true}).click();
+    await dialog.getByRole("button",{name:"Công bố kết quả",exact:true}).click();
+    await dialog.getByRole("button",{name:"Công bố",exact:true}).click();
     await expect(dialog).toContainText("Đã công bố kết quả");
     await dialog.getByRole("button",{name:"Đóng",exact:true}).click();
     await expect(admin.locator("#experiences").getByRole("button",{name:/^Xem bài · /}).first()).toBeVisible();
     await page.reload();
-    await expect(page.locator("#hanh-trinh-danh-gia")).toContainText("81/100");
-    await expect(page.locator("#hanh-trinh-danh-gia")).toContainText("Lập luận rõ");
+    await work.getByRole("button",{name:/^Xem chi tiết/}).click();
+    await expect(work.locator(".xp-result")).toBeVisible();
+    await expect(work.locator(".xp-result")).toContainText("81/100");
+    await expect(work.locator(".xp-result")).toContainText("Lập luận rõ");
   }finally{await staff.close();}
 });
 

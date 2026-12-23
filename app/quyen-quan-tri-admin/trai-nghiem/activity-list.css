@@ -207,7 +207,6 @@
 .xp-review form textarea { resize:vertical; min-height:78px; }
 #experiences .xp-review .xp-grade-actions { align-items:stretch; border-top:1px solid #dee4f7; padding-top:14px; margin:0; }
 #experiences .xp-review .xp-grade-actions button { justify-content:center; padding-inline:6px; font-size:.83rem; }
-#experiences .xp-grade-actions button[value=release] { background:#3527ad; color:white; }
 @media(max-width:860px) {
   .xp-review .xp-split { grid-template-columns:minmax(0,1fr); padding:10px; gap:10px; }
   .xp-review .xp-split > section, .xp-review-head { padding:14px; }

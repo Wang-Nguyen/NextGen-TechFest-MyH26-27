@@ -202,7 +202,6 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
               <span className="profile-icon"><BookOpenCheck size={20} aria-hidden="true" /></span>
               <h2 id="assessment-history-title">Hồ sơ năng lực số và nghề nghiệp</h2>
             </div>
-            <MyExperiences works={experiences} results/>
             {releasedAssessments.map(assessment => <details key={assessment.id} className="profile-assessment-result">
               <summary>{assessment.result.track === "digital" ? "Năng lực số" : "Nghề nghiệp nền tảng"} · {festivalDate.format(assessment.releasedAt)}</summary>
               <AssessmentResult value={assessment.result} recommendations={assessment.recommendations} activityLinks={assessment.activityLinks} />

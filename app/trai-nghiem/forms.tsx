@@ -3,6 +3,7 @@ import { useActionState, useRef, useState, useTransition } from "react";
 import { Camera, ImagePlus, Upload, ChevronUp, Eye } from "lucide-react";
 import type { Task, Entry, Notice } from "@/lib/experience-model";
 import { enroll, saveWork, sendPhoto } from "./actions";
+import ConfirmAction from "./confirm-action";
 import Gallery from "./gallery";
 
 export function TaskPanel({
@@ -30,14 +31,15 @@ export function TaskPanel({
         </div>
         <button
           type="button"
-          className={!expanded && canSubmit ? "xp-main" : undefined}
+          title={label}
+          className={!expanded && canSubmit ? "xp-main" : "xp-view"}
           aria-controls={id + "-body"}
           aria-expanded={expanded}
           aria-label={label + " · " + title}
           onClick={() => setExpanded((open) => !open)}
         >
           <Icon size={17} aria-hidden />
-          {label}
+          {!expanded && canSubmit && label}
         </button>
       </header>
       <div className="xp-work-body" id={id + "-body"} hidden={!expanded}>
@@ -192,7 +194,6 @@ export function Submission({
           setNotice({ error: "Chọn ít nhất một ảnh minh chứng trước khi nộp." });
           return;
         }
-        if (final && !confirm("Nộp bài chính thức? Bạn chỉ có thể sửa khi Mentor yêu cầu bổ sung.")) return;
         data.set("intent", final ? "submit" : "draft");
         data.set("revision", String(revision));
         uploaded.forEach((id) => data.append("image", id));
@@ -272,10 +273,12 @@ export function Submission({
         <button disabled={busy || sending || uploaded.length !== photos.length} value="draft">
           Lưu bản nháp
         </button>
-        <button disabled={busy || sending || uploaded.length !== photos.length} value="submit" className="xp-main">
-          <Upload size={17} aria-hidden />
-          {busy ? "Đang lưu…" : "Nộp bài"}
-        </button>
+        <ConfirmAction disabled={busy || sending || uploaded.length !== photos.length} intent="submit"
+          onOpen={() => {
+            if (uploaded.length) return true;
+            setNotice({ error: "Chọn ít nhất một ảnh minh chứng trước khi nộp." });
+            return false;
+          }} />
       </div>
       {notice.error && <p role="alert">{notice.error}</p>}
       {notice.success && <p role="status">{notice.success}</p>}
