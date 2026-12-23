@@ -2373,6 +2373,45 @@ test("schedules a festival and uses shared and activity QR codes through partici
   }
 });
 
+test("Experience listing controls and settings", async ({page}) => {
+  const db = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  expect(db.prepare("SELECT 1 FROM ops_experiences WHERE id='prompt'").get()).toBeUndefined();
+  try {
+    const root = "/quyen-quan-tri-admin";
+    await page.goto(root);
+    await loginOwner(page);
+    await expect(page.getByRole("heading",{name:"Tổng quan"})).toBeVisible();
+    const url = root+"?m=tests#experiences";
+    await page.goto(url);
+    const row = page.locator("#experiences tr").filter({hasText:"Prompt Lab"});
+    const button = (name:string) => row.getByRole("button",{name,exact:true});
+    const dialog = page.getByRole("dialog");
+    await button("Cấu hình").click();
+    await dialog.getByLabel("Tên hoạt động").fill("Bỏ qua");
+    await dialog.getByRole("button",{name:"Hủy"}).click();
+    await button("Cấu hình").click();
+    await expect(dialog.getByLabel("Tên hoạt động")).toHaveValue("Prompt Lab");
+    await dialog.getByLabel("Tên hoạt động").fill("Prompt Lab thử nghiệm");
+    await dialog.getByRole("button",{name:"Lưu",exact:true}).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(row).toContainText("Prompt Lab thử nghiệm");
+    for (const name of ["Công khai","Gỡ công khai"]) {
+      await button(name).click();
+      await dialog.getByRole("button",{name,exact:true}).click();
+      await expect(button(name === "Công khai" ? "Gỡ công khai" : "Công khai")).toBeVisible();
+      await page.goto("/danh-gia");
+      await expect(page.locator("#bai-thuc-hanh h3").filter({hasText:"Prompt Lab thử nghiệm"})).toHaveCount(name === "Công khai" ? 1 : 0);
+      await page.goto(url);
+    }
+    await button("Xóa Prompt Lab thử nghiệm").click();
+    await dialog.getByRole("button",{name:"Xóa",exact:true}).click();
+    await expect(row).toHaveCount(0);
+  } finally {
+    db.prepare("DELETE FROM ops_experiences WHERE id='prompt'").run();
+    db.close();
+  }
+});
+
 test("AI Quest creates one draft only after confirmation", async ({ page }) => {
   const root = "/quyen-quan-tri-admin";
   await page.goto(root);
@@ -2399,6 +2438,25 @@ test("AI Quest creates one draft only after confirmation", async ({ page }) => {
     await expect(view).toHaveAttribute("href",root+"/danh-gia-truc-tuyen/"+id);
     await view.click();
     await expect(page).toHaveURL(root+"/danh-gia-truc-tuyen/"+id);
+    // Simulate an approved version in the isolated Playwright database.
+    db.prepare("UPDATE ops_assessment_versions SET state='published', published_at=? WHERE id=?").run(Date.now(),id);
+    try {
+      await page.goto(root+"?m=tests#experiences");
+      const row = page.locator("#experiences tr").filter({hasText:"Bài test năng lực số"});
+      const config = row.getByRole("button",{name:"Cấu hình"});
+      await config.click();
+      const dialog = page.getByRole("dialog");
+      await dialog.locator("select[name=quiz]").selectOption(String(id));
+      await dialog.getByRole("button",{name:"Lưu",exact:true}).click();
+      await expect(dialog).toHaveCount(0);
+      await config.click();
+      await dialog.getByRole("button",{name:"Tạo bản nháp để sửa câu hỏi"}).click();
+      await expect(page.getByRole("heading",{name:"Sửa bản nháp"})).toBeVisible();
+      expect(new URL(page.url()).searchParams.get("sua")).not.toBe(id);
+    } finally {
+      db.prepare("DELETE FROM ops_experiences WHERE id='digital' AND version_id=?").run(id);
+      db.prepare("UPDATE ops_assessment_versions SET state='draft',published_at=NULL WHERE id=?").run(id);
+    }
   } finally { db.close(); }
 });
 

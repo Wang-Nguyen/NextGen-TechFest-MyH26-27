@@ -11,11 +11,14 @@ import "./experience.css";
 export default function Experiences({
   user,
   compact = false,
+  assessments = false,
 }: {
   user?: { email: string; firstName: string; lastName: string; studentId: string };
   compact?: boolean;
+  assessments?: boolean;
 }) {
-  const tasks = catalog();
+  const tasks = catalog().filter(t => !assessments || t.config.listed);
+  if (!tasks.length) return null;
   const counts = new Map(
     rows("SELECT activity,COUNT(*) AS n FROM ops_experience_members GROUP BY activity").map((r) => [
       r.activity,
@@ -52,10 +55,10 @@ export default function Experiences({
     mode: task.config.mode === "solo" ? "Cá nhân" : task.config.mode === "team" ? "Theo đội" : "Cá nhân hoặc đội",
   }));
   return (
-    <section id="chuong-trinh-noi-bat" className="xp section container">
-      {!compact && <SectionTitle label="Thực hành tại TechFest" title="Chương trình nổi bật" />}
+    <section id={assessments ? "bai-thuc-hanh" : "chuong-trinh-noi-bat"} className="xp section container">
+      {!compact && <SectionTitle label="Thực hành tại TechFest" title={assessments ? "Bài đánh giá thực hành" : "Chương trình nổi bật"} />}
       {compact && <Highlights activities={highlights} names={["AI & Năng lực số", "Robotics và Drone ảo", "Game và đồ họa số"]} />}
-      {!compact && (["A", "B", "C"] as const).map((group) => (
+      {!compact && (["A", "B", "C"] as const).filter(group => tasks.some(t => t.group === group)).map((group) => (
         <details id={`cum-${group}`} key={group} className="xp-cluster" open>
           <summary>
             Cụm {group} · {clusters[group]} <small>{tasks.filter((t) => t.group === group).length} hoạt động</small>

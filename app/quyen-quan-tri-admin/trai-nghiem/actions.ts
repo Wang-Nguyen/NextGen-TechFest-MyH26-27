@@ -2,10 +2,10 @@
 import { revalidatePath } from "next/cache";
 import { adminPath } from "@/lib/admin-path";
 import { experienceViewer } from "./access";
-import { check, configure, grade, getWork, history, reviews, message, taskById, allowed } from "@/lib/experience";
+import { check, changeListing, configure, grade, getWork, history, reviews, message, taskById, allowed } from "@/lib/experience";
 import type { Notice } from "@/lib/experience-model";
 import { globalOperator } from "@/lib/admin-operations";
-import { saveOnlineDefinition } from "@/lib/assessment-store";
+import { assessmentVersion, saveOnlineDefinition } from "@/lib/assessment-store";
 import { onlineAdminPath } from "../danh-gia-truc-tuyen/access";
 import { assessmentDemos } from "@/lib/assessment-demo";
 
@@ -27,6 +27,38 @@ export async function createQuizDraft(): Promise<Notice & { draftHref?: string }
   }
 }
 
+export async function copyLinkedQuiz(version: string): Promise<Notice & { href?: string }> {
+  try {
+    const viewer = await experienceViewer();
+    check(viewer && globalOperator(viewer));
+    check(version && taskById("digital").quiz === version, "Đề liên kết đã thay đổi.");
+    const original = assessmentVersion(version);
+    check(original && original.definition.track === "digital", "Không tìm thấy đề liên kết.");
+    const id = saveOnlineDefinition(viewer, {
+      ...original.definition,
+      title: ("Bản sao · " + original.definition.title).slice(0, 160),
+      opensAt: undefined,
+      closesAt: undefined,
+    });
+    revalidatePath(onlineAdminPath);
+    return { href: onlineAdminPath + "/tao?sua=" + id };
+  } catch (e) {
+    return { error: message(e) };
+  }
+}
+
+export async function updateListing(id: string, revision: number, operation: "publish" | "hide" | "delete"): Promise<Notice> {
+  try {
+    const viewer = await experienceViewer();
+    check(viewer);
+    changeListing(viewer, id, revision, operation);
+    for (const path of [adminPath, "/danh-gia", "/trai-nghiem", "/"]) revalidatePath(path);
+    return { success: "Đã cập nhật." };
+  } catch (e) {
+    return { error: message(e) };
+  }
+}
+
 export async function manage(kind: "grade" | "config", id: string, _: Notice, f: FormData): Promise<Notice> {
   try {
     const v = await experienceViewer();
@@ -36,7 +68,7 @@ export async function manage(kind: "grade" | "config", id: string, _: Notice, f:
       check(f.has("configRevision"));
       grade(v, id, f);
     } else check(false);
-    for (const path of [adminPath, "/tai-khoan", "/", "/ngay-hoi"]) revalidatePath(path);
+    for (const path of [adminPath, "/tai-khoan", "/", "/ngay-hoi", "/danh-gia", "/trai-nghiem"]) revalidatePath(path);
     return { success: "Đã lưu thay đổi." };
   } catch (e) {
     return { error: message(e) };

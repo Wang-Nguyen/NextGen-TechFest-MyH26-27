@@ -1,9 +1,11 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { adminPath } from "@/lib/admin-path";
 import { ConfirmationDialog } from "../delete-dialog";
 import { startTransition, useActionState, useRef, useState, useTransition } from "react";
-import { ClipboardPenLine, Eye, Save, Plus, Settings2 } from "lucide-react";
-import { createQuizDraft, manage, openWork } from "./actions";
+import { ClipboardPenLine, Eye, Save, Plus, Settings2, Globe, EyeOff, Trash2, X, BookOpen } from "lucide-react";
+import { copyLinkedQuiz, createQuizDraft, manage, updateListing, openWork } from "./actions";
 import type { Task, Notice } from "@/lib/experience-model";
 import { stamp, stages } from "@/lib/experience-model";
 import Gallery from "../../trai-nghiem/gallery";
@@ -47,17 +49,34 @@ export function Settings({
   mentors: Option[];
   quizzes: Option[];
 }) {
-  const [notice, action, busy] = useActionState(manage.bind(null, "config", task.id), {});
+  const [notice, setNotice] = useState<Notice>({});
+  const router = useRouter();
+  const [busy, start] = useTransition();
+  const [operation, setOperation] = useState<"publish" | "hide" | "delete">();
+  const visibility = task.config.listed ? "Gỡ công khai" : "Công khai";
+  const label = operation === "delete" ? "Xóa" : visibility;
+  const [error, setError] = useState("");
   const c = task.config,
     quiz = task.id === "digital";
   return (
+    <div className="xp-controls">
     <RowDetailsDialog title={task.title} label="Cấu hình" icon={<Settings2 size={16} aria-hidden/>} showText>
-      <form className="xp xp-stack" action={action} data-confirm-save="Lưu cấu hình">
+      <form className="xp xp-settings" onSubmit={event => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const data = new FormData(form);
+        start(async () => {
+          const result = await manage("config", task.id, {}, data);
+          setNotice(result);
+          if (result.success) form.closest("dialog")?.close();
+        });
+      }}>
+        <label>Tên hoạt động<input name="title" required maxLength={120} defaultValue={task.title} /></label>
         <input type="hidden" name="revision" value={task.revision} />
         <label>
           <input type="checkbox" name="open" defaultChecked={c.open} /> Mở đăng ký
         </label>
-        <label>
+        <label className="xp-wide">
           Hướng dẫn nhiệm vụ
           <textarea required name="instruction" defaultValue={c.instruction} />
         </label>
@@ -85,10 +104,11 @@ export function Settings({
           <input type="datetime-local" name="deadline" defaultValue={c.deadline} />
         </label>
         {quiz && (
-          <label>
+          <label className="xp-wide">
             Đề năng lực số đang mở
             <select name="quiz" defaultValue={task.quiz}>
               <option value="">Chưa liên kết</option>
+              {task.quiz && !quizzes.some(q => q.id === task.quiz) && <option value={task.quiz}>Đề đã ngừng mở</option>}
               {quizzes.map((q) => (
                 <option key={q.id} value={q.id}>
                   {q.label}
@@ -97,7 +117,17 @@ export function Settings({
             </select>
           </label>
         )}
-        <fieldset className="xp-stack" hidden={quiz}>
+        {quiz && <Link className="xp-wide" href={adminPath + "/danh-gia-truc-tuyen" + (task.quiz ? "/" + task.quiz : "")}>
+          <BookOpen size={16} aria-hidden /> {task.quiz ? "Quản lý đề đã liên kết" : "Ngân hàng bộ đề"}
+        </Link>}
+        {quiz && task.quiz && <button className="xp-wide" type="button" disabled={busy} onClick={() => start(async () => {
+          const result = await copyLinkedQuiz(task.quiz);
+          if (result.href) router.push(result.href);
+          else setNotice(result);
+        })}>
+          <ClipboardPenLine size={16} aria-hidden /> Tạo bản nháp để sửa câu hỏi
+        </button>}
+        <fieldset className="xp-wide" hidden={quiz}>
           <label>
             Mở làm bài
             <input type="datetime-local" name="start" defaultValue={c.start} />
@@ -146,12 +176,38 @@ export function Settings({
             </label>
           ))}
         </fieldset>
-        <Feedback notice={notice} />
-        <button className="xp-main" disabled={busy}>
-          <Save size={16} aria-hidden/> {busy ? "Đang lưu…" : "Lưu cấu hình"}
-        </button>
+        {notice.error && <p className="xp-wide" role="alert">{notice.error}</p>}
+        <div className="xp-wide xp-settings-footer">
+          <button type="button" disabled={busy} onClick={e => { setNotice({}); e.currentTarget.closest("dialog")?.close(); }}>
+            <X size={16} aria-hidden /> Hủy
+          </button>
+          <button className="xp-main" disabled={busy}>
+            <Save size={16} aria-hidden /> {busy ? "Đang lưu…" : "Lưu"}
+          </button>
+        </div>
       </form>
     </RowDetailsDialog>
+    <button type="button" className="xp-visibility" title={visibility} aria-label={visibility} disabled={busy} onClick={() => setOperation(c.listed ? "hide" : "publish")}>
+      {c.listed ? <EyeOff size={16} aria-hidden/> : <Globe size={16} aria-hidden/>}<span>{visibility}</span>
+    </button>
+    <button type="button" className="xp-remove" disabled={busy} title="Xóa" aria-label={"Xóa " + task.title} onClick={() => setOperation("delete")}>
+      <Trash2 size={16} aria-hidden/>
+    </button>
+    {operation && <ConfirmationDialog kind={operation === "delete" ? "delete" : "confirm"}
+      title={label + " hoạt động?"} actionLabel={label}
+      message={operation === "delete" ? "Xóa “" + task.title + "” khỏi danh sách hoạt động? Bộ đề liên kết vẫn được giữ." :
+        (c.listed ? "Gỡ “" : "Hiển thị “") + task.title + "” " + (c.listed ? "khỏi" : "trên") + " trang Đánh giá năng lực?"}
+      onCancel={() => setOperation(undefined)}
+      onConfirm={() => {
+        setOperation(undefined);
+        setError("");
+        start(async () => {
+          const result = await updateListing(task.id, task.revision, operation);
+          setError(result.error || "");
+        });
+      }} />}
+    {error && <span role="alert">{error}</span>}
+    </div>
   );
 }
 

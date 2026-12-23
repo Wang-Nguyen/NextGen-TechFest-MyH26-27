@@ -93,6 +93,9 @@ export const stages: Record<string, string> = {
   released: "Đã công bố kết quả",
 };
 export type Config = {
+  listed?: boolean;
+  removed?: boolean;
+  title?: string;
   open: boolean;
   deadline: string;
   start: string;

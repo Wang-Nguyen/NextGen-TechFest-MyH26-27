@@ -59,16 +59,17 @@ export function catalog(): Task[] {
   const saved = new Map(rows("SELECT * FROM ops_experiences").map((row) => [row.id, row]));
   return tasks.map(([id, group, title, description]) => {
     const row = saved.get(id);
+    const config: Config = row ? JSON.parse(String(row.config)) : defaults(group, description);
     return {
       id,
       group,
-      title,
-      config: row ? JSON.parse(String(row.config)) : defaults(group, description),
+      title: config.title || title,
+      config,
       site: String(row?.site_id ?? ""),
       quiz: String(row?.version_id ?? ""),
       revision: Number(row?.revision ?? 0),
     };
-  });
+  }).filter(t => !t.config.removed);
 }
 export function taskById(id: string) {
   const item = catalog().find((t) => t.id === id);
@@ -101,6 +102,29 @@ export function quizOptions() {
     })
     .map((row) => ({ id: String(row.id), title: String(row.title) }));
 }
+export function changeListing(v: Viewer, id: string, revision: number, operation: "publish" | "hide" | "delete") {
+  check(globalOperator(v));
+  check(["publish", "hide", "delete"].includes(operation));
+  transaction(() => {
+    const t = taskById(id);
+    check(t.revision === revision, "Hoạt động đã thay đổi. Hãy tải lại.");
+    ensureTask(t);
+    if (operation === "delete") {
+      check(!one("SELECT 1 FROM ops_experience_work WHERE activity=? LIMIT 1", id),
+        "Đã có người tham gia. Hãy gỡ công khai để giữ bài làm.");
+      run("DELETE FROM ops_experience_mentors WHERE activity=?", id);
+      run("UPDATE ops_experiences SET version_id=NULL,site_id=NULL WHERE id=?", id);
+      t.config.removed = true;
+      t.config.open = false;
+    }
+    if (operation === "publish" && id === "digital")
+      check(quizOptions().some(q => q.id === t.quiz), "Hãy liên kết đề đang mở trong Cấu hình trước khi công khai.");
+    t.config.listed = operation === "publish";
+    run("UPDATE ops_experiences SET config=?,revision=revision+1 WHERE id=?", JSON.stringify(t.config), id);
+    audit(v, "experience." + operation, id);
+  });
+}
+
 export function configure(v: Viewer, id: string, f: FormData) {
   check(globalOperator(v));
   return transaction(() => {
@@ -133,6 +157,8 @@ export function configure(v: Viewer, id: string, f: FormData) {
       "Tối đa 12 tiêu chí khác nhau.",
     );
     const c: Config = {
+      title: text(f, "title", 120) || t.title,
+      listed: t.config.listed,
       mode,
       rule,
       criteria,
