@@ -6,7 +6,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import AdminBackLink from "./admin-back-link";
 import { forbidden, redirect } from "next/navigation";
-import { ShieldCheck, ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, ClipboardCheck, Plus, Ticket, UsersRound } from "lucide-react";
+import { ShieldCheck, ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, ClipboardList, ClipboardCheck, Plus, Ticket, UsersRound } from "lucide-react";
 import { isMailPreview, verificationMode } from "@/lib/mail";
 import { adminViewer, workPrograms, audit, can, globalOperator, hasAdminAccess, isAdministrator, reportFor, roles } from "@/lib/admin-operations";
 import AdminLoginForm from "./login-form";
@@ -150,7 +150,14 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <h1>{heading}</h1>
         </div>
         {zonesPage && !zoneTab && <AdminBackLink href={adminPath+"?m=schools"} destination="danh sách trường và đơn vị" />}
-        {current === "mentor" && createAction ? <div className="admin-overview-actions mentor-header-actions">
+        {current === "tests" ? <div className="admin-overview-actions assessment-actions">
+          <Link className="admin-primary admin-overview-secondary" href={adminPath+"?m=experiences"}>
+            <ClipboardList size={17} aria-hidden/>Hoạt động trải nghiệm
+          </Link>
+          {createAction && <Link className="admin-primary" href={createAction.href}>
+            <Plus size={17} aria-hidden/>{createAction.label}
+          </Link>}
+        </div> : current === "mentor" && createAction ? <div className="admin-overview-actions mentor-header-actions">
           <Link className="admin-primary admin-overview-secondary" href={`${adminPath}/mentor/lich-hen`}>
             <CalendarDays size={17} aria-hidden="true"/>Lịch đăng ký
           </Link>

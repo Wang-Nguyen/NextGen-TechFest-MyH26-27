@@ -235,7 +235,7 @@ export function Settings({
 }
 
 type Detail = Awaited<ReturnType<typeof openWork>>;
-export function ReviewButton({ id, student, stage }: { id: string; student: string; stage: string }) {
+export function ReviewButton({ id, student, stage }: { id: string; student: string[]; stage: string }) {
   const canGrade = ["sent", "grading", "graded"].includes(stage);
   const Icon = canGrade ? ClipboardPenLine : Eye;
   const label = canGrade ? "Chấm điểm" : "Xem bài";
@@ -266,7 +266,7 @@ export function ReviewButton({ id, student, stage }: { id: string; student: stri
         type="button"
         className="xp-mark-button"
         title={label}
-        aria-label={label + " · " + student}
+        aria-label={label + " · " + student.filter(Boolean).join(" · ")}
         aria-haspopup="dialog"
         onClick={() => {
           ref.current?.showModal();
@@ -277,10 +277,11 @@ export function ReviewButton({ id, student, stage }: { id: string; student: stri
         <Icon size={19} aria-hidden />
       </button>
       <dialog className="xp-modal xp-review xp" aria-label="Xem và chấm bài" ref={ref}>
-        <div className="xp-bar">
-          <strong>{student}</strong>
-          <button type="button" onClick={() => ref.current?.close()}>
-            Đóng
+        <div className="xp-review-head">
+          <span><ClipboardPenLine size={22} aria-hidden/></span>
+          <div><strong>{student[1]}</strong><small>{[student[0], ...student.slice(2)].filter(s => s && s !== "—").join(" · ")}</small></div>
+          <button type="button" aria-label="Đóng" onClick={() => ref.current?.close()}>
+            <X size={19} aria-hidden/>
           </button>
         </div>
         {loading ? (
@@ -292,8 +293,8 @@ export function ReviewButton({ id, student, stage }: { id: string; student: stri
             <div className="xp-split">
               <section className="xp-stack">
                 <h2>{data.task.title}</h2>
-                <p>{data.task.config.instruction}</p>
-                <strong>{data.work.released ? "Đã công bố kết quả" : stages[data.work.state]}</strong>
+                <p className="xp-brief">{data.task.config.instruction}</p>
+                <strong className="xp-review-state">{data.work.released ? "Đã công bố kết quả" : stages[data.work.state]}</strong>
                 {!data.entries.length && <p>Chưa có bài nộp.</p>}
                 {data.entries.map((entry, i) => (
                   <details key={entry.version} open={!i}>
@@ -340,10 +341,10 @@ export function ReviewButton({ id, student, stage }: { id: string; student: stri
                     {data.canScore ? <>
                     <h3>{data.work.team ? "Chấm điểm đội" : "Chấm điểm cá nhân"}</h3>
                     {data.task.config.criteria.map(([label, max], i) => (
-                      <label key={label}>
-                        {label} / {max}
+                      <label className="xp-criterion" key={label}>
+                        <span>{label}</span>
                         <input
-                          name={"score" + i}
+                          placeholder="0" name={"score" + i}
                           type="number"
                           min={0}
                           max={max}
@@ -351,12 +352,14 @@ export function ReviewButton({ id, student, stage }: { id: string; student: stri
                           defaultValue={last?.scores[i]}
                           onChange={(e) => setScores({ ...scores, [i]: Number(e.target.value) })}
                         />
+                        <span>/ {max}</span>
                       </label>
                     ))}
-                    <strong>
-                      Tổng điểm ·{" "}
-                      {data.task.config.criteria.reduce((sum, _, i) => sum + (scores[i] ?? last?.scores[i] ?? 0), 0)}
-                    </strong>
+                    <div className="xp-total" aria-live="polite">
+                      Tổng điểm <strong>
+                      {data.task.config.criteria.reduce((sum, _, i) => sum + (scores[i] ?? last?.scores[i] ?? 0), 0)} / {data.task.config.criteria.reduce((sum, [,max]) => sum + max, 0)}
+                      </strong>
+                    </div>
                     {data.task.group === "B" && (
                       <>
                         <label>
@@ -393,7 +396,7 @@ export function ReviewButton({ id, student, stage }: { id: string; student: stri
                       Ghi chú nội bộ
                       <textarea name="internal" defaultValue={last?.internal} />
                     </label>
-                    <div className="xp-bar">
+                    <div className="xp-bar xp-grade-actions">
                       <button disabled={busy} name="intent" value="revise" formNoValidate>
                         Yêu cầu bổ sung
                       </button>

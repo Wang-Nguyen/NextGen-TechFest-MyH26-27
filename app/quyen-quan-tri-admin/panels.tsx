@@ -756,7 +756,6 @@ function Tests({ v,filters }: { v: Viewer; filters:Record<string,string> }) {
     CASE WHEN b.document IS NULL THEN 0 ELSE 1 END as has_document FROM ops_banks b LEFT JOIN ops_bank_answer_keys k ON k.bank_id=b.id
     ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=b.id AND log.action LIKE 'tests.%'),b.rowid) DESC,b.rowid DESC`):[];
   return <>
-    <Link className="festival-button outlined admin-button-refined" href={adminPath+"?m=experiences"}><ClipboardList size={17} aria-hidden/>Hoạt động trải nghiệm</Link>
     {manage && <Block title="Bài đánh giá" icon={FileText}
       action={<div className="admin-row-actions"><Link className="festival-button filled admin-button-compact" href={`${adminPath}/danh-gia-truc-tuyen`}>Ngân hàng bộ đề</Link>
         <Link className="festival-button outlined admin-button-compact" href={`${adminPath}/bai-danh-gia/tao`}>Tạo bộ đề tài liệu</Link>

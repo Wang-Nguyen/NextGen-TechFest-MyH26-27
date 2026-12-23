@@ -209,7 +209,7 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
                 {selected.id === "digital" ? selected.quiz ? (
                   <Link href={adminPath + "/danh-gia-truc-tuyen/" + selected.quiz + "/luot-lam-bai"}>Lượt làm bài</Link>
                 ) : "—" : (
-                  <ReviewButton id={r.id} stage={r.stage} student={r.cells.slice(0, 5).join(" · ")} />
+                  <ReviewButton id={r.id} stage={r.stage} student={r.cells.slice(0, 5)} />
                 )}
               </td>
             </tr>
