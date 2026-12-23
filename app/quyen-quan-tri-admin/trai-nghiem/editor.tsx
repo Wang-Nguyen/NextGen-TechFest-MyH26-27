@@ -1,7 +1,9 @@
 "use client";
-import { useActionState, useRef, useState, useTransition } from "react";
+import Link from "next/link";
+import { ConfirmationDialog } from "../delete-dialog";
+import { startTransition, useActionState, useRef, useState, useTransition } from "react";
 import { ClipboardPenLine, Eye, Save, Plus, Settings2 } from "lucide-react";
-import { manage, openWork } from "./actions";
+import { createQuizDraft, manage, openWork } from "./actions";
 import type { Task, Notice } from "@/lib/experience-model";
 import { stamp, stages } from "@/lib/experience-model";
 import Gallery from "../../trai-nghiem/gallery";
@@ -16,13 +18,21 @@ function Feedback({ notice }: { notice: Notice }) {
   ) : null;
 }
 export function QuizDraft() {
-  const [notice, action, busy] = useActionState(manage.bind(null, "quiz", "digital"), {});
-  return (
-    <form action={action} className="xp-quiz">
-      <button disabled={busy}><Plus size={17} aria-hidden/>{busy ? "Đang tạo đề…" : "Tạo đề AI Quest"} <span>20 câu · 12 phút</span></button>
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [notice, create, busy] = useActionState(createQuizDraft, {});
+  return <>
+    <div className="xp-quiz">
+      {notice.draftHref ? <Link className="admin-primary" href={notice.draftHref}>
+        <Eye size={17} aria-hidden />Xem bản nháp
+      </Link> : <button type="button" disabled={busy} onClick={() => dialog.current?.showModal()}>
+        <Plus size={17} aria-hidden/>{busy ? "Đang tạo đề…" : "Tạo đề AI Quest"} <span>20 câu · 12 phút</span>
+      </button>}
       <Feedback notice={notice} />
-    </form>
-  );
+    </div>
+    <ConfirmationDialog dialog={dialog} title="Tạo đề AI Quest?" busy={busy}
+      message="Tạo bản nháp gồm 20 câu trong 12 phút. Đề chưa mở cho học sinh."
+      actionLabel="Tạo bản nháp" onConfirm={() => startTransition(() => create())} />
+  </>;
 }
 export function Settings({
   task,

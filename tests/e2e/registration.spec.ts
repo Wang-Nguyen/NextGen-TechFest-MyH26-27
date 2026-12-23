@@ -2373,6 +2373,35 @@ test("schedules a festival and uses shared and activity QR codes through partici
   }
 });
 
+test("AI Quest creates one draft only after confirmation", async ({ page }) => {
+  const root = "/quyen-quan-tri-admin";
+  await page.goto(root);
+  await loginOwner(page);
+  await expect(page.getByRole("heading",{name:"Tổng quan"})).toBeVisible();
+  await page.goto(root+"?m=tests#experiences");
+  const db = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  const drafts = () => db.prepare("SELECT id FROM ops_assessment_versions WHERE title=? AND state='draft'").all("AI Quest · Năng lực số");
+  const before = drafts();
+  try {
+    const create = page.getByRole("button",{name:/Tạo đề AI Quest/});
+    await create.click();
+    const dialog = page.getByRole("dialog",{name:"Tạo đề AI Quest?"});
+    await dialog.getByRole("button",{name:"Hủy"}).click();
+    expect(drafts()).toHaveLength(before.length);
+    await create.click();
+    await dialog.getByRole("button",{name:"Tạo bản nháp"}).click();
+    const view = page.locator(".xp-quiz").getByRole("link",{name:"Xem bản nháp"});
+    await expect(view).toBeVisible();
+    await expect(create).toHaveCount(0);
+    const after = drafts();
+    expect(after).toHaveLength(before.length+1);
+    const id = after.find(row=>!before.some(old=>old.id===row.id))!.id;
+    await expect(view).toHaveAttribute("href",root+"/danh-gia-truc-tuyen/"+id);
+    await view.click();
+    await expect(page).toHaveURL(root+"/danh-gia-truc-tuyen/"+id);
+  } finally { db.close(); }
+});
+
 test("experience photo upload, draft, review and release",async({page,browser,baseURL},info)=>{
   test.setTimeout(200000);
   const email=randomUUID()+"@gmail.com";
