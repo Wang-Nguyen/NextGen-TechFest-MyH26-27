@@ -1,4 +1,4 @@
-import { BriefcaseBusiness, ChevronLeft, ChevronRight, Download, ListChecks, Monitor, Search, SlidersHorizontal, RotateCcw } from "lucide-react";
+import { UsersRound, BriefcaseBusiness, ChevronLeft, ChevronRight, Download, ListChecks, Monitor, Search, SlidersHorizontal, RotateCcw } from "lucide-react";
 import "./activity-list.css";
 import Form from "next/form";
 import Link from "next/link";
@@ -7,12 +7,12 @@ import { globalOperator, rows, type Viewer } from "@/lib/admin-operations";
 import { allScope } from "@/lib/admin-scope";
 import { catalog, mentors, quizOptions } from "@/lib/experience";
 import { clusters, stages, registrationStatus } from "@/lib/experience-model";
-import { listPeople, headings, activityStats, missingRoster, pageOf, size, type Filters } from "@/lib/experience-list";
-import { QuizDraft, Settings, ReviewButton } from "./editor";
+import { listPeople, activityStats, missingRoster, pageOf, size, type Filters } from "@/lib/experience-list";
+import { AssignMentors, QuizDraft, Settings, ReviewButton } from "./editor";
 import "../../trai-nghiem/experience.css";
 
 function search(f: Filters) {
-  const query = new URLSearchParams({ m: "tests" });
+  const query = new URLSearchParams({ m: "experiences" });
   for (const key of ["xp", "find", "mentor", "from", "to", "stage", "result", "group", "missing", "xpPage"])
     if (f[key]) query.set(key, f[key]!);
   return query.toString();
@@ -97,7 +97,7 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
       : rows(
           `SELECT a.activity FROM ops_experience_mentors a JOIN ops_experiences t ON a.activity=t.id
     JOIN ops_staff s ON s.id=a.mentor WHERE s.id=? AND s.active=1 AND s.role='mentor'
-    AND (s.scope=? OR s.scope=t.site_id OR EXISTS(SELECT 1 FROM ops_zone_sites z WHERE z.zone_id=s.scope AND z.site_id=t.site_id))`,
+    AND (s.scope=? OR (s.scope IS NULL AND t.site_id IS NULL) OR s.scope=t.site_id OR EXISTS(SELECT 1 FROM ops_zone_sites z WHERE z.zone_id=s.scope AND z.site_id=t.site_id))`,
           v.id,
           allScope,
         ).map((r) => r.activity),
@@ -109,7 +109,7 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
   ).filter((r) => all.some((t) => t.id === r.activity) && (!selected || r.activity === selected.id));
   const filter = (
     <Form key={search(f)} className="xp-filters" role="search" aria-label="Bộ lọc hoạt động" action={adminPath + "#experiences"}>
-      <input type="hidden" name="m" value="tests" />
+      <input type="hidden" name="m" value="experiences" />
       <label className="xp-find"><Search size={17} aria-hidden/>
       <input type="search"
         aria-label="Tìm hoạt động hoặc người tham gia"
@@ -130,6 +130,7 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
           <input type="hidden" name="xp" value={selected.id} />
           <select name="stage" aria-label="Trạng thái bài" defaultValue={f.stage}>
             <option value="">Tất cả trạng thái</option>
+            <option value="submitted">Tất cả bài đã nộp</option>
             {Object.entries(stages).map(([key, label]) => (
               <option key={key} value={key}>
                 {label}
@@ -178,27 +179,43 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
     return (
       <div id="experiences" className="xp xp-stack xp-participants">
         {links}
-        <h3>{selected.title} · Danh sách người tham gia</h3>
+        <div className="xp-tools">
+          <h3>{selected.title} · {f.stage === "submitted" ? "Danh sách bài nộp" : "Người tham gia"}</h3>
+          {manager && selected.id !== "digital" && <AssignMentors task={selected}
+            assigned={assignments.map(m => String(m.id))}
+            people={mentors(selected.site).map(m => ({id:String(m.id), name:String(m.label), detail:String(m.username)}))} />}
+        </div>
+        {selected.id !== "digital" && <div className="xp-assigned"><strong>Mentor chấm bài</strong>
+          {assignments.length ? assignments.map(m => <span key={String(m.id)}>{m.label}</span>) : <span>Quản trị viên</span>}
+        </div>}
         {filter}
         <a className="xp-export" href={adminPath + "/trai-nghiem/xlsx?" + search(f)}><Download size={16}/>Xuất Excel theo bộ lọc</a>
-        <Table columns={["STT", ...headings, "Thao tác"]}>
+        <Table columns={["STT", "Người tham gia", "Trường · Lớp", "Trạng thái", "Thời gian", "Điểm", "Thao tác"]}>
           {data.map((r, i) => (
             <tr key={r.id + "-" + r.cells[0]}>
               <td>{offset + i + 1}</td>
-              {r.cells.map((x, j) => (
-                <td key={j}>{x}</td>
-              ))}
+              <td><strong>{r.cells[1]}</strong><small>{r.cells[0]}</small></td>
+              <td data-label="Trường · Lớp">{[r.cells[2], r.cells[3]].filter(x => x && x !== "—").join(" · ") || "—"}
+                {r.cells[4] && r.cells[4] !== "—" && <small>Đội {r.cells[4]}</small>}
+              </td>
+              <td><span className="xp-state" data-open={r.stage === "released"}>{r.cells[6]}</span>
+                {selected.id !== "digital" && r.cells[8] !== "0" && <small>{r.cells[8]} minh chứng</small>}
+              </td>
+              <td data-label="Thời gian">{r.cells[7] === "—" ? r.cells[5] : r.cells[7]}
+                <small>{r.cells[7] === "—" ? "Đăng ký" : "Nộp bài"}</small>
+              </td>
+              <td data-label="Điểm"><strong>{r.cells[9]}</strong></td>
               <td>
-                {selected.id === "digital" ? (
+                {selected.id === "digital" ? selected.quiz ? (
                   <Link href={adminPath + "/danh-gia-truc-tuyen/" + selected.quiz + "/luot-lam-bai"}>Lượt làm bài</Link>
-                ) : (
+                ) : "—" : (
                   <ReviewButton id={r.id} stage={r.stage} student={r.cells.slice(0, 5).join(" · ")} />
                 )}
               </td>
             </tr>
           ))}
         </Table>
-        {!total && <p>Chưa có người tham gia phù hợp.</p>}
+        {!total && <p>{f.stage === "submitted" ? "Chưa có bài nộp phù hợp." : "Chưa có người tham gia phù hợp."}</p>}
         <Pages f={f} total={total} />
       </div>
     );
@@ -255,17 +272,19 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
             <td className="xp-mentors" data-label="Mentor">{assigned.map(m=>m.label).join(", ") || "—"}</td>
             <td><span className="xp-state" data-open={status==="Đang mở"}>{status}</span></td>
             <td>
-              {manager ? (
-                <Settings
-                  task={t}
-                  mentors={pool.get(t.site)!}
-                  sites={sites}
-                  assigned={assigned.map((m) => String(m.id))}
-                  quizzes={quizzes}
-                />
-              ) : (
-                <Link href={url({ xp: t.id })}>Xem danh sách</Link>
-              )}
+              <div className="xp-row-actions">
+                <Link className="xp-submissions" title="Danh sách bài nộp" aria-label={"Danh sách bài nộp · " + t.title}
+                  href={url({ xp:t.id, stage:"submitted" })}><UsersRound size={17} aria-hidden /></Link>
+                {manager && (
+                  <Settings
+                    task={t}
+                    mentors={pool.get(t.site)!}
+                    sites={sites}
+                    assigned={assigned.map((m) => String(m.id))}
+                    quizzes={quizzes}
+                  />
+                )}
+              </div>
             </td>
           </tr>
         ))}

@@ -29,7 +29,8 @@ export function listPeople(v: Viewer, f: Filters, all = false) {
     }
   }
   const where: string[] = [];
-  if (f.stage) {
+  if (f.stage === "submitted") where.push("submitted IS NOT NULL");
+  else if (f.stage) {
     where.push("stage=?");
     values.push(f.stage);
   }

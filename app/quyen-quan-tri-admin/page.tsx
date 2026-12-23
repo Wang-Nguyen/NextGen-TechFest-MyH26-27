@@ -79,6 +79,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const assigned = isAdministrator(viewer) ? [] : workPrograms(viewer);
   const links = adminModuleLinks(viewer, assigned);
   const modules = links.map(({ key }) => key);
+  if (params.m === "tests" && ("missing" in params || "xp" in params || "xpPage" in params)) {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) if (typeof value === "string") query.set(key, value);
+    query.set("m", "experiences");
+    redirect(adminPath + "?" + query);
+  }
   const key = params.m && Object.hasOwn(moduleTitles, params.m) ? params.m as AdminModule : null;
   const fullModule = key && canViewAdminModule(viewer, key);
   const myPrograms = assigned.filter(p => p.kind === key);

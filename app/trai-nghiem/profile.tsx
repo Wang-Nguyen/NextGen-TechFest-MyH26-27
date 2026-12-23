@@ -1,3 +1,4 @@
+import { CalendarClock, ClipboardList, Hash, ImageIcon, MessageSquare, Award } from "lucide-react";
 import Link from "next/link";
 import { catalog, latestEntries, mine } from "@/lib/experience";
 import { stages, stamp, localTime } from "@/lib/experience-model";
@@ -26,19 +27,19 @@ export default function MyExperiences({
         const editable = w.owner && ["new", "draft", "revise"].includes(w.state);
         const entry = entries.get(w.id);
         return results && w.result ? (
-          <article className="profile-pass" key={w.id}>
+          <article className="profile-pass xp-result" key={w.id}>
             <strong>
               Cụm {task.group} · {task.title}
             </strong>
             <p>{stamp(w.registered)} · Hoàn thành</p>
-            <b>
+            <b><Award size={18} aria-hidden />
               {w.team ? "Điểm đội " + w.team : "Điểm cá nhân"} · {w.result.score}/{w.result.maximum}
             </b>
             {w.result.outcome.map((x, i) => (
               <p key={i}>{x}</p>
             ))}
             {w.result.feedback.map((x, i) => (
-              <p key={i}>Mentor · {x}</p>
+              <p className="xp-comment" key={i}><strong>Nhận xét của Mentor</strong>{x}</p>
             ))}
           </article>
         ) : (
@@ -49,16 +50,21 @@ export default function MyExperiences({
             status={stages[w.state]}
             canSubmit={editable && !task.quiz && localTime(c.start) <= now && (!c.end || localTime(c.end) >= now)}
           >
-            <p>Mã tham gia · {w.code}</p>
-            <p>{c.instruction}</p>
+            <dl className="xp-facts">
+              <div><dt><Hash size={16} aria-hidden />Mã tham gia</dt><dd>{w.code}</dd></div>
+              <div><dt><CalendarClock size={16} aria-hidden />Hạn nộp</dt><dd>{c.end ? stamp(localTime(c.end)) : "Chưa đặt hạn nộp"}</dd></div>
+            </dl>
+            <section className="xp-work-part">
+              <h5><ClipboardList size={17} aria-hidden />Nhiệm vụ</h5>
+              <p>{c.instruction}</p>
             {w.team && (
               <p>
                 Đội {w.team} · {w.owner ? "Bạn là đội trưởng" : "Đội trưởng đại diện nộp bài"}
               </p>
             )}
             {c.venue && <p>{c.venue}</p>}
-            <p>{c.end ? "Hạn nộp " + stamp(localTime(c.end)) : "Chưa đặt hạn nộp"}</p>
-            {w.request && <p>Mentor yêu cầu bổ sung · {w.request}</p>}
+            </section>
+            {w.request && <p className="xp-comment"><strong>Mentor yêu cầu bổ sung</strong>{w.request}</p>}
             {task.quiz ? (
               <Link className="festival-button outlined" href={"/danh-gia/truc-tuyen/" + task.quiz}>
                 Làm bài
@@ -74,8 +80,14 @@ export default function MyExperiences({
             ) : (
               entry && (
                 <>
-                  <p>{entry.note}</p>
-                  <Gallery photos={entry.photos} />
+                  {entry.note && <section className="xp-work-part">
+                    <h5><MessageSquare size={17} aria-hidden />Ghi chú bài làm</h5>
+                    <p>{entry.note}</p>
+                  </section>}
+                  {!!entry.photos.length && <section className="xp-work-part">
+                    <h5><ImageIcon size={17} aria-hidden />Ảnh minh chứng ({entry.photos.length})</h5>
+                    <Gallery photos={entry.photos} />
+                  </section>}
                   {entry.link && (
                     <a href={entry.link} rel="noreferrer" target="_blank">
                       Xem sản phẩm ↗

@@ -4,11 +4,12 @@ import { useRouter } from "next/navigation";
 import { adminPath } from "@/lib/admin-path";
 import { ConfirmationDialog } from "../delete-dialog";
 import { startTransition, useActionState, useRef, useState, useTransition } from "react";
-import { ClipboardPenLine, Eye, Save, Plus, Settings2, Globe, EyeOff, Trash2, X, BookOpen } from "lucide-react";
+import { ClipboardPenLine, Eye, Save, Plus, UserRoundPlus, Settings2, Globe, EyeOff, Trash2, X, BookOpen } from "lucide-react";
 import { copyLinkedQuiz, createQuizDraft, manage, updateListing, openWork } from "./actions";
 import type { Task, Notice } from "@/lib/experience-model";
 import { stamp, stages } from "@/lib/experience-model";
 import Gallery from "../../trai-nghiem/gallery";
+import WorkPeople, { type WorkPerson } from "../work-people";
 import RowDetailsDialog from "../row-details-dialog";
 
 type Option = { id: string; label: string };
@@ -36,6 +37,38 @@ export function QuizDraft() {
       actionLabel="Tạo bản nháp" onConfirm={() => startTransition(() => create())} />
   </>;
 }
+function MentorPicker({ people, assigned }: { people: WorkPerson[]; assigned: string[] }) {
+  return <div className="xp-wide">
+    <WorkPeople people={people} label="Mentor chấm bài" name="mentor" initial={assigned}
+      description={people.length ? "Để trống nếu quản trị viên tự chấm." : "Chưa có tài khoản Mentor trong phạm vi này."} />
+  </div>;
+}
+
+export function AssignMentors({ task, people, assigned }: { task: Task; people: WorkPerson[]; assigned: string[] }) {
+  const [busy, start] = useTransition();
+  const [error, setError] = useState("");
+  return <RowDetailsDialog title={task.title} label="Phân công Mentor" icon={<UserRoundPlus size={17} aria-hidden />} showText>
+    <form className="xp xp-settings" onSubmit={event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const data = new FormData(form);
+      start(async () => {
+        const result = await manage("assign", task.id, {}, data);
+        setError(result.error || "");
+        if (result.success) form.closest("dialog")?.close();
+      });
+    }}>
+      <input type="hidden" name="revision" value={task.revision} />
+      <MentorPicker people={people} assigned={assigned} />
+      {error && <p role="alert" className="xp-wide">{error}</p>}
+      <div className="xp-wide xp-settings-footer">
+        <button type="button" disabled={busy} onClick={event => {setError(""); event.currentTarget.closest("dialog")?.close();}}><X size={16}/>Hủy</button>
+        <button className="xp-main" disabled={busy}><Save size={16}/>Lưu</button>
+      </div>
+    </form>
+  </RowDetailsDialog>;
+}
+
 export function Settings({
   task,
   assigned,
@@ -164,14 +197,7 @@ export function Settings({
               <option value="min">Thấp nhất</option>
             </select>
           </label>
-          <strong>Phân công Mentor</strong>
-          <small>Chưa mở đăng nhập riêng cho Mentor. Để trống phân công nếu quản trị viên trực tiếp chấm.</small>
-          <small>Danh sách theo điểm đã lưu. Lưu điểm tổ chức trước khi chọn Mentor theo phạm vi.</small>
-          {mentors.map((m) => (
-            <label key={m.id}>
-              <input type="checkbox" name="mentor" value={m.id} defaultChecked={assigned.includes(m.id)} /> {m.label}
-            </label>
-          ))}
+          {!quiz && <MentorPicker assigned={assigned} people={mentors.map(m => ({id:m.id, name:m.label, detail:"Mentor"}))} />}
         </fieldset>
         {notice.error && <p className="xp-wide" role="alert">{notice.error}</p>}
         <div className="xp-wide xp-settings-footer">
@@ -274,7 +300,7 @@ export function ReviewButton({ id, student, stage }: { id: string; student: stri
                     <summary>
                       Lần nộp {entry.version} · {stamp(entry.submitted)}
                     </summary>
-                    <p>{entry.note}</p>
+                    {entry.note && <p><strong>Ghi chú bài làm</strong><br/>{entry.note}</p>}
                     {entry.link && (
                       <a href={entry.link} target="_blank" rel="noreferrer">
                         Mở sản phẩm ↗
@@ -283,19 +309,19 @@ export function ReviewButton({ id, student, stage }: { id: string; student: stri
                     <Gallery photos={entry.photos} staff download={data.manager} />
                   </details>
                 ))}
-                <details>
+                <details open={!data.canScore}>
                   <summary>Lịch sử chấm ({data.reviews.length})</summary>
                   {data.reviews.map((r, i) => (
                     <article key={i}>
                       <strong>
-                        {stamp(r.recorded)} · {r.actor} · Bản {r.version}
+                        {stamp(r.recorded)} · {r.reviewer} · Bản {r.version}
                       </strong>
                       <p>
                         {r.action === "revise" ? "Bổ sung" : r.action === "save" ? "Lưu điểm" : "Hoàn tất"} ·{" "}
                         {r.detail.scores.join(" + ")} = {r.detail.total}
                       </p>
                       <p>{r.detail.feedback}</p>
-                      <p>Nội bộ · {r.detail.internal}</p>
+                      {r.detail.internal && <p>Nội bộ · {r.detail.internal}</p>}
                       {data.task.group === "B" && (
                         <p>
                           {r.detail.outcome} · {r.detail.seconds}s · {r.detail.accuracy}% · {r.detail.tries} lượt
@@ -311,6 +337,7 @@ export function ReviewButton({ id, student, stage }: { id: string; student: stri
                   <form key={data.work.revision} action={action} className="xp-stack">
                     <input type="hidden" name="revision" value={data.work.revision} />
                     <input type="hidden" name="configRevision" value={data.task.revision} />
+                    {data.canScore ? <>
                     <h3>{data.work.team ? "Chấm điểm đội" : "Chấm điểm cá nhân"}</h3>
                     {data.task.config.criteria.map(([label, max], i) => (
                       <label key={label}>
@@ -357,8 +384,9 @@ export function ReviewButton({ id, student, stage }: { id: string; student: stri
                       Kết quả thực hiện
                       <input name="outcome" defaultValue={last?.outcome} />
                     </label>
+                    </> : <h3>{data.work.state === "graded" ? "Chờ công bố kết quả" : "Đã phân công cho Mentor"}</h3>}
                     <label>
-                      Nhận xét gửi người tham gia
+                      {data.canScore ? "Nhận xét gửi người tham gia" : "Nội dung yêu cầu bổ sung"}
                       <textarea name="feedback" defaultValue={last?.feedback} />
                     </label>
                     <label>
@@ -369,12 +397,14 @@ export function ReviewButton({ id, student, stage }: { id: string; student: stri
                       <button disabled={busy} name="intent" value="revise" formNoValidate>
                         Yêu cầu bổ sung
                       </button>
+                      {data.canScore && <>
                       <button disabled={busy} name="intent" value="save" data-confirm-save="Lưu điểm">
                         <Save size={16} aria-hidden/> Lưu điểm
                       </button>
                       <button disabled={busy} name="intent" value="finish" className="xp-main">
                         Hoàn tất chấm điểm
                       </button>
+                      </>}
                       {data.manager && data.work.state === "graded" && (
                         <button
                           disabled={busy}

@@ -523,7 +523,7 @@ function matchesScope(scope: string | null, targetId: string | undefined, kind: 
 }
 
 export function profileMentors(site: string) {
-  return rows(`SELECT s.id,s.label FROM ops_staff s WHERE s.active=1 AND s.role='mentor'
+  return rows(`SELECT s.id,s.label,s.username FROM ops_staff s WHERE s.active=1 AND s.role='mentor'
     AND (s.scope=? OR s.scope=? OR EXISTS(SELECT 1 FROM ops_zone_sites z WHERE z.zone_id=s.scope AND z.site_id=?))
     ORDER BY s.label,s.id`, allScope, site, site);
 }
@@ -703,7 +703,7 @@ function validateStaffUsername(username: string, staffId?: string) {
 }
 
 function validateStaffScope(role: Role, scope: string, preserveAll = false) {
-  if(role==="auditor" && !scope) return;
+  if((role==="auditor" || role==="mentor") && !scope) return;
   const kind = (role==="auditor" || scopedSites.has(role)) ? "site" : role === "school" ? "school" : null;
   requireRule(kind ? (role !== "school" && preserveAll && scope === allScope || availableScopeTargets(kind).some(row => row.id === scope) ||
     one("SELECT 1 FROM ops_zones WHERE id=? AND kind=?", scope, kind)) : !scope,

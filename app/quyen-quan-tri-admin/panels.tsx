@@ -62,12 +62,13 @@ import MentorPanel from "./mentor/panel";
 export const moduleTitles = {
   "my-mentor": "Mentor",
   mentor: "Đặt lịch Mentor",
-  events: "Ngày hội", schools: "Trường và Đơn vị", tests: "Đánh giá năng lực",
+  events: "Ngày hội", schools: "Trường và Đơn vị", tests: "Đánh giá năng lực", experiences: "Hoạt động trải nghiệm",
   contests: "Cuộc thi", "news-categories": "Danh mục tin tức", content: "Bài viết", media: "Medias", "news-review": "Duyệt Tin", reports: "Báo cáo",
   participants: "Tài khoản người tham gia", staff: "Tài khoản Quản trị", audit: "Nhật ký",
 } satisfies Record<AdminModule, string>;
 
 export function canViewAdminModule(v: Viewer, module: AdminModule) {
+  if (module === "experiences") return can(v, "tests");
   if (module === "my-mentor") return permitted(v,"mentor");
   if (module === "reports") return can(v,"reports") || permitted(v,"author");
   if (module === "content" || module === "media") return permitted(v,"author");
@@ -755,7 +756,7 @@ function Tests({ v,filters }: { v: Viewer; filters:Record<string,string> }) {
     CASE WHEN b.document IS NULL THEN 0 ELSE 1 END as has_document FROM ops_banks b LEFT JOIN ops_bank_answer_keys k ON k.bank_id=b.id
     ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=b.id AND log.action LIKE 'tests.%'),b.rowid) DESC,b.rowid DESC`):[];
   return <>
-    <Block title="Hoạt động trải nghiệm"><ExperiencePanel v={v} f={filters}/></Block>
+    <Link className="festival-button outlined admin-button-refined" href={adminPath+"?m=experiences"}><ClipboardList size={17} aria-hidden/>Hoạt động trải nghiệm</Link>
     {manage && <Block title="Bài đánh giá" icon={FileText}
       action={<div className="admin-row-actions"><Link className="festival-button filled admin-button-compact" href={`${adminPath}/danh-gia-truc-tuyen`}>Ngân hàng bộ đề</Link>
         <Link className="festival-button outlined admin-button-compact" href={`${adminPath}/bai-danh-gia/tao`}>Tạo bộ đề tài liệu</Link>
@@ -1550,7 +1551,7 @@ function Staff({ v }: { v: Viewer }) {
     const editable = mayManageSuper && r.role !== "administrator";
     return {
       id: s(r.id), name: s(r.label), email:s(r.email), username: s(r.username), needsKey: Boolean(r.needs_key), needsPassword: Boolean(r.needs_password), role: s(r.role),
-      scope: s(r.scope_id) === allScope ? "Toàn hệ thống" : s(r.scope) || "Theo vai trò", status, operation,
+      scope: r.role === "mentor" && !r.scope_id ? "Hoạt động không giới hạn điểm tổ chức" : s(r.scope_id) === allScope ? "Toàn hệ thống" : s(r.scope) || "Theo vai trò", status, operation,
       edit: editable ? <StaffAccountForm record={s(r.id)}>
         <div className="ops-grid staff-account-fields">
           <Input name="label" label="Tên hiển thị" value={s(r.label)} />
@@ -1694,6 +1695,7 @@ export default function Panel({ filters={}, v, module, page, query, category, ar
     case "mentor": return hasAdminAccess(v) ? <MentorPanel filters={filters}/> : null;
     case "events": return <Events v={v}/>;
     case "schools": return zonesPage && hasAdminAccess(v) ? <SchoolZones v={v} zoneTab={zoneTab} zoneId={zoneId} schools={schoolsFor(v)} /> : <Schools v={v} addingUnit={addingUnit} />;
+    case "experiences": return <section className="ops-block"><ExperiencePanel v={v} f={filters}/></section>;
     case "tests": return <Tests v={v} filters={filters}/>;
     case "contests": return <Contests v={v}/>;
     case "news-categories": return <NewsCategories v={v} query={query} addingCategory={addingCategory} />;

@@ -167,7 +167,7 @@ export type Mark = {
   tries: number;
   outcome: string;
 };
-export type Review = { version: number; actor: string; action: string; recorded: number; detail: Mark };
+export type Review = { reviewer: string; version: number; actor: string; action: string; recorded: number; detail: Mark };
 export type Published = { score: number; maximum: number; feedback: string[]; outcome: string[] };
 export type Notice = { error?: string; success?: string };
 export function stamp(time: number | null) {

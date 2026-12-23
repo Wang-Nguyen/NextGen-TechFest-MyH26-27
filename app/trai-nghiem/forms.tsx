@@ -26,7 +26,7 @@ export function TaskPanel({
       <header className="xp-work-heading">
         <div>
           <h4>{title}</h4>
-          <small>Đã đăng ký · {status}</small>
+          <small className="xp-status">{status}</small>
         </div>
         <button
           type="button"
@@ -40,7 +40,7 @@ export function TaskPanel({
           {label}
         </button>
       </header>
-      <div id={id + "-body"} hidden={!expanded}>
+      <div className="xp-work-body" id={id + "-body"} hidden={!expanded}>
         {children}
       </div>
     </article>

@@ -2,9 +2,9 @@
 import { revalidatePath } from "next/cache";
 import { adminPath } from "@/lib/admin-path";
 import { experienceViewer } from "./access";
-import { check, changeListing, configure, grade, getWork, history, reviews, message, taskById, allowed } from "@/lib/experience";
+import { check, assignMentors, changeListing, configure, grade, getWork, history, reviews, message, taskById, allowed } from "@/lib/experience";
 import type { Notice } from "@/lib/experience-model";
-import { globalOperator } from "@/lib/admin-operations";
+import { globalOperator, rows } from "@/lib/admin-operations";
 import { assessmentVersion, saveOnlineDefinition } from "@/lib/assessment-store";
 import { onlineAdminPath } from "../danh-gia-truc-tuyen/access";
 import { assessmentDemos } from "@/lib/assessment-demo";
@@ -59,11 +59,12 @@ export async function updateListing(id: string, revision: number, operation: "pu
   }
 }
 
-export async function manage(kind: "grade" | "config", id: string, _: Notice, f: FormData): Promise<Notice> {
+export async function manage(kind: "grade" | "config" | "assign", id: string, _: Notice, f: FormData): Promise<Notice> {
   try {
     const v = await experienceViewer();
     check(v);
-    if (kind === "config") configure(v, id, f);
+    if (kind === "assign") assignMentors(v, id, f);
+    else if (kind === "config") configure(v, id, f);
     else if (kind === "grade") {
       check(f.has("configRevision"));
       grade(v, id, f);
@@ -80,5 +81,8 @@ export async function openWork(id: string) {
   const work = getWork(id),
     task = taskById(work.activity);
   check(allowed(v, task));
-  return { work, task, entries: history(id), reviews: reviews(id), manager: globalOperator(v), actor: v.id };
+  const manager = globalOperator(v);
+  const assigned = rows("SELECT mentor FROM ops_experience_mentors WHERE activity=?", task.id);
+  const canScore = assigned.length === 0 || assigned.some(m => m.mentor === v.id);
+  return { work, task, entries: history(id), reviews: reviews(id), manager, canScore, actor: v.id };
 }

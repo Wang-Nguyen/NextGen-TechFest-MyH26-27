@@ -82,7 +82,7 @@ function ensureTask(t: Task) {
 export function mentors(site: string) {
   return site
     ? profileMentors(site)
-    : rows("SELECT id,label FROM ops_staff WHERE role='mentor' AND active=1 AND scope=? ORDER BY label", allScope);
+    : rows("SELECT id,label,username FROM ops_staff WHERE role='mentor' AND active=1 AND (scope=? OR scope IS NULL) ORDER BY label", allScope);
 }
 export function allowed(v: Viewer, t: Task) {
   if (globalOperator(v)) return true;
@@ -122,6 +122,33 @@ export function changeListing(v: Viewer, id: string, revision: number, operation
     t.config.listed = operation === "publish";
     run("UPDATE ops_experiences SET config=?,revision=revision+1 WHERE id=?", JSON.stringify(t.config), id);
     audit(v, "experience." + operation, id);
+  });
+}
+
+function mentorIds(site: string, f: FormData) {
+  const ids = Array.from(new Set(f.getAll("mentor").map(String))).sort();
+  const available = mentors(site);
+  check(ids.every(key => available.some(m => m.id === key)), "Mentor chưa được cấp quyền cho điểm này.");
+  return ids;
+}
+
+function replaceMentors(v: Viewer, id: string, ids: string[]) {
+  run("DELETE FROM ops_experience_mentors WHERE activity=?", id);
+  for (const mentor of ids) run("INSERT INTO ops_experience_mentors(activity,mentor) VALUES(?,?)", id, mentor);
+  audit(v, "experience.assign", id + ":" + ids.join(","));
+}
+
+export function assignMentors(v: Viewer, id: string, f: FormData) {
+  check(globalOperator(v) && id !== "digital");
+  transaction(() => {
+    const task = taskById(id);
+    check(task.revision === number(f, "revision", 1e9), "Hoạt động đã thay đổi. Hãy tải lại.");
+    check(!one("SELECT 1 FROM ops_experience_work WHERE activity=? AND state IN ('grading','graded') AND released IS NULL LIMIT 1", id),
+      "Không thể đổi Mentor khi đang chấm hoặc chờ công bố.");
+    const ids = mentorIds(task.site, f);
+    ensureTask(task);
+    replaceMentors(v, id, ids);
+    run("UPDATE ops_experiences SET revision=revision+1 WHERE id=?", id);
   });
 }
 
@@ -185,12 +212,7 @@ export function configure(v: Viewer, id: string, f: FormData) {
         quizOptions().some((x) => x.id === quiz),
         "Chọn đề đang mở gồm 20 câu trong 12 phút.",
       );
-    const ids = Array.from(new Set(f.getAll("mentor").map(String))).sort();
-    const available = mentors(site);
-    check(
-      ids.every((key) => available.some((m) => m.id === key)),
-      "Mentor chưa được cấp quyền cho điểm này.",
-    );
+    const ids = mentorIds(site, f);
     if (one("SELECT 1 FROM ops_experience_work WHERE activity=? LIMIT 1", id)) {
       check(
         site === t.site && mode === t.config.mode && quiz === t.quiz,
@@ -224,10 +246,8 @@ export function configure(v: Viewer, id: string, f: FormData) {
       quiz || null,
       id,
     );
-    run("DELETE FROM ops_experience_mentors WHERE activity=?", id);
-    for (const mentor of ids) run("INSERT INTO ops_experience_mentors(activity,mentor) VALUES(?,?)", id, mentor);
     audit(v, "experience.configure", id);
-    if (JSON.stringify(old) !== JSON.stringify(ids)) audit(v, "experience.assign", id + ":" + ids.join(","));
+    if (JSON.stringify(old) !== JSON.stringify(ids)) replaceMentors(v, id, ids);
   });
 }
 
@@ -479,10 +499,13 @@ export function history(id: string, includeDraft = false): Entry[] {
 }
 export function reviews(id: string): Review[] {
   return rows(
-    "SELECT version,actor,action,recorded,detail FROM ops_experience_marks WHERE work=? ORDER BY revision DESC",
+    `SELECT m.version,m.actor,m.action,m.recorded,m.detail,s.label AS reviewer
+       FROM ops_experience_marks m LEFT JOIN ops_staff s ON s.id=m.actor
+       WHERE m.work=? ORDER BY m.revision DESC`,
     id,
   ).map((r) => ({
     version: Number(r.version),
+    reviewer: String(r.reviewer || "Quản trị viên"),
     actor: String(r.actor),
     action: String(r.action),
     recorded: Number(r.recorded),

@@ -36,7 +36,7 @@ export function StaffScopeFields({ roles, sites, schools, defaultRole, defaultSc
   const regional = Boolean(defaultRole) && (role === "super" || role === "operations");
   const schoolScope = role === "school" || regional;
   const hasLocationScope = schoolScope || ["coordinator", "checkin", "mentor", "auditor"].includes(role);
-  const required = !regional && role !== "auditor";
+  const required = !regional && role !== "auditor" && role !== "mentor";
   const choices = schoolScope ? schools : sites;
   const legacy = hasLocationScope && scope !== allScope && scope && scope === defaultScope && role === defaultRole &&
     !choices.some(item => item.value === scope);
@@ -55,7 +55,7 @@ export function StaffScopeFields({ roles, sites, schools, defaultRole, defaultSc
     </OperationField>}
     {hasLocationScope ? <OperationField required={required} className="staff-scope"><span>{schoolScope ? "Phân quyền khu vực" : "Phạm vi"}</span>
       <select name="scope" value={scope} required={required} onChange={event => setScope(event.target.value)}>
-        <option value="" disabled={required}>{regional ? "Toàn hệ thống" : role==="auditor" ? "Tổng hợp toàn hệ thống" : schoolScope ? "Chọn vùng, trường hoặc đơn vị" : "Chọn vùng hoặc điểm tổ chức"}</option>
+        <option value="" disabled={required}>{role === "mentor" ? "Hoạt động không giới hạn điểm tổ chức" : regional ? "Toàn hệ thống" : role==="auditor" ? "Tổng hợp toàn hệ thống" : schoolScope ? "Chọn vùng, trường hoặc đơn vị" : "Chọn vùng hoặc điểm tổ chức"}</option>
         {legacyAll && <option value={allScope}>Toàn hệ thống (hiện tại)</option>}
         {legacy && <option value={defaultScope}>Phạm vi hiện tại</option>}
         {choices.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
