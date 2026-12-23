@@ -17,7 +17,7 @@ globalThis.fetch = async (input, init) => {
     const body = await req.json();
     if (req.headers.get("x-goog-api-key") !== "test-gemini" || !body.contents[0].parts[0].text)
       return new Response(null, {status:403});
-    const questions = Array.from({length:body.contents[0].parts[0].text === "overflow" ? 31 : 30}, (_,i) => ({
+    const questions = Array.from({length:body.contents[0].parts[0].text === "overflow" ? 51 : 50}, (_,i) => ({
       prompt: "Câu nhận diện " + (i+1), options:["Một","Hai","Ba","Bốn"], answer:i ? "B" : "",
     }));
     return Response.json({ candidates:[{ finishReason:"STOP", content:{ parts:[{text:JSON.stringify({questions})}] } }] });

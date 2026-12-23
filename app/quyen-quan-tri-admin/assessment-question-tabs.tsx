@@ -97,6 +97,7 @@ function AssessmentUpload() {
           template={{ docx: "/techfest/mau-de-danh-gia.docx", pdf: "/techfest/mau-de-danh-gia.pdf" }} />
       </div>
       {!file?.name.toLowerCase().endsWith(".xlsx") && <div className="assessment-ai-source">
+        <small>Tối đa {recognizedQuestionLimit} câu hỏi</small>
         <button type="button" className="admin-primary" disabled={!file || busy} onClick={async event => {
           const input = event.currentTarget.form?.querySelector<HTMLInputElement>('input[name="assessmentFile"]');
           const validity = input?.validationMessage ?? "";

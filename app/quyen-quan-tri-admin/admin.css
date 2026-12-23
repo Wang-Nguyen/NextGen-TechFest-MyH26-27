@@ -2521,9 +2521,11 @@ dialog.delete-dialog {
   .zone-directory .admin-row-actions { justify-content:flex-end; }
 }
 
-.assessment-ai-source { display: grid; justify-items: end; gap: 8px; }
+.assessment-ai-source { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; }
+.assessment-ai-source small { color: var(--admin-muted); font-size: .9rem; }
 .assessment-ai-source button { min-height: 44px; }
-.assessment-ai-source [role=alert] { margin: 0; color: #bd2342; }
+.assessment-ai-source [role=alert] { grid-column: 1 / -1; margin: 0; color: #bd2342; }
 @container (max-width: 540px) {
+  .assessment-ai-source { grid-template-columns: 1fr; }
   .assessment-ai-source button { width: 100%; }
 }
