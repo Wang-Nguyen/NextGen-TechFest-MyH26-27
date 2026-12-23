@@ -21,7 +21,11 @@ test("public pages render and legacy entry points resolve", async ({ request }) 
       expect(html).not.toContain('class="site-news"');
       expect(html).not.toContain('class="container news-feed page-news"');
     }
-    if (["/ngay-hoi", "/cuoc-thi", "/danh-gia", "/tin-tuc", "/huong-dan", "/cong-truong"].includes(path)) {
+    if (path === "/ngay-hoi") {
+      expect(html).toContain("/techfest/events/calendar.webp");
+      expect(html).toContain('id="dang-ky"');
+    }
+    if (["/cuoc-thi", "/danh-gia", "/tin-tuc", "/huong-dan", "/cong-truong"].includes(path)) {
       expect(html, path).toContain("/techfest/home/hero.mp4");
     }
   }
@@ -159,8 +163,8 @@ test("program lists search without accents and paginate by viewport width", asyn
       if (route === "/ngay-hoi") {
         const title = (await list.getByRole("heading", { name: "Lịch ngày hội" }).boundingBox())!;
         const searchBox = (await search.boundingBox())!;
-        const directory = (await list.boundingBox())!;
-        expect(searchBox.x).toBeGreaterThan(title.x + title.width);
+        const directory = (await list.locator(".events-rows").boundingBox())!;
+        expect(searchBox.x).toBeCloseTo(directory.x, 0);
         expect(searchBox.x + searchBox.width).toBeCloseTo(directory.x + directory.width, 0);
         expect(searchBox.y + searchBox.height).toBeLessThanOrEqual(title.y);
         const count = (await list.locator("[aria-live='polite']").boundingBox())!;

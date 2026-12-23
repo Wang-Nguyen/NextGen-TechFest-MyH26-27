@@ -3,7 +3,7 @@ import Link from "next/link";
 import { catalog, myTeams, quizOptions } from "@/lib/experience";
 import { rows } from "@/lib/admin-operations";
 import { clusters, registrationStatus, stamp, localTime } from "@/lib/experience-model";
-import { SectionTitle, ZoneCards } from "../festival-ui";
+import { SectionTitle } from "../festival-ui";
 import { Highlights } from "../home-interactive";
 import { Enroll } from "./forms";
 import "./experience.css";
@@ -54,10 +54,9 @@ export default function Experiences({
   return (
     <section id="chuong-trinh-noi-bat" className="xp section container">
       {!compact && <SectionTitle label="Thực hành tại TechFest" title="Chương trình nổi bật" />}
-      {!compact && <ZoneCards />}
       {compact && <Highlights activities={highlights} names={["AI & Năng lực số", "Robotics và Drone ảo", "Game và đồ họa số"]} />}
       {!compact && (["A", "B", "C"] as const).map((group) => (
-        <details key={group} className="xp-cluster" open={group === "A"}>
+        <details id={`cum-${group}`} key={group} className="xp-cluster" open={Boolean(user) && group === "A"}>
           <summary>
             Cụm {group} · {clusters[group]} <small>{tasks.filter((t) => t.group === group).length} hoạt động</small>
           </summary>

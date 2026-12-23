@@ -20,7 +20,11 @@ function subscribeToPageSize(callback: () => void) {
   return () => media.removeEventListener("change", callback);
 }
 
-function foldSearch(value: string) {
+export function useDirectoryPageSize() {
+  return useSyncExternalStore(subscribeToPageSize, getPageSize, getServerPageSize);
+}
+
+export function foldSearch(value: string) {
   return value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d").replace(/\s+/g, " ").trim();
 }
 
@@ -29,7 +33,7 @@ export default function ProgramDirectory({ heading, items, label, placeholder, e
 }) {
   const [query, setQuery] = useState("");
   const [requestedPage, setRequestedPage] = useState(1);
-  const pageSize = useSyncExternalStore(subscribeToPageSize, getPageSize, getServerPageSize);
+  const pageSize = useDirectoryPageSize();
   const section = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const resultsId = useId();

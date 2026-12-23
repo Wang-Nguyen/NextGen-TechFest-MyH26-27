@@ -4,7 +4,7 @@ import { ArrowUpRight, Compass } from "lucide-react";
 import { zones } from "@/lib/festival";
 import { SectionTitle } from "./festival-ui";
 
-export function ExperienceZones() {
+export function ExperienceZones({ local = false }: { local?: boolean }) {
   return <section id="trai-nghiem" className="section home-experiences">
       <div className="container">
         <SectionTitle title="Ba cụm trải nghiệm" />
@@ -25,7 +25,7 @@ export function ExperienceZones() {
                 "Lập trình robot giao hàng và điều khiển drone ảo trong nhiệm vụ cứu hộ.",
                 "Thiết kế poster, vẽ tranh số và tự tạo trò chơi đầu tiên của bạn.",
               ][index]}</p>
-              <Link href="/ngay-hoi#trai-nghiem">Khám phá <ArrowUpRight size={16} aria-hidden="true" /></Link>
+              <a href={local ? `#cum-${zone.letter}` : "/ngay-hoi#trai-nghiem"}>Khám phá <ArrowUpRight size={16} aria-hidden="true" /></a>
             </div>
           </article>)}
         </div>
@@ -33,11 +33,11 @@ export function ExperienceZones() {
     </section>;
 }
 
-export function RegistrationBanner() {
+export function RegistrationBanner({ href = "/dang-ky-ngay-hoi" }: { href?: string }) {
   return <section className="home-join">
       <div className="join-art" aria-hidden="true"><i/><i/><i/><i/><i/><i/></div>
       <div className="container">
       <div><span className="frame-badge">✕　NEXTGEN TECHFEST 2027</span><h2>Sẵn sàng khám phá khả năng của bạn?</h2><p>Thử công nghệ. Chạm năng lực. Kiến tạo tương lai.</p></div>
-      <div className="action-row"><Link className="festival-button filled" href="/dang-ky-ngay-hoi"><Compass size={18} aria-hidden="true" /> Đăng ký ngày hội</Link></div>
+      <div className="action-row"><Link className="festival-button filled" href={href}><Compass size={18} aria-hidden="true" /> Đăng ký ngày hội</Link></div>
     </div></section>;
 }
