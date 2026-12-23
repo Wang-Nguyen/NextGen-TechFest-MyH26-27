@@ -1,5 +1,7 @@
 import { permitted } from "@/lib/access-policy";
 import { WorkAccess } from "./program-work";
+import { workPrograms } from "@/lib/admin-operations";
+import { workPath } from "./work-path";
 import SiteSettings from "./site-settings";
 import AdminBackLink from "./admin-back-link";
 import { categoryPage, pageCategories } from "@/lib/page-categories";
@@ -75,8 +77,8 @@ export function canViewAdminModule(v: Viewer, module: AdminModule) {
   return can(v, module) || (module === "events" && v.role==="checkin" && permitted(v,"check"));
 }
 
-export function adminModuleLinks(v: Viewer) {
-  return (Object.keys(moduleTitles) as AdminModule[]).filter(key => canViewAdminModule(v, key))
+export function adminModuleLinks(v: Viewer, assigned = isAdministrator(v) ? [] : workPrograms(v)) {
+  return (Object.keys(moduleTitles) as AdminModule[]).filter(key => canViewAdminModule(v, key) || assigned.some(p => p.kind === key))
     .map(key => ({ key, label: moduleTitles[key] }));
 }
 
@@ -735,6 +737,9 @@ function Tests({ v,filters }: { v: Viewer; filters:Record<string,string> }) {
             {r.published_at ? "Đang công bố" : r.status === "approved" ? "Đã duyệt" : "Chờ duyệt"}
           </span></td>
           <td><div className="assessment-actions">
+            {isAdministrator(v) && <Link href={workPath("tests",s(r.id))} title="Công việc" aria-label={"Công việc · " + r.title}>
+              <ClipboardCheck size={18} aria-hidden />
+            </Link>}
             {Boolean(r.published_at) && <RegistrationQrDialog title={s(r.title)} label="Hiện QR bài đánh giá"
               loadProgramImages={showProgramQr.bind(null, "assessments", s(r.id))} />}
             {r.status === "approved" && <Link title="Thiết lập tự chấm" aria-label="Thiết lập tự chấm"

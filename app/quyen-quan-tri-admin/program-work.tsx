@@ -1,60 +1,62 @@
-import { workAccessAccounts, programTasks, roles, workPermissions, workPrograms, workStaff, type Viewer, type Role } from "@/lib/admin-operations";
+﻿import { isAdministrator, workAccessAccounts, workAccessSnapshot, programTasks, roles, workPermissions, workStaff, type Viewer, type Role, type workPrograms } from "@/lib/admin-operations";
 import OperationForm from "./operation-form";
+import WorkPeople from "./work-people";
 
-const kinds: Record<string,string> = {events:"Ngày hội", contests:"Cuộc thi", tests:"Đánh giá năng lực"};
 const statuses: Record<string,string> = {assigned:"Đã giao",submitted:"Chờ duyệt",returned:"Cần chỉnh sửa",approved:"Đã duyệt"};
 
-export function WorkAccess({viewer}:{viewer:Viewer}) {
-  const staff = workAccessAccounts(viewer);
+function people(accounts: ReturnType<typeof workStaff>) {
+  return accounts.map(person => ({
+    id: String(person.id), name: String(person.label),
+    detail: [person.username, roles[person.role as Role], person.zone_label].filter(Boolean).join(" · "),
+  }));
+}
+
+export function WorkAccess({ viewer, snapshot }: { viewer: Viewer; snapshot?: string }) {
+  const staff = people(workAccessAccounts(viewer).filter(p => p.role !== "administrator"));
+  const grants: [string,string][] = snapshot ? JSON.parse(snapshot).grants : [];
+  const initial = (role: string) => grants.filter(([permission]) => permission === role).map(([,id]) => id);
   return <div className="work-permissions">
-    <input type="hidden" name="work-access-form" value="1"/>
-    <p className="supporting">Chọn một hoặc nhiều tài khoản cho từng quyền trong ngày hội. Tài khoản quản trị gốc luôn có cả hai quyền, kể cả khi chưa được chọn.</p>
-    {!staff.length && <p>Chưa có tài khoản đủ điều kiện. Hãy kiểm tra vai trò và trạng thái tài khoản nhân sự.</p>}
-    {staff.map(person=><fieldset key={String(person.id)}>
-      <legend>{person.label}{person.id === viewer.id ? " (Bạn)" : ""} · {person.username} · {roles[person.role as Role]}{person.zone_label ? " · "+person.zone_label : ""}</legend>
-      {["assign","approve"].map(permission=><label key={permission}>
-        <input type="checkbox" name={"work-"+permission} value={String(person.id)}/>
-        {permission==="assign"?"Giao việc":"Duyệt công việc"}
-      </label>)}
-    </fieldset>)}
+    {snapshot === undefined ? <input type="hidden" name="work-access-form" value="1"/> :
+      <input type="hidden" name="snapshot" value={snapshot}/>}
+    <p className="supporting">Quyền chỉ áp dụng cho chương trình này. Quản trị viên gốc luôn có cả hai quyền.</p>
+    <div className="work-roles">
+      <WorkPeople label="Giao việc" name="work-assign" people={staff} initial={initial("assign")}
+        description="Chọn nhân sự thực hiện và theo dõi công việc đã giao." />
+      <WorkPeople label="Duyệt công việc" name="work-approve" people={staff} initial={initial("approve")}
+        description="Kiểm tra kết quả, duyệt hoặc yêu cầu chỉnh sửa. Không tự duyệt việc của mình." />
+    </div>
   </div>;
 }
 
-export default function ProgramWork({viewer,selected}:{viewer:Viewer;selected?:string}) {
-  const programs=workPrograms(viewer);
-  const key=(row:typeof programs[number])=>row.kind+"/"+row.id;
-  const current=programs.find(p=>key(p)===selected) ?? programs[0];
-  if(!current) return <section className="ops-block"><h1>Công việc chương trình</h1><p>Chưa có chương trình trong phạm vi của bạn.</p></section>;
-  const kind=String(current.kind),program=String(current.id);
-  const rights=workPermissions(viewer,kind,program);
-  const tasks=programTasks(viewer,kind,program);
-  const fields=<><input type="hidden" name="kind" value={kind}/><input type="hidden" name="program" value={program}/></>;
-  return <section id="cong-viec" className="ops-block work-board" key={key(current)}>
-    <h2>Công việc chương trình</h2>
-    <form method="get" action="#cong-viec" className="work-picker">
-      <label className="ops-field">Chương trình<select name="congViec" defaultValue={key(current)}>
-        {programs.map(p=><option key={key(p)} value={key(p)}>{kinds[String(p.kind)]} · {p.title}{Number(p.mine)>0?" · "+p.mine+" việc cần làm":""}{Number(p.pending)>0?" · "+p.pending+" chờ duyệt":""}</option>)}
-      </select></label>
-      <button className="admin-primary">Xem công việc</button>
-    </form>
-    <article>
-      <strong>{kinds[kind]} · {current.title}</strong>
-      {kind==="events" && <p>{String(current.day).split("-").reverse().join("/")} · {current.venue}</p>}
-    </article>
+export default function ProgramWork({viewer,current}:{viewer:Viewer;current:ReturnType<typeof workPrograms>[number]}) {
+  const kind = String(current.kind), program = String(current.id);
+  const rights = workPermissions(viewer,kind,program);
+  const tasks = programTasks(viewer,kind,program);
+  const snapshot = isAdministrator(viewer) ? workAccessSnapshot(viewer,kind,program) : undefined;
+  const fields = <><input type="hidden" name="kind" value={kind}/><input type="hidden" name="program" value={program}/></>;
+  return <section id="cong-viec" className="ops-block work-board">
+    <h2>{current.title}</h2>
+    {kind === "events" && <p>{String(current.day).split("-").reverse().join("/")} · {current.venue}</p>}
+    {snapshot !== undefined && <details>
+      <summary>Phân quyền công việc</summary>
+      <OperationForm module="content" operation="work-permissions" label="Lưu phân quyền" showCancel={false}>
+        {fields}<WorkAccess key={snapshot} viewer={viewer} snapshot={snapshot} />
+      </OperationForm>
+    </details>}
     {rights.assign && <details><summary>Giao việc</summary>
       <OperationForm module="content" operation="work-assign" label="Giao việc" showCancel={false}>
         {fields}
-        <label className="ops-field">Người thực hiện<select name="assignee" required defaultValue="">
-          <option value="">Chọn nhân sự</option>
-          {workStaff(viewer).map(p=><option key={String(p.id)} value={String(p.id)}>{p.label} · {p.username} · {roles[p.role as Role]}{p.zone_label ? " · "+p.zone_label : ""}</option>)}
-        </select></label>
+        <WorkPeople label="Người thực hiện" description="Chọn một người chịu trách nhiệm cho công việc này."
+          name="assignee" people={people(workStaff(viewer))} single />
         <label className="ops-field">Nội dung công việc<textarea name="task" required maxLength={500}/></label>
       </OperationForm>
     </details>}
     {!tasks.length && <p className="supporting">Chưa có công việc trong phạm vi của bạn.</p>}
     {tasks.map(task=><article key={String(task.id)}>
-      <strong>{task.title}</strong>
-      <p>{task.label || "Nhân sự không còn hoạt động"} · {statuses[String(task.status)]}</p>
+      <div className="work-task-header"><strong>{task.title}</strong>
+        <span className="work-status" data-state={task.status}>{statuses[String(task.status)]}</span>
+      </div>
+      <p>Người thực hiện · {task.label || "Nhân sự không còn hoạt động"}</p>
       {!!task.result && <p>Kết quả đã gửi — {task.result}</p>}
       {!!task.feedback && <p>Yêu cầu chỉnh sửa — {task.feedback}</p>}
       {task.assignee===viewer.id && ["assigned","returned"].includes(String(task.status)) &&

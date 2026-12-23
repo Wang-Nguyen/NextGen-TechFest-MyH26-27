@@ -807,10 +807,13 @@ export function workStaff(viewer: Viewer) {
   return rows(`SELECT id,label,username,role,scope,
     (SELECT z.label FROM ops_zones z WHERE z.id=ops_staff.scope) AS zone_label
     FROM ops_staff WHERE active=1
+    AND NOT EXISTS (SELECT 1 FROM ops_role_restrictions r
+      WHERE r.capability='work' AND r.role=CASE WHEN ops_staff.scope IS NOT NULL
+        AND ops_staff.role IN ('operations','super') THEN 'school' ELSE ops_staff.role END)
     AND (role NOT IN ('super','administrator','auditor') OR (role='super'
       AND EXISTS (SELECT 1 FROM ops_super_admins a WHERE a.staff_id=ops_staff.id AND a.approved_at IS NOT NULL)))
     ORDER BY label,username`).filter(r => {
-      if (!Object.hasOwn(roles,String(r.role))) return false;
+      if (!Object.hasOwn(roles,String(r.role)) || !eligible(r.role as Role,"work")) return false;
       if (isAdministrator(viewer)) return true;
       if (r.role === "super" && !r.scope) return false;
       return r.id !== viewer.id && r.scope === viewer.scope;
@@ -901,8 +904,16 @@ export function groupAccess(viewer: Viewer) {
   };
 }
 
+export function workAccessSnapshot(viewer: Viewer, kind: string, program: string) {
+  requireRule(isAdministrator(viewer));
+  const grants = rows("SELECT staff,permission FROM ops_work_access WHERE kind=? AND program=? ORDER BY permission,staff",kind,program);
+  return JSON.stringify({ kind, program, grants: grants.map(g => [String(g.permission), String(g.staff)]) });
+}
+
 function saveWorkAccess(viewer: Viewer, kind: string, program: string, form: FormData) {
   const staff = new Set(workAccessAccounts(viewer).map(r=>r.id));
+  const parent = one(`SELECT title FROM (${workProgramsSql}) p WHERE kind=? AND id=?`,kind,program);
+  requireRule(parent,"Không tìm thấy chương trình.");
   for (const permission of ["assign","approve"]) {
     const selected = new Set(form.getAll("work-"+permission).map(String));
     const previous = rows("SELECT staff FROM ops_work_access WHERE kind=? AND program=? AND permission=?",kind,program,permission);
@@ -911,7 +922,7 @@ function saveWorkAccess(viewer: Viewer, kind: string, program: string, form: For
       requireRule(id!==viewer.id || isAdministrator(viewer),"Bạn không thể tự cấp quyền cho mình.");
       if (!previous.some(r=>r.staff===id)) {
         run("INSERT INTO ops_work_access VALUES(?,?,?,?)",kind,program,id,permission);
-        notifyAccount(id,"Bạn được cấp quyền "+(permission==="assign"?"giao":"duyệt")+" việc. Xem mục Công việc chương trình.");
+        notifyAccount(id,"Bạn được cấp quyền "+(permission==="assign"?"giao":"duyệt")+" việc trong "+parent.title+". Mở chương trình để xem công việc.");
         audit(viewer,"work.grant."+permission,kind+"/"+program+"/"+id);
       }
     }
@@ -1901,6 +1912,15 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         run("UPDATE ops_entries SET status='published',finalist=? WHERE id=?", finalist,target);
         break;
       }
+      case "content/work-permissions": {
+        const kind = text("kind",16), program = text("program",64);
+        requireRule(isAdministrator(viewer) && workPrograms(viewer).some(p => p.kind === kind && p.id === program));
+        requireRule(form.get("snapshot") === workAccessSnapshot(viewer,kind,program),
+          "Phân quyền đã thay đổi. Tải lại trang trước khi lưu.");
+        saveWorkAccess(viewer,kind,program,form);
+        target = kind + "/" + program;
+        break;
+      }
       case "content/work-assign":
       case "content/work-submit":
       case "content/work-return":
@@ -1911,10 +1931,11 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         const rights=workPermissions(viewer,kind,program);
         if (operation==="work-assign") {
           requireRule(rights.assign);
+          requireRule(form.getAll("assignee").length === 1,"Chọn một người thực hiện.");
           const assignee=text("assignee",64), title=text("task",500);
           requireRule(workStaff(viewer).some(r=>r.id===assignee),"Chọn nhân sự đang hoạt động.");
           run("INSERT INTO ops_program_work VALUES(?,?,?,?,?,?,'assigned','','',NULL,?)",id,kind,program,title,assignee,viewer.id,Date.now());
-          notifyAccount(assignee,"Bạn có công việc mới trong "+parent.title+". Xem mục Công việc chương trình.");
+          notifyAccount(assignee,"Bạn có công việc mới trong "+parent.title+". Mở chương trình để xem công việc.");
         } else {
           target=text("id",64);
           const task=programTasks(viewer,kind,program).find(row=>row.id===target);

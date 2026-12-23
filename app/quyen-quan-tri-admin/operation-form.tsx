@@ -42,7 +42,7 @@ export default function OperationForm({ module, operation, label, children, reco
   const router = useRouter();
   const [intent, setIntent] = useState("");
   const confirmation = prompt ?? confirmations[intent || operation];
-  const manageValues = editorial || module === "sites" || (module === "contests" && Boolean(children));
+  const manageValues = editorial || operation === "work-assign" || module === "sites" || (module === "contests" && Boolean(children));
   const cancelContainer = useContext(CancelOperationContext);
   const dialog = useRef<HTMLDialogElement>(null);
   const formRef = useRef<HTMLFormElement>(null);

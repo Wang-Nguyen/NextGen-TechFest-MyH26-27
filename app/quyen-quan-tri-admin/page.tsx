@@ -1,5 +1,5 @@
-import ProgramWork from "./program-work";
-import { permitted } from "@/lib/access-policy";
+import { workPath, type WorkKind } from "./work-path";
+
 import { adminPath } from "@/lib/admin-path";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
@@ -79,21 +79,21 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   if ((params.m === "sites" || params.m === "attendance") && canViewAdminModule(viewer,"events")) {
     redirect(`${adminPath}?m=events`);
   }
-  const links = adminModuleLinks(viewer);
+  if (!params.m && params.congViec) {
+    const match = workPrograms(viewer).find(p => p.kind + "/" + p.id === params.congViec);
+    if (!match) redirect(adminPath);
+    redirect(workPath(match.kind as WorkKind, String(match.id)));
+  }
+  const assigned = isAdministrator(viewer) ? [] : workPrograms(viewer);
+  const links = adminModuleLinks(viewer, assigned);
   const modules = links.map(({ key }) => key);
   const key = params.m && Object.hasOwn(moduleTitles, params.m) ? params.m as AdminModule : null;
-  const allowed = !params.m || (key && canViewAdminModule(viewer, key));
+  const fullModule = key && canViewAdminModule(viewer, key);
+  const myPrograms = assigned.filter(p => p.kind === key);
+  const allowed = !params.m || fullModule || myPrograms.length > 0;
   if (!allowed) {
     audit(viewer,"page.denied",key || "unknown");
     forbidden();
-  }
-  const showWork = permitted(viewer, "work") && (isAdministrator(viewer) || workPrograms(viewer).length > 0);
-  if (!params.m && params.congViec && !showWork) forbidden();
-  if (!params.m && params.congViec && showWork) {
-    return <AdminWorkspace name={viewer.name} role={roles[viewer.role]} title="Công việc chương trình"
-      current="work" links={links} mailPreview={mayOpenMailPreview} showWork>
-      <ProgramWork viewer={viewer} selected={params.congViec}/>
-    </AdminWorkspace>;
   }
   const verifiedCount = !params.m && hasAdminAccess(viewer) ? countVerified(verificationMode()) : null;
   const totals = !params.m && can(viewer,"reports") ? reportFor(viewer).reduce<{registered:number;checked:number;complete:number}>((sum,row) => ({
@@ -108,7 +108,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const creatingUnit = current === "schools" && params.them === "don-vi" && globalOperator(viewer);
   const creatingCategory = current === "news-categories" && params.them === "danh-muc" && globalOperator(viewer);
   if (current === "tests" && params.bai === "tao" && globalOperator(viewer)) redirect(assessmentCreation.href);
-  const createAction = current === "mentor" && hasAdminAccess(viewer) ? { label:"Thêm Mentor", href:`${adminPath}/mentor/tao` } :
+  const createAction = !fullModule ? null : current === "mentor" && hasAdminAccess(viewer) ? { label:"Thêm Mentor", href:`${adminPath}/mentor/tao` } :
     (current === "events" || current === "contests") && globalOperator(viewer) ? programCreation[current] :
     current === "schools" && globalOperator(viewer) && !creatingUnit ? { label: "Thêm đơn vị", href: `${adminPath}?m=schools&them=don-vi#them-don-vi` } :
     current === "news-categories" && hasAdminAccess(viewer) && !creatingCategory
@@ -129,7 +129,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   ] as const : [];
   return (
     <AdminWorkspace name={viewer.name} role={roles[viewer.role]} title={title} current={current}
-      links={links} mailPreview={mayOpenMailPreview} showWork={showWork}>
+      links={links} mailPreview={mayOpenMailPreview}>
       {!params.m && isAdministrator(viewer) && !ownerAuthenticator() && (hasPasswordHash(adminCredentials("administrator").passwordHash)
         ? <Enrollment username={ownerUsername}/>
         : <p className="supporting">Cấu hình mật khẩu quản trị trên máy chủ trước khi kích hoạt TOTP.</p>)}
@@ -165,9 +165,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </Link>}
       </div>}
       {params.m && (current ? <div className="admin-panel-body" data-color={color}>
-        <Panel filters={Object.fromEntries(Object.entries(params).filter(([,value])=>typeof value==="string")) as Record<string,string>} v={viewer} module={current} page={Number(params.trang)} query={typeof params.q === "string" ? params.q.trim().slice(0, 254) : ""}
+        {myPrograms.length > 0 && <section className="ops-block work-links">
+          <h2>Chương trình được phân công</h2>
+          {myPrograms.map(p => <Link key={String(p.id)} href={workPath(p.kind as WorkKind,String(p.id))}>
+            <strong>{p.title}</strong>
+            <span>{Number(p.mine)} việc cần làm · {Number(p.pending)} chờ duyệt　→</span>
+          </Link>)}
+        </section>}
+        {fullModule && <Panel filters={Object.fromEntries(Object.entries(params).filter(([,value])=>typeof value==="string")) as Record<string,string>} v={viewer} module={current} page={Number(params.trang)} query={typeof params.q === "string" ? params.q.trim().slice(0, 254) : ""}
           category={params.muc} article={params.bai} author={params["tac-gia"]} report={params.loai} reportFrom={params.tu} reportTo={params.den}
-          addingUnit={creatingUnit} addingCategory={creatingCategory} />
+          addingUnit={creatingUnit} addingCategory={creatingCategory} />}
       </div> :
         <p className="form-error" role="alert">Bạn không có quyền truy cập phần này.</p>)}
       {stats.length > 0 && <section className="admin-overview-metrics" aria-label="Số liệu vận hành">

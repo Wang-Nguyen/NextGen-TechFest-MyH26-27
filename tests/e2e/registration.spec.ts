@@ -2728,7 +2728,7 @@ test("school zone creation and manager assignment restrict the next login", asyn
   }
 });
 
-test("program work permissions are available only when creating a festival",async({page})=>{
+test("program work is scoped to a program and assigns only selected people",async({page})=>{
   const root="/quyen-quan-tri-admin";
   await page.goto(root);
   await loginOwner(page);
@@ -2737,6 +2737,14 @@ test("program work permissions are available only when creating a festival",asyn
   const id=randomUUID();
   try {
     db.prepare("INSERT INTO ops_staff(id,username,label,password_hash,role,active) VALUES(?,?,?,'x','mentor',1)").run(id,id,"Nhân sự thử nghiệm");
+    await expect(page.getByRole("link",{name:"Công việc chương trình"})).toHaveCount(0);
+    async function choose(label:string) {
+      const picker=page.getByRole("group",{name:label,exact:true});
+      await picker.getByRole("button",{name:"Chọn người"}).click();
+      await picker.getByRole("searchbox").fill("nhan su thu nghiem");
+      await picker.getByRole("button").filter({hasText:id}).click();
+      await expect(picker.locator(".work-person")).toHaveCount(1);
+    }
     for(const path of ["/chuong-trinh/tao/ngay-hoi","/chuong-trinh/tao/cuoc-thi","/bai-danh-gia/tao"]) {
       await page.goto(root+path);
       const tab=page.getByRole("button",{name:"Phân quyền công việc"});
@@ -2746,24 +2754,42 @@ test("program work permissions are available only when creating a festival",asyn
         continue;
       }
       await tab.click();
-      const person=page.locator(".work-permissions fieldset").filter({hasText:id});
-      await person.getByLabel("Giao việc").check();
-      await person.getByLabel("Duyệt công việc").check();
-      await expect(person.locator("input:checked")).toHaveCount(2);
+      await expect(page.locator(".work-permissions")).not.toContainText(id);
+      await choose("Giao việc");
+      await choose("Duyệt công việc");
+      await page.getByRole("button",{name:/Bỏ Nhân sự thử nghiệm khỏi Giao việc/}).click();
+      await expect(page.locator(".work-person")).toHaveCount(1);
     }
     const program=randomUUID();
     db.prepare("INSERT INTO ops_sites(id,label,venue,day,capacity) VALUES(?,?,'Hội trường','2099-06-03',100)").run(program,"Ngày hội phân quyền");
-    await page.goto(root+"?congViec=events/"+program);
+    await page.goto(root+"/chuong-trinh/ngay-hoi/"+program);
+    await page.getByRole("link",{name:"Công việc",exact:true}).click();
     const board=page.locator("#cong-viec");
-    await expect(board.getByText("Phân quyền công việc")).toHaveCount(0);
+    await expect(board).toContainText("Ngày hội phân quyền");
+    await expect(board.locator('select[name="congViec"]')).toHaveCount(0);
+    await board.getByText("Phân quyền công việc",{exact:true}).click();
+    await choose("Duyệt công việc");
+    await board.getByRole("button",{name:"Lưu phân quyền"}).click();
+    await confirmSave(page);
+    await expect(board.locator(".ops-success")).toBeVisible();
+    await page.reload();
+    await page.setViewportSize({width:375,height:830});
+    await board.getByText("Phân quyền công việc",{exact:true}).click();
+    await expect(board.locator(".work-person")).toHaveCount(1);
+    expect(await board.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await board.locator("summary").filter({hasText:"Giao việc"}).click();
-    await board.getByLabel("Người thực hiện").selectOption(id);
+    await choose("Người thực hiện");
     await board.getByLabel("Nội dung công việc").fill("Kiểm tra danh sách tham gia");
     await board.getByRole("button",{name:"Giao việc",exact:true}).click();
     await expect(board.getByRole("article").getByText("Kiểm tra danh sách tham gia")).toBeVisible();
     expect(db.prepare("SELECT program FROM ops_program_work WHERE assignee=?").get(id)?.program).toBe(program);
+    await page.goto(root+"?congViec=all");
+    await expect(page.locator("#cong-viec")).toHaveCount(0);
+    await page.goto(root+"/chuong-trinh/cuoc-thi/"+program+"/cong-viec");
+    await expect(page.locator("#cong-viec")).toHaveCount(0);
   } finally {
     db.prepare("DELETE FROM ops_program_work WHERE assignee=?").run(id);
+    db.prepare("DELETE FROM ops_work_access WHERE staff=?").run(id);
     db.prepare("DELETE FROM ops_staff WHERE id=?").run(id);
     db.close();
   }

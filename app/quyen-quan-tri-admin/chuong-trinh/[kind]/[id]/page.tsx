@@ -1,4 +1,6 @@
 import AdminBackLink from "../../../admin-back-link";
+import { workPrograms } from "@/lib/admin-operations";
+import { workPath } from "../../../work-path";
 import { adminPath } from "@/lib/admin-path";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
@@ -35,6 +37,10 @@ export default async function ProgramManagementPage({ params }: { params: Promis
         <div className="ops-program-detail-heading">
           <h1>{program.title}</h1>
           <div className="ops-program-head-actions">
+            {workPrograms(viewer).some(p => p.kind === kind && p.id === id) &&
+              <Link className="festival-button outlined" href={workPath(kind,id)}>
+                <ClipboardCheck size={17} aria-hidden="true" /> Công việc
+              </Link>}
             {canReadProgramResponses(viewer, kind, id) &&
               <Link className="festival-button outlined" prefetch={false} href={programManagementPath(kind, id) + "/phan-hoi"}>
                 <UsersRound size={17} aria-hidden="true" /> Danh sách đăng ký

@@ -16,8 +16,8 @@ const sections: { title: string; modules: AdminModule[] }[] = [
   { title: "Hệ thống", modules: ["participants", "staff", "audit"] },
 ];
 
-export default function AdminWorkspace({ name, role, title, current, links, mailPreview, showWork, children }: {
-  name: string; role: string; title: string; current: AdminModule | "mail" | "work" | null; showWork?: boolean; links: ModuleLink[]; mailPreview: boolean; children: ReactNode;
+export default function AdminWorkspace({ name, role, title, current, links, mailPreview, children }: {
+  name: string; role: string; title: string; current: AdminModule | "mail" | null; links: ModuleLink[]; mailPreview: boolean; children: ReactNode;
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -96,7 +96,6 @@ export default function AdminWorkspace({ name, role, title, current, links, mail
       </div>
       <nav className="admin-side-navigation" aria-label="Chức năng quản trị">
         {navLink("overview", "Tổng quan", adminPath)}
-        {showWork && navLink("work", "Công việc chương trình", adminPath+"?congViec=all")}
         {sections.map(section => {
           const visible = section.modules.flatMap(key => links.filter(link => link.key === key));
           if (!visible.length) return null;

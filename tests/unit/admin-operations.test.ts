@@ -1,4 +1,4 @@
-import { adminViewer, startStaffSession, can, schoolsFor, reportFor, workStaff, workAccessAccounts, workPrograms, programTasks, workPermissions } from "../../lib/admin-operations";
+import { adminViewer, startStaffSession, can, schoolsFor, reportFor, workStaff, workAccessAccounts, workAccessSnapshot, workPrograms, programTasks, workPermissions } from "../../lib/admin-operations";
 import { siteSettings } from "../../lib/admin-operations";
 import { defaults,campaignActive } from "../../lib/site-options";
 import { generateEventReports } from "../../lib/event-reports";
@@ -1232,6 +1232,24 @@ it("scopes work delegation, corrections and independent approvals to each progra
   await expect(operate("content","work-access",base)).rejects.toThrow();
   await expect(operate("events","save",{...event,id:program,"work-access-form":"1"})).rejects.toThrow();
   expect(workPermissions(staff("lead"),"events",program).assign).toBe(true);
+  const update = {...base, snapshot:workAccessSnapshot(admin,"events",program), "work-approve":"other"};
+  await expect(operate("content","work-permissions",update,staff("lead"))).rejects.toThrow();
+  await operate("content","work-permissions",update);
+  expect(workPermissions(staff("other"),"events",program)).toEqual({assign:false,approve:true});
+  expect(workPermissions(staff("lead"),"events",program).assign).toBe(false);
+  await expect(operate("content","work-permissions",update)).rejects.toThrow("Phân quyền đã thay đổi");
+  await expect(operate("content","work-permissions",{...update,program:"missing"})).rejects.toThrow();
+  database.prepare("INSERT INTO ops_tracks(id,title,rules,quota) VALUES(?,?,?,1)").run(program,"Robot","Thể lệ");
+  database.prepare("INSERT INTO ops_banks(id,track,version,title,questions,author,status) VALUES(?,'digital',1,'Đề','Câu hỏi','test','review')").run(program);
+  for (const kind of ["contests","tests"]) {
+    expect(workPermissions(staff("other"),kind,program).approve).toBe(false);
+    await expect(operate("content","work-permissions",{...update,kind})).rejects.toThrow();
+    await operate("content","work-permissions",{kind,program,snapshot:workAccessSnapshot(admin,kind,program),"work-assign":"lead"});
+    expect(workPermissions(staff("lead"),kind,program)).toEqual({assign:true,approve:false});
+    expect(programTasks(admin,kind,program)).toHaveLength(0);
+  }
+  database.prepare("INSERT INTO ops_role_restrictions(role,capability) VALUES('mentor','work')").run();
+  expect(workStaff(admin).map(r => r.id)).not.toContain("worker");
 });
 
 it("refuses writes by auditors and protects the last approved Super Admin",async()=>{
