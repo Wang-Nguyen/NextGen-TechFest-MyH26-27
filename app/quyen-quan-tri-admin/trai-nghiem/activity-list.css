@@ -213,28 +213,52 @@
   .xp-review .xp-criterion { grid-template-columns:minmax(0,1fr) 60px 36px; gap:5px; }
 }
 
-#experiences .xp-settings .xp-rule { align-self:start; align-content:start; }
-#experiences .xp-settings .xp-rule + .xp-wide { grid-column:auto; min-width:0; }
+#experiences .xp-settings :is(.xp-rule,.xp-rule + .xp-wide) { grid-column:auto; align-self:start; min-width:0; }
 #experiences .xp-rule + .xp-wide .work-people {
   display:flex; flex-direction:column; gap:6px; background:transparent; border:0; padding:0;
 }
-#experiences .xp-rule + .xp-wide .work-role { min-height:23px; }
-#experiences .xp-rule + .xp-wide .work-add { order:1; width:100%; justify-content:center; }
+#experiences .work-people p:empty { display:none; }
+#experiences .xp-rule > span, #experiences .xp-rule + .xp-wide .work-role {
+  display:flex; align-items:center; height:28px; font-size:.9rem; font-weight:650;
+}
+#experiences .xp-rule + .xp-wide .work-role span { padding:3px 9px; }
+#experiences .xp-rule + .xp-wide .work-add { order:1; width:100%; justify-content:center; color:var(--admin-primary); }
 #experiences .xp-rule + .xp-wide .work-people > :not(.work-role,.work-add) { order:2; }
-#experiences .xp-settings :is(.xp-rule select,.work-add) { min-height:44px; margin:0; }
+#experiences .xp-settings :is(.xp-rule select,.work-add) {
+  height:44px; margin:0; box-sizing:border-box; border:1px solid var(--admin-field-line); border-radius:10px;
+}
+#experiences .xp-settings label.xp-open { justify-content:space-between; padding:12px 16px; border:1px solid var(--admin-line); }
+#experiences .xp-open input[role=switch] {
+  appearance:none; width:42px; height:24px; border:0; border-radius:20px; background:#8792af;
+  padding:3px; box-sizing:border-box; margin:0; cursor:pointer;
+}
+#experiences .xp-open input:checked { background:var(--admin-primary); }
+#experiences .xp-open input::before { content:""; display:block; background:white; border-radius:50%; width:18px; height:18px; }
+#experiences .xp-open input:checked::before { transform:translateX(18px); }
+#experiences .xp-list-actions { display:flex; flex-wrap:wrap; gap:10px; margin-left:auto; }
+#experiences .xp-list-actions :is(a,button[aria-haspopup]) { min-height:42px; box-sizing:border-box; }
+#experiences .xp-filters[data-participants=false] .xp-mentor-filter { display:contents; }
 #experiences form.xp-filters[data-participants=true] {
   display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); align-items:end;
-  padding:16px; gap:12px; border:1px solid var(--admin-line); border-radius:14px; background:var(--admin-surface);
+  padding:16px; gap:14px; border:1px solid var(--admin-line); border-radius:14px; background:var(--admin-field-bg);
 }
 #experiences .xp-filters[data-participants=true] :is(input:not([type=hidden]),select,button,.xp-clear) {
   width:100%; min-width:0; height:42px; margin:0; box-sizing:border-box; justify-content:center;
 }
-#experiences .xp-filters[data-participants=true] label { min-width:0; display:grid; gap:6px; }
-#experiences .xp-filters[data-participants=true] .xp-clear { border:1px solid var(--admin-line); border-radius:10px; grid-column:auto; }
-@media(max-width:1000px) {
+#experiences .xp-filters[data-participants=true] :is(select,input:not([type=hidden]),.xp-clear) { background-color:var(--admin-overlay); }
+#experiences .xp-filters[data-participants=true] label {
+  min-width:0; display:grid; gap:6px; font-size:.84rem; font-weight:650; color:var(--admin-ink);
+}
+#experiences .xp-filters[data-participants=true] .xp-find svg { top:auto; bottom:12px; }
+#experiences .xp-filters[data-participants=true] .xp-clear { border:1px solid var(--admin-field-line); border-radius:10px; grid-column:auto; }
+#experiences .xp-filters[data-participants=true] .xp-clear:hover { background:var(--admin-hover); }
+@container(max-width:890px) {
   #experiences form.xp-filters[data-participants=true] { grid-template-columns:repeat(2,minmax(0,1fr)); }
   #experiences .xp-filters[data-participants=true] .xp-find { grid-column:auto; }
 }
-@media(max-width:580px) {
-  #experiences form.xp-filters[data-participants=true] { grid-template-columns:minmax(0,1fr); }
+@container(max-width:500px) {
+  #experiences form.xp-filters[data-participants=true] { padding:12px; gap:10px; }
+  #experiences .xp-filters[data-participants=true] label { grid-column:1/-1; }
+  #experiences .xp-list-actions { width:100%; margin:0; }
+  #experiences .xp-list-actions > :not(dialog) { flex:1 1 150px; justify-content:center; }
 }

@@ -100,25 +100,25 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
   const filter = (
     <Form key={search(f)} className="xp-filters" data-participants={!!selected} role="search" aria-label="Bộ lọc hoạt động" action={adminPath + "#experiences"}>
       <input type="hidden" name="m" value="experiences" />
-      <label className="xp-find"><Search size={17} aria-hidden/>
+      <label className="xp-find">{selected && <span>Tìm kiếm</span>}<Search size={17} aria-hidden/>
       <input type="search"
         aria-label="Tìm hoạt động hoặc người tham gia"
         name="find"
         defaultValue={f.find}
-        placeholder={selected ? "Tên, mã, trường, lớp, đội" : "Tìm tên hoạt động…"}
+        placeholder={selected ? "Tên, mã, trường…" : "Tìm tên hoạt động…"}
       /></label>
-      <select name="mentor" aria-label="Lọc Mentor" defaultValue={f.mentor}>
+      <label className="xp-mentor-filter">{selected && <span>Mentor</span>}<select name="mentor" aria-label="Lọc Mentor" defaultValue={f.mentor}>
         <option value="">Tất cả Mentor</option>
         {Array.from(new Map(assignments.map((m) => [String(m.id), m.label]))).map(([id, name]) => (
           <option key={id} value={id}>
             {name}
           </option>
         ))}
-      </select>
+      </select></label>
       {selected ? (
         <>
           <input type="hidden" name="xp" value={selected.id} />
-          <select name="stage" aria-label="Trạng thái bài" defaultValue={f.stage}>
+          <label>Trạng thái bài<select name="stage" aria-label="Trạng thái bài" defaultValue={f.stage}>
             <option value="">Tất cả trạng thái</option>
             <option value="submitted">Tất cả bài đã nộp</option>
             {Object.entries(stages).map(([key, label]) => (
@@ -126,18 +126,18 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
                 {label}
               </option>
             ))}
-          </select>
-          <select name="result" aria-label="Công bố" defaultValue={f.result}>
+          </select></label>
+          <label>Kết quả<select name="result" aria-label="Công bố" defaultValue={f.result}>
             <option value="">Mọi kết quả</option>
             <option value="published">Đã công bố</option>
             <option value="pending">Chưa công bố</option>
-          </select>
+          </select></label>
           <label>
             Đăng ký từ
             <input type="date" name="from" defaultValue={f.from} />
           </label>
           <label>
-            Đến
+            Đăng ký đến
             <input type="date" name="to" defaultValue={f.to} />
           </label>
         </>
@@ -159,9 +159,9 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
           </select>
         </>
       )}
-      <button><SlidersHorizontal size={16}/>Lọc</button>
-      {(f.find || f.mentor || f.stage || f.group || f.result || f.from || f.to) &&
+      {(selected || f.find || f.mentor || f.stage || f.group || f.result || f.from || f.to) &&
         <Link className="xp-clear" href={url({xp:selected?.id})}><RotateCcw size={15}/>Xóa lọc</Link>}
+      <button><SlidersHorizontal size={16}/>Lọc</button>
     </Form>
   );
   if (selected) {
@@ -171,15 +171,17 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
         {links}
         <div className="xp-tools">
           <h3>{selected.title} · {f.stage === "submitted" ? "Danh sách bài nộp" : "Người tham gia"}</h3>
-          {manager && selected.id !== "digital" && <AssignMentors task={selected}
+          <div className="xp-list-actions">
+            <a className="xp-export" href={adminPath + "/trai-nghiem/xlsx?" + search(f)}><Download size={16}/>Xuất Excel theo bộ lọc</a>
+            {manager && selected.id !== "digital" && <AssignMentors task={selected}
             assigned={assignments.map(m => String(m.id))}
             people={mentors(selected.site,v).map(m => ({id:String(m.id), name:String(m.label), detail:String(m.username)}))} />}
+          </div>
         </div>
         {selected.id !== "digital" && <div className="xp-assigned"><strong>Mentor chấm bài</strong>
           {assignments.length ? assignments.map(m => <span key={String(m.id)}>{m.label}</span>) : <span>Quản trị viên</span>}
         </div>}
         {filter}
-        <a className="xp-export" href={adminPath + "/trai-nghiem/xlsx?" + search(f)}><Download size={16}/>Xuất Excel theo bộ lọc</a>
         <Table columns={["STT", "Người tham gia", "Trường · Lớp", "Trạng thái", "Thời gian", "Điểm", "Thao tác"]}>
           {data.map((r, i) => (
             <tr key={r.id + "-" + r.cells[0]}>

@@ -41,7 +41,7 @@ export function QuizDraft() {
 function MentorPicker({ people, assigned }: { people: WorkPerson[]; assigned: string[] }) {
   return <div className="xp-wide">
     <WorkPeople people={people} label="Mentor chấm bài" name="mentor" initial={assigned}
-      description={people.length ? "Để trống nếu quản trị viên tự chấm." : "Chưa có tài khoản Mentor trong phạm vi này."} />
+      description={people.length ? "" : "Chưa có Mentor trong phạm vi này."} />
   </div>;
 }
 
@@ -188,7 +188,7 @@ export function Settings({
             <textarea name="criteria" rows={5} defaultValue={c.criteria.map((p) => p.join(": ")).join("\n")} />
           </label>
           <label className="xp-rule">
-            Cách tính điểm
+            <span>Cách tính điểm</span>
             <select name="rule" defaultValue={c.rule}>
               <option value="average">Trung bình</option>
               <option value="max">Cao nhất</option>
@@ -198,7 +198,8 @@ export function Settings({
           {!quiz && <MentorPicker assigned={assigned} people={mentors.map(m => ({id:m.id, name:m.label, detail:"Mentor"}))} />}
         </fieldset>
         <label className="xp-wide xp-open">
-          <input type="checkbox" name="open" defaultChecked={c.open} /> Mở đăng ký
+          <span>Mở đăng ký</span>
+          <input type="checkbox" role="switch" name="open" defaultChecked={c.open} />
         </label>
         {notice.error && <p className="xp-wide" role="alert">{notice.error}</p>}
         <div className="xp-wide xp-settings-footer">
