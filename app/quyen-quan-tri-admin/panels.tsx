@@ -78,7 +78,9 @@ export function canViewAdminModule(v: Viewer, module: AdminModule) {
 }
 
 export function adminModuleLinks(v: Viewer, assigned = isAdministrator(v) ? [] : workPrograms(v)) {
-  return (Object.keys(moduleTitles) as AdminModule[]).filter(key => canViewAdminModule(v, key) || assigned.some(p => p.kind === key))
+  return (Object.keys(moduleTitles) as AdminModule[])
+    .filter(key => key !== "my-mentor" || !canViewAdminModule(v, "mentor"))
+    .filter(key => canViewAdminModule(v, key) || assigned.some(p => p.kind === key))
     .map(key => ({ key, label: moduleTitles[key] }));
 }
 

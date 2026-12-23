@@ -29,7 +29,10 @@ test("manages mentors from the directory and opens registrations separately", as
   await page.goto(admin);
   await loginOwner(page);
   await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
-  await page.goto(directory);
+  const adminNav = page.getByRole("navigation", { name: "Chức năng quản trị" });
+  await expect(adminNav.getByRole("link", {name:"Mentor", exact:true})).toHaveCount(0);
+  await adminNav.getByRole("link", {name:"Đặt lịch Mentor", exact:true}).click();
+  await expect(page).toHaveURL(directory);
   await page.getByRole("link", { name: "Lịch đăng ký", exact: true }).click();
   await expect(page).toHaveURL(admin + "/mentor/lich-hen");
   const backToMentors = page.getByRole("link", { name: "Trở lại quản lý Mentor" });
@@ -105,7 +108,10 @@ test("manages mentors from the directory and opens registrations separately", as
   await expect(schedule.locator("[name=day]")).toHaveValue("");
   await page.fill(".mentor-profile-fields [name=bio]", "Cố vấn thiết kế sản phẩm.");
   await saveMentor.click();
-  await confirmSave(page);
+  await Promise.all([
+    page.waitForResponse(response => response.request().method() === "POST" && response.url().includes("/mentor/")),
+    confirmSave(page),
+  ]);
   await expect(page.locator(".mentor-slot-row")).toHaveCount(1);
   await page.goto("/dat-lich");
   const card = page.locator(".booking-mentor-card").filter({ hasText: name });
