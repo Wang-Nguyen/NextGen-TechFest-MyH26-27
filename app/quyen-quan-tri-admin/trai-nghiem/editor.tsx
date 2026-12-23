@@ -60,7 +60,7 @@ export function Settings({
     quiz = task.id === "digital";
   return (
     <div className="xp-controls">
-    <RowDetailsDialog title={task.title} label="Cấu hình" icon={<Settings2 size={16} aria-hidden/>} showText>
+    <RowDetailsDialog title={task.title} label="Cấu hình" icon={<Settings2 size={16} aria-hidden/>}>
       <form className="xp xp-settings" onSubmit={event => {
         event.preventDefault();
         const form = event.currentTarget;
@@ -187,8 +187,8 @@ export function Settings({
         </div>
       </form>
     </RowDetailsDialog>
-    <button type="button" className="xp-visibility" title={visibility} aria-label={visibility} disabled={busy} onClick={() => setOperation(c.listed ? "hide" : "publish")}>
-      {c.listed ? <EyeOff size={16} aria-hidden/> : <Globe size={16} aria-hidden/>}<span>{visibility}</span>
+    <button type="button" className="xp-visibility" data-listed={!!c.listed} title={visibility} aria-label={visibility} disabled={busy} onClick={() => setOperation(c.listed ? "hide" : "publish")}>
+      {c.listed ? <EyeOff size={16} aria-hidden/> : <Globe size={16} aria-hidden/>}
     </button>
     <button type="button" className="xp-remove" disabled={busy} title="Xóa" aria-label={"Xóa " + task.title} onClick={() => setOperation("delete")}>
       <Trash2 size={16} aria-hidden/>
