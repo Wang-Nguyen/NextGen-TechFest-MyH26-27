@@ -10,9 +10,8 @@ type Item = { description: string; pages: string[]; href: string; title: string;
 
 export default function SiteNews({ items, categories }: { items: Item[]; categories: { id: string; name: string }[] }) {
   const path = usePathname();
-  if (path === "/" || path === "/tin-tuc" || path.startsWith("/tin-tuc/") || path.startsWith(adminPath)) return null;
+  if (path === "/" || path === "/gioi-thieu" || path === "/tin-tuc" || path.startsWith("/tin-tuc/") || path.startsWith(adminPath)) return null;
   const visible = items.filter(item => item.href !== path && !item.pages.includes(path)).slice(0, 3);
-  if (path === "/gioi-thieu" && !visible.length && !categories.length) return null;
 
   return <section className="site-news" aria-labelledby="site-news-title">
     <div className="container">

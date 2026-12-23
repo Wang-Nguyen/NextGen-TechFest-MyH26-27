@@ -16,7 +16,12 @@ test("public pages render and legacy entry points resolve", async ({ request }) 
     expect(html, path).toContain('class="frame-footer"');
     expect(html, path).toContain('href="/#hoi-dap"');
     expect(html, path).toContain("<main");
-    if (["/gioi-thieu", "/ngay-hoi", "/cuoc-thi", "/danh-gia", "/tin-tuc", "/huong-dan", "/cong-truong"].includes(path)) {
+    if (path === "/gioi-thieu") {
+      expect(html).toContain("/techfest/about/hero.webp");
+      expect(html).not.toContain('class="site-news"');
+      expect(html).not.toContain('class="container news-feed page-news"');
+    }
+    if (["/ngay-hoi", "/cuoc-thi", "/danh-gia", "/tin-tuc", "/huong-dan", "/cong-truong"].includes(path)) {
       expect(html, path).toContain("/techfest/home/hero.mp4");
     }
   }

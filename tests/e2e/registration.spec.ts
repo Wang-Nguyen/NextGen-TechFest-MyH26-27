@@ -898,7 +898,8 @@ test("manages news categories separately from articles", async ({ page }, testIn
   await page.getByRole("button", { name: "Lưu danh mục" }).click();
   await confirmSave(page);
   const table = page.getByRole("table", { name: "Danh sách danh mục tin tức" });
-  for (const name of ["Trang chủ", "Giới thiệu", "Ngày hội", "Cuộc thi", "Đánh giá năng lực", "Hướng dẫn", "Trường học"]) {
+  await expect(table.getByText("Giới thiệu", { exact: true })).toHaveCount(0);
+  for (const name of ["Trang chủ", "Ngày hội", "Cuộc thi", "Đánh giá năng lực", "Hướng dẫn", "Trường học"]) {
     const fixed = table.getByRole("row").filter({ has: page.getByRole("link", { name, exact: true }) });
     await expect(fixed.getByTitle("Danh mục bắt buộc")).toBeVisible();
     await expect(fixed.getByRole("checkbox")).toHaveCount(0);
@@ -906,7 +907,7 @@ test("manages news categories separately from articles", async ({ page }, testIn
   }
   const row = table.getByRole("row").filter({ has: page.getByRole("link", { name: title, exact: true }) });
   await expect(table.getByRole("columnheader")).toHaveText(["", "STT", "Tên danh mục", "Bài viết", "Thao tác"]);
-  await expect(row.getByRole("cell").nth(1)).toHaveText("8");
+  await expect(row.getByRole("cell").nth(1)).toHaveText("7");
   await expect(row.getByRole("checkbox", { name: `Chọn ${title}` })).toBeVisible();
   await expect(row).toBeVisible();
   await expect(row.getByRole("cell", { name: "0", exact: true })).toBeVisible();
@@ -993,7 +994,7 @@ test("manages news categories separately from articles", async ({ page }, testIn
   await page.getByRole("link", { name: "Tạo bài viết", exact: true }).click();
   const picker = page.getByRole("group", { name: "Phân loại bài viết" });
   await expect(picker.getByRole("checkbox", { name: "Trường học", exact: true })).toBeChecked();
-  await expect(picker.getByTitle("Danh mục bắt buộc")).toHaveCount(8);
+  await expect(picker.getByTitle("Danh mục bắt buộc")).toHaveCount(7);
   await expect(page.getByRole("radio", { name: /Chỉ mục Tin tức/ })).toBeChecked();
 });
 
@@ -1494,7 +1495,7 @@ test("publishes uploaded article files and edits the display date and byline", a
     const homeArticle = page.locator(".home-news-grid").getByText(title, { exact: true });
     if (type === "Video") await expect(homeArticle).toBeVisible();
     else await expect(homeArticle).toHaveCount(0);
-    await page.goto("/gioi-thieu");
+    await page.goto("/huong-dan");
     const shared = page.locator(".site-news").getByText(title, { exact: true });
     if (type === "Video") await expect(shared).toBeVisible();
     else await expect(shared).toHaveCount(0);

@@ -74,7 +74,11 @@ export function isAdministrator(viewer: Viewer | undefined): viewer is Viewer & 
 
 let initialized: ReturnType<typeof db> | undefined;
 
+const retiredAboutKey = categoryKey("Giới thiệu");
+
 function initializePageCategories(connection: ReturnType<typeof db>) {
+  // The foreign key cascades only to category links, preserving the articles.
+  connection.prepare("DELETE FROM ops_article_categories WHERE name_key=?").run(retiredAboutKey);
   const names = Object.values(pageCategories);
   connection.prepare(`INSERT INTO ops_article_categories(id,name,name_key)
     VALUES ${names.map(() => "(?,?,?)").join(",")} ON CONFLICT(name_key) DO NOTHING`)
@@ -1961,6 +1965,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         requireRule(hasAdminAccess(viewer));
         const name = text("categoryName",80).normalize("NFC").replace(/\s+/g," ");
         const key = categoryKey(name);
+        requireRule(key !== retiredAboutKey, "Trang Giới thiệu không còn sử dụng danh mục tin tức.");
         if (operation === "category-add") run("INSERT INTO ops_article_categories VALUES(?,?,?)",id,name,key);
         else {
           target = text("id",64);

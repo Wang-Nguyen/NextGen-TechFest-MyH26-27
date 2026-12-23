@@ -2,7 +2,6 @@ import { schoolSection } from "./festival";
 
 export const pageCategories = {
   "/": "Trang chủ",
-  "/gioi-thieu": "Giới thiệu",
   "/ngay-hoi": "Ngày hội",
   "/cuoc-thi": "Cuộc thi",
   "/danh-gia": "Đánh giá năng lực",

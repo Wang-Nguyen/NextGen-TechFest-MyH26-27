@@ -14,7 +14,7 @@ test("places published page news in the homepage cards or below the interior ban
     database.prepare("INSERT INTO ops_content(id,title,body,author,status,published_at) VALUES(?,?,?,'test','published',?)")
       .run(id, title, "Thông báo của Ban tổ chức.", Date.now());
     database.prepare("INSERT INTO ops_article_presentation(article_id,sitewide) VALUES(?,1)").run(id);
-    for (const [path, name] of [["/", "Trang chủ"], ["/gioi-thieu", "Giới thiệu"], ["/ngay-hoi", "Ngày hội"],
+    for (const [path, name] of [["/", "Trang chủ"], ["/ngay-hoi", "Ngày hội"],
       ["/cuoc-thi", "Cuộc thi"], ["/danh-gia", "Đánh giá năng lực"], ["/huong-dan", "Hướng dẫn"], ["/cong-truong", "Trường học"]]) {
       database.prepare("INSERT INTO ops_article_category_links SELECT ?,id FROM ops_article_categories WHERE name=?").run(id, name);
       await page.goto(path);
@@ -84,7 +84,7 @@ test("lists published news by date and keeps portrait covers in proportion", asy
         key === "draft" ? "draft" : "published", key === "draft" ? null : Date.now() - index * 86_400_000);
       link.run(ids[key], ids.category);
     }
-    await page.goto("/gioi-thieu");
+    await page.goto("/huong-dan");
     await expect(page.locator(".site-news-categories").getByRole("link", { name: "Thông báo thử nghiệm" })).toBeVisible();
     const placement = database.prepare("INSERT INTO ops_article_presentation(article_id,sitewide) VALUES(?,1)");
     placement.run(ids.newest);
@@ -92,6 +92,9 @@ test("lists published news by date and keeps portrait covers in proportion", asy
     await page.goto("/");
     await expect(page.locator("#tin-tuc")).toContainText(titles.newest);
     await page.goto("/gioi-thieu");
+    await expect(page.locator(".about-hero")).toBeVisible();
+    await expect(page.locator(".page-news, .site-news")).toHaveCount(0);
+    await page.goto("/huong-dan");
     const news = page.locator(".site-news");
     await expect(news).toContainText(titles.newest);
     await expect(news).not.toContainText(titles.older);

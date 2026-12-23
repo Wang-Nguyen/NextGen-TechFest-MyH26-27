@@ -1,9 +1,7 @@
 ﻿import { publicSeo } from "@/lib/public-seo";
-import { pageNews } from "@/lib/admin-operations";
 import { CalendarCheck, Users, Layers, Trophy, ClipboardCheck, Timer } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import PageNews from "../page-news";
 import { ExperienceZones, RegistrationBanner } from "../festival-sections";
 import "../festival-home.css";
 import "../home-frame.css";
@@ -103,7 +101,6 @@ export default function About() {
     </div>
     <ExperienceZones />
     <Partners />
-    <PageNews news={pageNews("/gioi-thieu")} />
     <RegistrationBanner />
   </main>;
 }
