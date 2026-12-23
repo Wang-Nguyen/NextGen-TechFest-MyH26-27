@@ -189,6 +189,19 @@ img.profile-avatar { object-fit: cover; }
 .setup-sms p { line-height: 1.6; font-size: .92rem; margin: 6px 0; }
 .setup-sms .field { margin-top: 14px; }
 .setup-sms input { letter-spacing: .35em; font-weight: 700; }
-.setup-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
-.setup-actions .button { flex: 1 1 190px; }
+.profile-phone { position: relative; }
+.profile-phone span {
+  position: absolute; inset: 0 auto 0 14px; display: flex; align-items: center;
+  gap: 12px; color: #66738c; font-weight: 500; pointer-events: none;
+}
+.profile-phone span::after { content: ""; height: 20px; width: 1px; background: #d6def2; }
+.profile-page .field .profile-phone input { width: 100%; padding-left: 72px; }
+.setup-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }
+.profile-page .setup-actions .button {
+  display: inline-flex; align-items: center; justify-content: center; margin: 0;
+  width: 100%; min-width: 0; min-height: 48px; padding: 10px 12px; border-radius: 12px;
+  font: inherit; font-weight: 700; line-height: 1.35; text-align: center;
+}
+.setup-actions .button:only-child { grid-column: 1 / -1; }
+@media (max-width: 540px) { .setup-actions { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 540px) { .setup-wrap .field-grid { grid-template-columns: minmax(0,1fr); } }

@@ -18,10 +18,14 @@ const fields = [
   { name: "studentId", label: "Mã số học sinh", type: "text", pattern: studentIdPattern, maxLength: 25 },
 ] as const;
 
+function nationalNumber(value: string) {
+  return value.replace(/[ ().-]/g, "").replace(/^(?:\+84|84(?=\d{9}$))?0?/, "");
+}
+
 export function PersonalDetailsForm({ profile, context, email, verified }: { email: string; verified: boolean; profile: ProfileDetails; context?: AccessContext }) {
   const ready = useSyncExternalStore(subscribe, () => true, () => false);
   const [state, action, pending] = useActionState(updateProfile, {});
-  const [details, setDetails] = useState({ ...profile, phone: profile.phone.replace(/^\+84/, "") });
+  const [details, setDetails] = useState({ ...profile, phone: nationalNumber(profile.phone) });
   const [fileError, setFileError] = useState("");
   const avatarError = fileError || (state.field === "avatar" ? state.message : undefined);
   const needsCode = !verified || readVietnamMobile(details.phone) !== profile.phone;
@@ -36,11 +40,15 @@ export function PersonalDetailsForm({ profile, context, email, verified }: { ema
     <div className="field-grid">
       {fields.map(({ name, label, ...props }) => {
         const error = state.field === name && state.message;
+        const input = <input {...props} disabled={!ready} required id={`profile-${name}`} name={name} value={details[name]}
+            onChange={event => setDetails({ ...details, [name]: name === "phone" ? nationalNumber(event.target.value) : event.target.value })}
+            aria-invalid={error ? true : undefined} aria-describedby={[name === "phone" && "profile-prefix", error && `profile-${name}-error`].filter(Boolean).join(" ") || undefined} />;
         return <div className="field" key={name}>
           <label htmlFor={`profile-${name}`}>{label}</label>
-          <input {...props} disabled={!ready} required id={`profile-${name}`} name={name} value={details[name]}
-            onChange={event => setDetails({ ...details, [name]: event.target.value })}
-            aria-invalid={error ? true : undefined} aria-describedby={error ? `profile-${name}-error` : undefined} />
+          {name === "phone" ? <div className="profile-phone">
+            <span id="profile-prefix">+84</span>
+            {input}
+          </div> : input}
           {error && <small className="field-error" id={`profile-${name}-error`} role="alert">{error}</small>}
         </div>;
       })}
@@ -75,7 +83,7 @@ export function PersonalDetailsForm({ profile, context, email, verified }: { ema
     {needsCode && <section className="setup-sms">
       <h3>Xác thực số điện thoại</h3>
       {sent ? <>
-        <p role="status">Mã OTP đã được gửi qua SMS đến {details.phone}. Mã có hiệu lực tối đa 10 phút.</p>
+        <p role="status">Mã OTP đã được gửi qua SMS đến +84 {details.phone}. Mã có hiệu lực tối đa 10 phút.</p>
         <div className="field"><label htmlFor="sms-code">Mã OTP gồm 6 chữ số</label>
           <input id="sms-code" name="otp" type="text" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" required />
         </div>
@@ -84,7 +92,7 @@ export function PersonalDetailsForm({ profile, context, email, verified }: { ema
     {state.message && (!state.field || state.field === "gender") && <p className="form-error" role="alert">{state.message}</p>}
     <div className="setup-actions">
       {(!needsCode || sent) && <button className="button primary" disabled={!ready || pending}>{pending ? "Đang xử lý…" : sent ? "Xác nhận và tiếp tục" : "Lưu thông tin"}</button>}
-      {needsCode && <button className={sent ? "button outlined" : "button primary"} name="intent" value="send" formNoValidate={sent} disabled={!ready || pending}>
+      {needsCode && <button className={sent ? "button festival-button outlined" : "button primary"} name="intent" value="send" formNoValidate={sent} disabled={!ready || pending}>
         {pending ? "Đang xử lý…" : sent ? "Gửi lại mã OTP" : "Gửi mã OTP qua SMS"}
       </button>}
     </div>

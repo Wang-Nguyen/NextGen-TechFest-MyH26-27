@@ -436,6 +436,18 @@ async function completeAccount(page: Page, checkAccess = false) {
   const otp = page.getByLabel("Mã OTP gồm 6 chữ số");
   const confirm = page.getByRole("button", { name: "Xác nhận và tiếp tục" });
   if (checkAccess) {
+    await expect(page.locator("#profile-prefix")).toHaveText("+84");
+    await expect(page.locator("#profile-phone")).toHaveValue("901234567");
+    const originalSize = page.viewportSize()!;
+    for (const width of [1280, 375]) {
+      await page.setViewportSize({ width, height: 840 });
+      const a = (await confirm.boundingBox())!;
+      const b = (await page.getByRole("button", {name:"Gửi lại mã OTP"}).boundingBox())!;
+      expect(a.height).toBe(b.height);
+      expect(a.width).toBe(b.width);
+      expect(width > 540 ? a.y : a.x).toBe(width > 540 ? b.y : b.x);
+    }
+    await page.setViewportSize(originalSize);
     await otp.fill("000000");
     await confirm.click();
     await expect(page.getByText(/Mã OTP không đúng/)).toBeVisible();
