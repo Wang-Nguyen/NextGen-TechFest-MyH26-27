@@ -562,13 +562,9 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
       await page.getByRole("button", { name: "Gửi đăng ký", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Bạn đã đăng ký thành công" })).toBeVisible({ timeout: 15_000 });
       const confirmationQr = page.getByRole("img", { name: `Mã QR đăng ký ${label}` });
-      await expect(confirmationQr).toBeVisible();
-      const originalQr = await confirmationQr.getAttribute("src");
-      expect(originalQr).toMatch(/^data:image\/png;base64,/);
+      await expect(confirmationQr).toHaveCount(0);
       const issued = database.prepare("SELECT registration_code FROM ops_program_registrations WHERE site_id=? AND email=?").get(id, email);
       expect(issued?.registration_code).toMatch(/^[a-f0-9]{32}$/);
-      const { data, info } = await sharp(Buffer.from(originalQr!.split(",")[1], "base64")).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-      expect(decodeQr(new Uint8ClampedArray(data), info.width, info.height)?.data).toBe(programAttendancePayload(String(issued!.registration_code)));
       database.prepare("INSERT INTO ops_tracks VALUES(?,?,'Thể lệ',10)").run(track, contestTitle);
       database.prepare("INSERT INTO ops_track_approvals(track_id,author,deadline,approved_at) VALUES(?,'operator',1,1)").run(track);
       database.prepare("INSERT INTO ops_track_editorial VALUES(?,'{}',1)").run(track);
@@ -582,11 +578,7 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
       for (const path of ["/ngay-hoi/"+id,"/cuoc-thi/"+track]) {
         await page.goto(path);
         await expect(page.getByRole("button",{name:/Quét QR/})).toHaveCount(0);
-        await page.getByRole("button",{name:/^Hiện QR/}).click();
-        const qr=page.getByRole("dialog",{name:"Mã QR đăng ký"}).getByRole("img");
-        await expect(qr).toBeVisible();
-        if(path.startsWith("/ngay-hoi")) await expect(qr).toHaveAttribute("src",originalQr!);
-        else await expect(qr).not.toHaveAttribute("src",originalQr!);
+        await expect(page.getByRole("button",{name:/^Hiện QR/})).toHaveCount(0);
       }
       await page.goto("/tai-khoan");
       const registrations = page.getByRole("region", { name: "Chương trình đã đăng ký" });
@@ -602,7 +594,9 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
       await expect(savedQr).not.toBeVisible();
       await trigger.click();
       await expect(savedQr).toBeVisible();
-      await expect(savedQr).toHaveAttribute("src", originalQr!);
+      const originalQr = await savedQr.getAttribute("src");
+      const { data, info } = await sharp(Buffer.from(originalQr!.split(",")[1], "base64")).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      expect(decodeQr(new Uint8ClampedArray(data), info.width, info.height)?.data).toBe(programAttendancePayload(String(issued!.registration_code)));
       const dialogBounds = (await qrDialog.boundingBox())!;
       expect(Math.abs(dialogBounds.x + dialogBounds.width / 2 - 187.5)).toBeLessThan(3);
       expect(Math.abs(dialogBounds.y + dialogBounds.height / 2 - 400)).toBeLessThan(3);
@@ -610,6 +604,9 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
       await qrDialog.getByRole("button", { name: "Đóng", exact: true }).click();
       await expect(qrDialog).not.toBeVisible();
       await expect(trigger).toBeFocused();
+      await contests.getByRole("button", {name:/^Hiện QR/}).click();
+      await expect(qrDialog.getByRole("img")).not.toHaveAttribute("src", originalQr!);
+      await qrDialog.getByRole("button", {name:"Đóng", exact:true}).click();
       const profile = page.locator(".profile-wrap");
       expect(await profile.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
 

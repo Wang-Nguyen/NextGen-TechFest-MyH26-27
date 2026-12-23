@@ -4,20 +4,6 @@
 .registration-qr-heading svg { color: #155c43; flex: none; }
 .registration-qr-heading h2 { margin: 0; font-size: 1.2rem; }
 .registration-qr-confirmation > a { justify-self: start; }
-.registration-qr-content {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 14px 18px;
-  padding: 14px;
-  border: 1px solid #e5dfee;
-  border-radius: 12px;
-  background: #f8f5fc;
-  color: var(--festival-type);
-}
-.registration-qr-content img { width: 176px; max-width: 100%; height: auto; border-radius: 8px; }
-.registration-qr-content > div { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
-.registration-qr-content p { margin: 5px 0 0; color: #564d64; }
 .registration-qr-trigger {
   display: inline-flex;
   align-items: center;
@@ -87,10 +73,7 @@
 @media (pointer: coarse) {
   .registration-qr-trigger { min-height: 44px; }
 }
-@media (max-width: 460px) {
-  .registration-qr-content { justify-content: center; text-align: center; }
-  .registration-qr-content > div { flex-basis: 100%; }
-}
+
 
 .registration-qr-dialog-panel[data-assessment="true"] .registration-qr-dialog-heading {
   grid-template-columns: auto minmax(0, 1fr) auto;

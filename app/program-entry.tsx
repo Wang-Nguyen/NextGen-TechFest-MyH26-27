@@ -8,7 +8,7 @@ import { InteriorHero } from "./festival-ui";
 import { EventInformation, ProgramRegistration } from "./program-details";
 import { registerForProgram } from "./program-registration-action";
 import ProgramRegistrationForm from "./program-registration-form";
-import ProgramRegistrationQr from "./program-registration-qr";
+import { RegistrationConfirmation } from "./program-registration-qr";
 import RegistrationAccess, { registrationAccessMessage } from "./registration-access";
 
 export default async function ProgramEntry({ kind, id, title, info, deadline, ended, event }: {
@@ -37,7 +37,7 @@ export default async function ProgramEntry({ kind, id, title, info, deadline, en
           ended={ended} registered={registered} />}
       {contest && <Link href={`/cuoc-thi/${id}`} className="festival-button outlined">Xem thể lệ hạng mục</Link>}
     </InteriorHero>
-    {code && <ProgramRegistrationQr code={code} title={title} confirmation />}
+    {registered && <RegistrationConfirmation />}
     {event && <EventInformation record={event} showSummary={needsSignIn} />}
     {showForm && <ProgramRegistrationForm questions={registrationQuestions(info.registrationQuestions)}
       action={registerForProgram.bind(null, kind, id, info.registrationQuestions, team)}

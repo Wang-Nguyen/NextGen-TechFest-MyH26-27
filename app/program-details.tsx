@@ -57,9 +57,9 @@ export function ProgramRegistration({ info, fallbackDeadline, entryHref, ended, 
   return <a className="festival-button program-registration-action" href={info.registrationUrl} rel="noopener noreferrer">{label}</a>;
 }
 
-type DetailProps = { record: Program; coverSrc?: string; registered?: boolean; attendance?: ReactNode };
+type DetailProps = { record: Program; coverSrc?: string; registered?: boolean };
 
-export function EventProgram({ record: site, coverSrc, entryHref, registered, attendance }: DetailProps & { entryHref?: string }) {
+export function EventProgram({ record: site, coverSrc, entryHref, registered }: DetailProps & { entryHref?: string }) {
   const info = editorialData(site.details);
   const day = String(site.day);
   return <>
@@ -67,7 +67,6 @@ export function EventProgram({ record: site, coverSrc, entryHref, registered, at
       <Link className="festival-button outlined" href="/ngay-hoi">Lịch ngày hội</Link>
       <ProgramRegistration info={info} fallbackDeadline={eventRegistrationDeadline(day, info.endDay)} entryHref={entryHref}
         ended={Boolean(site.ended_at)} registered={registered} />
-      {attendance}
     </ProgramHero>
     <EventInformation record={site} />
   </>;
@@ -108,7 +107,7 @@ export function EventInformation({ record: site, showSummary }: { record: Progra
     </div>;
 }
 
-export function ContestProgram({ record: contest, coverSrc, preview = false, registered, attendance }: DetailProps & { preview?: boolean }) {
+export function ContestProgram({ record: contest, coverSrc, preview = false, registered }: DetailProps & { preview?: boolean }) {
   const info = editorialData(contest.details);
   const deadline = contest.deadline ? Number(contest.deadline) : undefined;
   const format = contestFormats.find(item => item.value === info.format)?.label;
@@ -117,7 +116,6 @@ export function ContestProgram({ record: contest, coverSrc, preview = false, reg
       <ProgramRegistration info={info} fallbackDeadline={deadline} entryHref={preview ? undefined : contestEntryPath(String(contest.id))}
         ended={Boolean(contest.ended_at)} registered={registered} />
       <Link className="festival-button outlined" href="/cuoc-thi">Tất cả hạng mục</Link>
-      {attendance}
     </ProgramHero>
     <div className="section container program-detail">
       <div>
