@@ -22,19 +22,20 @@ export default function AdminImportFile({ name, label, template, hint, onFileCha
 
   function selectFile(control: HTMLInputElement) {
     const file = control.files?.[0];
-    const limit = allowDocuments && file && /\.(docx|pdf|txt)$/i.test(file.name) ? 4 * adminWorkbookMaxBytes : adminWorkbookMaxBytes;
+    const limit = allowDocuments && file && /\.(docx|pdf|txt|jpe?g|png|webp)$/i.test(file.name) ? 4 * adminWorkbookMaxBytes : adminWorkbookMaxBytes;
     let message = "";
-    if (file && allowDocuments && !/\.(docx|pdf|xlsx|txt)$/i.test(file.name)) message = "Chọn tệp DOCX, PDF, XLSX hoặc TXT.";
+    if (file && allowDocuments && !/\.(docx|pdf|xlsx|txt|jpe?g|png|webp)$/i.test(file.name)) message = "Chọn DOCX, PDF, XLSX, TXT, JPG, PNG hoặc WebP.";
     else if (file && !file.size) message = "Tệp đã chọn không có nội dung.";
     else if (file && file.size > limit) message = `Tệp vượt quá ${limit / adminWorkbookMaxBytes} MB.`;
     if (message) control.value = "";
+    control.setCustomValidity(allowDocuments && !message && /\.(jpe?g|png|webp)$/i.test(file?.name ?? "") ? "Nhận diện ảnh bằng AI trước khi lưu." : "");
     setError(message);
     setFileName(message ? "" : file?.name ?? "");
     onFileChange?.(message ? null : file ?? null);
   }
 
   const picker = <input ref={input} type="file" name={name} aria-label={label}
-    accept={allowDocuments ? ".docx,.pdf,.xlsx,.txt" : ".xlsx"}
+    accept={allowDocuments ? ".docx,.pdf,.xlsx,.txt,.png,.jpg,.jpeg,.webp" : ".xlsx"}
     aria-describedby={hintId} onChange={event => selectFile(event.currentTarget)} />;
   const remove = <button type="button" className="admin-icon-button" aria-label="Bỏ tệp đã chọn" onClick={() => {
     if (!input.current) return;
@@ -83,7 +84,7 @@ export default function AdminImportFile({ name, label, template, hint, onFileCha
         {picker}
         {fileName ? <FileCheck2 size={23} aria-hidden /> : <Upload size={23} aria-hidden />}
         <strong role="status">{fileName || "Kéo thả tệp vào đây hoặc bấm để chọn"}</strong>
-        <small id={hintId}>{fileName ? "Bấm để thay tệp" : "DOCX hoặc PDF · Tối đa 4 MB"}</small>
+        <small id={hintId}>{fileName ? "Bấm để thay tệp" : "DOCX, PDF, TXT, JPG, PNG, WebP · 4 MB hoặc XLSX · 1 MB"}</small>
       </label>
       {fileName && remove}
     </div>

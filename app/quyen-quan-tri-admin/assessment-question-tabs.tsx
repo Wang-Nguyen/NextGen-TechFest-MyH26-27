@@ -13,7 +13,6 @@ import { OperationField, OperationFieldError } from "./operation-field-error";
 const tabs = [
   { label: "Tải file lên", icon: FileUp },
   { label: "Soạn câu trắc nghiệm", icon: ListChecks },
-  { label: "Nhận diện bằng AI", icon: Sparkles },
 ] as const;
 
 const subscribe = () => () => {};
@@ -46,8 +45,7 @@ export default function AssessmentQuestionTabs() {
     </div>
     <fieldset className="assessment-question-panel" id={`${id}-panel-0`} role="tabpanel" aria-labelledby={`${id}-tab-0`}
       hidden={active !== 0} disabled={active !== 0}>
-      <AdminImportFile name="assessmentFile" label="Tệp đề bài"
-        template={{ docx: "/techfest/mau-de-danh-gia.docx", pdf: "/techfest/mau-de-danh-gia.pdf" }} />
+      <AssessmentUpload />
     </fieldset>
     <fieldset className="assessment-question-panel" id={`${id}-panel-1`} role="tabpanel" aria-labelledby={`${id}-tab-1`}
       hidden={active !== 1} disabled={active !== 1}>
@@ -65,24 +63,19 @@ export default function AssessmentQuestionTabs() {
         <Plus size={16} aria-hidden="true" /> Thêm câu hỏi
       </button>
     </fieldset>
-    <fieldset className="assessment-question-panel" id={`${id}-panel-2`} role="tabpanel" aria-labelledby={`${id}-tab-2`}
-      hidden={active !== 2} disabled={active !== 2}>
-      <AiQuestions />
-    </fieldset>
   </div>;
 }
 
-function AiQuestions() {
+function AssessmentUpload() {
   const [items, setItems] = useState<(RecognizedQuestion & { key: number })[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const reset = useRef<HTMLDialogElement>(null);
-  const source = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
   const next = useRef(0);
   const prompts = items.map(item => item.prompt.trim().toLocaleLowerCase("vi"));
   const duplicates = prompts.flatMap((p,i) => p && prompts.indexOf(p) !== i ? [i+1] : []);
   async function analyze() {
-    const file = source.current?.files?.[0];
     if (!file || file.size > 4194304) return setError("Chọn tệp tối đa 4 MB.");
     const data = new FormData();
     data.set("source", file);
@@ -97,23 +90,31 @@ function AiQuestions() {
     } finally { setBusy(false); }
   }
   return <>
-    {!items.length ? <div className="assessment-ai-source">
-      <label className="ops-field">Đề trắc nghiệm · Tối đa 4 MB
-        <input ref={source} type="file" required disabled={busy} accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.webp"
-          onChange={event => { event.target.setCustomValidity("Bấm Nhận diện đề trước khi lưu."); setError(""); }} />
-      </label>
-      <button type="button" className="admin-primary" disabled={busy} onClick={analyze}>
-        <Sparkles size={16} aria-hidden />{busy ? "Đang nhận diện…" : "Nhận diện đề"}
-      </button>
-      <small>PDF, ảnh, TXT hoặc văn bản DOCX · Tối đa 20 câu. Tệp hoặc nội dung được gửi đến Google Gemini khi bấm nhận diện.</small>
-      {error && <p role="alert">{error}</p>}
-    </div> : <>
+    {!items.length ? <>
+      <div inert={busy}>
+        <AdminImportFile name="assessmentFile" label="Tệp đề bài"
+          onFileChange={selected => { setFile(selected); setError(""); }}
+          template={{ docx: "/techfest/mau-de-danh-gia.docx", pdf: "/techfest/mau-de-danh-gia.pdf" }} />
+      </div>
+      {!file?.name.toLowerCase().endsWith(".xlsx") && <div className="assessment-ai-source">
+        <small>Gemini chỉ nhận tệp hoặc nội dung khi bạn bấm nhận diện. Tối đa 20 câu.</small>
+        <button type="button" className="admin-primary" disabled={!file || busy} onClick={async event => {
+          const input = event.currentTarget.form?.querySelector<HTMLInputElement>('input[name="assessmentFile"]');
+          const validity = input?.validationMessage ?? "";
+          input?.setCustomValidity("Vui lòng chờ nhận diện xong.");
+          try { await analyze(); } finally { input?.setCustomValidity(validity); }
+        }}>
+          <Sparkles size={16} aria-hidden />{busy ? "Đang nhận diện…" : "Nhận diện bằng AI"}
+        </button>
+        {error && <p role="alert">{error}</p>}
+      </div>}
+    </> : <>
       <div className="bank-heading">
         <strong>{items.length} câu · Kiểm tra nội dung và đáp án trước khi lưu</strong>
         <button type="button" className="festival-button outlined admin-button-refined" onClick={() => reset.current?.showModal()}>
           <FileUp size={16} aria-hidden /> Nhập lại
         </button>
-        <ConfirmationDialog dialog={reset} kind="discard" title="Nhập lại đề?" message="Các câu vừa nhận diện và thay đổi chưa lưu sẽ bị bỏ." actionLabel="Nhập lại" onConfirm={() => setItems([])} />
+        <ConfirmationDialog dialog={reset} kind="discard" title="Nhập lại đề?" message="Các câu vừa nhận diện và thay đổi chưa lưu sẽ bị bỏ." actionLabel="Nhập lại" onConfirm={() => { setItems([]); setFile(null); }} />
       </div>
       {!!duplicates.length && <p role="status">Trùng nội dung với câu trước · Câu {duplicates.join(", ")}</p>}
       <p className="supporting">Năng lực số cần 20 câu, nghề nghiệp cần 12 câu. Mỗi câu chọn một đáp án đúng.</p>

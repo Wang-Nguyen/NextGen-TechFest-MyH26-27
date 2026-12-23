@@ -1647,13 +1647,14 @@ test("Gemini preview requires review before saving imported questions", async ({
   const title = "Đề AI " + randomUUID();
   await page.getByLabel("Tên bộ đề").fill(title);
   await page.getByRole("radio", {name:"Nghề nghiệp"}).check();
-  const ai = page.getByRole("tab",{name:"Nhận diện bằng AI"});
+  const ai = page.getByRole("tab",{name:"Tải file lên"});
+  await expect(page.getByRole("tab",{name:"Nhận diện bằng AI"})).toHaveCount(0);
   await ai.click();
   await page.setViewportSize({width:375,height:850});
-  await page.locator(".assessment-ai-source input").setInputFiles({name:"de.txt",mimeType:"text/plain",buffer:Buffer.from("Câu hỏi")});
+  await page.getByLabel("Tệp đề bài").setInputFiles({name:"de.txt",mimeType:"text/plain",buffer:Buffer.from("Câu hỏi")});
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
-  await page.getByRole("button",{name:"Nhận diện đề"}).click();
-  const panel = page.getByRole("tabpanel", {name:"Nhận diện bằng AI"});
+  await page.getByRole("button",{name:"Nhận diện bằng AI"}).click();
+  const panel = page.getByRole("tabpanel", {name:"Tải file lên"});
   await expect(panel.locator("textarea")).toHaveCount(12);
   const first = panel.getByRole("group",{name:"Câu 1",exact:true});
   await expect(first.getByLabel("Đáp án đúng")).toHaveValue("");
