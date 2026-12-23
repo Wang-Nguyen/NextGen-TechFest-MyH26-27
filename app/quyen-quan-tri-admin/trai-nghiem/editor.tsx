@@ -107,9 +107,6 @@ export function Settings({
       }}>
         <label>Tên hoạt động<input name="title" required maxLength={120} defaultValue={task.title} /></label>
         <input type="hidden" name="revision" value={task.revision} />
-        <label>
-          <input type="checkbox" name="open" defaultChecked={c.open} /> Mở đăng ký
-        </label>
         <label className="xp-wide">
           Hướng dẫn nhiệm vụ
           <textarea required name="instruction" defaultValue={c.instruction} />
@@ -117,10 +114,10 @@ export function Settings({
         <label>
           Điều kiện tham gia
           <select name="site" defaultValue={task.site}>
-            <option value="">Mọi tài khoản đã xác thực</option>
+            <option value="">Mọi tài khoản</option>
             {sites.map((s) => (
               <option key={s.id} value={s.id}>
-                Có suất tại {s.label}
+                {s.label}
               </option>
             ))}
           </select>
@@ -190,8 +187,8 @@ export function Settings({
             Tiêu chí và điểm tối đa, mỗi dòng một mục
             <textarea name="criteria" rows={5} defaultValue={c.criteria.map((p) => p.join(": ")).join("\n")} />
           </label>
-          <label>
-            Tổng hợp điểm sau khi tất cả Mentor hoàn tất
+          <label className="xp-rule">
+            Cách tính điểm
             <select name="rule" defaultValue={c.rule}>
               <option value="average">Trung bình</option>
               <option value="max">Cao nhất</option>
@@ -200,6 +197,9 @@ export function Settings({
           </label>
           {!quiz && <MentorPicker assigned={assigned} people={mentors.map(m => ({id:m.id, name:m.label, detail:"Mentor"}))} />}
         </fieldset>
+        <label className="xp-wide xp-open">
+          <input type="checkbox" name="open" defaultChecked={c.open} /> Mở đăng ký
+        </label>
         {notice.error && <p className="xp-wide" role="alert">{notice.error}</p>}
         <div className="xp-wide xp-settings-footer">
           <button type="button" disabled={busy} onClick={e => { setNotice({}); e.currentTarget.closest("dialog")?.close(); }}>

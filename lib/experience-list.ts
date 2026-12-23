@@ -1,5 +1,5 @@
 import { rows, globalOperator, scopeFilter, siteScope, schoolScope, can, type Viewer } from "./admin-operations";
-import { allowed, catalog, check, taskById } from "./experience";
+import { workScope, allowed, catalog, check, taskById } from "./experience";
 import { stages, stamp } from "./experience-model";
 export type Filters = Record<string, string | undefined>;
 export const size = 10;
@@ -9,8 +9,9 @@ export function pageOf(f: Filters) {
 export function listPeople(v: Viewer, f: Filters, all = false) {
   const t = taskById(f.xp ?? "");
   check(allowed(v, t));
-  const conditions = ["p.activity=?"];
-  const values: (string | number)[] = [t.id];
+  const scope=workScope(v);
+  const conditions = ["p.activity=?",scope.sql];
+  const values: (string | number)[] = [t.id,...scope.values];
   if (f.find) {
     conditions.push(
       "LOWER(r.first_name || ' ' || r.last_name || ' ' || r.first_name || ' ' || p.code || ' ' || p.school || ' ' || p.classroom || ' ' || w.team) LIKE LOWER(?)",
@@ -57,8 +58,8 @@ export function listPeople(v: Viewer, f: Filters, all = false) {
     ...(all ? [] : [size, (pageOf(f) - 1) * size]),
   );
   const names = rows(
-    "SELECT s.label FROM ops_experience_mentors a JOIN ops_staff s ON a.mentor=s.id WHERE activity=?",
-    t.id,
+    `SELECT s.label FROM ops_experience_mentors a JOIN ops_staff s ON a.mentor=s.id WHERE activity=? AND ${scopeFilter("s.scope","school")}`,
+    t.id,schoolScope(v),
   )
     .map((x) => x.label)
     .join(", ");
@@ -99,7 +100,8 @@ export const headings = [
   "Điểm",
   "Mentor",
 ];
-export function activityStats() {
+export function activityStats(v: Viewer) {
+  const scope=workScope(v);
   return rows(`SELECT p.activity,COUNT(*) AS people,
     SUM(CASE WHEN w.state='new' AND a.id IS NULL THEN 1 ELSE 0 END) AS untouched,
     SUM(CASE WHEN w.version>0 AND (s.submitted IS NOT NULL OR w.version>1) OR a.submitted_at IS NOT NULL THEN 1 ELSE 0 END) AS submitted,
@@ -110,7 +112,7 @@ export function activityStats() {
     JOIN ops_experiences t ON t.id=p.activity
     LEFT JOIN ops_experience_versions s ON s.work=w.id AND s.version=w.version
     LEFT JOIN ops_assessment_attempts a ON a.id=(SELECT x.id FROM ops_assessment_attempts x WHERE x.email=p.email AND x.version_id=t.version_id ORDER BY x.started_at DESC LIMIT 1)
-    GROUP BY p.activity`);
+    WHERE ${scope.sql} GROUP BY p.activity`,...scope.values);
 }
 export function missingRoster(v: Viewer, f: Filters) {
   check(can(v, "tests") && (globalOperator(v) || v.role === "school" || v.role === "coordinator"));

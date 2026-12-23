@@ -2657,8 +2657,10 @@ test("experience photo upload, draft, review and release",async({page,browser,ba
       const username = randomUUID().slice(0,8);
       const password = randomUUID();
       const db = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
-      const accountId = randomUUID();
-      db.prepare("INSERT INTO ops_staff VALUES(?,?,?,?,?,?,1)").run(accountId,username,"Mentor An",await hashPassword(password),"mentor",null);
+      const accountId = randomUUID(), unit = randomUUID();
+      db.prepare("INSERT INTO ops_schools VALUES(?,?)").run(unit,unit);
+      db.prepare("INSERT INTO ops_school_members VALUES(?,?)").run(email,unit);
+      db.prepare("INSERT INTO ops_staff VALUES(?,?,?,?,?,?,1)").run(accountId,username,"Mentor An",await hashPassword(password),"mentor",unit);
       db.prepare("INSERT INTO ops_super_admins(staff_id,totp_secret) VALUES(?,?)").run(accountId,"A".repeat(32));
       db.close();
       await mentor.goto(path);
@@ -3001,6 +3003,7 @@ test("school zone creation and manager assignment restrict the next login", asyn
     await page.goto(root+"?m=schools");
     await expect(page.getByText(school,{exact:true})).toBeVisible();
     await expect(page.getByText(outside,{exact:true})).toHaveCount(0);
+    await expect(page.getByText("Tài khoản tạo",{exact:true})).toHaveCount(0);
     await expect(panel).toHaveCount(0);
   } finally {
     db.prepare("DELETE FROM ops_staff_sessions WHERE staff_id=?").run(account);
@@ -3092,7 +3095,7 @@ test("all staff roles have scoped navigation and restricted report downloads", a
   try {
     for(const [role,main,canExport] of [
       ["super","staff",true],["operations","events",true],["coordinator","events",true],
-      ["school","schools",true],["checkin","events",false],["mentor","my-mentor",false],
+      ["school","tests",true],["checkin","events",false],["mentor","my-mentor",false],
       ["judge","contests",false],["editor","content",false],["approver","news-review",false],
       ["auditor","reports",true],
     ] as const) {
@@ -3109,6 +3112,9 @@ test("all staff roles have scoped navigation and restricted report downloads", a
       await page.fill("[name=code]",String((mac.readUInt32BE(mac[19]&15)&0x7fffffff)%1000000).padStart(6,"0"));
       await page.getByRole("button",{name:"Đăng nhập",exact:true}).click();
       await expect(page.locator("nav a[href$='?m="+main+"']").first(),role).toBeVisible();
+      const directory = page.locator("nav a[href$='?m=schools']").first();
+      if (role==="operations" || role==="super") await expect(directory).toBeVisible();
+      else await expect(directory).toHaveCount(0);
       expect((await page.request.get(root+"/bao-cao/csv")).status(),role).toBe(canExport?200:403);
       for(const width of [390,768,1366]){
         await page.setViewportSize({width,height:850});

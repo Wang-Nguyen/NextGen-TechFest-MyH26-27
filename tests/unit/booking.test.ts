@@ -189,9 +189,10 @@ it("uses the configured ADMIN01 authenticator without email login",async()=>{
 });
 
 it("checks active status and TOTP for regular staff and requires Super Admin approval",async()=>{
+  database.exec("INSERT INTO ops_schools VALUES('unit','Unit')");
   for(const role of ["operations","super"]) {
     const form=new FormData();
-    for(const [key,value] of Object.entries({operation:"add",role,label:role,username:"test-"+role,totpSecret:"A".repeat(32)})) form.set(key,value);
+    for(const [key,value] of Object.entries({operation:"add",scope:"unit",role,label:role,username:"test-"+role,totpSecret:"A".repeat(32)})) form.set(key,value);
     await perform(admin,"staff",form,"preview",await hashPassword(password));
     const id=String(rows("SELECT id FROM ops_staff WHERE role=?",role)[0].id);
     if(role==="super") {
@@ -204,8 +205,9 @@ it("checks active status and TOTP for regular staff and requires Super Admin app
     expect(await signInWithTotp("test-"+role,"incorrect",codeAt(now))).toBeUndefined();
     const token=await signInWithTotp("test-"+role,password,codeAt(now));
     const viewer=adminViewer(token)!;
-    expect(viewer.role).toBe(role);
-    expect(can(viewer,"participants")).toBe(role==="super");
+    expect(viewer.directoryRole).toBe(role);
+    expect(can(viewer,"schools")).toBe(true);
+    expect(can(viewer,"participants")).toBe(false);
     expect(await signInWithTotp("test-"+role,password,codeAt(now))).toBeUndefined();
     database.prepare("UPDATE ops_staff SET active=0 WHERE id=?").run(id);
     expect(adminViewer(token)).toBeUndefined();
@@ -308,7 +310,8 @@ it("only lets the owner rotate credentials, and never partially applies invalid 
 
 it("recovers staff TOTP once and revokes existing sessions",async()=>{
   const form=new FormData();
-  for(const [key,value] of Object.entries({operation:"add",role:"operations",label:"Ops",username:"recover-test",totpSecret:"A".repeat(32)})) form.set(key,value);
+  database.exec("INSERT INTO ops_schools VALUES('unit','Unit')");
+  for(const [key,value] of Object.entries({operation:"add",scope:"unit",role:"operations",label:"Ops",username:"recover-test",totpSecret:"A".repeat(32)})) form.set(key,value);
   await perform(admin,"staff",form,"preview",await hashPassword(password));
   const token=await signInWithTotp("recover-test",password,codeAt(now));
   expect(adminViewer(token)).toBeDefined();

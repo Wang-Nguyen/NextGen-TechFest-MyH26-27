@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import type { SQLInputValue } from "node:sqlite";
 import sharp from "sharp";
 import { db } from "./store";
-import { rows, audit, globalOperator, profileMentors, type Viewer } from "./admin-operations";
-import { allScope } from "./admin-scope";
+import { rows, audit, globalOperator, schoolScope, scopeFilter, profileMentors, type Viewer } from "./admin-operations";
+
 import {
   tasks,
   defaults,
@@ -79,18 +79,36 @@ export function taskById(id: string) {
 function ensureTask(t: Task) {
   run("INSERT INTO ops_experiences(id,config) VALUES(?,?) ON CONFLICT(id) DO NOTHING", t.id, JSON.stringify(t.config));
 }
-export function mentors(site: string) {
-  return site
-    ? profileMentors(site)
-    : rows("SELECT id,label,username FROM ops_staff WHERE role='mentor' AND active=1 AND (scope=? OR scope IS NULL) ORDER BY label", allScope);
+export function mentors(site: string, v: Viewer) {
+  return profileMentors(site,v);
 }
-export function allowed(v: Viewer, t: Task) {
-  if (globalOperator(v)) return true;
-  return (
-    v.role === "mentor" &&
-    mentors(t.site).some((m) => m.id === v.id) &&
-    !!one("SELECT 1 FROM ops_experience_mentors WHERE activity=? AND mentor=?", t.id, v.id)
-  );
+
+// Every member of a team must belong to the viewer's unit. Never trust a typed school name.
+export function workScope(v: Viewer) {
+  const scope = schoolScope(v);
+  if (scope === null) return {sql:"1=1", values:[]};
+  return {
+    sql: `EXISTS (SELECT 1 FROM ops_experience_members x WHERE x.work=w.id)
+      AND NOT EXISTS (SELECT 1 FROM ops_experience_members x
+        LEFT JOIN ops_school_members unit ON unit.email=x.email
+        WHERE x.work=w.id AND (unit.school_id IS NULL OR NOT ${scopeFilter("unit.school_id","school")}))`,
+    values:[scope],
+  };
+}
+
+export function assignedForWork(activity: string, work: string) {
+  return rows(`SELECT a.mentor FROM ops_experience_mentors a JOIN ops_staff s ON s.id=a.mentor
+    WHERE a.activity=? AND s.active=1 AND s.role='mentor' AND NOT EXISTS (
+      SELECT 1 FROM ops_experience_members x LEFT JOIN ops_school_members unit ON x.email=unit.email
+      WHERE x.work=? AND (unit.school_id IS NULL OR s.scope IS NULL OR unit.school_id<>s.scope))`, activity,work);
+}
+
+export function allowed(v: Viewer, t: Task, work?: string) {
+  if (!globalOperator(v) && !(v.role==="mentor" && mentors(t.site,v).some(m=>m.id===v.id)
+    && one("SELECT 1 FROM ops_experience_mentors WHERE activity=? AND mentor=?",t.id,v.id))) return false;
+  if (!work) return true;
+  const scope=workScope(v);
+  return !!one(`SELECT 1 FROM ops_experience_work w WHERE w.id=? AND w.activity=? AND ${scope.sql}`,work,t.id,...scope.values);
 }
 export function quizOptions() {
   return rows("SELECT id,title,definition FROM ops_assessment_versions WHERE track='digital' AND state='published'")
@@ -125,11 +143,17 @@ export function changeListing(v: Viewer, id: string, revision: number, operation
   });
 }
 
-function mentorIds(site: string, f: FormData) {
+function mentorIds(v: Viewer, activity: string, site: string, f: FormData) {
   const ids = Array.from(new Set(f.getAll("mentor").map(String))).sort();
-  const available = mentors(site);
+  const available = mentors(site,v);
   check(ids.every(key => available.some(m => m.id === key)), "Mentor chưa được cấp quyền cho điểm này.");
-  return ids;
+  const unit = schoolScope(v);
+  if (unit !== null) {
+    const others = rows(`SELECT a.mentor FROM ops_experience_mentors a JOIN ops_staff s ON a.mentor=s.id
+      WHERE a.activity=? AND NOT ${scopeFilter("s.scope","school")}`,activity,unit);
+    ids.push(...others.map(r=>String(r.mentor)));
+  }
+  return ids.sort();
 }
 
 function replaceMentors(v: Viewer, id: string, ids: string[]) {
@@ -145,7 +169,7 @@ export function assignMentors(v: Viewer, id: string, f: FormData) {
     check(task.revision === number(f, "revision", 1e9), "Hoạt động đã thay đổi. Hãy tải lại.");
     check(!one("SELECT 1 FROM ops_experience_work WHERE activity=? AND state IN ('grading','graded') AND released IS NULL LIMIT 1", id),
       "Không thể đổi Mentor khi đang chấm hoặc chờ công bố.");
-    const ids = mentorIds(task.site, f);
+    const ids = mentorIds(v,id,task.site, f);
     ensureTask(task);
     replaceMentors(v, id, ids);
     run("UPDATE ops_experiences SET revision=revision+1 WHERE id=?", id);
@@ -212,7 +236,7 @@ export function configure(v: Viewer, id: string, f: FormData) {
         quizOptions().some((x) => x.id === quiz),
         "Chọn đề đang mở gồm 20 câu trong 12 phút.",
       );
-    const ids = mentorIds(site, f);
+    const ids = mentorIds(v,id,site, f);
     if (one("SELECT 1 FROM ops_experience_work WHERE activity=? LIMIT 1", id)) {
       check(
         site === t.site && mode === t.config.mode && quiz === t.quiz,
@@ -429,7 +453,7 @@ export function evidence(image: string, thumb: boolean, email?: string, v?: View
     );
     check(
       (email && one("SELECT 1 FROM ops_experience_members WHERE work=? AND email=?", w.id, email)) ||
-        (v && allowed(v, taskById(w.activity))),
+        (v && allowed(v, taskById(w.activity),w.id)),
     );
   }
   const data = db()
@@ -516,12 +540,12 @@ export function grade(v: Viewer, id: string, f: FormData) {
   return transaction(() => {
     const w = getWork(id),
       t = taskById(w.activity);
-    check(!w.released && ["sent", "grading", "graded"].includes(w.state) && allowed(v, t));
+    check(!w.released && ["sent", "grading", "graded"].includes(w.state) && allowed(v, t,id));
     if (f.has("configRevision"))
       check(number(f, "configRevision", 1e9) === t.revision, "Tiêu chí đã thay đổi. Vui lòng tải lại.");
     check(w.revision === number(f, "revision", 1e9), "Bài đã thay đổi. Hãy mở lại trước khi chấm.");
     const action = text(f, "intent");
-    const assigned = rows("SELECT mentor FROM ops_experience_mentors WHERE activity=?", t.id);
+    const assigned = assignedForWork(t.id,id);
     if (action === "release") {
       check(globalOperator(v) && w.state === "graded");
       const marks = reviews(id).filter((r) => r.version === w.version && r.action === "finish");

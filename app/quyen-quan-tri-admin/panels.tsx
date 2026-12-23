@@ -12,7 +12,7 @@ import Form from "next/form";
 import { MapPinPlus, UserRoundPlus, MapPinned, School, Activity, Archive, ArrowLeft, ArrowUpRight, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, CircleX, ClipboardCheck, ClipboardList, Clock3, Download, Eye, FileText, FolderOpen, FolderTree, History, ImageIcon, Inbox, LockKeyhole, Pencil, QrCode, Save, Search, Send, Square, Ticket, Trash2, Trophy, Upload, UserMinus, UserRound, UsersRound, X, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import DefinitionEditor from "./danh-gia-truc-tuyen/tao/editor";
-import { libraryFiles, articleCategoryIds, assessmentBankStatus, availableScopeTargets, can, canExportSupport, canManageProgramAttendance, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, programRegistrationResponseCount, programRegistrationResponses, publishedSites, rosterFor, rows, roles, schoolsFor, groupAccess, zoneEventAccess, zoneManagers, schoolScope, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
+import { libraryFiles, articleCategoryIds, assessmentBankStatus, can, canExportSupport, canManageProgramAttendance, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, programRegistrationResponseCount, programRegistrationResponses, publishedSites, rosterFor, rows, roles, schoolsFor, groupAccess, zoneEventAccess, zoneManagers, schoolScope, scopeFilter, siteScope, type Viewer } from "@/lib/admin-operations";
 import { reportData, parseReportDates, reportDateParams, reportTable, reportTitles, type ReportKind } from "@/lib/admin-reports";
 import ReportDownloadList from "./report-download-list";
 import ExperiencePanel from "./trai-nghiem/panel";
@@ -22,7 +22,6 @@ import NewsSelectionTable from "./news-selection-table";
 import ReviewRefreshButton from "./review-refresh-button";
 import { articleDateValue, articleFormat } from "@/lib/article-editorial";
 import { articleFileLink } from "@/lib/article-file";
-import { allScope } from "@/lib/admin-scope";
 import { verificationMode } from "@/lib/mail";
 import OperationForm from "./operation-form";
 import ProgramAttendanceScanner from "./program-attendance-scanner";
@@ -599,16 +598,17 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
     schoolTotals.set(id,totals);
   }
   return <>
-    {addingUnit && ops(v) && <Block title="Thêm trường hoặc đơn vị" id="them-don-vi"
+    {addingUnit && can(v,"schools") && <Block title="Thêm trường hoặc đơn vị" id="them-don-vi"
       action={<AdminBackLink href={`${adminPath}?m=schools`} destination="danh sách trường và đơn vị" />}>
       <OperationForm module="schools" operation="school" label="Lưu trường hoặc đơn vị" cancelHref={`${adminPath}?m=schools`}>
         <Input name="label" label="Tên trường hoặc đơn vị" />
       </OperationForm>
     </Block>}
     <Block title="Danh sách trường và đơn vị" action={<div className="zone-actions"><span className="supporting school-directory-count">{schools.length} mục</span>
-        {hasAdminAccess(v) && <Link className="admin-primary" href={adminPath+"?m=schools&view=vung"}><MapPinned size={18} aria-hidden/>Vùng quản lý</Link>}</div>}>
-      <Table tableClassName="school-directory-table" heads={["Trường hoặc đơn vị", "Số đoàn", "Suất đã cấp", ...(canManageUnits ? ["Thao tác"] : [])]} count={schools.length}>
+        {isAdministrator(v) && <Link className="admin-primary" href={adminPath+"?m=schools&view=vung"}><MapPinned size={18} aria-hidden/>Vùng quản lý</Link>}</div>}>
+      <Table tableClassName="school-directory-table" heads={["Trường hoặc đơn vị", ...(isAdministrator(v) ? ["Tài khoản tạo"] : []), "Số đoàn", "Suất đã cấp", ...(canManageUnits ? ["Thao tác"] : [])]} count={schools.length}>
         {schools.map(row => <tr key={row.id} role="row"><td role="cell" className="school-directory-name">{row.label}</td>
+          {isAdministrator(v) && <td role="cell" className="school-directory-creator"><span className="school-directory-mobile-label">Tài khoản tạo</span>{row.creator || "Chưa ghi nhận"}</td>}
           <td role="cell"><span className="school-directory-mobile-label">Số đoàn</span>{schoolTotals.get(s(row.id))?.groups ?? 0}</td>
           <td role="cell"><span className="school-directory-mobile-label">Suất đã cấp</span>{schoolTotals.get(s(row.id))?.issued ?? 0}</td>
           {canManageUnits && <td role="cell" className="school-directory-actions">
@@ -1517,13 +1517,6 @@ function Content({ v, category, article, query = "", state }: {
   </>;
 }
 
-function zoneTargetOptions(kind: ZoneKind) {
-  return availableScopeTargets(kind).map(row => ({
-    value: s(row.id),
-    label: kind === "site" ? `${row.label} · ${s(row.day).split("-").reverse().join("/")}` : s(row.label),
-  }));
-}
-
 function Staff({ v }: { v: Viewer }) {
   const mayManageSuper = isAdministrator(v);
   const people=rows(`SELECT a.id,a.username,a.label,a.role,a.active,a.scope AS scope_id, (SELECT email FROM ops_contacts WHERE account=a.id) AS email,COALESCE('Vùng · ' || z.label,s.label,h.label) AS scope,
@@ -1531,14 +1524,10 @@ function Staff({ v }: { v: Viewer }) {
     FROM ops_staff a LEFT JOIN ops_super_admins p ON p.staff_id=a.id
     LEFT JOIN ops_sites s ON s.id=a.scope LEFT JOIN ops_schools h ON h.id=a.scope
     LEFT JOIN ops_zones z ON z.id=a.scope
-    WHERE ?=1 OR a.role<>'administrator'
+    WHERE ?=1 OR (a.role NOT IN ('administrator','super') AND ${scopeFilter("h.id","school")})
     ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=a.id AND log.action LIKE 'staff.%'),a.rowid) DESC,a.rowid DESC`,
-    Number(mayManageSuper));
-  const zones = rows("SELECT id,label,kind FROM ops_zones ORDER BY label");
-  const sites = [...options(zones.filter(zone => zone.kind === "site").map(zone => ({ ...zone, label: `Vùng · ${zone.label}` }))),
-    ...zoneTargetOptions("site").map(item => ({ ...item, label: `Điểm · ${item.label}` }))];
-  const schools = [...options(zones.filter(zone => zone.kind === "school").map(zone => ({ ...zone, label: `Vùng · ${zone.label}` }))),
-    ...zoneTargetOptions("school").map(item => ({ ...item, label: `Trường/đơn vị · ${item.label}` }))];
+    Number(mayManageSuper),schoolScope(v));
+  const schools = options(schoolsFor(v));
   const regularRoles = fixed(Object.entries(roles).filter(([role]) => role !== "administrator" && role !== "super"));
   const roleLabels = Object.fromEntries(Object.entries(roles).filter(([key]) =>  mayManageSuper || key !== "administrator"));
   const accounts: StaffAccount[] = people.map(r => {
@@ -1550,12 +1539,12 @@ function Staff({ v }: { v: Viewer }) {
     const editable = mayManageSuper && r.role !== "administrator";
     return {
       id: s(r.id), name: s(r.label), email:s(r.email), username: s(r.username), needsKey: Boolean(r.needs_key), needsPassword: Boolean(r.needs_password), role: s(r.role),
-      scope: r.role === "mentor" && !r.scope_id ? "Hoạt động không giới hạn điểm tổ chức" : s(r.scope_id) === allScope ? "Toàn hệ thống" : s(r.scope) || "Theo vai trò", status, operation,
+      scope: s(r.scope) || (["school","mentor","coordinator","checkin","auditor"].includes(s(r.role)) ? "Chưa gán đơn vị" : "Theo vai trò"), status, operation,
       edit: editable ? <StaffAccountForm record={s(r.id)}>
         <div className="ops-grid staff-account-fields">
           <Input name="label" label="Tên hiển thị" value={s(r.label)} />
           <Input name="username" label="Tên đăng nhập" value={s(r.username)} maxLength={64} />
-          <StaffScopeFields roles={regularRoles} sites={sites} schools={schools} defaultRole={s(r.role)} defaultScope={s(r.scope_id)} roleLocked={isSuper} />
+          <StaffScopeFields roles={regularRoles} schools={schools} defaultRole={s(r.role)} defaultScope={s(r.scope_id)} roleLocked={isSuper} />
           <StaffPassword required={Boolean(r.needs_password)} min={staffPasswordMin} max={staffPasswordMax}/>
           <StaffTotpField editing required={Boolean(r.needs_key)}/>
         </div>
@@ -1580,7 +1569,7 @@ function Staff({ v }: { v: Viewer }) {
   <StaffDirectory accounts={accounts} roleLabels={roleLabels}>
     <StaffAccountForm><div className="ops-grid staff-account-fields">
         <Input name="label" label="Tên hiển thị" /><Input name="username" label="Tên đăng nhập" maxLength={64} />
-        <StaffScopeFields roles={mayManageSuper ? [...regularRoles,{ value: "super", label: roles.super }] : regularRoles} sites={sites} schools={schools} />
+        <StaffScopeFields roles={mayManageSuper ? [...regularRoles,{ value: "super", label: roles.super }] : regularRoles} schools={schools} />
         <StaffPassword required min={staffPasswordMin} max={staffPasswordMax}/>
         <StaffTotpField />
     </div></StaffAccountForm>
@@ -1677,7 +1666,7 @@ function Audit({v}:{v:Viewer}) {
   const data=rows(`SELECT a.recorded,a.id,a.role,a.action,COALESCE(p.label,a.actor) AS label,
     CASE WHEN ?=0 AND a.action LIKE 'participants.%' THEN NULL ELSE a.target END AS target
     FROM ops_audit a LEFT JOIN ops_staff p ON p.id=a.actor
-    WHERE ?=1 OR (a.role<>'administrator' AND a.actor<>'administrator' AND (p.role IS NULL OR p.role<>'administrator'))
+    WHERE ?=1 OR (a.action NOT LIKE 'schools.%' AND a.role<>'administrator' AND a.actor<>'administrator' AND (p.role IS NULL OR p.role<>'administrator'))
     ORDER BY a.id DESC LIMIT 150`, Number(hasAdminAccess(v)), Number(isAdministrator(v)));
   return <Block title="150 thao tác gần nhất"><Table pageSize={20} heads={["Thời điểm","Người thao tác","Vai trò","Hành động","Bản ghi"]} count={data.length}>
     {data.map(r=><tr key={r.id}><td>{dateTime.format(Number(r.recorded))}</td><td>{r.label}</td><td>{roles[s(r.role) as keyof typeof roles]}</td><td>{r.action}</td><td><code>{r.target ?? "Đã ẩn"}</code></td></tr>)}
@@ -1693,7 +1682,7 @@ export default function Panel({ filters={}, v, module, page, query, category, ar
     case "my-mentor": return <PersonalMentor viewer={v} result={filters.result}/>;
     case "mentor": return hasAdminAccess(v) ? <MentorPanel filters={filters}/> : null;
     case "events": return <Events v={v}/>;
-    case "schools": return zonesPage && hasAdminAccess(v) ? <SchoolZones v={v} zoneTab={zoneTab} zoneId={zoneId} schools={schoolsFor(v)} /> : <Schools v={v} addingUnit={addingUnit} />;
+    case "schools": return zonesPage && isAdministrator(v) ? <SchoolZones v={v} zoneTab={zoneTab} zoneId={zoneId} schools={schoolsFor(v)} /> : <Schools v={v} addingUnit={addingUnit} />;
     case "experiences": return <section className="ops-block"><ExperiencePanel v={v} f={filters}/></section>;
     case "tests": return <Tests v={v} filters={filters}/>;
     case "contests": return <Contests v={v}/>;

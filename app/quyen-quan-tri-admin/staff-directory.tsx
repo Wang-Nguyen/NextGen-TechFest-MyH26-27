@@ -3,7 +3,6 @@
 import QRCode from "qrcode";
 import { Eye, EyeOff, QrCode, UserPlus, Check, ChevronDown, Copy, KeyRound, Link2, LockKeyhole, LockKeyholeOpen, Pencil, Plus, Search, ShieldCheck, Trash2, UsersRound, X } from "lucide-react";
 import { useId, useRef, useState, type ReactNode } from "react";
-import { allScope } from "@/lib/admin-scope";
 import { paginate } from "@/lib/admin-pagination";
 import OperationForm from "./operation-form";
 import { OperationField, OperationFieldError } from "./operation-field-error";
@@ -28,19 +27,12 @@ const statusLabels = { active: "Đang hoạt động", pending: "Chờ duyệt",
 const operationLabels = { approve: "Duyệt tài khoản", disable: "Khóa", enable: "Mở khóa" };
 
 type Option = { value: string; label: string };
-export function StaffScopeFields({ roles, sites, schools, defaultRole, defaultScope = "", roleLocked = false }: {
-  roles: Option[]; sites: Option[]; schools: Option[]; defaultRole?: string; defaultScope?: string; roleLocked?: boolean;
+export function StaffScopeFields({ roles, schools, defaultRole, defaultScope = "", roleLocked = false }: {
+  roles: Option[]; schools: Option[]; defaultRole?: string; defaultScope?: string; roleLocked?: boolean;
 }) {
   const [role, setRole] = useState(defaultRole ?? roles[0]?.value ?? "");
   const [scope, setScope] = useState(defaultScope);
-  const regional = Boolean(defaultRole) && (role === "super" || role === "operations");
-  const schoolScope = role === "school" || regional;
-  const hasLocationScope = schoolScope || ["coordinator", "checkin", "mentor", "auditor"].includes(role);
-  const required = !regional && role !== "auditor" && role !== "mentor";
-  const choices = schoolScope ? schools : sites;
-  const legacy = hasLocationScope && scope !== allScope && scope && scope === defaultScope && role === defaultRole &&
-    !choices.some(item => item.value === scope);
-  const legacyAll = role !== "school" && hasLocationScope && scope === allScope && defaultScope === allScope && role === defaultRole;
+  const hasLocationScope = ["super", "operations", "school", "coordinator", "checkin", "mentor", "auditor"].includes(role);
   return <>
     {defaultRole && <input type="hidden" name="originalScope" value={defaultScope} />}
     {!roleLocked && <OperationField required className={hasLocationScope ? "staff-role-wide" : ""}><span>Vai trò</span>
@@ -53,15 +45,12 @@ export function StaffScopeFields({ roles, sites, schools, defaultRole, defaultSc
       </select>
       <OperationFieldError name="role" />
     </OperationField>}
-    {hasLocationScope ? <OperationField required={required} className="staff-scope"><span>{schoolScope ? "Phân quyền khu vực" : "Phạm vi"}</span>
-      <select name="scope" value={scope} required={required} onChange={event => setScope(event.target.value)}>
-        <option value="" disabled={required}>{role === "mentor" ? "Hoạt động không giới hạn điểm tổ chức" : regional ? "Toàn hệ thống" : role==="auditor" ? "Tổng hợp toàn hệ thống" : schoolScope ? "Chọn vùng, trường hoặc đơn vị" : "Chọn vùng hoặc điểm tổ chức"}</option>
-        {legacyAll && <option value={allScope}>Toàn hệ thống (hiện tại)</option>}
-        {legacy && <option value={defaultScope}>Phạm vi hiện tại</option>}
-        {choices.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+    {hasLocationScope ? <OperationField required className="staff-scope"><span>Phạm vi</span>
+      <select name="scope" value={scope} required onChange={event => setScope(event.target.value)}>
+        <option value="" disabled>Chọn trường hoặc đơn vị</option>
+        {schools.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
       </select>
-      {required && !choices.length && !legacy && !legacyAll && <small>Chưa có phạm vi phù hợp.</small>}
-      {regional && scope && <small>Chỉ quản lý đoàn trong khu vực đã chọn.</small>}
+      {!schools.length && <small>Chưa có đơn vị để phân công.</small>}
       <OperationFieldError name="scope" />
     </OperationField> : <input type="hidden" name="scope" value="" />}
     {defaultRole && scope !== defaultScope &&

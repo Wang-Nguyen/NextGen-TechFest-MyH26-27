@@ -2,9 +2,9 @@
 import { revalidatePath } from "next/cache";
 import { adminPath } from "@/lib/admin-path";
 import { experienceViewer } from "./access";
-import { check, assignMentors, changeListing, configure, grade, getWork, history, reviews, message, taskById, allowed } from "@/lib/experience";
+import { assignedForWork, check, assignMentors, changeListing, configure, grade, getWork, history, reviews, message, taskById, allowed } from "@/lib/experience";
 import type { Notice } from "@/lib/experience-model";
-import { globalOperator, rows } from "@/lib/admin-operations";
+import { globalOperator } from "@/lib/admin-operations";
 import { assessmentVersion, saveOnlineDefinition } from "@/lib/assessment-store";
 import { onlineAdminPath } from "../danh-gia-truc-tuyen/access";
 import { assessmentDemos } from "@/lib/assessment-demo";
@@ -80,9 +80,9 @@ export async function openWork(id: string) {
   check(v);
   const work = getWork(id),
     task = taskById(work.activity);
-  check(allowed(v, task));
+  check(allowed(v, task,id));
   const manager = globalOperator(v);
-  const assigned = rows("SELECT mentor FROM ops_experience_mentors WHERE activity=?", task.id);
+  const assigned = assignedForWork(task.id,id);
   const canScore = assigned.length === 0 || assigned.some(m => m.mentor === v.id);
   return { work, task, entries: history(id), reviews: reviews(id), manager, canScore, actor: v.id };
 }

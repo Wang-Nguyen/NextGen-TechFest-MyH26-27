@@ -97,19 +97,19 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const totals = !params.m && can(viewer,"reports") ? reportFor(viewer).reduce<{registered:number;checked:number;complete:number}>((sum,row) => ({
     registered: sum.registered + Number(row.registered), checked: sum.checked + Number(row.checked), complete: sum.complete + Number(row.complete),
   }), { registered:0, checked:0, complete:0 }) : null;
-  const zonesPage = allowed && key === "schools" && params.view === "vung" && hasAdminAccess(viewer);
+  const zonesPage = allowed && key === "schools" && params.view === "vung" && isAdministrator(viewer);
   const zoneTab = zonesPage && (params.them === "vung" || params.them === "phan-cong") ? params.them : undefined;
   const title = zoneTab ? "Tạo vùng quản lý" : zonesPage ? "Vùng quản lý" : allowed && key ? moduleTitles[key] : "Tổng quan";
   const current = allowed ? key : null;
   const heading = current === "reports" && !can(viewer,"reports")
     ? "Báo cáo bài viết của tôi" : current && moduleHeadings[current] || title;
   const { icon: IntroIcon, color } = adminNavigation[current ?? "overview"];
-  const creatingUnit = current === "schools" && params.them === "don-vi" && globalOperator(viewer);
+  const creatingUnit = current === "schools" && params.them === "don-vi" && can(viewer,"schools");
   const creatingCategory = current === "news-categories" && params.them === "danh-muc" && globalOperator(viewer);
   if (current === "tests" && params.bai === "tao" && globalOperator(viewer)) redirect(assessmentCreation.href);
   const createAction = zonesPage || !fullModule ? null : current === "mentor" && hasAdminAccess(viewer) ? { label:"Thêm Mentor", href:`${adminPath}/mentor/tao` } :
     (current === "events" || current === "contests") && globalOperator(viewer) ? programCreation[current] :
-    current === "schools" && globalOperator(viewer) && !creatingUnit ? { label: "Thêm đơn vị", href: `${adminPath}?m=schools&them=don-vi#them-don-vi` } :
+    current === "schools" && can(viewer,"schools") && !creatingUnit ? { label: "Thêm đơn vị", href: `${adminPath}?m=schools&them=don-vi#them-don-vi` } :
     current === "news-categories" && hasAdminAccess(viewer) && !creatingCategory
       ? { label: "Thêm danh mục", href: `${adminPath}?m=news-categories&them=danh-muc` } :
     current === "tests" && globalOperator(viewer) ? assessmentCreation :
@@ -127,7 +127,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     { label: "Đủ hai bài đánh giá", value: totals.complete, unit: "người", icon: BadgeCheck, color: "violet", module: "tests" },
   ] as const : [];
   return (
-    <AdminWorkspace name={viewer.name} role={roles[viewer.role]} title={title} current={current}
+    <AdminWorkspace name={viewer.name} role={roles[viewer.directoryRole ?? viewer.role]} title={title} current={current}
       links={links} mailPreview={mayOpenMailPreview}>
       {!params.m && isAdministrator(viewer) && !ownerAuthenticator() && (hasPasswordHash(adminCredentials("administrator").passwordHash)
         ? <Enrollment username={ownerUsername}/>

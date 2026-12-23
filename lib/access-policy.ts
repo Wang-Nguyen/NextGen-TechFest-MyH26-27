@@ -11,7 +11,7 @@ export const capabilities = {
   work: ["Nhận và xử lý công việc được giao", "operations coordinator checkin school mentor judge editor approver"],
   delegate: ["Giao và duyệt việc theo chương trình", "operations coordinator school mentor judge editor approver"],
   programs: ["Quản lý chương trình", "operations coordinator"],
-  schools: ["Quản lý đoàn trường", "operations coordinator school"],
+  schools: ["Quản lý đoàn trường", "operations"],
   assessment: ["Xem đánh giá theo phạm vi", "operations coordinator school mentor"],
   contest: ["Quản lý hoặc xem bài thi được giao", "operations judge"],
   audit: ["Nhật ký hệ thống", ""],
@@ -32,6 +32,6 @@ export function scopeLabel(role:Role,key:Capability) {
   if (key==="work" || key==="delegate" || role==="judge") return "Phân công";
   if (role==="school") return "Trường";
   if (role==="auditor") return "Theo phạm vi";
-  if (["mentor","coordinator","checkin"].includes(role)) return "Điểm";
+  if (["mentor","coordinator","checkin"].includes(role)) return "Trường hoặc đơn vị";
   return "Toàn hệ thống";
 }

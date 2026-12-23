@@ -4,8 +4,9 @@ import Form from "next/form";
 import Link from "next/link";
 import { adminPath } from "@/lib/admin-path";
 import { globalOperator, rows, type Viewer } from "@/lib/admin-operations";
-import { allScope } from "@/lib/admin-scope";
-import { catalog, mentors, quizOptions } from "@/lib/experience";
+
+import { schoolScope, scopeFilter } from "@/lib/admin-operations";
+import { allowed, catalog, mentors, quizOptions } from "@/lib/experience";
 import { clusters, stages, registrationStatus } from "@/lib/experience-model";
 import { listPeople, activityStats, missingRoster, pageOf, size, type Filters } from "@/lib/experience-list";
 import { AssignMentors, QuizDraft, Settings, ReviewButton } from "./editor";
@@ -91,24 +92,13 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
       </div>
     );
   }
-  const assignedIds = new Set(
-    manager
-      ? []
-      : rows(
-          `SELECT a.activity FROM ops_experience_mentors a JOIN ops_experiences t ON a.activity=t.id
-    JOIN ops_staff s ON s.id=a.mentor WHERE s.id=? AND s.active=1 AND s.role='mentor'
-    AND (s.scope=? OR (s.scope IS NULL AND t.site_id IS NULL) OR s.scope=t.site_id OR EXISTS(SELECT 1 FROM ops_zone_sites z WHERE z.zone_id=s.scope AND z.site_id=t.site_id))`,
-          v.id,
-          allScope,
-        ).map((r) => r.activity),
-  );
-  const all = catalog().filter((t) => manager || (v.role === "mentor" && assignedIds.has(t.id)));
+  const all = catalog().filter(t => allowed(v,t));
   const selected = all.find((t) => t.id === f.xp);
   const assignments = rows(
-    "SELECT a.activity,s.id,s.label FROM ops_experience_mentors a JOIN ops_staff s ON a.mentor=s.id ORDER BY s.label",
+    `SELECT a.activity,s.id,s.label FROM ops_experience_mentors a JOIN ops_staff s ON a.mentor=s.id WHERE ${scopeFilter("s.scope","school")} ORDER BY s.label`,schoolScope(v),
   ).filter((r) => all.some((t) => t.id === r.activity) && (!selected || r.activity === selected.id));
   const filter = (
-    <Form key={search(f)} className="xp-filters" role="search" aria-label="Bộ lọc hoạt động" action={adminPath + "#experiences"}>
+    <Form key={search(f)} className="xp-filters" data-participants={!!selected} role="search" aria-label="Bộ lọc hoạt động" action={adminPath + "#experiences"}>
       <input type="hidden" name="m" value="experiences" />
       <label className="xp-find"><Search size={17} aria-hidden/>
       <input type="search"
@@ -183,7 +173,7 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
           <h3>{selected.title} · {f.stage === "submitted" ? "Danh sách bài nộp" : "Người tham gia"}</h3>
           {manager && selected.id !== "digital" && <AssignMentors task={selected}
             assigned={assignments.map(m => String(m.id))}
-            people={mentors(selected.site).map(m => ({id:String(m.id), name:String(m.label), detail:String(m.username)}))} />}
+            people={mentors(selected.site,v).map(m => ({id:String(m.id), name:String(m.label), detail:String(m.username)}))} />}
         </div>
         {selected.id !== "digital" && <div className="xp-assigned"><strong>Mentor chấm bài</strong>
           {assignments.length ? assignments.map(m => <span key={String(m.id)}>{m.label}</span>) : <span>Quản trị viên</span>}
@@ -220,7 +210,7 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
       </div>
     );
   }
-  const stats = new Map(activityStats().map((r) => [r.activity, r]));
+  const stats = new Map(activityStats(v).map((r) => [r.activity, r]));
   const sites = manager
     ? rows("SELECT id,label FROM ops_sites WHERE id NOT IN (SELECT site_id FROM ops_removed_sites) ORDER BY label").map(
         (r) => ({ id: String(r.id), label: String(r.label) }),
@@ -247,7 +237,7 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
   const pool = new Map(
     [...new Set(items.map((x) => x.t.site))].map((site) => [
       site,
-      manager ? mentors(site).map((m) => ({ id: String(m.id), label: String(m.label) })) : [],
+      manager ? mentors(site,v).map((m) => ({ id: String(m.id), label: String(m.label) })) : [],
     ]),
   );
   return (

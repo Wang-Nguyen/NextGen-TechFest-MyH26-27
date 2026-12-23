@@ -490,7 +490,8 @@ describe("festival operations", () => {
     expect(submitProgramRegistration("events", "site", "[]", first, new FormData()).ok).toBe(true);
     expect(programRegistrationCode("events", "site", first.email)).toBe(code);
     expect(rows("SELECT DISTINCT form_version FROM ops_program_registrations")).toEqual(versions);
-    const checkin: Viewer = { id: "staff", name: "Check-in", role: "checkin", scope: "site" };
+    const checkin: Viewer = { id: "staff", name: "Check-in", role: "checkin", scope: "school" };
+    await operate("schools", "enrol", { group: "group", students: "SV001" });
     const payload = programAttendancePayload(code);
     expect(() => recordProgramAttendance({ ...checkin, scope: "another-site" }, "events", "site", payload, "in", "smtp")).toThrow("không có quyền");
     expect(() => recordProgramAttendance(judge, "events", "site", payload, "in", "smtp")).toThrow("không có quyền");
@@ -501,7 +502,6 @@ describe("festival operations", () => {
     expect(rows("SELECT registration_code FROM ops_program_attendance")).toEqual([]);
     clock.mockReturnValue(start);
     expect(() => recordProgramAttendance(checkin, "events", "site", payload, "out", "smtp")).toThrow("chưa check-in");
-    await operate("schools", "enrol", { group: "group", students: "SV001" });
     const arrival = recordProgramAttendance(checkin, "events", "site", payload, "in", "smtp");
     expect(arrival.message).toBe("Lê An đã check-in.");
     expect(participantPasses(first.email)[0].checked_at).toBe(arrival.time);
@@ -686,9 +686,9 @@ it("hands an unpublished profile to an active mentor in scope and audits the han
     INSERT INTO ops_profiles VALUES('member','Bản nháp','old-mentor',NULL);
     INSERT INTO ops_zones VALUES('zone','Zone','site'); INSERT INTO ops_zone_sites VALUES('zone','site');`);
   addStaff("old-mentor", "mentor", "site", false);
-  addStaff("new-mentor", "mentor", "zone");
+  addStaff("new-mentor", "mentor", "school");
   addStaff("other-mentor", "mentor", "another-site");
-  const mentor: Viewer = { id: "new-mentor", name: "Mentor", role: "mentor", scope: "zone" };
+  const mentor: Viewer = { id: "new-mentor", name: "Mentor", role: "mentor", scope: "school" };
   const transfer = { id: "member", editor: "old-mentor" };
   await expect(operate("tests", "profile-transfer", { ...transfer, mentor: "other-mentor" })).rejects.toThrow("có quyền tại điểm");
   await expect(operate("tests", "profile-transfer", { ...transfer, mentor: mentor.id }, mentor)).rejects.toThrow("không có quyền");
@@ -915,11 +915,12 @@ const fields=(data:Record<string,string>)=>{
 it("keeps experience revisions private, rejects stale scores and publishes only finalized marks",async()=>{
   const email="xp@example.com",other="other@example.com";
   addParticipant(email,"XP1");addParticipant(other,"XP2");
-  const mentor:Viewer={...judge,id:"xp1",role:"mentor",scope:allScope};
+  database.exec("INSERT INTO ops_schools VALUES('school','School'),('outside','Outside'); INSERT INTO ops_school_members VALUES('xp@example.com','school');");
+  const mentor:Viewer={...judge,id:"xp1",role:"mentor",scope:"school"};
   const second={...mentor,id:"xp2"};
   const cfg=fields({revision:"0",instruction:"Gửi ảnh",mode:"solo",rule:"average",criteria:"Nội dung: 100",capacity:"1",count:"3",mb:"2",open:"on"});
   for(const id of ["xp1","xp2"]){
-    database.prepare("INSERT INTO ops_staff VALUES(?,?,?,?,?,?,1)").run(id,id,id,"none","mentor",allScope);
+    database.prepare("INSERT INTO ops_staff VALUES(?,?,?,?,?,?,1)").run(id,id,id,"none","mentor","school");
     cfg.append("mentor",id);
   }
   configure(admin,"prompt",cfg);
@@ -941,6 +942,12 @@ it("keeps experience revisions private, rejects stale scores and publishes only 
   submit(email,id,form);
   expect(()=>submit(email,id,form)).toThrow();
   expect(evidence(image,false,undefined,mentor).length).toBeGreaterThan(1);
+  database.exec("UPDATE ops_staff SET scope='outside' WHERE id='xp1'");
+  const outside={...mentor,scope:"outside"};
+  expect(listPeople(outside,{xp:"prompt"}).total).toBe(0);
+  expect(()=>evidence(image,false,undefined,outside)).toThrow();
+  expect(()=>grade(outside,id,fields({revision:"2",intent:"revise",feedback:"Không hợp lệ"}))).toThrow();
+  database.exec("UPDATE ops_staff SET scope='school' WHERE id='xp1'");
   expect(()=>evidence(image,false,undefined,judge)).toThrow();
   grade(mentor,id,fields({revision:"2",intent:"revise",feedback:"Chụp lại"}));
   expect(mine(email)[0].request).toBe("Chụp lại");
@@ -987,6 +994,10 @@ it("links an existing team to one submission, protects captain rights and separa
   form.set("link","javascript:alert(1)");
   expect(()=>submit(email,work,form)).toThrow();
   form.set("link","https://example.com");
+  expect(()=>submit(email,work,form)).toThrow();
+  form.delete("link");
+  const png=await sharp({create:{width:12,height:10,channels:3,background:"blue"}}).png().toBuffer();
+  form.set("image",await upload(email,work,new File([new Uint8Array(png)],"test.png",{type:"image/png"})));
   submit(email,work,form);
   const marks=fields({intent:"save",revision:"1",score0:"95",tries:"2",accuracy:"95",seconds:"16"});
   grade(admin,work,marks);
@@ -1266,4 +1277,23 @@ it("keeps existing restrictions and rejects manual role policy changes",async()=
   database.exec("INSERT INTO ops_role_restrictions VALUES('editor','author')");
   await expect(operate("staff","policy",{...change,change:"grant"})).rejects.toThrow();
   expect(can(adminViewer(startStaffSession("editor1"))!,"content")).toBe(false);
+});
+
+it.each(["super","operations"] as const)("limits the %s directory to assigned and self-created units",async role=>{
+  database.exec(`INSERT INTO ops_schools VALUES('assigned','Assigned'),('outside','Outside');
+    INSERT INTO ops_staff VALUES('manager','manager-login','Manager','x','${role}','assigned',1);
+    INSERT INTO ops_super_admins(staff_id,totp_secret,approved_at) VALUES('manager','AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',1)`);
+  const manager=adminViewer(startStaffSession("manager"))!;
+  await operate("schools","school",{label:"Mine"},manager);
+  expect(schoolsFor(manager).map(r=>r.label)).toEqual(["Mine","Assigned"]);
+  expect(schoolsFor(manager)[0]).not.toHaveProperty("creator");
+  expect(schoolsFor(admin)).toHaveLength(3);
+  expect(schoolsFor(admin)[0].creator).toBe("manager-login");
+  await expect(operate("schools","school-edit",{id:"outside",label:"Changed"},manager)).rejects.toThrow();
+  await expect(operate("schools","school-delete",{id:"outside"},manager)).rejects.toThrow();
+  for(const role of ["mentor","checkin","school","coordinator","auditor"] as const){
+    const staff={id:"staff",name:"Staff",role,scope:"assigned"};
+    expect(can(staff,"schools")).toBe(false);
+    expect(schoolsFor(staff)).toEqual([]);
+  }
 });

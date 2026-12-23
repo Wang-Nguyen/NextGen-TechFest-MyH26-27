@@ -309,7 +309,7 @@ it.skipIf(!postgresTestUrl)("imports SQLite and restores missing PostgreSQL admi
         submit(participant.email,work,form);
         delete globals.techfestDb;
         expect(mine(participant.email)[0].state).toBe("sent");
-        expect(activityStats()[0].waiting).toBe(1);
+        expect(activityStats(admin)[0].waiting).toBe(1);
         expect(listPeople(admin,{xp:"poster"}).total).toBe(1);
         expect(evidence(image,false,undefined,admin).length).toBeGreaterThan(0);
       } finally {
