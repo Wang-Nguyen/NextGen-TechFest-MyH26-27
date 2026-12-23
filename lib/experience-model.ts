@@ -65,7 +65,7 @@ export const tasks = [
     "video",
     "C",
     "Video ngắn",
-    "Tạo video giới thiệu một trải nghiệm tại ngày hội. Gửi ảnh khung hình tiêu biểu và đường dẫn nếu có.",
+    "Tạo video giới thiệu một trải nghiệm tại ngày hội. Gửi ảnh khung hình tiêu biểu.",
   ],
   [
     "painting",
@@ -104,7 +104,6 @@ export type Config = {
   instruction: string;
   capacity: number;
   mode: "solo" | "team" | "both";
-  links: boolean;
   count: number;
   mb: number;
   criteria: [string, number][];
@@ -120,7 +119,6 @@ export function defaults(group: string, instruction: string): Config {
     instruction,
     capacity: 0,
     mode: "solo",
-    links: group === "C",
     count: 10,
     mb: 10,
     criteria:

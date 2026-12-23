@@ -188,6 +188,10 @@ export function Submission({
         event.preventDefault();
         const data = new FormData(event.currentTarget);
         const final = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "submit";
+        if (final && !uploaded.length) {
+          setNotice({ error: "Chọn ít nhất một ảnh minh chứng trước khi nộp." });
+          return;
+        }
         if (final && !confirm("Nộp bài chính thức? Bạn chỉ có thể sửa khi Mentor yêu cầu bổ sung.")) return;
         data.set("intent", final ? "submit" : "draft");
         data.set("revision", String(revision));
@@ -264,12 +268,6 @@ export function Submission({
         Ghi chú bài làm
         <textarea name="note" maxLength={3000} defaultValue={entry?.note} />
       </label>
-      {config.links && (
-        <label>
-          Đường dẫn sản phẩm
-          <input type="url" name="link" placeholder="https://" maxLength={800} defaultValue={entry?.link} />
-        </label>
-      )}
       <div className="xp-bar">
         <button disabled={busy || sending || uploaded.length !== photos.length} value="draft">
           Lưu bản nháp

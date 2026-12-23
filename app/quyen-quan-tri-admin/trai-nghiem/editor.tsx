@@ -136,16 +136,13 @@ export function Settings({
             Hạn nộp
             <input type="datetime-local" name="end" defaultValue={c.end} />
           </label>
-          <label>
+          <label className="xp-wide">
             Hình thức
             <select name="mode" defaultValue={c.mode}>
               <option value="solo">Cá nhân</option>
               <option value="team">Theo đội</option>
               <option value="both">Cả hai</option>
             </select>
-          </label>
-          <label>
-            <input name="links" type="checkbox" defaultChecked={c.links} /> Cho phép nộp liên kết HTTPS
           </label>
           <label>
             Số ảnh tối đa

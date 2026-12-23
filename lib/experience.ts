@@ -163,7 +163,6 @@ export function configure(v: Viewer, id: string, f: FormData) {
       rule,
       criteria,
       open: f.has("open"),
-      links: f.has("links"),
       instruction: text(f, "instruction"),
       capacity: number(f, "capacity", 1000000),
       mb: number(f, "mb", 10, 1),
@@ -198,8 +197,8 @@ export function configure(v: Viewer, id: string, f: FormData) {
         "Không đổi điểm, đề hoặc hình thức sau khi có đăng ký.",
       );
       check(
-        c.count >= t.config.count && (!t.config.links || c.links),
-        "Không thu hẹp loại minh chứng sau khi có đăng ký.",
+        c.count >= t.config.count,
+        "Không giảm số ảnh tối đa sau khi có đăng ký.",
       );
     }
     const old = rows("SELECT mentor FROM ops_experience_mentors WHERE activity=? ORDER BY mentor", id).map(
@@ -428,16 +427,9 @@ export function submit(email: string, id: string, f: FormData) {
     check(["submit", "draft"].includes(text(f, "intent")), "Thao tác không hợp lệ.");
     const final = text(f, "intent") === "submit";
     const photos = f.getAll("image").map(String);
-    const link = text(f, "link", 800),
-      note = text(f, "note", 3000);
-    if (link) {
-      const url = URL.parse(link);
-      check(
-        t.config.links && url?.protocol === "https:" && !url.username && !url.password,
-        "Cần đường dẫn HTTPS hợp lệ.",
-      );
-    }
-    check(!final || photos.length || link, "Thêm ảnh minh chứng hoặc đường dẫn sản phẩm.");
+    const note = text(f, "note", 3000);
+    check(!f.has("link"), "Chỉ nhận ảnh tải lên từ thiết bị.");
+    check(!final || photos.length, "Chọn ít nhất một ảnh minh chứng trước khi nộp.");
     check(photos.length <= t.config.count && new Set(photos).size === photos.length, "Số ảnh không hợp lệ.");
     const version = w.state === "draft" ? w.version : w.version + 1;
     const now = Date.now();
@@ -448,7 +440,7 @@ export function submit(email: string, id: string, f: FormData) {
       id,
       version,
       note,
-      link,
+      "",
       final ? now : null,
       now,
     );

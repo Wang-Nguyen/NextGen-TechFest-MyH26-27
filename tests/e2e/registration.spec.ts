@@ -2491,6 +2491,9 @@ test("experience photo upload, draft, review and release",async({page,browser,ba
   await task.getByText("Xem nhiệm vụ").click();
   const work=page.locator("#task-prompt");
   await work.getByRole("button",{name:/^Nộp bài · Cụm A · Prompt Lab/}).click();
+  await expect(work.locator('input[type="url"]')).toHaveCount(0);
+  await work.locator('button[value="submit"]').click();
+  await expect(work.getByText("Chọn ít nhất một ảnh minh chứng trước khi nộp.")).toBeVisible();
   const buffer=await sharp({create:{width:120,height:130,channels:3,background:"blue"}}).png().toBuffer();
   const file={name:"proof.png",mimeType:"image/png",buffer};
   await page.context().setOffline(true);
@@ -2504,6 +2507,15 @@ test("experience photo upload, draft, review and release",async({page,browser,ba
   await work.getByRole("button",{name:"Xóa",exact:true}).first().click();
   await work.locator(".xp-bar input[type=file]:not([capture]):not([multiple])").first().setInputFiles(file);
   await expect(work.locator(".xp-gallery img")).toHaveCount(2);
+  await work.locator('textarea[name="note"]').evaluate(node => {
+    const field = document.createElement("input");
+    field.name = "link";
+    field.value = "https://example.org/proof";
+    node.closest("form")!.append(field);
+  });
+  await work.locator('button[value="draft"]').click();
+  await expect(work.getByText("Chỉ nhận ảnh tải lên từ thiết bị.")).toBeVisible();
+  await work.locator('input[name="link"]').evaluate(node => node.remove());
   await work.getByLabel("Ghi chú bài làm").fill("Sản phẩm AI");
   await work.getByText("Lưu bản nháp").click();
   await expect(work).toContainText("Bản nháp");
