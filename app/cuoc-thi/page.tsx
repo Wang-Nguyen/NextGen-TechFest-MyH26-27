@@ -1,17 +1,17 @@
 ﻿import Link from "next/link";
 import { Trophy } from "lucide-react";
 import { publicSeo } from "@/lib/public-seo";
-import { pageNews, publishedSites, publishedTracks, publicResults, registeredProgramIds } from "@/lib/admin-operations";
+import { publishedSites, publishedTracks, publicResults, registeredProgramIds } from "@/lib/admin-operations";
 import { currentParticipant } from "@/lib/participant-access";
 import { contestFormats, editorialData, programRegistrationStatus } from "@/lib/program-editorial";
 import { contestEntryPath } from "@/lib/access-context";
 import { programDate, programDateTime } from "../program-public";
 import { FaqList, SectionTitle } from "../festival-ui";
 import { RegistrationBanner } from "../festival-sections";
-import PageNews from "../page-news";
 import { CompetitionList, Locations, Scoreboard, Submissions, type Track } from "./competitions";
 import "../festival-home.css";
 import "../home-frame.css";
+import "@fontsource/manrope/800.css";
 import "./competitions.css";
 
 export function generateMetadata() { return { title: "Cuộc thi", ...publicSeo("/cuoc-thi","Cuộc thi") }; }
@@ -66,17 +66,16 @@ export default async function Competitions() {
     <section className="interior-hero comp-intro" data-page-intro>
       <nav aria-label="Đường dẫn">
         <div><Link href="/">Trang chủ</Link> 〉 <span aria-current="page">Cuộc thi</span></div>
-        <Link href="/cuoc-thi/ket-qua"><Trophy size={18} /> Bảng xếp hạng</Link>
+        {tracks.length > 0 && <Link href="/cuoc-thi/ket-qua"><Trophy size={18} /> Bảng xếp hạng</Link>}
       </nav>
       <h1>Các hạng mục dự thi</h1>
-      <p>Bạn có thể tham gia nhiều bảng nếu đáp ứng thể lệ từng bảng. Chọn hình thức thi để tìm thử thách phù hợp với bạn.</p>
+      <p>{!tracks.length && "Các hạng mục minh họa. "}Bạn có thể tham gia nhiều bảng nếu đáp ứng thể lệ từng bảng. Chọn hình thức thi để tìm thử thách phù hợp với bạn.</p>
     </section>
-    <PageNews news={pageNews("/cuoc-thi")} />
     <CompetitionList tracks={tracks.length ? tracks : examples} preview={!tracks.length} />
     <Locations sites={sites} />
     <div className="comp-panels">
       <Submissions tracks={tracks.filter(t => registered.has(t.id))} signedIn={Boolean(user)} />
-      <Scoreboard results={results} />
+      <Scoreboard results={results} preview={!tracks.length && !results.length} />
     </div>
     <div className="comp-end">
       <section id="hoi-dap" className="section home-faq">

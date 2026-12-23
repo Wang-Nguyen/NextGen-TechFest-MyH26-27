@@ -18,6 +18,10 @@ test("places published page news in the homepage cards or below the interior ban
       ["/cuoc-thi", "Cuộc thi"], ["/danh-gia", "Đánh giá năng lực"], ["/huong-dan", "Hướng dẫn"], ["/cong-truong", "Trường học"]]) {
       database.prepare("INSERT INTO ops_article_category_links SELECT ?,id FROM ops_article_categories WHERE name=?").run(id, name);
       await page.goto(path);
+      if (path === "/cuoc-thi") {
+        await expect(page.locator(".page-news, .site-news")).toHaveCount(0);
+        continue;
+      }
       if (path === "/ngay-hoi") {
         await expect(page.locator(".page-news, .site-news")).toHaveCount(0);
         const banner = page.locator(".events-hero video");

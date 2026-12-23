@@ -17,7 +17,7 @@ async function identity(scope: "register" | "upload" | "save") {
 export async function enroll(id: string, revision: number, _: Notice, f: FormData): Promise<Notice> {
   try {
     register(await identity("register"), id, String(f.get("team") ?? ""), verificationMode(), revision);
-    for (const path of ["/", "/ngay-hoi", "/tai-khoan", adminPath]) revalidatePath(path);
+    for (const path of ["/", "/trai-nghiem", "/tai-khoan", adminPath]) revalidatePath(path);
     return { success: "Đã đăng ký." };
   } catch (e) {
     return { error: message(e) };

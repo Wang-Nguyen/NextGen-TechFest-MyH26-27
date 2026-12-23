@@ -48,7 +48,7 @@ export default function Experiences({
     title: task.title,
     status: statusById.get(task.id)!,
     description: task.config.instruction,
-    href: "/ngay-hoi#experience-" + task.id,
+    href: "/trai-nghiem#experience-" + task.id,
     mode: task.config.mode === "solo" ? "Cá nhân" : task.config.mode === "team" ? "Theo đội" : "Cá nhân hoặc đội",
   }));
   return (
@@ -56,7 +56,7 @@ export default function Experiences({
       {!compact && <SectionTitle label="Thực hành tại TechFest" title="Chương trình nổi bật" />}
       {compact && <Highlights activities={highlights} names={["AI & Năng lực số", "Robotics và Drone ảo", "Game và đồ họa số"]} />}
       {!compact && (["A", "B", "C"] as const).map((group) => (
-        <details id={`cum-${group}`} key={group} className="xp-cluster" open={Boolean(user) && group === "A"}>
+        <details id={`cum-${group}`} key={group} className="xp-cluster" open>
           <summary>
             Cụm {group} · {clusters[group]} <small>{tasks.filter((t) => t.group === group).length} hoạt động</small>
           </summary>

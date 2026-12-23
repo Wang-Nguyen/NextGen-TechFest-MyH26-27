@@ -25,8 +25,8 @@ export function CompetitionList({ tracks, preview }: { tracks: Track[]; preview:
         <small>{t.group || "Hạng mục dự thi"}</small>
         <h3>{t.href ? <Link href={t.href}>{t.title}</Link> : t.title}</h3>
         <p>{t.summary || t.venue}</p>
-        <span>Hình thức: {t.format || "sẽ cập nhật"}</span>
-        <span>Hạn nộp: {t.deadline || "sẽ cập nhật"}</span>
+        <span>Hình thức cá nhân/đội: {t.format || "sẽ cập nhật"}</span>
+        <span>{preview ? "Hạn đăng ký" : "Hạn nộp"}: {t.deadline || "sẽ cập nhật"}</span>
         <strong>{t.status}</strong>
         <div className="comp-actions">
           <a href="#the-le" onClick={() => setChosen(t.id)}>Xem thể lệ</a>
@@ -37,11 +37,10 @@ export function CompetitionList({ tracks, preview }: { tracks: Track[]; preview:
     </article>,
   }));
   return <>
-    <section id="hang-muc" aria-label="Hạng mục dự thi">
-      <ProgramDirectory label="hạng mục" placeholder="Tên hạng mục hoặc địa điểm" items={items}
+    <section id="hang-muc" aria-label="Hạng mục dự thi" data-preview={preview}>
+      <ProgramDirectory label="hạng mục" placeholder={preview ? undefined : "Tên hạng mục hoặc địa điểm"} items={items}
         empty="Chưa có hạng mục phù hợp." heading={<>
           <h2 className="comp-sr">{preview ? "Hạng mục minh họa" : "Hạng mục đã công bố"}</h2>
-          {preview && <p>Hạng mục minh họa · Chưa có lịch thi chính thức</p>}
           <div className="comp-tabs">
             {groups.map(g => <button type="button" key={g} aria-pressed={g === group}
               onClick={() => setGroup(group === g ? "" : g)}>{g}</button>)}
@@ -55,7 +54,11 @@ export function CompetitionList({ tracks, preview }: { tracks: Track[]; preview:
         <select aria-label="Chọn hạng mục xem thể lệ" value={selected.id} onChange={e => setChosen(e.target.value)}>
           {tracks.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
         </select>
-        {selected.href && <Link href={selected.href}>Đọc văn bản thể lệ ›</Link>}
+        {selected.href ? <Link href={selected.href}>Đọc văn bản thể lệ ›</Link> :
+          <details className="comp-sample"><summary>Đọc văn bản thể lệ mẫu</summary>
+            <p>{selected.summary} {selected.submission} {selected.dates}</p>
+            <p>Thể lệ chính thức sẽ được cập nhật khi Ban tổ chức công bố hạng mục.</p>
+          </details>}
       </div>
       <dl>{[["Đối tượng",selected.audience],["Hình thức",selected.format],["Yêu cầu",selected.submission || selected.summary],
         ["Tiêu chí",selected.rubric],["Lịch dự kiến",selected.dates]].map(([title,value]) =>
@@ -99,7 +102,7 @@ export function Submissions({ tracks, signedIn }: { tracks: Track[]; signedIn: b
     <h2>Quản lý bài nộp</h2>
     <p>Theo dõi từng sản phẩm sau khi đăng ký.</p>
     <div className="comp-panel">
-      <strong>{selected ? "Hạng mục đã đăng ký" : "Hồ sơ dự thi"}</strong>
+      <strong className="comp-draft">Nháp</strong>
       <select aria-label="Chọn hạng mục nộp bài" disabled={!selected} value={selected?.id || ""} onChange={e => setId(e.target.value)}>
         {!selected && <option>{signedIn ? "Chưa đăng ký hạng mục nào" : "Đăng nhập để xem hạng mục"}</option>}
         {tracks.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
@@ -131,16 +134,21 @@ export function Submissions({ tracks, signedIn }: { tracks: Track[]; signedIn: b
 }
 
 type Result = { title: string; alias: string; rank: number; score: number; provisional: boolean };
-export function Scoreboard({ results }: { results: Result[] }) {
+const sampleScores = ["NG-1017","NG-1042","NG-1086","NG-1058"].map((alias,i) => ({
+  title: "AI Creative", alias, rank: i+1, score: [96,92,89,85][i], provisional: false,
+}));
+
+export function Scoreboard({ results, preview }: { results: Result[]; preview: boolean }) {
   const [title, setTitle] = useState("");
   const [code, setCode] = useState("");
-  const rows = results.filter(r => (!title || r.title === title) && r.alias.toLowerCase().includes(code.trim().toLowerCase()));
+  const scores = preview ? sampleScores : results;
+  const rows = scores.filter(r => (!title || r.title === title) && r.alias.toLowerCase().includes(code.trim().toLowerCase()));
   return <section>
     <h2>Kết quả dự thi</h2>
-    <p>Tra cứu theo mã hồ sơ đã được công bố.</p>
+    <p>{preview ? "Tra cứu theo mã dự thi. Bảng điểm dưới đây là dữ liệu mẫu." : "Tra cứu theo mã hồ sơ đã được công bố."}</p>
     <div className="comp-panel">
       <select aria-label="Hạng mục tra cứu" value={title} onChange={e => setTitle(e.target.value)}>
-        <option value="">Tất cả hạng mục</option>
+        <option value="">{preview ? "AI Creative · Minh họa" : "Tất cả hạng mục"}</option>
         {Array.from(new Set(results.map(r => r.title))).map(t => <option key={t}>{t}</option>)}
       </select>
       <label htmlFor="contest-code">Tra cứu mã dự thi</label>
@@ -148,9 +156,9 @@ export function Scoreboard({ results }: { results: Result[] }) {
       <div className="comp-scores">
         <table><thead><tr><th>Hạng</th><th>Mã dự thi</th><th>Điểm / 100</th></tr></thead>
           <tbody>{rows.map(r => <tr key={r.alias}><td>{r.rank}{r.provisional && " (tạm thời)"}</td>
-            <td>{r.alias}{!title && <small>{r.title}</small>}</td><td>{r.score}</td></tr>)}</tbody>
+            <td>{r.alias}{!title && !preview && <small>{r.title}</small>}</td><td>{r.score}</td></tr>)}</tbody>
         </table>
-        {!rows.length && <p role="status">{results.length ? "Không tìm thấy mã phù hợp." : "Chưa có kết quả được công bố."}</p>}
+        {!rows.length && <p role="status">{scores.length ? "Không tìm thấy mã phù hợp." : "Chưa có kết quả được công bố."}</p>}
       </div>
     </div>
   </section>;

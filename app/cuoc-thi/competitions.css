@@ -14,9 +14,10 @@ body:has(main.competitions) .festival-header[data-scrolled=false] {background:wh
 .competitions :is(.comp-intro h1,.comp-rules h2,.comp-map h2,.comp-panels h2,.home-faq .section-title h2) {
   text-transform:uppercase;
   font-size:clamp(30px,3.47vw,72px);
-  font-weight:700;
+  font-family:Manrope,"Be Vietnam Pro",sans-serif;
+  font-weight:800;
   line-height:1.35;
-  letter-spacing:-.035em;
+  letter-spacing:normal;
   width:fit-content;
   color:transparent;
   background:var(--g);
@@ -25,7 +26,7 @@ body:has(main.competitions) .festival-header[data-scrolled=false] {background:wh
 .competitions .comp-intro {
   background:white;
   text-align:center;
-  padding:var(--gap) var(--gutter) 0;
+  padding:8.26vw 6.8vw 0;
   border:0;
 }
 .comp-intro nav,.comp-intro nav a {display:flex;align-items:center;gap:.5em;color:#0046dd}
@@ -35,7 +36,9 @@ body:has(main.competitions) .festival-header[data-scrolled=false] {background:wh
 .competitions .comp-intro h1,.competitions .home-faq .section-title h2 {margin:auto}
 .competitions .comp-intro p {max-width:36em;margin:.5em auto 0;color:#181d27;font-size:clamp(17px,1.67vw,32px);line-height:1.5}
 .competitions :is(#hang-muc,#the-le) {scroll-margin-top:max(90px,7vw)}
-.competitions #hang-muc {padding:2vw var(--gutter) var(--gap);background:linear-gradient(#fff,#9e57f4 51%,#3a54e6)}
+.competitions #hang-muc {padding:3.2vw var(--gutter) var(--gap);background:linear-gradient(#fff,#9e57f4 51%,#3a54e6)}
+.competitions #hang-muc .program-directory-header {margin-bottom:24px}
+.competitions #hang-muc[data-preview=true] .program-directory-footer:not(:has(nav)) {display:none}
 .comp-sr {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .competitions #hang-muc .program-directory-heading {display:grid;justify-content:center;text-align:center;gap:12px}
 .competitions #hang-muc .program-directory-grid {max-width:none;gap:1.67vw}
@@ -60,12 +63,16 @@ body:has(main.competitions) .festival-header[data-scrolled=false] {background:wh
 }
 .comp-cover {position:relative;aspect-ratio:1.956}
 .comp-cover img {object-fit:cover}
-.comp-card>div:not(.comp-cover) {display:flex;flex-direction:column;flex:1;padding:clamp(18px,1.67vw,34px);font-size:clamp(14px,1vw,20px);gap:.45em}
+.comp-card>div:not(.comp-cover) {display:flex;flex-direction:column;flex:1;padding:19px 22px;font-size:clamp(13px,.91vw,18px);gap:9px;color:#465576}
 .comp-card h3,.comp-places h3 {font-weight:600;font-size:clamp(20px,1.67vw,32px);line-height:1.35;color:#011459}
-.comp-card small {text-transform:uppercase;color:#37436a;font-size:.88em;font-weight:600}
-.comp-card p {margin-bottom:.7em}
-.comp-card strong {font-weight:500;color:#37436a;margin-top:auto}
-.comp-card .comp-actions {margin-top:1.1em;gap:.7vw}
+.comp-card h3 {font-family:Manrope,"Be Vietnam Pro",sans-serif;font-weight:800;color:#111a51;line-height:1.45}
+.comp-card small {text-transform:uppercase;color:#4638ad;font-size:.85em;font-weight:600}
+.comp-card p {min-height:3.1em;color:#3a486f;font-size:1.08em;line-height:1.57}
+.comp-card span:first-of-type {font-weight:600;color:#394970}
+.comp-card strong {font-weight:600;color:#813d0b;margin-top:auto}
+.comp-card .comp-actions {gap:10px}
+.comp-sample summary {color:#c64900;cursor:pointer;font-weight:600}
+.comp-sample p {margin-top:.75em}
 .comp-rules,.comp-panels {
   display:grid;grid-template-columns:minmax(0,37fr) minmax(0,60fr);gap:3.2vw;
   margin:var(--gap) var(--gutter);overflow-wrap:anywhere;
@@ -80,9 +87,9 @@ body:has(main.competitions) .festival-header[data-scrolled=false] {background:wh
 .comp-rules dl>div+div {border-top:1px solid #e6e8ee}
 .comp-rules dt {font-weight:600}
 .comp-rules dd {color:#42537a;white-space:pre-line}
-.comp-map {padding:3vw var(--gutter);background:var(--g)}
+.comp-map {padding:3.2vw var(--gutter);background:linear-gradient(90deg,#0210c7,#9633ff)}
 .festival-home.competitions .comp-map h2 {color:white;background:none;margin-bottom:1.4vw}
-.comp-map>div {display:grid;grid-template-columns:65% 35%;background:#eef1ff;border-radius:20px;overflow:hidden}
+.comp-map>div {display:grid;grid-template-columns:65% 35%;background:#eef3ff;border-radius:20px;overflow:hidden}
 .comp-region {position:relative;min-height:30vw}
 .comp-region img {width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
 .comp-region button {position:absolute;transform:translate(-50%,-50%);border:0;border-radius:20px;background:#103ed9;color:white;cursor:pointer;font-weight:600;padding:.5em 1em}
@@ -96,7 +103,8 @@ body:has(main.competitions) .festival-header[data-scrolled=false] {background:wh
 .comp-places a {font-weight:600;color:#0046dd}
 .comp-panels {grid-template-columns:repeat(2,minmax(0,1fr));gap:1.67vw;margin-bottom:0}
 .comp-panels section,.comp-panel {display:flex;flex-direction:column}
-.comp-panel {flex:1;margin-top:2vw;padding:2vw;gap:1.2em;font-size:clamp(14px,1.05vw,21px)}
+.comp-panel {flex:1;margin-top:3.2vw;padding:1.67vw;gap:1.2em;font-size:clamp(14px,1.05vw,21px);background:#fdfdfd;border-color:#d5d7da;border-radius:16px}
+.comp-draft {align-self:flex-start;padding:8px 16px;border-radius:50px;background:#defbeb;color:#00752d}
 .comp-panel .comp-actions {margin-top:auto}
 .comp-panel form {display:flex;flex:1;flex-direction:column;gap:.8em}
 .comp-panel form small {color:#42537a}
@@ -109,7 +117,14 @@ body:has(main.competitions) .festival-header[data-scrolled=false] {background:wh
 .comp-scores :is(th,td) {padding:.95em;border-bottom:1px solid #e3e8f4}
 .comp-scores th {background:#eaf0ff;position:sticky;top:0}
 .comp-scores p {padding:2em 0;text-align:center}
-.comp-end {display:flow-root;background:linear-gradient(#fafafa 4%,#e4e1ff 29%,#2518ff 56%,#4931ff 75%,white)}
+.comp-end {
+  display:flow-root;
+  background:
+    url('/techfest/competitions/left.png') left -9vw top 38vw / 22vw auto no-repeat,
+    url('/techfest/competitions/right.png') right -15vw top 63vw / 34vw auto no-repeat,
+    linear-gradient(189.8deg,#f5f5f5 19.4%,#230afe 51.4%,#f5f5f5 88%);
+}
+.competitions .home-faq .faq-list details:not([open]) {border-color:#dde6ff}
 .competitions .home-faq {background:transparent}
 .competitions .home-faq .faq-list details:not([open]) {border-color:#e1e6ff}
 .competitions .home-join {margin-bottom:var(--gap)}

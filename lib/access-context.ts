@@ -64,7 +64,7 @@ export function accessDestination(context: AccessContext) {
   switch (context.destination) {
     case "dat-lich": return "/dat-lich";
     case "du-thi": return contestEntryPath(context.track);
-    case "trai-nghiem": return "/ngay-hoi#experience-"+encodeURIComponent(context.site);
+    case "trai-nghiem": return "/trai-nghiem#experience-"+encodeURIComponent(context.site);
     case "ngay-hoi": return festivalEntryPath(context.site);
     case "diem-danh": return sharedAttendancePath(context.direction, context.token);
   }

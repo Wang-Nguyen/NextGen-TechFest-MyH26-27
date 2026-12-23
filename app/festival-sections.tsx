@@ -25,7 +25,7 @@ export function ExperienceZones({ local = false }: { local?: boolean }) {
                 "Lập trình robot giao hàng và điều khiển drone ảo trong nhiệm vụ cứu hộ.",
                 "Thiết kế poster, vẽ tranh số và tự tạo trò chơi đầu tiên của bạn.",
               ][index]}</p>
-              <a href={local ? `#cum-${zone.letter}` : "/ngay-hoi#trai-nghiem"}>Khám phá <ArrowUpRight size={16} aria-hidden="true" /></a>
+              <Link href={local ? `/trai-nghiem#cum-${zone.letter}` : "/ngay-hoi#trai-nghiem"}>Khám phá <ArrowUpRight size={16} aria-hidden="true" /></Link>
             </div>
           </article>)}
         </div>

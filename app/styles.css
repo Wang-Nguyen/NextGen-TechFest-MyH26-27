@@ -13,9 +13,9 @@
 body { margin: 0; background: var(--page); color: var(--ink); font-family: "Segoe UI", Arial, sans-serif; }
 button, input { font: inherit; }
 a { color: inherit; }
-/* Apply the same hover treatment to controls and their nested labels on every page. */
-:is(a, button, summary, [role="button"], [role="link"]):hover,
-:is(a, button, summary, [role="button"], [role="link"]):hover :where(span, strong, b, em, small, h1, h2, h3, h4, h5, h6, p) {
+/* Keep controls and labels unadorned across rest, hover, focus and visited states. */
+:is(a, button, summary, [role="button"], [role="link"]),
+:is(a, button, summary, [role="button"], [role="link"]) :where(span, strong, b, em, small, h1, h2, h3, h4, h5, h6, p) {
   text-decoration-line: none !important;
 }
 :focus-visible { outline: 3px solid #6352cf; outline-offset: 3px; }

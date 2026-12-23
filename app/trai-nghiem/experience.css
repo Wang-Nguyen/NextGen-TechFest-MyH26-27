@@ -20,9 +20,11 @@
   font-weight: 500;
 }
 .xp-cluster {
+  scroll-margin-top: 100px;
   border-top: 1px solid #e5def3;
   padding: 15px 0;
 }
+.xp-back { padding-top:24px; color:#0046dd; font-weight:600; }
 .xp-cluster > summary {
   font-size: clamp(1.05rem, 2vw, 1.35rem);
 }

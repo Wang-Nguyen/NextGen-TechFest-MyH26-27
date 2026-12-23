@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Search, ChevronLeft, ChevronRight } from "lucide-react";
+import { Search, ChevronLeft, ChevronRight, CalendarDays, MapPin, UsersRound } from "lucide-react";
 import { paginate } from "@/lib/admin-pagination";
 import { foldSearch, useDirectoryPageSize } from "../program-directory";
 
@@ -23,16 +23,14 @@ function Filter({ label, value, options, change }: {
 
 export function EventDirectory({ events }: { events: EventSite[] }) {
   useEffect(() => {
-    function revealCluster() {
-      const cluster = document.getElementById(location.hash.slice(1));
-      if (cluster instanceof HTMLDetailsElement && cluster.classList.contains("xp-cluster")) {
-        cluster.open = true;
-        cluster.scrollIntoView({ block: "start" });
+    function openLegacyActivity() {
+      if (/^#(cum-[ABC]|experience-[\w-]+)$/.test(location.hash)) {
+        location.replace("/trai-nghiem" + location.hash);
       }
     }
-    revealCluster();
-    window.addEventListener("hashchange", revealCluster);
-    return () => window.removeEventListener("hashchange", revealCluster);
+    openLegacyActivity();
+    window.addEventListener("hashchange", openLegacyActivity);
+    return () => window.removeEventListener("hashchange", openLegacyActivity);
   }, []);
   const [query, setQuery] = useState("");
   const [venue, setVenue] = useState("");
@@ -60,7 +58,7 @@ export function EventDirectory({ events }: { events: EventSite[] }) {
       go(1);
     }}>
       <div>
-        <button type="submit" aria-label="Tìm kiếm"><Search size={18}/></button>
+        <button type="submit" aria-label="Tìm kiếm"><Search size={21} aria-hidden/></button>
         <input type="search" aria-label="Tìm ngày hội" placeholder="Tìm kiếm địa điểm" value={query}
           onChange={e => { setQuery(e.target.value); resetPage(); }} />
       </div>
@@ -95,7 +93,7 @@ export function EventDirectory({ events }: { events: EventSite[] }) {
         {items.map(e => <article className="events-row" key={e.id}>
           <time dateTime={e.day}>{e.dates}</time>
           <div><Link href={e.href}>{e.title}</Link> · {e.venue}</div>
-          <div className="events-chips">{["A","B","C"].map(letter => <a href={`#cum-${letter}`} key={letter}>Cụm {letter}</a>)}</div>
+          <div className="events-chips">{["A","B","C"].map(letter => <Link href={`/trai-nghiem#cum-${letter}`} key={letter}>Cụm {letter}</Link>)}</div>
           <div>{e.state === "Đang mở" ? <Link className="events-open" href={e.entry}>Đang mở</Link> : e.state}</div>
           <Link href={e.href} aria-label={`Chi tiết ${e.title}`}>Chi tiết ›</Link>
         </article>)}
@@ -128,14 +126,16 @@ export function EventSignup({ events, forms }: { events: EventSite[]; forms: Rec
         <label htmlFor="events-site">Điểm đang nhận đăng ký</label>
         <select id="events-site" disabled={!events.length} value={selected?.id || ""} onChange={e => setId(e.target.value)}>
           <option value="">{events.length ? "Chọn ngày hội" : "Chưa có điểm đang mở đăng ký"}</option>
-          {events.map(e => <option value={e.id} key={e.id}>{e.title} · {e.dates}</option>)}
+          {events.map(e => <option value={e.id} key={e.id}>{e.title}{events.some(other => other.id !== e.id && other.title === e.title) ? " · " + e.dates : ""}</option>)}
         </select>
+        {selected && <dl className="events-selection" aria-live="polite">
+          <div><dt><CalendarDays aria-hidden size={19}/>Thời gian</dt><dd>{selected.dates}</dd></div>
+          <div><dt><UsersRound aria-hidden size={19}/>Người đăng ký</dt>
+            <dd>{selected.count.toLocaleString("vi-VN")} / {selected.capacity.toLocaleString("vi-VN")}</dd></div>
+          <div><dt><MapPin aria-hidden size={19}/>Địa chỉ</dt><dd>{selected.venue}</dd></div>
+        </dl>}
         {selected && forms[selected.id] ? forms[selected.id] : <>
-        <div className="events-selection">
-          <strong>{selected?.venue || "Thông tin đăng ký"}</strong>
-          <p>{selected ? selected.dates + " · " + selected.count + "/" + selected.capacity + " người đăng ký" :
-            "Biểu mẫu và yêu cầu tham gia được hiển thị theo từng điểm tổ chức."}</p>
-        </div>
+        {!selected && <p className="events-hint">Biểu mẫu và yêu cầu tham gia được hiển thị theo từng điểm tổ chức.</p>}
         <div className="events-actions">
           {events.length ? selected ? <Link href={selected.entry}>Tiếp tục đăng ký</Link> : <button disabled>Tiếp tục đăng ký</button> : <Link href="#lich">Xem lịch ngày hội</Link>}
         </div>

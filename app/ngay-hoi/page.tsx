@@ -7,7 +7,6 @@ import ProgramRegistrationForm from "../program-registration-form";
 import { registerForProgram } from "../program-registration-action";
 import { festivalEntryPath } from "@/lib/access-context";
 import { programDate } from "../program-public";
-import Experiences from "../trai-nghiem/catalog";
 import { FaqList, SectionTitle } from "../festival-ui";
 import { ExperienceZones, RegistrationBanner } from "../festival-sections";
 import { EventDirectory, EventSignup } from "./events";
@@ -56,11 +55,11 @@ async function loadEventDirectory() {
     };
   });
 
-  return { user, events, forms };
+  return { events, forms };
 }
 
 export default async function FestivalPage() {
-  const { user, events, forms } = await loadEventDirectory();
+  const { events, forms } = await loadEventDirectory();
   return <main className="festival-home events">
     <section className="events-hero interior-hero" data-page-intro>
       <video src="/techfest/events/banner.mp4" poster="/techfest/events/calendar.webp" autoPlay loop muted playsInline aria-hidden="true" />
@@ -80,7 +79,6 @@ export default async function FestivalPage() {
         <li key={time}><time>{time}</time><div><strong>{title}</strong>{text}</div></li>)}</ol>
     </section>
     <ExperienceZones local />
-    <Experiences user={user} />
     <EventSignup events={events.filter(e => e.state === "Đang mở")} forms={forms} />
     <section id="hoi-dap" className="section home-faq">
       <div className="container"><SectionTitle title="Câu hỏi thường gặp" /><FaqList firstOpen /></div>

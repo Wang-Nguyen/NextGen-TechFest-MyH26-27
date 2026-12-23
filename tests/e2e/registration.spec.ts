@@ -2379,6 +2379,9 @@ test("experience photo upload, draft, review and release",async({page,browser,ba
   await completeAccount(page);
   await expect(page).toHaveURL(/tai-khoan/);
   await page.goto("/ngay-hoi");
+  await expect(page.locator("#chuong-trinh-noi-bat")).toHaveCount(0);
+  await page.locator(".home-zone-a").getByRole("link",{name:"Khám phá"}).click();
+  await expect(page).toHaveURL(/trai-nghiem#cum-A$/);
   const task=page.locator(".xp-task").filter({hasText:"Prompt Lab"});
   await task.getByText("Đăng ký tham gia").click();
   await task.getByText("Xác nhận đăng ký").click();
