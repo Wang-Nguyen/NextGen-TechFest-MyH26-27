@@ -4,6 +4,7 @@ import { adminPath } from "@/lib/admin-path";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
+import AdminBackLink from "./admin-back-link";
 import { forbidden, redirect } from "next/navigation";
 import { ShieldCheck, ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, ClipboardCheck, Plus, Ticket, UsersRound } from "lucide-react";
 import { isMailPreview, verificationMode } from "@/lib/mail";
@@ -30,7 +31,7 @@ const moduleHeadings: Partial<Record<AdminModule, string>> = {
   contests: "Quản lý cuộc thi",
 };
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ congViec?:string; security?:string; "chuyen-den"?: string; m?: string; trang?: string; q?: string | string[]; muc?: string; bai?: string; loai?: string; them?: string; view?: string; tu?: string; den?: string; "tac-gia"?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ congViec?:string; security?:string; "chuyen-den"?: string; m?: string; trang?: string; q?: string | string[]; muc?: string; bai?: string; loai?: string; them?: string; view?: string; zone?: string; tu?: string; den?: string; "tac-gia"?: string }> }) {
   const session = (await cookies()).get(adminCookieName)?.value;
   const viewer = adminViewer(session);
   const params = await searchParams;
@@ -91,7 +92,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     registered: sum.registered + Number(row.registered), checked: sum.checked + Number(row.checked), complete: sum.complete + Number(row.complete),
   }), { registered:0, checked:0, complete:0 }) : null;
   const zonesPage = allowed && key === "schools" && params.view === "vung" && hasAdminAccess(viewer);
-  const title = zonesPage ? "Vùng quản lý" : allowed && key ? moduleTitles[key] : "Tổng quan";
+  const zoneTab = zonesPage && (params.them === "vung" || params.them === "phan-cong") ? params.them : undefined;
+  const title = zoneTab ? "Tạo vùng quản lý" : zonesPage ? "Vùng quản lý" : allowed && key ? moduleTitles[key] : "Tổng quan";
   const current = allowed ? key : null;
   const heading = current === "reports" && !can(viewer,"reports")
     ? "Báo cáo bài viết của tôi" : current && moduleHeadings[current] || title;
@@ -141,6 +143,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <span className="admin-intro-icon"><IntroIcon size={22} aria-hidden="true" /></span>
           <h1>{heading}</h1>
         </div>
+        {zonesPage && !zoneTab && <AdminBackLink href={adminPath+"?m=schools"} destination="danh sách trường và đơn vị" />}
         {current === "mentor" && createAction ? <div className="admin-overview-actions mentor-header-actions">
           <Link className="admin-primary admin-overview-secondary" href={`${adminPath}/mentor/lich-hen`}>
             <CalendarDays size={17} aria-hidden="true"/>Lịch đăng ký
@@ -162,7 +165,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </section>}
         {fullModule && <Panel filters={Object.fromEntries(Object.entries(params).filter(([,value])=>typeof value==="string")) as Record<string,string>} v={viewer} module={current} page={Number(params.trang)} query={typeof params.q === "string" ? params.q.trim().slice(0, 254) : ""}
           category={params.muc} article={params.bai} author={params["tac-gia"]} report={params.loai} reportFrom={params.tu} reportTo={params.den}
-          zonesPage={zonesPage} addingUnit={creatingUnit} addingCategory={creatingCategory} />}
+          zonesPage={zonesPage} zoneTab={zoneTab} zoneId={params.zone} addingUnit={creatingUnit} addingCategory={creatingCategory} />}
       </div> :
         <p className="form-error" role="alert">Bạn không có quyền truy cập phần này.</p>)}
       {stats.length > 0 && <section className="admin-overview-metrics" aria-label="Số liệu vận hành">

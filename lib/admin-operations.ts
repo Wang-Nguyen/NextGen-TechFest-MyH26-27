@@ -929,7 +929,7 @@ function saveWorkAccess(viewer: Viewer, kind: string, program: string, form: For
   }
 }
 
-export async function perform(viewer: Viewer, module: Module, form: FormData, mode: string, passwordHash?: string) {
+export async function perform(viewer: Viewer, module: Module, form: FormData, mode: string, passwordHash?: string, id = randomUUID()) {
   const text = (key: string, max = 160, required = true) => {
     const input = form.get(key);
     const value = typeof input === "string" ? input.trim() : "";
@@ -1078,7 +1078,6 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
     }
   }
   const operation = text("operation", 40);
-  const id = randomUUID();
   const work = module==="content" && operation.startsWith("work-");
   const moderation = module==="content" && ["approve","return","publish","archive"].includes(operation);
   const access = work ? permitted(viewer,"work") : !can(viewer,module) ? false :

@@ -1,6 +1,7 @@
 "use server";
 
 import { adminPath } from "@/lib/admin-path";
+import { randomUUID } from "node:crypto";
 import { isAdminNetworkAllowed } from "@/lib/admin-network";
 import { cookies, headers } from "next/headers";
 import { refresh, revalidatePath } from "next/cache";
@@ -64,6 +65,7 @@ export async function operate(module: Module, _state: { ok: boolean; message: st
     return { ok: false, message: "Phiên đã hết hoặc bạn không có quyền thao tác." };
   }
   const operation=form.get("operation");
+  const newZoneId = module === "schools" && operation === "zone" && !form.get("id") ? randomUUID() : undefined;
   if(module==="staff" && operation==="edit" && form.get("id")==="administrator"){
     const jar=await cookies();
     const session=jar.get(adminCookieName)?.value;
@@ -88,7 +90,7 @@ export async function operate(module: Module, _state: { ok: boolean; message: st
   let message: string;
   try {
     if (module === "participants" && form.get("operation") === "add") return await inviteParticipant(viewer, form);
-    message = await perform(viewer, module, form, verificationMode(), passwordHash);
+    message = await perform(viewer, module, form, verificationMode(), passwordHash, newZoneId);
     revalidatePath(adminPath);
     if (module === "events" || module === "contests") revalidatePath(`${adminPath}/chuong-trinh/[kind]/[id]`, "page");
     if (module === "sites" || module === "attendance") {
@@ -130,6 +132,7 @@ export async function operate(module: Module, _state: { ok: boolean; message: st
   if ((module === "events" || module === "contests") && form.get("operation") === "delete") {
     redirect(`${adminPath}?m=${module}`);
   }
+  if (newZoneId) redirect(adminPath+"?m=schools&view=vung&them=phan-cong&zone="+newZoneId);
   if (module === "tests" && operation === "bank") redirect(`${adminPath}?m=tests`);
   return { ok: true, message };
 }

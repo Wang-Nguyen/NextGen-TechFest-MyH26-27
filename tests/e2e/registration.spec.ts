@@ -2671,7 +2671,7 @@ test("admin hides site configuration and displays operations at mobile widths",a
   }
 });
 
-test("school zone creation and manager assignment restrict the next login", async ({page})=>{
+test("school zone creation and manager assignment restrict the next login", async ({page}, testInfo)=>{
   const root="/quyen-quan-tri-admin";
   await page.goto(root);
   await loginOwner(page);
@@ -2700,17 +2700,24 @@ test("school zone creation and manager assignment restrict the next login", asyn
     await page.goto(root+"?m=schools");
     await page.getByRole("link",{name:"Vùng quản lý"}).click();
     const panel=page.locator("#vung-quan-ly");
-    await panel.getByRole("button",{name:"Tạo vùng quản lý",exact:true}).click();
+    await panel.getByRole("link",{name:"Tạo vùng quản lý",exact:true}).click();
+    await expect(page).toHaveURL(/them=vung/);
+    const infoTab=panel.getByRole("tab",{name:"Thông tin vùng mới"});
+    const assignTab=panel.getByRole("tab",{name:"Gán tài khoản vào vùng"});
+    await expect(infoTab).toHaveAttribute("aria-selected","true");
     await panel.getByLabel("Tên vùng").fill(zone);
     await panel.getByLabel(school).check();
+    await panel.screenshot({path:testInfo.outputPath("zone-create.png")});
+    await assignTab.click();
+    await infoTab.click();
+    await expect(panel.getByLabel(school)).toBeChecked();
     await panel.getByRole("button",{name:"Tạo vùng",exact:true}).click();
-    await expect(panel.locator("summary").filter({hasText:zone})).toBeVisible();
+    await expect(assignTab).toHaveAttribute("aria-selected","true");
+    await expect(panel.locator("select[name=zone] option:checked")).toHaveText(zone);
     for (const width of [375,1280]) {
       await page.setViewportSize({width,height:850});
       await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     }
-    await panel.getByRole("button",{name:"Gán tài khoản vào vùng",exact:true}).click();
-    await panel.locator("select[name=zone]").selectOption({label:zone});
     await panel.getByRole("button",{name:"Chọn người"}).click();
     const search = panel.getByRole("searchbox");
     await search.fill(account);
@@ -2719,7 +2726,21 @@ test("school zone creation and manager assignment restrict the next login", asyn
     await panel.locator(".work-options button").filter({hasText:account}).click();
     await panel.getByRole("button",{name:"Gán vùng",exact:true}).click();
     await page.getByRole("button",{name:"Xác nhận gán vùng"}).click();
-    await expect(panel.locator("summary").filter({hasText:zone})).toContainText("1 tài khoản");
+    const zoneRow=panel.getByRole("row").filter({hasText:zone});
+    await expect(zoneRow.getByRole("cell").nth(2)).toHaveText("Tài khoản1");
+    await panel.screenshot({path:testInfo.outputPath("zone-list.png")});
+    await zoneRow.getByRole("button",{name:"Xem vùng "+zone}).click();
+    await expect(page.getByRole("dialog")).toContainText(school);
+    await page.keyboard.press("Escape");
+    await zoneRow.getByRole("button",{name:"Sửa vùng "+zone}).click();
+    await expect(page.getByRole("dialog").getByLabel(school)).toBeChecked();
+    await page.keyboard.press("Escape");
+    await page.setViewportSize({width:375,height:850});
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    await panel.screenshot({path:testInfo.outputPath("zone-mobile.png"),animations:"disabled"});
+    await page.setViewportSize({width:1280,height:850});
+    await zoneRow.getByRole("link",{name:"Gán tài khoản vào "+zone}).click();
+    await expect(panel.locator("select[name=zone] option:checked")).toHaveText(zone);
     await page.context().clearCookies();
     await page.goto(root);
     const counter=Buffer.alloc(8);
