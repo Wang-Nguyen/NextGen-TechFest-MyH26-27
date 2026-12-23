@@ -527,6 +527,13 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
       database.prepare("INSERT INTO ops_groups VALUES(?,?,?,1,'approved')").run(id, id, id);
 
       await page.goto("/ngay-hoi");
+      const facts = page.locator(".events-selection dd");
+      await expect(facts).toHaveText(["", "", ""]);
+      await expect(page.locator(".events-selection")).toBeVisible();
+      await page.locator("#events-site").selectOption(id);
+      await expect(facts.last()).toHaveText("Hội trường");
+      await page.locator("#events-site").selectOption("");
+      await expect(facts).toHaveText(["", "", ""]);
       await page.locator("#events-site").selectOption(id);
       await page.getByRole("link",{name:"Tiếp tục đăng ký"}).click();
       await expect(page).toHaveURL(`/ngay-hoi/${id}/dang-ky`);
@@ -2681,6 +2688,10 @@ test("school zone creation and manager assignment restrict the next login", asyn
     await expect(row.getByRole("button",{name:"Khóa",exact:true})).toBeVisible();
     await row.getByRole("button",{name:"Sửa",exact:true}).click();
     const edit = page.getByRole("dialog",{name:"Sửa tài khoản quản trị"});
+    const passwordBox = await edit.locator("input[name=password]").boundingBox();
+    const scope = await edit.locator("select[name=scope]").boundingBox();
+    expect(scope!.x).toBeGreaterThan(passwordBox!.x);
+    expect(Math.abs(scope!.y-passwordBox!.y)).toBeLessThan(3);
     await edit.locator("select[name=scope]").selectOption(school);
     await edit.getByRole("button",{name:"Lưu thay đổi"}).click();
     await confirmSave(page);
@@ -2689,12 +2700,16 @@ test("school zone creation and manager assignment restrict the next login", asyn
     await page.goto(root+"?m=schools");
     await page.getByRole("link",{name:"Vùng quản lý"}).click();
     const panel=page.locator("#vung-quan-ly");
-    await panel.getByText("Tạo vùng quản lý",{exact:true}).click();
+    await panel.getByRole("button",{name:"Tạo vùng quản lý",exact:true}).click();
     await panel.getByLabel("Tên vùng").fill(zone);
     await panel.getByLabel(school).check();
     await panel.getByRole("button",{name:"Tạo vùng",exact:true}).click();
     await expect(panel.locator("summary").filter({hasText:zone})).toBeVisible();
-    await panel.getByText("Gán tài khoản vào vùng",{exact:true}).click();
+    for (const width of [375,1280]) {
+      await page.setViewportSize({width,height:850});
+      await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+    await panel.getByRole("button",{name:"Gán tài khoản vào vùng",exact:true}).click();
     await panel.locator("select[name=zone]").selectOption({label:zone});
     await panel.getByRole("button",{name:"Chọn người"}).click();
     const search = panel.getByRole("searchbox");

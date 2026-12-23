@@ -128,13 +128,12 @@ export function EventSignup({ events }: { events: EventSite[] }) {
           <option value="">{events.length ? "Chọn ngày hội" : "Chưa có điểm đang mở đăng ký"}</option>
           {events.map(e => <option value={e.id} key={e.id}>{e.title}{events.some(other => other.id !== e.id && other.title === e.title) ? " · " + e.dates : ""}</option>)}
         </select>
-        {selected && <dl className="events-selection" aria-live="polite">
-          <div><dt><CalendarDays aria-hidden size={19}/>Thời gian</dt><dd>{selected.dates}</dd></div>
+        <dl className="events-selection" aria-live="polite">
+          <div><dt><CalendarDays aria-hidden size={19}/>Thời gian</dt><dd>{selected?.dates}</dd></div>
           <div><dt><UsersRound aria-hidden size={19}/>Người đăng ký</dt>
-            <dd>{selected.count.toLocaleString("vi-VN")} / {selected.capacity.toLocaleString("vi-VN")}</dd></div>
-          <div><dt><MapPin aria-hidden size={19}/>Địa chỉ</dt><dd>{selected.venue}</dd></div>
-        </dl>}
-        {!selected && <p className="events-hint">Biểu mẫu và yêu cầu tham gia được hiển thị theo từng điểm tổ chức.</p>}
+            <dd>{selected && <>{selected.count.toLocaleString("vi-VN")} / {selected.capacity.toLocaleString("vi-VN")}</>}</dd></div>
+          <div><dt><MapPin aria-hidden size={19}/>Địa chỉ</dt><dd>{selected?.venue}</dd></div>
+        </dl>
         <div className="events-actions">
           {events.length ? selected ? <Link href={selected.entry}>Tiếp tục đăng ký</Link> : <button disabled>Tiếp tục đăng ký</button> : <Link href="#lich">Xem lịch ngày hội</Link>}
         </div>

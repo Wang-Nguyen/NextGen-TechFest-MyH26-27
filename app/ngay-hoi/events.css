@@ -157,8 +157,7 @@ body:has(main.events) .festival-header[data-scrolled=false] { background:white }
 .events-selection>div:last-child {grid-column:1/-1}
 .events-selection dt {display:flex;align-items:center;gap:8px;font-size:.86em;color:#344c83}
 .events-selection svg {color:#304bea;flex:none}
-.events-selection dd {margin:8px 0 0;font-weight:600;overflow-wrap:anywhere}
-.events .events-signup .events-hint {margin-top:16px;font-size:.92em}
+.events-selection dd {min-height:1lh;margin:8px 0 0;font-weight:600;overflow-wrap:anywhere}
 @media(max-width:580px) { .events-selection {grid-template-columns:minmax(0,1fr)} }
 .events-signup .events-actions {justify-content:center}
 .events .home-faq {background:white}

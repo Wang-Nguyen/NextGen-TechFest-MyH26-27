@@ -43,7 +43,7 @@ export function StaffScopeFields({ roles, sites, schools, defaultRole, defaultSc
   const legacyAll = role !== "school" && hasLocationScope && scope === allScope && defaultScope === allScope && role === defaultRole;
   return <>
     {defaultRole && <input type="hidden" name="originalScope" value={defaultScope} />}
-    {!roleLocked && <OperationField required><span>Vai trò</span>
+    {!roleLocked && <OperationField required className={hasLocationScope ? "staff-role-wide" : ""}><span>Vai trò</span>
       <select name="role" required value={role} onChange={event => {
         const next = event.target.value;
         setRole(next);
@@ -65,7 +65,7 @@ export function StaffScopeFields({ roles, sites, schools, defaultRole, defaultSc
       <OperationFieldError name="scope" />
     </OperationField> : <input type="hidden" name="scope" value="" />}
     {defaultRole && scope !== defaultScope &&
-      <small className="staff-scope" role="status">Đổi phạm vi sẽ đăng xuất tài khoản, thu hồi quyền chương trình và lưu trữ việc cũ.</small>}
+      <small className="staff-scope-note" role="status">Đổi phạm vi sẽ đăng xuất tài khoản, thu hồi quyền chương trình và lưu trữ việc cũ.</small>}
   </>;
 }
 

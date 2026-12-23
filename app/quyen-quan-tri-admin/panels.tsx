@@ -3,12 +3,13 @@ import { WorkAccess } from "./program-work";
 import { workPrograms } from "@/lib/admin-operations";
 import { workPath } from "./work-path";
 import AdminBackLink from "./admin-back-link";
+import ZoneTools from "./zone-tools";
 import WorkPeople from "./work-people";
 import { adminPath } from "@/lib/admin-path";
 import Image from "next/image";
 import Link from "next/link";
 import Form from "next/form";
-import { Activity, Archive, ArrowLeft, ArrowUpRight, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, CircleX, ClipboardCheck, ClipboardList, Clock3, Download, Eye, FileText, FolderOpen, FolderTree, History, ImageIcon, Inbox, LockKeyhole, Pencil, QrCode, Save, Search, Send, Square, Ticket, Trash2, Trophy, Upload, UserMinus, UserRound, UsersRound, X, type LucideIcon } from "lucide-react";
+import { MapPinned, School, Activity, Archive, ArrowLeft, ArrowUpRight, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, CircleX, ClipboardCheck, ClipboardList, Clock3, Download, Eye, FileText, FolderOpen, FolderTree, History, ImageIcon, Inbox, LockKeyhole, Pencil, QrCode, Save, Search, Send, Square, Ticket, Trash2, Trophy, Upload, UserMinus, UserRound, UsersRound, X, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import DefinitionEditor from "./danh-gia-truc-tuyen/tao/editor";
 import { libraryFiles, articleCategoryIds, assessmentBankStatus, availableScopeTargets, can, canExportSupport, canManageProgramAttendance, configuredAdmin, globalOperator as ops, hasAdminAccess, isAdministrator, programRegistrationResponseCount, programRegistrationResponses, publishedSites, rosterFor, rows, roles, schoolsFor, groupAccess, zoneEventAccess, zoneManagers, schoolScope, scopeFilter, siteScope, type Viewer, type ZoneKind } from "@/lib/admin-operations";
@@ -500,6 +501,7 @@ function SchoolZones({ v, schools }: { v: Viewer; schools: DataRow[] }) {
       label={zone ? "Lưu thay đổi" : "Tạo vùng"} showCancel={false} submitDisabled={!choices.length}>
       <Input name="label" label="Tên vùng" value={s(zone?.label)} />
       <strong>Trường và đơn vị trong vùng</strong>
+      <small>Mỗi đơn vị chỉ thuộc một vùng.</small>
       <div className="zone-choices">
         {choices.map(h=><label key={h.id}><input type="checkbox" name="schools" value={s(h.id)}
           defaultChecked={!!zone && membership.get(h.id)===zone.id}/>{h.label}</label>)}
@@ -508,25 +510,13 @@ function SchoolZones({ v, schools }: { v: Viewer; schools: DataRow[] }) {
     </OperationForm>;
   };
   return <Block title="Danh sách vùng" id="vung-quan-ly" action={<AdminBackLink href={adminPath+"?m=schools"} destination="danh sách trường và đơn vị" />}>
-    <p className="supporting">Mỗi đơn vị chỉ thuộc một vùng.</p>
     <div className="zone-stats">
-      <div><strong>{zones.length}</strong>Vùng quản lý</div>
-      <div><strong>{schools.filter(h=>!membership.has(h.id)).length}</strong>Đơn vị chưa gán</div>
-      <div><strong>{managers.filter(m=>zones.some(z=>z.id===m.scope)).length}</strong>Tài khoản phụ trách</div>
+      <div><MapPinned aria-hidden/><strong>{zones.length}</strong>Vùng quản lý</div>
+      <div><School aria-hidden/><strong>{schools.filter(h=>!membership.has(h.id)).length}</strong>Đơn vị chưa gán</div>
+      <div><UsersRound aria-hidden/><strong>{managers.filter(m=>zones.some(z=>z.id===m.scope)).length}</strong>Tài khoản phụ trách</div>
     </div>
     <div className="zone-list">
-      <details><summary>Tạo vùng quản lý</summary>{editor()}</details>
-      {zones.map(zone=>{
-        const units = schools.filter(h=>membership.get(h.id)===zone.id);
-        const assigned = managers.filter(m=>m.scope===zone.id);
-        return <details key={zone.id}>
-          <summary>{zone.label} <span>{units.length} đơn vị · {assigned.length} tài khoản</span></summary>
-          <p><b>Đơn vị</b> · {units.map(h=>h.label).join(", ") || "Chưa có đơn vị"}</p>
-          <p><b>Phụ trách</b> · {assigned.map(m=>m.label+" ("+m.username+")").join(", ") || "Chưa phân công"}</p>
-          <details><summary>Sửa tên và đơn vị trong vùng</summary>{editor(zone)}</details>
-        </details>;
-      })}
-      {!!zones.length && <details><summary>Gán tài khoản vào vùng</summary>
+      <ZoneTools create={editor()} assign={zones.length ? (
         <OperationForm module="schools" operation="zone-assign" label="Gán vùng" showCancel={false}
           confirmation={{message:"Tài khoản chuyển vùng sẽ đăng xuất, mất quyền chương trình cũ và các việc cũ sẽ được lưu trữ. Tiếp tục?",actionLabel:"Xác nhận gán vùng"}}>
           <Select name="zone" label="Vùng quản lý" items={options(zones)} />
@@ -537,7 +527,23 @@ function SchoolZones({ v, schools }: { v: Viewer; schools: DataRow[] }) {
               detail:[m.username,roles[m.role as keyof typeof roles],zones.find(z=>z.id===m.scope)?.label ?? schools.find(h=>h.id===m.scope)?.label ?? "Chưa gán vùng"].join(" · ")
             }))} /> : <p>Chưa có tài khoản nhân sự phù hợp đang hoạt động.</p>}
         </OperationForm>
-      </details>}
+      ) : null} />
+      {!zones.length && <p className="supporting">Chưa có vùng quản lý.</p>}
+      {zones.map(zone=>{
+        const units = schools.filter(h=>membership.get(h.id)===zone.id);
+        const assigned = managers.filter(m=>m.scope===zone.id);
+        return <details key={zone.id}>
+          <summary>
+            <MapPinned size={19} aria-hidden /><strong>{zone.label}</strong>
+            <span><School size={15} aria-hidden />{units.length} đơn vị</span>
+            <span><UsersRound size={15} aria-hidden />{assigned.length} tài khoản</span>
+            <ChevronDown size={18} aria-hidden />
+          </summary>
+          <p><b>Đơn vị</b> · {units.map(h=>h.label).join(", ") || "Chưa có đơn vị"}</p>
+          <p><b>Phụ trách</b> · {assigned.map(m=>m.label+" ("+m.username+")").join(", ") || "Chưa phân công"}</p>
+          <details className="zone-edit"><summary className="zone-secondary"><Pencil size={16} aria-hidden/>Sửa vùng</summary>{editor(zone)}</details>
+        </details>;
+      })}
     </div>
   </Block>;
 }
@@ -578,7 +584,7 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
       </OperationForm>
     </Block>}
     <Block title="Danh sách trường và đơn vị" action={<div className="zone-actions"><span className="supporting school-directory-count">{schools.length} mục</span>
-        {hasAdminAccess(v) && <Link className="admin-primary" href={adminPath+"?m=schools&view=vung"}>Vùng quản lý</Link>}</div>}>
+        {hasAdminAccess(v) && <Link className="admin-primary" href={adminPath+"?m=schools&view=vung"}><MapPinned size={18} aria-hidden/>Vùng quản lý</Link>}</div>}>
       <Table tableClassName="school-directory-table" heads={["Trường hoặc đơn vị", "Số đoàn", "Suất đã cấp", ...(canManageUnits ? ["Thao tác"] : [])]} count={schools.length}>
         {schools.map(row => <tr key={row.id} role="row"><td role="cell" className="school-directory-name">{row.label}</td>
           <td role="cell"><span className="school-directory-mobile-label">Số đoàn</span>{schoolTotals.get(s(row.id))?.groups ?? 0}</td>
