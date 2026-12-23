@@ -1,5 +1,4 @@
 import { profileReady, setupPath } from "@/lib/phone-verification";
-import ImagePermission from "./image-permission";
 import {
   ArrowRight, BadgeCheck, BookOpenCheck, BriefcaseBusiness, CalendarDays, ChevronRight, ClipboardCheck, ClipboardList, GraduationCap,
   LogOut, Mail, Pencil, Phone, Ticket, Trophy, UserRound,
@@ -139,7 +138,6 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
               <h2 id="profile-programs-title">Chương trình đã đăng ký</h2>
             </div>
             <MyExperiences works={experiences}/>
-            <ImagePermission email={participant.email}/>
             {visits.length > 0 && <section className="profile-program-group">
               <h3><BookOpenCheck size={17} aria-hidden /> Đánh giá năng lực</h3>
               {visits.map(visit => <article key={visit.id} className="profile-pass">

@@ -582,6 +582,8 @@ test("uses Google SSO and keeps existing participant data", async ({ page }) => 
       }
       await page.goto("/tai-khoan");
       const registrations = page.getByRole("region", { name: "Chương trình đã đăng ký" });
+      await expect(page.getByText("Quyền sử dụng hình ảnh", { exact: true })).toHaveCount(0);
+      await expect(page.locator('input[name="permission"]')).toHaveCount(0);
       const events = registrations.getByRole("region", { name: "Ngày hội", exact: true });
       const contests = registrations.getByRole("region", { name: "Cuộc thi", exact: true });
       await expect(events.getByRole("link", { name: label })).toBeVisible();
