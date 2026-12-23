@@ -1,26 +1,88 @@
+﻿import Link from "next/link";
+import { Trophy } from "lucide-react";
 import { publicSeo } from "@/lib/public-seo";
-import { ArrowDown, ArrowUpRight, Trophy } from "lucide-react";
-import Link from "next/link";
-import { InteriorHero, SectionTitle } from "../festival-ui";
-import PageNews from "../page-news";
-import { pageNews, publishedTracks, registeredProgramIds } from "@/lib/admin-operations";
+import { pageNews, publishedSites, publishedTracks, publicResults, registeredProgramIds } from "@/lib/admin-operations";
 import { currentParticipant } from "@/lib/participant-access";
-import { ContestProgramList } from "../program-directories";
+import { contestFormats, editorialData, programRegistrationStatus } from "@/lib/program-editorial";
+import { contestEntryPath } from "@/lib/access-context";
+import { programDate, programDateTime } from "../program-public";
+import { FaqList, SectionTitle } from "../festival-ui";
+import { RegistrationBanner } from "../festival-sections";
+import PageNews from "../page-news";
+import { CompetitionList, Locations, Scoreboard, Submissions, type Track } from "./competitions";
+import "../festival-home.css";
+import "../home-frame.css";
+import "./competitions.css";
 
 export function generateMetadata() { return { title: "Cuộc thi", ...publicSeo("/cuoc-thi","Cuộc thi") }; }
 export const dynamic = "force-dynamic";
+
+const examples = [
+  ["creative", "AI Creative", "Dùng AI để phát triển ý tưởng và tạo nội dung sáng tạo."],
+  ["life", "AI for Life Innovation", "Khám phá cách AI có thể giải quyết một vấn đề trong đời sống."],
+  ["game", "Game & Đồ họa số", "Kể chuyện bằng hình ảnh, đồ họa số hoặc một trò chơi."],
+  ["quest", "AI Quest", "Vận dụng kiến thức AI để giải các nhiệm vụ khám phá."],
+  ["robot", "Robotics", "Thử lập trình và điều khiển robot qua các nhiệm vụ thực hành."],
+  ["drone", "Drone mô phỏng", "Rèn khả năng điều khiển drone trong môi trường mô phỏng."],
+].map(([id,title,summary], index): Track => ({
+  id, title, summary, image: `/techfest/competitions/${id}.webp`,
+  group: index < 3 ? "Cuộc thi sản phẩm" : "Thử thách tại ngày hội",
+  status: "Chưa công bố đăng ký", audience: "Học sinh THPT",
+  ...(id === "quest" ? { format: "Cá nhân", submission: "Gửi đáp án trực tiếp trên thiết bị tại trạm.",
+    rubric: "Độ chính xác, cách kiểm chứng và thời gian.", dates: "Check-in lúc 07:00, thi trong khung 08:20–10:20 tại ngày hội đã chọn." } : {}),
+}));
+
 export default async function Competitions() {
-  const published=publishedTracks();
-  const registered = registeredProgramIds("contests", (await currentParticipant())?.email);
-  return <main className="festival-page" data-theme="contest">
-    <InteriorHero category="Cuộc thi" title="Các hạng mục dự thi" description="Xem thể lệ, điều kiện dự thi và hạn nộp của các hạng mục do Ban tổ chức công bố." image="robot">
-      <Link href="#hang-muc" className="festival-button filled">Khám phá hạng mục <ArrowDown size={17} aria-hidden="true" /></Link>
-      <Link href="/dang-ky-du-thi" className="festival-button outlined">Đăng ký dự thi <ArrowUpRight size={17} aria-hidden="true" /></Link>
-      <Link href="/cuoc-thi/ket-qua" className="festival-button outlined">Bảng xếp hạng <Trophy size={17} aria-hidden="true" /></Link>
-    </InteriorHero>
-    <PageNews news={pageNews("/cuoc-thi")} />
-    <section className="section container" id="hang-muc" aria-label="Hạng mục đã công bố" tabIndex={-1}>
-      <ContestProgramList tracks={published} registered={registered} heading={<SectionTitle title="Hạng mục đã công bố" />} />
+  const user = await currentParticipant();
+  const registered = registeredProgramIds("contests", user?.email);
+  const tracks = publishedTracks().map((track,index): Track => {
+    const info = editorialData(track.details);
+    const title = String(track.title);
+    const id = String(track.id);
+    const match = examples.find(e => title.toLowerCase().includes(e.title.toLowerCase()));
+    const deadline = Number(track.deadline);
+    const status = programRegistrationStatus(info, deadline);
+    const enrolled = registered.has(id);
+    const open = !track.ended_at && !enrolled && status === "open";
+    return {
+      id, title, summary: info.summary, venue: info.venue, href: `/cuoc-thi/${id}`,
+      group: match?.group, image: info.coverUrl || match?.image || examples[index % examples.length].image,
+      format: contestFormats.find(f => f.value === info.format)?.label,
+      deadline: programDateTime.format(deadline), dates: info.milestones || programDateTime.format(deadline),
+      submission: info.submission, rubric: info.rubric, audience: info.audience,
+      status: enrolled ? "Đã đăng ký" : track.ended_at ? "Đã kết thúc" : {
+        scheduled: "Sắp mở đăng ký", unavailable: "Chưa công bố đăng ký", closed: "Đã đóng", open: "Đang mở đăng ký",
+      }[status],
+      entry: open ? contestEntryPath(id) : undefined,
+    };
+  });
+  const sites = publishedSites().map(s => ({
+    id: String(s.id), title: String(s.label), venue: String(s.venue), day: programDate(String(s.day)),
+  }));
+  const results = publicResults().map(r => ({
+    title: String(r.title), alias: String(r.alias), rank: Number(r.rank), score: Number(r.result), provisional: Boolean(r.provisional),
+  }));
+  return <main className="festival-home competitions">
+    <section className="interior-hero comp-intro" data-page-intro>
+      <nav aria-label="Đường dẫn">
+        <div><Link href="/">Trang chủ</Link> 〉 <span aria-current="page">Cuộc thi</span></div>
+        <Link href="/cuoc-thi/ket-qua"><Trophy size={18} /> Bảng xếp hạng</Link>
+      </nav>
+      <h1>Các hạng mục dự thi</h1>
+      <p>Bạn có thể tham gia nhiều bảng nếu đáp ứng thể lệ từng bảng. Chọn hình thức thi để tìm thử thách phù hợp với bạn.</p>
     </section>
+    <PageNews news={pageNews("/cuoc-thi")} />
+    <CompetitionList tracks={tracks.length ? tracks : examples} preview={!tracks.length} />
+    <Locations sites={sites} />
+    <div className="comp-panels">
+      <Submissions tracks={tracks.filter(t => registered.has(t.id))} signedIn={Boolean(user)} />
+      <Scoreboard results={results} />
+    </div>
+    <div className="comp-end">
+      <section id="hoi-dap" className="section home-faq">
+        <div className="container"><SectionTitle title="Câu hỏi thường gặp" /><FaqList firstOpen /></div>
+      </section>
+      <RegistrationBanner />
+    </div>
   </main>;
 }

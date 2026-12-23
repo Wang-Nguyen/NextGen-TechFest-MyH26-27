@@ -31,7 +31,7 @@ body:has(main.events) .festival-header[data-scrolled=false] { background:white }
   justify-content:space-between;
   padding:2.78vw var(--event-pad);
 }
-.events-hero img,.events-hero::after {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1}
+.events-hero video,.events-hero::after {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1}
 .events-hero::after {content:"";background:linear-gradient(transparent 66%,#00b8ec 94%)}
 .events-hero nav {color:var(--event-blue)}
 .events-hero nav span {color:#dd5100;font-weight:600}
@@ -143,10 +143,8 @@ body:has(main.events) .festival-header[data-scrolled=false] { background:white }
 .events .home-faq .section-title h2 {margin-inline:auto}
 .events .home-faq .faq-list details:not([open]) {border-color:#dfe7ff}
 @media(prefers-reduced-motion:no-preference){
-  .events-hero img {animation:events-float 7s ease-in-out infinite alternate}
   .events-signup {animation:events-wave 14s ease-in-out infinite alternate;background-size:cover,115% auto}
 }
-@keyframes events-float {to {transform:scale(1.025)}}
 @keyframes events-wave {to {background-position:center,65% 55%}}
 @media(max-width:1099px) {
   .events {--event-gap:48px}
@@ -160,7 +158,7 @@ body:has(main.events) .festival-header[data-scrolled=false] { background:white }
 @media(max-width:767px) {
   .festival-home.events {--event-gap:40px;--event-pad:5vw}
   .events .events-hero {padding-block:14px 22px;gap:48vw;overflow:hidden}
-  .events-hero img {height:56.2vw;top:34px}
+  .events-hero video {height:56.2vw;top:34px}
   .events-hero::after {background:linear-gradient(transparent calc(36vw + 34px),#00b8ec calc(56vw + 34px))}
   .events-hero nav {font-size:14px}
   .events .events-hero {background:linear-gradient(#d2e7fc 0 36px,#00b8ec 36px)}

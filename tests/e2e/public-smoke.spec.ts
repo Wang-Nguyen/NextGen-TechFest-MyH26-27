@@ -25,7 +25,8 @@ test("public pages render and legacy entry points resolve", async ({ request }) 
       expect(html).toContain("/techfest/events/calendar.webp");
       expect(html).toContain('id="dang-ky"');
     }
-    if (["/cuoc-thi", "/danh-gia", "/tin-tuc", "/huong-dan", "/cong-truong"].includes(path)) {
+    if (path === "/cuoc-thi") expect(html).toContain('id="hang-muc"');
+    if (["/danh-gia", "/tin-tuc", "/huong-dan", "/cong-truong"].includes(path)) {
       expect(html, path).toContain("/techfest/home/hero.mp4");
     }
   }
@@ -244,4 +245,19 @@ test("sitemap only includes public content and cron endpoints require authentica
   expect(xml).not.toContain("quyen-quan-tri-admin");
   expect((await request.get("/api/cron/operations")).status()).toBe(401);
   expect(await (await request.get("/robots.txt")).text()).toContain("sitemap.xml");
+});
+
+test("competition preview connects category cards, rules, locations and local drafts", async ({ page }) => {
+  await page.goto("/cuoc-thi");
+  const tabs = page.locator(".comp-tabs");
+  await tabs.getByRole("button", { name: "Thử thách tại ngày hội" }).click();
+  await expect(page.locator(".comp-card")).toHaveCount(3);
+  await page.locator(".comp-card").filter({ hasText: "Robotics" }).getByText("Xem thể lệ").click();
+  await expect(page.locator("#the-le h2")).toHaveText("Robotics");
+  await page.locator(".comp-region button").last().click();
+  await expect(page.locator(".comp-places button").last()).toHaveAttribute("aria-pressed", "true");
+  await page.locator("#contest-link").fill("https://example.org/demo");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Tải bản nháp" }).click();
+  expect((await download).suggestedFilename()).toBe("techfest-ban-nhap.txt");
 });

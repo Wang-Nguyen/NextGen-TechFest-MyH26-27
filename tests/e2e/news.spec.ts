@@ -18,6 +18,14 @@ test("places published page news in the homepage cards or below the interior ban
       ["/cuoc-thi", "Cuộc thi"], ["/danh-gia", "Đánh giá năng lực"], ["/huong-dan", "Hướng dẫn"], ["/cong-truong", "Trường học"]]) {
       database.prepare("INSERT INTO ops_article_category_links SELECT ?,id FROM ops_article_categories WHERE name=?").run(id, name);
       await page.goto(path);
+      if (path === "/ngay-hoi") {
+        await expect(page.locator(".page-news, .site-news")).toHaveCount(0);
+        const banner = page.locator(".events-hero video");
+        await expect(banner).toHaveJSProperty("muted", true);
+        await expect(banner).toHaveJSProperty("loop", true);
+        await expect(banner).toHaveJSProperty("autoplay", true);
+        continue;
+      }
       const section = page.locator(path === "/" ? ".home-news-area" : ".interior-hero + .page-news");
       if (path === "/") await expect(page.locator("#chuong-trinh-noi-bat ~ .home-news-faq .home-news-area")).toHaveCount(1);
       await expect(section.getByRole("link", { name: title })).toBeVisible();

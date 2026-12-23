@@ -1,0 +1,146 @@
+﻿body:has(main.competitions) .festival-header {position:sticky}
+body:has(main.competitions) .festival-header[data-scrolled=false] {background:white}
+.festival-home.competitions {
+  --g:linear-gradient(105deg,#0a14cf,#9430ff);
+  --gutter:5.56vw;
+  --gap:clamp(40px,5.56vw,110px);
+  font-size:clamp(16px,1.25vw,24px);
+  line-height:1.5;
+  color:#011459;
+  background:white;
+  overflow:clip;
+}
+.competitions :is(h1,h2,h3,p,dl,dd) {margin:0}
+.competitions :is(.comp-intro h1,.comp-rules h2,.comp-map h2,.comp-panels h2,.home-faq .section-title h2) {
+  text-transform:uppercase;
+  font-size:clamp(30px,3.47vw,72px);
+  font-weight:700;
+  line-height:1.35;
+  letter-spacing:-.035em;
+  width:fit-content;
+  color:transparent;
+  background:var(--g);
+  background-clip:text;
+}
+.competitions .comp-intro {
+  background:white;
+  text-align:center;
+  padding:var(--gap) var(--gutter) 0;
+  border:0;
+}
+.comp-intro nav,.comp-intro nav a {display:flex;align-items:center;gap:.5em;color:#0046dd}
+.comp-intro nav {justify-content:space-between;margin-bottom:3.9vw}
+.comp-intro nav div a {display:inline}
+.comp-intro nav span,.comp-rules a {color:#ce4d00;font-weight:600}
+.competitions .comp-intro h1,.competitions .home-faq .section-title h2 {margin:auto}
+.competitions .comp-intro p {max-width:36em;margin:.5em auto 0;color:#181d27;font-size:clamp(17px,1.67vw,32px);line-height:1.5}
+.competitions :is(#hang-muc,#the-le) {scroll-margin-top:max(90px,7vw)}
+.competitions #hang-muc {padding:2vw var(--gutter) var(--gap);background:linear-gradient(#fff,#9e57f4 51%,#3a54e6)}
+.comp-sr {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.competitions #hang-muc .program-directory-heading {display:grid;justify-content:center;text-align:center;gap:12px}
+.competitions #hang-muc .program-directory-grid {max-width:none;gap:1.67vw}
+.competitions #hang-muc .program-directory-footer {max-width:none;justify-content:center}
+.competitions #hang-muc .program-directory-footer p,.competitions #hang-muc .program-directory-footer nav {color:white}
+.competitions #hang-muc .program-directory-footer button {background:white;color:#101c99}
+.comp-tabs,.comp-actions {display:flex;justify-content:center;gap:1vw}
+.comp-tabs button,.comp-actions :is(a,button) {
+  display:flex;align-items:center;justify-content:center;min-height:44px;
+  font-size:clamp(14px,1.05vw,21px);
+  line-height:1.35;font-weight:600;color:#011459;background:white;border:1px solid #0046dd;border-radius:8px;
+  cursor:pointer;text-align:center;padding:.6em .9em;
+}
+.comp-tabs button {width:clamp(220px,21vw,400px);border-radius:30px;border-color:#d9e2ff}
+.comp-tabs button:is(:hover,[aria-pressed=true]),.comp-actions :last-child {background:var(--g);color:white;border-color:transparent}
+.comp-actions :is(a,button) {flex:1}
+.comp-actions button:disabled {opacity:.7;cursor:default}
+.comp-actions a:hover {filter:brightness(1.15);box-shadow:0 4px 12px #142dde36}
+.comp-card {
+  display:flex;flex-direction:column;background:#eef1ff;border-radius:20px;
+  overflow:hidden;overflow-wrap:anywhere;color:#181d27;
+}
+.comp-cover {position:relative;aspect-ratio:1.956}
+.comp-cover img {object-fit:cover}
+.comp-card>div:not(.comp-cover) {display:flex;flex-direction:column;flex:1;padding:clamp(18px,1.67vw,34px);font-size:clamp(14px,1vw,20px);gap:.45em}
+.comp-card h3,.comp-places h3 {font-weight:600;font-size:clamp(20px,1.67vw,32px);line-height:1.35;color:#011459}
+.comp-card small {text-transform:uppercase;color:#37436a;font-size:.88em;font-weight:600}
+.comp-card p {margin-bottom:.7em}
+.comp-card strong {font-weight:500;color:#37436a;margin-top:auto}
+.comp-card .comp-actions {margin-top:1.1em;gap:.7vw}
+.comp-rules,.comp-panels {
+  display:grid;grid-template-columns:minmax(0,37fr) minmax(0,60fr);gap:3.2vw;
+  margin:var(--gap) var(--gutter);overflow-wrap:anywhere;
+}
+.competitions :is(select,#contest-code,#contest-link) {
+  display:block;width:100%;min-height:50px;border:1px solid #d5d7da;background:white;border-radius:8px;
+  padding:.6em 1em;color:#37436a;font:inherit;text-overflow:ellipsis;
+}
+.comp-rules select {margin:1.4em 0}
+.comp-rules dl,.comp-panel {background:#fcfcfd;border:1px solid #e8ebf4;border-radius:20px;padding:.5em 1.5em}
+.comp-rules dl>div {display:grid;grid-template-columns:24% 1fr;padding:1em 0;gap:1em;font-size:.93em}
+.comp-rules dl>div+div {border-top:1px solid #e6e8ee}
+.comp-rules dt {font-weight:600}
+.comp-rules dd {color:#42537a;white-space:pre-line}
+.comp-map {padding:3vw var(--gutter);background:var(--g)}
+.festival-home.competitions .comp-map h2 {color:white;background:none;margin-bottom:1.4vw}
+.comp-map>div {display:grid;grid-template-columns:65% 35%;background:#eef1ff;border-radius:20px;overflow:hidden}
+.comp-region {position:relative;min-height:30vw}
+.comp-region img {width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
+.comp-region button {position:absolute;transform:translate(-50%,-50%);border:0;border-radius:20px;background:#103ed9;color:white;cursor:pointer;font-weight:600;padding:.5em 1em}
+.comp-region button[aria-pressed=true] {background:#9734ff;box-shadow:0 0 0 6px #ffffff55}
+.comp-places {padding:1.67vw;display:flex;flex-direction:column;gap:.8em}
+.comp-places>div {display:grid;gap:10px;max-height:max(235px,20vw);overflow:auto}
+.comp-places :is(p,button,a) {font-size:clamp(14px,1vw,20px)}
+.comp-places button {border:0;cursor:pointer;background:white;color:#011459;padding:1em;text-align:left;border-radius:10px;overflow-wrap:anywhere}
+.comp-places button[aria-pressed=true] {background:#aec7ff}
+.comp-places strong,.comp-places span,.comp-scores small {display:block}
+.comp-places a {font-weight:600;color:#0046dd}
+.comp-panels {grid-template-columns:repeat(2,minmax(0,1fr));gap:1.67vw;margin-bottom:0}
+.comp-panels section,.comp-panel {display:flex;flex-direction:column}
+.comp-panel {flex:1;margin-top:2vw;padding:2vw;gap:1.2em;font-size:clamp(14px,1.05vw,21px)}
+.comp-panel .comp-actions {margin-top:auto}
+.comp-panel form {display:flex;flex:1;flex-direction:column;gap:.8em}
+.comp-panel form small {color:#42537a}
+.comp-steps {display:flex;align-items:center;gap:.7em;flex-wrap:wrap}
+.comp-steps span {padding:.45em 1em;background:#dbffea;color:#006b35;border-radius:28px}
+.comp-steps span:nth-child(2) {background:#e1e8ff;color:#0046dd}
+.comp-steps span:last-child {background:#fff0d3;color:#995500}
+.comp-scores {max-height:290px;overflow:auto}
+.comp-scores table {width:100%;border-collapse:collapse;text-align:left}
+.comp-scores :is(th,td) {padding:.95em;border-bottom:1px solid #e3e8f4}
+.comp-scores th {background:#eaf0ff;position:sticky;top:0}
+.comp-scores p {padding:2em 0;text-align:center}
+.comp-end {display:flow-root;background:linear-gradient(#fafafa 4%,#e4e1ff 29%,#2518ff 56%,#4931ff 75%,white)}
+.competitions .home-faq {background:transparent}
+.competitions .home-faq .faq-list details:not([open]) {border-color:#e1e6ff}
+.competitions .home-join {margin-bottom:var(--gap)}
+@media(prefers-reduced-motion:no-preference) {
+  .comp-card {transition:transform .25s,box-shadow .25s}
+  .comp-card:hover {transform:translateY(-5px);box-shadow:0 12px 28px #15277b42}
+}
+@media(max-width:1050px) {
+  .competitions #hang-muc .program-directory-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .comp-map>div {grid-template-columns:56% 44%}
+  .comp-panels h2 {font-size:3.4vw}
+  .comp-panel,.comp-places {padding:20px}
+}
+@media(max-width:760px) {
+  .competitions .comp-intro {padding-top:24px}
+  .comp-intro nav {font-size:14px;margin-bottom:36px;flex-wrap:wrap}
+  .competitions #hang-muc {padding-top:24px}
+  .competitions #hang-muc .program-directory-grid,.comp-rules,.comp-panels,.comp-map>div {grid-template-columns:minmax(0,1fr)}
+  .competitions #hang-muc .program-directory-grid,.comp-rules,.comp-panels {gap:24px}
+  .comp-tabs,.comp-actions,.comp-card .comp-actions {gap:10px}
+  .comp-tabs button {width:auto;flex:1}
+  .comp-rules dl {padding:.5em 1em}
+  .comp-rules dl>div {grid-template-columns:30% 1fr}
+  .comp-map {padding-block:32px}
+  .competitions .comp-map h2 {margin-bottom:18px}
+  .comp-region {min-height:52vw}
+  .comp-region button {font-size:12px;padding:.5em .8em}
+  .comp-places>div {max-height:220px}
+  .comp-panel {margin-top:16px;padding:16px}
+  .comp-scores :is(th,td) {padding:.7em .4em}
+  .comp-steps {gap:6px;font-size:13px}
+  .comp-steps span {padding:.4em .65em}
+  .competitions .home-faq .section-title h2 {font-size:clamp(22px,6vw,32px)}
+}

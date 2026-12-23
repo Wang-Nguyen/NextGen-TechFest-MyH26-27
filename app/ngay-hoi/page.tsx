@@ -1,7 +1,6 @@
-﻿import Image from "next/image";
 import Link from "next/link";
 import { publicSeo } from "@/lib/public-seo";
-import { pageNews, publishedSites, registeredProgramIds } from "@/lib/admin-operations";
+import { publishedSites, registeredProgramIds } from "@/lib/admin-operations";
 import { currentParticipant, participantProfileComplete } from "@/lib/participant-access";
 import { editorialData, eventRegistrationDeadline, programRegistrationStatus, registrationQuestions } from "@/lib/program-editorial";
 import ProgramRegistrationForm from "../program-registration-form";
@@ -9,7 +8,6 @@ import { registerForProgram } from "../program-registration-action";
 import { festivalEntryPath } from "@/lib/access-context";
 import { programDate } from "../program-public";
 import Experiences from "../trai-nghiem/catalog";
-import PageNews from "../page-news";
 import { FaqList, SectionTitle } from "../festival-ui";
 import { ExperienceZones, RegistrationBanner } from "../festival-sections";
 import { EventDirectory, EventSignup } from "./events";
@@ -65,14 +63,13 @@ export default async function FestivalPage() {
   const { user, events, forms } = await loadEventDirectory();
   return <main className="festival-home events">
     <section className="events-hero interior-hero" data-page-intro>
-      <Image src="/techfest/events/calendar.webp" alt="" width={854} height={480} preload unoptimized />
+      <video src="/techfest/events/banner.mp4" poster="/techfest/events/calendar.webp" autoPlay loop muted playsInline aria-hidden="true" />
       <nav aria-label="Đường dẫn"><Link href="/">Trang chủ</Link> 〉 <span aria-current="page">Ngày hội</span></nav>
       <div>
         <h1>10 điểm trải nghiệm trên toàn miền Nam</h1>
         <p>Tìm điểm phù hợp để trải nghiệm AI, Robotics và sáng tạo số cùng bạn bè.</p>
       </div>
     </section>
-    <PageNews news={pageNews("/ngay-hoi")} />
     <EventDirectory events={events} />
     <section className="events-morning">
       <div>

@@ -103,7 +103,9 @@ export default function SiteHeader({ signedIn, categories, labels }: {
               {label} <ArrowUpRight size={15} aria-hidden="true" />
             </Link>)}
           </div>
-        </div> : path === "/gioi-thieu" || path === "/ngay-hoi" ? <Link href={path === "/ngay-hoi" ? "#dang-ky" : "/dang-ky-ngay-hoi"} className="festival-button filled" onClick={close}>
+        </div> : ["/gioi-thieu", "/ngay-hoi", "/cuoc-thi"].includes(path) ? <Link
+          href={path === "/cuoc-thi" ? "/dang-ky-du-thi" : path === "/ngay-hoi" ? "#dang-ky" : "/dang-ky-ngay-hoi"}
+          className="festival-button filled" onClick={close}>
           Đăng ký
         </Link> : <Link href="/dang-nhap" className="festival-button filled"
           aria-current={path === "/dang-nhap" ? "page" : undefined} onClick={close}>
