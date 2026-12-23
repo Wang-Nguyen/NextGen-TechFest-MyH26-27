@@ -2434,6 +2434,28 @@ test("schedules a festival and uses shared and activity QR codes through partici
   }
 });
 
+test("Missing assessment rosters work after removing the digital activity", async ({page}) => {
+  const root = "/quyen-quan-tri-admin";
+  await page.goto(root);
+  await loginOwner(page);
+  await expect(page.getByRole("heading", {name:"Tổng quan"})).toBeVisible();
+  const db = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  const removed = JSON.stringify({removed:true});
+  try {
+    db.prepare("INSERT INTO ops_experiences(id,config) VALUES('digital',?)").run(removed);
+    await page.goto(root + "?m=tests&missing=digital#experiences");
+    const panel = page.locator("#experiences");
+    await expect(panel.locator("h3")).toContainText("Năng lực số");
+    await panel.getByRole("link",{name:"Thiếu bài nghề nghiệp"}).click();
+    await expect(panel.locator("h3")).toContainText("Nghề nghiệp");
+    await panel.getByRole("link",{name:"Thiếu bài năng lực số"}).click();
+    await expect(panel.locator("h3")).toContainText("Năng lực số");
+  } finally {
+    db.prepare("DELETE FROM ops_experiences WHERE id='digital' AND config=?").run(removed);
+    db.close();
+  }
+});
+
 test("Experience listing controls and settings", async ({page}) => {
   const db = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
   expect(db.prepare("SELECT 1 FROM ops_experiences WHERE id='prompt'").get()).toBeUndefined();

@@ -86,6 +86,7 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
             </tr>
           ))}
         </Table>
+        {!result.pending && <p className="xp-no-match">{result.total ? "Không có học sinh thiếu bài." : "Chưa có học sinh trong danh sách."}</p>}
         <Pages f={f} total={result.pending} />
       </div>
     );
