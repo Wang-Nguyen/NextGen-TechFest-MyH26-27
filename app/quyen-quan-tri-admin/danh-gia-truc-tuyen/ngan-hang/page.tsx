@@ -25,7 +25,7 @@ export default async function DocumentBank() {
     </header>
     <section className="ops-block bank-panel">
       <div className="bank-heading"><h2>Bộ đề từ tài liệu <span>{documents.length}</span></h2></div>
-      <p className="supporting">Chọn tên đề để kiểm tra câu hỏi, bổ sung đáp án và thiết lập tự chấm.</p>
+
       {documents.length ? <div className="table-scroll"><table className="review-table">
         <thead><tr><th>STT</th><th>Tên bộ đề</th><th>Loại bài</th><th>Nội dung</th><th>Đáp án</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
         <tbody>{documents.map((item, index) => {

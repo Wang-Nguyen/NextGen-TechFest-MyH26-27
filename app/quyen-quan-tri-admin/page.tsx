@@ -24,19 +24,10 @@ const overviewDate = new Intl.DateTimeFormat("vi-VN", {
 const numberFormat = new Intl.NumberFormat("vi-VN");
 const percentFormat = new Intl.NumberFormat("vi-VN", { style: "percent", maximumFractionDigits: 1 });
 const shortcutOrder: AdminModule[] = ["events", "contests", "participants", "reports", "news-categories", "content", "media"];
-const moduleIntro: Partial<Record<AdminModule, { title?: string; text: string }>> = {
-  "my-mentor": { text: "Cập nhật hồ sơ, mở giờ tư vấn và xem người đăng ký với bạn." },
-  mentor: { title:"Quản lý đặt lịch Mentor", text:"Quản lý hồ sơ, công bố khung giờ và theo dõi các lịch tư vấn đã đăng ký." },
-  events: { title:"Quản lý ngày hội", text:"Soạn, xem trước, duyệt và công bố thông tin ngày hội theo phiên bản." },
-  schools: { text:"Quản lý người đại diện, xác nhận đoàn và cấp suất tham gia." },
-  tests: { text:"Quản lý bài đánh giá và ghi nhận kết quả của người đã check-in tại điểm tổ chức." },
-  contests: { title:"Quản lý cuộc thi", text:"Soạn thể lệ, công bố hạng mục, tiếp nhận hồ sơ và phân công chấm." },
-  "news-categories": { text: "Tổ chức danh mục và xem các bài viết trong từng danh mục." },
-  content: { text:"Soạn bài, gửi duyệt và theo dõi trạng thái xuất bản." },
-  media: { text: "Tải ảnh lên và lấy đường dẫn để chèn vào bài viết." },
-  reports: { text:"Xem và tải từng báo cáo theo phạm vi được cấp." },
-  staff: { text:"Cấp quyền và quản lý tài khoản nhân sự." },
-  audit: { text:"Tra cứu các thay đổi và người thực hiện." },
+const moduleHeadings: Partial<Record<AdminModule, string>> = {
+  mentor: "Quản lý đặt lịch Mentor",
+  events: "Quản lý ngày hội",
+  contests: "Quản lý cuộc thi",
 };
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ congViec?:string; security?:string; "chuyen-den"?: string; m?: string; trang?: string; q?: string | string[]; muc?: string; bai?: string; loai?: string; them?: string; view?: string; tu?: string; den?: string; "tac-gia"?: string }> }) {
@@ -102,9 +93,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const zonesPage = allowed && key === "schools" && params.view === "vung" && hasAdminAccess(viewer);
   const title = zonesPage ? "Vùng quản lý" : allowed && key ? moduleTitles[key] : "Tổng quan";
   const current = allowed ? key : null;
-  const intro = zonesPage ? {title, text:"Tạo vùng, sắp xếp trường và đơn vị, phân công tài khoản phụ trách."} : current==="reports" && !can(viewer,"reports")
-    ? { title:"Báo cáo bài viết của tôi", text:"Chọn một trạng thái để xem các bài viết của bạn." }
-    : current ? moduleIntro[current] : undefined;
+  const heading = current === "reports" && !can(viewer,"reports")
+    ? "Báo cáo bài viết của tôi" : current && moduleHeadings[current] || title;
   const { icon: IntroIcon, color } = adminNavigation[current ?? "overview"];
   const creatingUnit = current === "schools" && params.them === "don-vi" && globalOperator(viewer);
   const creatingCategory = current === "news-categories" && params.them === "danh-muc" && globalOperator(viewer);
@@ -138,7 +128,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <div className="admin-overview-copy">
           <p className="admin-overview-date"><CalendarDays size={16} aria-hidden="true" />{overviewDate.format(Date.now())}</p>
           <h1 id="admin-overview-title">Tổng quan vận hành</h1>
-          <p className="supporting">Theo dõi cấp suất, check-in và đánh giá của TechFest.</p>
         </div>
         {createActions.length > 0 && <div className="admin-overview-actions">
           {createActions.map(({ href, label }, index) => <Link key={href}
@@ -150,9 +139,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       {params.m && current !== "staff" && current !== "participants" && current !== "news-review" && current !== "media" && !articleEditorRoute && <div className="admin-page-intro ops-module-intro" data-color={color}>
         <div className="admin-intro-copy">
           <span className="admin-intro-icon"><IntroIcon size={22} aria-hidden="true" /></span>
-          <div><h1>{intro?.title || title}</h1>
-            {intro && <p className="supporting">{intro.text}</p>}
-          </div>
+          <h1>{heading}</h1>
         </div>
         {current === "mentor" && createAction ? <div className="admin-overview-actions mentor-header-actions">
           <Link className="admin-primary admin-overview-secondary" href={`${adminPath}/mentor/lich-hen`}>

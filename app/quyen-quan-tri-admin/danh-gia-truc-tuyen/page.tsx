@@ -44,7 +44,7 @@ export default async function OnlineAssessmentAdmin() {
             <label className="ops-field">Tên bộ đề
               <input name="title" maxLength={160} placeholder="Để trống để dùng tên mẫu" />
             </label>
-            <p className="supporting">Bộ đề sẽ được lưu dưới dạng bản nháp. Bạn có thể chỉnh sửa trước khi công bố.</p>
+
           </AdminAssessmentForm>
         </RowDetailsDialog>
         <Link className="festival-button filled admin-button-refined" href={documentAssessmentCreation.href}>
@@ -57,7 +57,7 @@ export default async function OnlineAssessmentAdmin() {
     </section> : <section className="ops-block version-empty">
       <span className="version-icon"><Files size={30} strokeWidth={1.7} aria-hidden /></span>
       <h2>Chưa có bộ đề</h2>
-      <p>Chọn một bộ đề mẫu, tải tệp lên hoặc tự soạn câu hỏi trắc nghiệm.</p>
+
     </section>}
   </>;
 }

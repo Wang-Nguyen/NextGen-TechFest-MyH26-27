@@ -269,7 +269,7 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
           </tr>
         ))}
       </Table>
-      {!items.length && <p className="xp-no-match">Không tìm thấy hoạt động phù hợp. Thử thay đổi bộ lọc.</p>}
+      {!items.length && <p className="xp-no-match">Không tìm thấy hoạt động.</p>}
       <Pages f={f} total={items.length} />
     </div>
   );

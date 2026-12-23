@@ -2605,7 +2605,8 @@ test("staff dialog creates and edits an account with a local TOTP QR",async({pag
   await page.getByRole("button",{name:"Xác nhận tạo"}).click();
   await expect(dialog).not.toBeVisible({timeout:15000});
   await expect(page.locator(".staff-success")).toContainText("Đã tạo");
-  await page.getByRole("row").filter({hasText:username}).getByRole("button",{name:"Sửa",exact:true}).click();
+  await expect(page.getByRole("columnheader",{name:/Tên đăng nhập|Cập nhật gần nhất/})).toHaveCount(0);
+  await page.getByRole("row").filter({hasText:"Biên tập thử"}).getByRole("button",{name:"Sửa",exact:true}).click();
   const edit=page.getByRole("dialog",{name:"Sửa tài khoản quản trị",exact:true});
   await expect(edit.locator("[name=totpSecret]")).toHaveValue("");
   await expect(edit.locator("[name=password]")).toHaveValue("");
@@ -2613,7 +2614,7 @@ test("staff dialog creates and edits an account with a local TOTP QR",async({pag
   await edit.getByRole("button",{name:"Lưu thay đổi"}).click();
   await confirmSave(page);
   await expect(edit).not.toBeVisible();
-  await expect(page.getByRole("row").filter({hasText:username})).toContainText("Biên tập mới");
+  await expect(page.getByRole("row").filter({hasText:"Biên tập mới"})).toHaveCount(1);
   await add.click();
   await expect(dialog.locator("[name=totpSecret]")).toHaveValue("");
   await expect(dialog.locator("[name=username]")).toHaveValue("");
@@ -2625,7 +2626,7 @@ test("ADMIN01 editing keeps the login fixed and protects security changes",async
   await loginOwner(page);
   await expect(page.getByRole("heading",{name:"Tổng quan"})).toBeVisible({timeout:30000});
   await page.goto(path+"?m=staff");
-  const row=page.getByRole("row").filter({hasText:"ADMIN01"});
+  const row=page.getByRole("row").filter({has:page.getByRole("cell",{name:"Quản trị viên",exact:true})});
   await expect(row.getByRole("button",{name:"Xóa"})).toHaveCount(0);
   await row.getByRole("button",{name:"Sửa",exact:true}).click();
   const dialog=page.getByRole("dialog",{name:"Sửa tài khoản quản trị",exact:true});
@@ -2684,6 +2685,16 @@ test("school zone creation and manager assignment restrict the next login", asyn
     db.prepare("INSERT INTO ops_schools VALUES(?,?),(?,?)").run(school,school,outside,outside);
     db.prepare("INSERT INTO ops_staff VALUES(?,?,?,?,'operations',NULL,1)").run(account,account,"Manager",await hashPassword(password));
     db.prepare("INSERT INTO ops_super_admins(staff_id,totp_secret,approved_at) VALUES(?,?,1)").run(account,"A".repeat(32));
+    await page.goto(root+"?m=staff");
+    const row = page.getByRole("row").filter({hasText:"Manager"});
+    await expect(row.getByRole("button",{name:"Khóa",exact:true})).toBeVisible();
+    await row.getByRole("button",{name:"Sửa",exact:true}).click();
+    const edit = page.getByRole("dialog",{name:"Sửa tài khoản quản trị"});
+    await edit.locator("select[name=scope]").selectOption(school);
+    await edit.getByRole("button",{name:"Lưu thay đổi"}).click();
+    await confirmSave(page);
+    await expect(edit).not.toBeVisible();
+    await expect(row).toContainText(school);
     await page.goto(root+"?m=schools");
     await page.getByRole("link",{name:"Vùng quản lý"}).click();
     const panel=page.locator("#vung-quan-ly");

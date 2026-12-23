@@ -116,7 +116,7 @@ export default function MediaLibrary({ files, manager, editor }: { files: Item[]
     <header className="admin-page-intro ops-module-intro">
       <div className="admin-intro-copy">
         <span className="admin-intro-icon"><ImagePlus size={22} aria-hidden /></span>
-        <div><h1>Medias</h1><p className="supporting">Quản lý hình ảnh, tài liệu và video dùng trong bài viết.</p></div>
+        <div><h1>Medias</h1></div>
       </div>
       {(manager || editor) && <button className="admin-primary ops-create-link" disabled={!ready || busy} aria-haspopup="dialog"
         onClick={() => { setUpload(true); setNotice(""); }}>
@@ -136,7 +136,7 @@ export default function MediaLibrary({ files, manager, editor }: { files: Item[]
           <input type="file" aria-label="Chọn tệp" multiple required name="mediaFile" disabled={busy}
             accept={formats.map(x => "." + x.toLowerCase()).join(",")} onChange={event => {setQueue(Array.from(event.target.files ?? [])); setNotice("");}} />
         </label>
-        <p className="supporting">Ảnh và tài liệu tối đa 8 MB mỗi tệp, video tối đa 20 MB. Mỗi lần tải tối đa 24 tệp, tổng cộng 24 MB.</p>
+        <p className="supporting">Ảnh, tài liệu ≤ 8 MB. Video ≤ 20 MB. Tối đa 24 tệp và 24 MB mỗi lần.</p>
         {queue.length > 0 && <ul className="ml-queue">{queue.map((file, index) =>
           <li key={index}><span>{file.name}</span><span>{size(file.size)}</span></li>)}</ul>}
         <label className="ml-option"><input type="checkbox" name="resource" disabled={busy} />Hiển thị ở Trung tâm tài nguyên</label>

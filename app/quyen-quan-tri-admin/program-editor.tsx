@@ -78,9 +78,9 @@ export function ScheduleEditor({ value, contest }: { value?: string; contest: bo
           setItems(items => [...items, { ...emptyItem, key }]);
         }}><Plus size={17} aria-hidden="true" /> Thêm {name}</button>
     </div>
-    <p className="supporting">{contest ? "Thêm các mốc chính như sơ loại, chung kết và công bố kết quả. Có thể điền giờ khi đã xác nhận." :
-      "Thêm các hoạt động như check-in, khai mạc, trải nghiệm. Để trống ngày nếu hoạt động diễn ra vào ngày bắt đầu."}</p>
-    <p className="supporting">Mỗi mục có một mã QR riêng trong “Mã QR chương trình” sau khi công bố. Người tham gia quét lần lượt theo lịch sau khi check-in.</p>
+    <p className="supporting">{contest ? "Có thể bổ sung giờ sau." :
+      "Để trống ngày để dùng ngày khai mạc."}</p>
+    <p className="supporting">Mỗi hoạt động có mã QR riêng sau khi công bố.</p>
     <OperationFieldError name={scheduleName} />
     <input type="hidden" name={scheduleName} value={JSON.stringify(submittedItems
       .map(({ activityId, day, time, title, location }) => ({ activityId, day, time, title, location })))} />

@@ -2175,6 +2175,8 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         const staff = one("SELECT username,role,scope FROM ops_staff WHERE id=? AND role<>'administrator'", target);
         requireRule(staff, "Tài khoản không còn tồn tại hoặc không thể quản lý.");
         if (editing) {
+          requireRule(!form.has("originalScope") || form.get("originalScope") === (staff.scope ?? ""),
+            "Phạm vi đã thay đổi. Tải lại trang trước khi lưu.");
           const replacement = text("totpSecret",136,false);
           if (replacement) {
             const secret=normalizeTotpSecret(replacement);
@@ -2186,14 +2188,17 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
           }
           const username = text("username", 64);
           const role = text("role", 24, false) || String(staff.role);
-          const scope = staff.role === role && (role === "super" || role === "operations") && staff.scope
-            ? String(staff.scope) : text("scope", 64, false);
+          const regional = role === "super" || role === "operations";
+          const scope = regional && staff.role === role && !form.has("scope")
+            ? String(staff.scope ?? "") : text("scope", 64, false);
           requireRule(Object.hasOwn(roles, role) && role !== "administrator" &&
             (staff.role === "super" ? role === "super" : role !== "super"),
           "Vai trò Quản trị viên và Super Admin được quản lý qua luồng cấp quyền riêng.", "role");
           validateStaffUsername(username, target);
           if (staff.role !== role || staff.scope !== (scope || null)) {
-            validateStaffScope(role as Role, scope, staff.role === role && staff.scope === allScope && scope === allScope);
+            validateStaffScope(regional && scope ? "school" : role as Role, scope,
+              staff.role === role && staff.scope === allScope && scope === allScope);
+            if (staff.scope !== (scope || null)) resetScopeAccess(target);
           }
           run("UPDATE ops_staff SET username=?,label=?,role=?,scope=?,password_hash=COALESCE(?,password_hash) WHERE id=?",
             username, text("label"), role, scope || null, passwordHash ?? null, target);

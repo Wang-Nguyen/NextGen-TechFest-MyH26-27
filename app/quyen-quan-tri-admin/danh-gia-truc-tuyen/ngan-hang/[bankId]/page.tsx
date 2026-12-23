@@ -28,7 +28,7 @@ export default async function PrepareDocument({ params }: { params: Promise<{ ba
     </header>
     <section className="ops-block bank-panel review-panel">
       <div className="bank-heading"><h2><ClipboardCheck size={19} aria-hidden />Thiết lập tự chấm</h2></div>
-      <p className="supporting">Mỗi câu có một đáp án đúng và số điểm bằng nhau. Điểm bằng số câu đúng chia cho tổng số câu, quy đổi về thang 100. Kiểm tra bản nháp trước khi công bố.</p>
+      <p className="supporting">Mỗi câu có một đáp án đúng, chia đều điểm trên thang 100.</p>
       {doc.status !== "approved" ? <p className="definition-empty">Đề đang chờ duyệt. Hãy duyệt đề tài liệu trước khi tạo bản trực tuyến.</p> :
         <AdminAssessmentForm operation="document" id={bankId} label="Tạo bản nháp tự chấm" primary>
           <div className="ops-grid ops-grid-two">

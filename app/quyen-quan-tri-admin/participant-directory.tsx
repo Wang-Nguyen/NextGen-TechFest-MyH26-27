@@ -49,7 +49,7 @@ export default function ParticipantDirectory({ entries, today, canDelete, total,
     <section className="admin-page-intro ops-module-intro" data-color="sky">
       <div className="admin-intro-copy">
         <span className="admin-intro-icon"><UsersRound size={22} aria-hidden="true" /></span>
-        <div><h1>Quản lý tài khoản người tham gia</h1><p className="supporting">Thêm tài khoản, cập nhật thông tin và quản lý quyền đăng nhập.</p></div>
+        <div><h1>Quản lý tài khoản người tham gia</h1></div>
       </div>
       <button className="admin-primary ops-create-link" type="button" onClick={() => open(null)}><Plus size={17} aria-hidden="true" />Thêm tài khoản</button>
     </section>

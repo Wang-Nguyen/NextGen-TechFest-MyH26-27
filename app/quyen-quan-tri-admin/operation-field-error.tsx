@@ -17,7 +17,13 @@ export function OperationField({ children, className = "", required = true }: {
     }
   }
 
-  return <label className={`ops-field ${className}`} onBlur={check} onInvalid={check}
+  return <label className={`ops-field ${className}`} onFocus={event => {
+    const field = event.target;
+    if (field instanceof HTMLSelectElement && field.name === "site" && field.closest("#dang-ky-doan") &&
+        window.innerHeight - field.getBoundingClientRect().bottom < Math.min(340, window.innerHeight / 2)) {
+      field.scrollIntoView({ block: "center", behavior: "instant" });
+    }
+  }} onBlur={check} onInvalid={check}
     onInput={missing ? check : undefined} onChange={missing ? check : undefined}>
     {children}
     {required && missing && <small className="ops-field-error" role="alert">{requiredFieldMessage}</small>}

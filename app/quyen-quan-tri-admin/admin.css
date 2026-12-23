@@ -326,6 +326,15 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 }
 
 @supports (appearance: base-select) {
+  #dang-ky-doan select[name="site"]::picker(select) {
+    position-area: bottom span-right;
+    position-try-fallbacks: none;
+    justify-self: start;
+    align-self: start;
+    inline-size: anchor-size(width);
+    max-block-size: min(320px, calc(100% - 12px));
+    overflow-y: auto;
+  }
   :is(.admin-role-filter, .ops-select-control) > select,
   :is(.admin-role-filter, .ops-select-control) > select::picker(select) { appearance: base-select; }
   :is(.admin-role-filter, .ops-select-control) > select::picker-icon { display: none; }
@@ -2456,7 +2465,8 @@ dialog.delete-dialog {
 .staff-extra-filters { display:flex; flex-wrap:wrap; gap:12px; margin-block:12px; }
 .staff-extra-filters label { flex:1 1 200px; min-width:0; }
 .staff-extra-filters select { max-width:100%; }
-.admin-directory-table:has(.admin-role-badge) { min-width:1160px; table-layout:auto; }
+.admin-directory-table:has(.admin-role-badge) { min-width:880px; table-layout:auto; }
+.admin-directory-table:has(.admin-role-badge) .admin-row-actions { flex-wrap:nowrap; white-space:nowrap; }
 
 
 .zone-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }

@@ -376,7 +376,7 @@ function EventManagement({ v, r }: { v: Viewer; r: DataRow }) {
       {!ended && draft && <ProgramEditDisclosure label="Chỉnh sửa nội dung">
         <OperationForm editorial module="events" operation="save" record={id} label="Lưu bản nháp mới"><ProgramFields viewer={v} row={r} /></OperationForm>
       </ProgramEditDisclosure>}
-      {Number(r.has_live) === 1 && <p className="supporting">Ngày hội đã công khai; không thể chỉnh sửa. Nếu cần nội dung khác, hãy xóa ngày hội và tạo ngày hội mới.</p>}
+      {Number(r.has_live) === 1 && <p className="supporting">Ngày hội đã công khai, không thể sửa.</p>}
       <div className="admin-row-actions" key={version}>
         {(draft || scheduled) && <Link className="festival-button outlined" prefetch={false} href={`${adminPath}/xem-truoc/ngay-hoi/${id}`}><Eye size={16} aria-hidden="true" /> Xem trước bản nháp</Link>}
         {r.has_live===1 && <Link className="festival-button outlined" href={`/ngay-hoi/${id}`}><ArrowUpRight size={14} aria-hidden="true" /> Xem trang công khai</Link>}
@@ -404,9 +404,9 @@ export function ProgramCreationForm({ v, kind }: { v: Viewer; kind: "events" | "
   const contest = kind === "contests";
   const instructions = contest
     ? (mayPublishDirectly ? "Lưu bản nháp rồi công bố khi đã điền đủ thể lệ và hạng mục còn hạn đăng ký." :
-      "Lưu bản nháp, xem trước rồi gửi duyệt. Một người khác duyệt thể lệ trước khi hạng mục có thể được công bố.")
+      "Cần người khác duyệt thể lệ trước khi công bố.")
     : (mayPublishDirectly ? "Lưu bản nháp rồi công bố khi đã điền đủ nội dung." :
-      "Lưu bản nháp và gửi duyệt. Người khác sẽ duyệt ngày hội trước khi công bố.");
+      "Cần người khác duyệt trước khi công bố.");
   return <section className="ops-block ops-program-create-form" aria-label="Biểu mẫu tạo chương trình">
     <p className="supporting">{instructions}</p>
     <OperationForm editorial module={kind} operation={contest ? "track" : "save"}
@@ -509,7 +509,7 @@ function SchoolZones({ v, schools }: { v: Viewer; schools: DataRow[] }) {
     </OperationForm>;
   };
   return <Block title="Danh sách vùng" id="vung-quan-ly" action={<AdminBackLink href={adminPath+"?m=schools"} destination="danh sách trường và đơn vị" />}>
-    <p className="supporting">Mỗi trường hoặc đơn vị thuộc một vùng. Tài khoản phụ trách chỉ xem được các đơn vị trong vùng và chương trình được phân công.</p>
+    <p className="supporting">Mỗi đơn vị chỉ thuộc một vùng.</p>
     <div className="zone-stats">
       <div><strong>{zones.length}</strong>Vùng quản lý</div>
       <div><strong>{schools.filter(h=>!membership.has(h.id)).length}</strong>Đơn vị chưa gán</div>
@@ -600,7 +600,7 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
     </Block>
     {sites.length>0 && schools.length>0 && <Block title="Đăng ký đoàn" id="dang-ky-doan">
       <div className="ops-delegation-form">
-        <p className="supporting">Mỗi trường hoặc đơn vị đăng ký một đoàn tại mỗi điểm tổ chức.</p>
+        <p className="supporting">Mỗi đơn vị đăng ký một đoàn tại mỗi điểm.</p>
         <OperationForm module="schools" operation="group" label="Gửi yêu cầu" editorial>
           <div className="ops-delegation-groups">
             <fieldset className="ops-delegation-group">
@@ -673,7 +673,7 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
     </Block>}
     <Block id="cap-suat-hoc-sinh" title="Cấp suất tham gia cho học sinh" action={approved.length === 0 && <a className="festival-button outlined admin-button-refined"
       href={`${adminPath}/mau-excel/cap-suat`}><Download size={16} aria-hidden="true" /> Tải file mẫu Excel</a>}>
-      <p className="supporting">Chọn đoàn, tải tệp Excel lên và kiểm tra danh sách trước khi lưu. Mỗi lần cấp tối đa 1.500 suất. Các dòng hợp lệ sẽ được lưu, các dòng bị bỏ qua sẽ được liệt kê.</p>
+      <p className="supporting">Tối đa 1.500 suất mỗi lần. Chỉ lưu dòng hợp lệ.</p>
       {approved.length > 0 ? <EnrolmentImportForm>
         <Select name="group" label="Đoàn đã duyệt" items={approved} />
       </EnrolmentImportForm> : <p className="ops-empty">Cần có đoàn đã duyệt và đang mở cấp suất để nhập danh sách Excel.</p>}
@@ -774,7 +774,7 @@ function Tests({ v,filters }: { v: Viewer; filters:Record<string,string> }) {
       </AssessmentTable>
     </Block>}
     {manage && <Block title="Đồng bộ bài đánh giá theo ngày hội">
-      <p className="supporting">Chỉ ghi nhận bài có câu trả lời, bắt đầu sau khi điểm danh trong ngày hội và khớp duy nhất một suất. Bài đã ghi nhận hoặc đang chờ nhập phiếu giấy được giữ nguyên.</p>
+      <p className="supporting">Chỉ nhận bài có câu trả lời sau điểm danh, khớp một suất. Bỏ qua bài đã ghi nhận hoặc chờ nhập phiếu giấy.</p>
       <OperationForm module="tests" operation="link-event" label="Lưu phân công" showCancel={false}>
         <Select name="site" label="Điểm tổ chức" items={options(publishedSites())}/>
         {["digital","career"].map(track=><Select key={track} name={track} label={trackLabel(track)}
@@ -865,7 +865,7 @@ function ContestManagement({ v, r }: { v: Viewer; r: DataRow }) {
         !ended && !published && <ProgramEditDisclosure label="Chỉnh sửa nội dung và thể lệ">
           <OperationForm editorial module="contests" operation="track-edit" record={id} label="Lưu bản nháp"><ProgramFields viewer={v} contest row={r} /></OperationForm>
         </ProgramEditDisclosure>}
-      {published && <p className="supporting">Hạng mục đã công khai; không thể chỉnh sửa. Nếu cần nội dung khác, hãy xóa hạng mục và tạo hạng mục mới.</p>}
+      {published && <p className="supporting">Hạng mục đã công khai, không thể sửa.</p>}
       <div className="admin-row-actions">
         {!published && <Link className="festival-button outlined" prefetch={false} href={`${adminPath}/xem-truoc/cuoc-thi/${id}`}><Eye size={16} aria-hidden="true" /> Xem trước hạng mục</Link>}
         {!mayPublishDirectly && !ended && draft && !missing.length && stillOpen &&
@@ -1273,7 +1273,7 @@ function NewsReview({ v, state, article, query = "", category, author }: ReviewF
       <div className="admin-intro-copy">
         <span className="admin-intro-icon news-review-metric-icon" data-tone="amber"><ClipboardCheck size={21} aria-hidden="true" /></span>
         <div><h1 id="news-review-heading">Kiểm duyệt tin bài</h1>
-          <p className="supporting">Xem bài gửi duyệt, trả bài cần chỉnh sửa và xuất bản tin TechFest.</p></div>
+          </div>
       </div>
       <ReviewRefreshButton />
     </section>
@@ -1517,7 +1517,7 @@ function zoneTargetOptions(kind: ZoneKind) {
 
 function Staff({ v }: { v: Viewer }) {
   const mayManageSuper = isAdministrator(v);
-  const people=rows(`SELECT a.id,a.username,a.label,a.role,a.active,a.scope AS scope_id, (SELECT email FROM ops_contacts WHERE account=a.id) AS email, (SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=a.id AND log.action LIKE 'staff.%') AS updated,COALESCE('Zone · ' || z.label,s.label,h.label) AS scope,
+  const people=rows(`SELECT a.id,a.username,a.label,a.role,a.active,a.scope AS scope_id, (SELECT email FROM ops_contacts WHERE account=a.id) AS email,COALESCE('Vùng · ' || z.label,s.label,h.label) AS scope,
     a.role='super' AND p.approved_at IS NULL AS pending, p.staff_id IS NULL AS needs_key, a.password_hash NOT LIKE 'scrypt-v1:%' AS needs_password
     FROM ops_staff a LEFT JOIN ops_super_admins p ON p.staff_id=a.id
     LEFT JOIN ops_sites s ON s.id=a.scope LEFT JOIN ops_schools h ON h.id=a.scope
@@ -1526,10 +1526,10 @@ function Staff({ v }: { v: Viewer }) {
     ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=a.id AND log.action LIKE 'staff.%'),a.rowid) DESC,a.rowid DESC`,
     Number(mayManageSuper));
   const zones = rows("SELECT id,label,kind FROM ops_zones ORDER BY label");
-  const sites = [...options(zones.filter(zone => zone.kind === "site").map(zone => ({ ...zone, label: `Zone · ${zone.label}` }))),
+  const sites = [...options(zones.filter(zone => zone.kind === "site").map(zone => ({ ...zone, label: `Vùng · ${zone.label}` }))),
     ...zoneTargetOptions("site").map(item => ({ ...item, label: `Điểm · ${item.label}` }))];
-  const schools = [...options(zones.filter(zone => zone.kind === "school").map(zone => ({ ...zone, label: `Zone · ${zone.label}` }))),
-    ...zoneTargetOptions("school").map(item => ({ ...item, label: `Trường · ${item.label}` }))];
+  const schools = [...options(zones.filter(zone => zone.kind === "school").map(zone => ({ ...zone, label: `Vùng · ${zone.label}` }))),
+    ...zoneTargetOptions("school").map(item => ({ ...item, label: `Trường/đơn vị · ${item.label}` }))];
   const regularRoles = fixed(Object.entries(roles).filter(([role]) => role !== "administrator" && role !== "super"));
   const roleLabels = Object.fromEntries(Object.entries(roles).filter(([key]) =>  mayManageSuper || key !== "administrator"));
   const accounts: StaffAccount[] = people.map(r => {
@@ -1540,7 +1540,7 @@ function Staff({ v }: { v: Viewer }) {
     if (!isSuper && r.role !== "administrator") operation = r.active ? "disable" : mayManageSuper ? "enable" : undefined;
     const editable = mayManageSuper && r.role !== "administrator";
     return {
-      id: s(r.id), name: s(r.label), email:s(r.email), updated:r.updated?dateTime.format(Number(r.updated)):"", username: s(r.username), needsKey: Boolean(r.needs_key), needsPassword: Boolean(r.needs_password), role: s(r.role),
+      id: s(r.id), name: s(r.label), email:s(r.email), username: s(r.username), needsKey: Boolean(r.needs_key), needsPassword: Boolean(r.needs_password), role: s(r.role),
       scope: s(r.scope_id) === allScope ? "Toàn hệ thống" : s(r.scope) || "Theo vai trò", status, operation,
       edit: editable ? <StaffAccountForm record={s(r.id)}>
         <div className="ops-grid staff-account-fields">
@@ -1649,7 +1649,7 @@ function Reports({ v, chosen, from = "", to = "" }: { v: Viewer; chosen?: string
         </details>)}
     </Block>
     <Block title="Báo cáo sau ngày hội">
-      <p className="supporting">Số liệu của các đoàn tại thời điểm lập báo cáo. Hạn lập là 48 giờ sau khi kết thúc ngày hội.</p>
+      <p className="supporting">Hạn lập báo cáo: 48 giờ sau ngày hội.</p>
       <a href={adminPath+"/bao-cao/csv?sau-hoi=1"}>Tải tất cả báo cáo sau ngày hội (CSV)</a>
       {rows("SELECT * FROM ops_event_reports ORDER BY created DESC").map(r=>{
         const a=JSON.parse(s(r.summary));

@@ -1,7 +1,5 @@
 "use client";
 
-import { capabilities,eligible,type Capability } from "@/lib/access-policy";
-import type { Role } from "@/lib/admin-operations";
 import QRCode from "qrcode";
 import { Eye, EyeOff, QrCode, UserPlus, Check, ChevronDown, Copy, KeyRound, Link2, LockKeyhole, LockKeyholeOpen, Pencil, Plus, Search, ShieldCheck, Trash2, UsersRound, X } from "lucide-react";
 import { useId, useRef, useState, type ReactNode } from "react";
@@ -15,7 +13,7 @@ export type StaffAccount = {
   id: string;
   name: string;
   username: string;
-  email?: string; updated?:string;
+  email?: string;
   role: string;
   scope: string;
   status: "active" | "pending" | "locked";
@@ -27,7 +25,7 @@ export type StaffAccount = {
 };
 
 const statusLabels = { active: "Đang hoạt động", pending: "Chờ duyệt", locked: "Đã khóa" };
-const operationLabels = { approve: "Duyệt tài khoản", disable: "Khóa tài khoản", enable: "Mở khóa tài khoản" };
+const operationLabels = { approve: "Duyệt tài khoản", disable: "Khóa", enable: "Mở khóa" };
 
 type Option = { value: string; label: string };
 export function StaffScopeFields({ roles, sites, schools, defaultRole, defaultScope = "", roleLocked = false }: {
@@ -35,12 +33,16 @@ export function StaffScopeFields({ roles, sites, schools, defaultRole, defaultSc
 }) {
   const [role, setRole] = useState(defaultRole ?? roles[0]?.value ?? "");
   const [scope, setScope] = useState(defaultScope);
-  const hasLocationScope = role === "school" || ["coordinator", "checkin", "mentor", "auditor"].includes(role);
-  const choices = role === "school" ? schools : ["coordinator", "checkin", "mentor", "auditor"].includes(role) ? sites : [];
+  const regional = Boolean(defaultRole) && (role === "super" || role === "operations");
+  const schoolScope = role === "school" || regional;
+  const hasLocationScope = schoolScope || ["coordinator", "checkin", "mentor", "auditor"].includes(role);
+  const required = !regional && role !== "auditor";
+  const choices = schoolScope ? schools : sites;
   const legacy = hasLocationScope && scope !== allScope && scope && scope === defaultScope && role === defaultRole &&
     !choices.some(item => item.value === scope);
   const legacyAll = role !== "school" && hasLocationScope && scope === allScope && defaultScope === allScope && role === defaultRole;
   return <>
+    {defaultRole && <input type="hidden" name="originalScope" value={defaultScope} />}
     {!roleLocked && <OperationField required><span>Vai trò</span>
       <select name="role" required value={role} onChange={event => {
         const next = event.target.value;
@@ -51,17 +53,19 @@ export function StaffScopeFields({ roles, sites, schools, defaultRole, defaultSc
       </select>
       <OperationFieldError name="role" />
     </OperationField>}
-    {hasLocationScope ? <OperationField required={role!=="auditor"} className="staff-scope"><span>Phạm vi</span>
-      <select name="scope" value={scope} required={role!=="auditor"} onChange={event => setScope(event.target.value)}>
-        <option value="" disabled={role!=="auditor"}>{role==="auditor"?"Tổng hợp toàn hệ thống":role==="school"?"Chọn trường hoặc Zone trường":"Chọn điểm hoặc Zone điểm"}</option>
+    {hasLocationScope ? <OperationField required={required} className="staff-scope"><span>{schoolScope ? "Phân quyền khu vực" : "Phạm vi"}</span>
+      <select name="scope" value={scope} required={required} onChange={event => setScope(event.target.value)}>
+        <option value="" disabled={required}>{regional ? "Toàn hệ thống" : role==="auditor" ? "Tổng hợp toàn hệ thống" : schoolScope ? "Chọn vùng, trường hoặc đơn vị" : "Chọn vùng hoặc điểm tổ chức"}</option>
         {legacyAll && <option value={allScope}>Toàn hệ thống (hiện tại)</option>}
         {legacy && <option value={defaultScope}>Phạm vi hiện tại</option>}
         {choices.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
       </select>
-      {!choices.length && !legacy && !legacyAll && <small>Chưa có phạm vi phù hợp với vai trò này.</small>}
+      {required && !choices.length && !legacy && !legacyAll && <small>Chưa có phạm vi phù hợp.</small>}
+      {regional && scope && <small>Chỉ quản lý đoàn trong khu vực đã chọn.</small>}
       <OperationFieldError name="scope" />
     </OperationField> : <input type="hidden" name="scope" value="" />}
-    {role && <small className="supporting">Quyền mặc định theo vai trò · {(Object.keys(capabilities) as Capability[]).filter(key=>eligible(role as Role,key)).map(key=>capabilities[key][0]).join(" · ")}. Phạm vi và quyền đã thu hồi vẫn được áp dụng.</small>}
+    {defaultRole && scope !== defaultScope &&
+      <small className="staff-scope" role="status">Đổi phạm vi sẽ đăng xuất tài khoản, thu hồi quyền chương trình và lưu trữ việc cũ.</small>}
   </>;
 }
 
@@ -194,7 +198,7 @@ export function StaffTotpField({ editing=false,required=true,owner=false }:{edit
     {owner && <OperationField><span>Mã TOTP từ khóa mới</span>
       <input key={secret} name="newCode" required inputMode="numeric" autoComplete="off" pattern="[0-9]{6}" maxLength={6} placeholder="6 số từ ứng dụng xác thực"/>
     </OperationField>}
-    <p role="status">{feedback || (owner?"Thêm khóa mới vào ứng dụng và giữ khóa cũ đến khi lưu thành công.":showQr?"Quét mã bằng ứng dụng xác thực trước khi lưu.":"Lưu khóa hoặc quét mã QR trước khi xác nhận. Khóa sẽ không hiển thị lại.")}</p>
+    <p role="status">{feedback || (owner?"Thêm khóa mới vào ứng dụng và giữ khóa cũ đến khi lưu thành công.":showQr?"Quét mã bằng ứng dụng xác thực trước khi lưu.":"Lưu khóa hoặc quét QR trước khi xác nhận. Khóa chỉ hiện một lần.")}</p>
   </section>;
 }
 
@@ -256,8 +260,7 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
     <section className="admin-page-intro ops-module-intro" data-color="violet">
       <div className="admin-intro-copy">
         <span className="admin-intro-icon"><UsersRound size={22} aria-hidden="true" /></span>
-        <div><h1>Quản lý tài khoản quản trị</h1>
-          <p className="supporting">Cấp tài khoản và phân quyền cho nhân sự TechFest.</p></div>
+        <div><h1>Quản lý tài khoản quản trị</h1></div>
       </div>
       <button type="button" className="admin-primary" onClick={() => {setSuccess("");dialog.current?.showModal();}}>
         <Plus size={19} aria-hidden="true" />Thêm tài khoản
@@ -299,21 +302,19 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
     <section className="admin-directory-panel" aria-label="Nhân sự đã cấp quyền">
       <div className="table-scroll" role="region" aria-label="Danh sách tài khoản quản trị" tabIndex={0}>
         <table className="admin-directory-table">
-          <thead><tr>{["STT", "Nhân sự", "Tên đăng nhập", "Vai trò", "Phạm vi", "Trạng thái", "Cập nhật gần nhất", "Thao tác"].map(heading =>
+          <thead><tr>{["STT", "Nhân sự", "Vai trò", "Phạm vi", "Trạng thái", "Thao tác"].map(heading =>
             <th key={heading} scope="col">{heading}</th>
           )}</tr></thead>
           <tbody>{resultPage.items.map(account => <tr key={account.id}>
             <td>{results.indexOf(account)+1}</td>
             <td><div className="admin-account-cell">
               <span className="admin-avatar" aria-hidden="true">{Array.from(account.name.trim())[0]?.toUpperCase() || "T"}</span>
-              <span><strong>{account.name}</strong>{account.email && <><br/><small>{account.email}</small></>}</span>
+              <span><strong>{account.name}</strong>{account.email && <><br/><small>{account.email}</small></>}{account.needsPassword && <><br/><small>Cần cấp mật khẩu</small></>}{account.needsKey && <><br/><small>Cần cấp khóa TOTP</small></>}</span>
             </div></td>
-            <td>{account.username}{account.needsPassword && <><br/><small>Cần cấp mật khẩu</small></>}{account.needsKey && <><br/><small>Cần cấp khóa TOTP</small></>}</td>
             <td><span className="admin-role-badge" data-role={account.role}>{roleLabels[account.role]}</span></td>
             <td>{account.scope}</td>
             <td><span className="admin-status" data-active={account.status === "active"} data-program-state={account.status === "pending" ? "review" : undefined}>{statusLabels[account.status]}</span></td>
             <td>
-              {account.updated || "—"}</td><td>
               {account.signInLink && <SchoolLink url={account.signInLink} />}
               <div className="admin-row-actions">
                 {account.edit && <button className="festival-button outlined" type="button" onClick={() => {
@@ -326,7 +327,7 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
                     buttonIcon={account.operation === "disable" ? <LockKeyhole size={15} aria-hidden="true" /> :
                       account.operation === "enable" ? <LockKeyholeOpen size={15} aria-hidden="true" /> : <ShieldCheck size={15} aria-hidden="true" />} />}
                 {account.role!=="administrator" && account.edit && <OperationForm module="staff" operation="delete" record={account.id} label="Xóa" buttonTone="danger" buttonIcon={<Trash2 size={15} aria-hidden="true" />}
-                  confirmation={{ message: `Xóa tài khoản “${account.username}” và kết thúc các phiên đăng nhập của tài khoản này?`, actionLabel: "Xóa tài khoản" }} />}
+                  confirmation={{ message: `Xóa tài khoản “${account.name}” và kết thúc các phiên đăng nhập của tài khoản này?`, actionLabel: "Xóa tài khoản" }} />}
                 {!account.signInLink && !account.operation && !account.edit && "—"}
               </div>
             </td>

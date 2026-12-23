@@ -46,8 +46,8 @@ export default function ProgramRegistrationEditor({ initialMode, initialUrl, ini
             setQuestions(current => [...current, { key, label: "", type: "text", required: true }]);
           }}><Plus size={17} aria-hidden="true" /> Thêm câu hỏi</button>
       </div>
-      <p className="supporting">Biểu mẫu dùng họ tên và email từ tài khoản TechFest. Bạn có thể thêm câu hỏi riêng cho chương trình.</p>
-      {contest && <p className="supporting">Hạng mục có hình thức theo đội sẽ tự có phần thông tin đội thi và danh sách thành viên.</p>}
+      <p className="supporting">Họ tên và email lấy từ tài khoản TechFest.</p>
+      {contest && <p className="supporting">Thi theo đội tự thêm thông tin thành viên.</p>}
       <input type="hidden" name="registrationQuestions"
         value={JSON.stringify(questions.map(({ label, type, required }) => ({ label, type, required })))} />
       <OperationFieldError name="registrationQuestions" />

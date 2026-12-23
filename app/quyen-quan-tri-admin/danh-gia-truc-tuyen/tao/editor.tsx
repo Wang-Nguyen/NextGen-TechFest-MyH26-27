@@ -44,7 +44,7 @@ export default function DefinitionEditor({ initial, banks, info, settings, child
           <label className="ops-field">Thời điểm mở đề<input name="opensAt" type="datetime-local" defaultValue={settings.opensAt} /></label>
           <label className="ops-field">Thời điểm đóng đề<input name="closesAt" type="datetime-local" defaultValue={settings.closesAt} /></label>
         </div>
-        <p className="definition-note">Theo giờ Việt Nam (UTC+7). Bạn có thể để trống thời điểm mở hoặc đóng đề nếu không cần giới hạn.</p>
+        <p className="definition-note">Giờ Việt Nam (UTC+7). Để trống nếu không giới hạn.</p>
         <div className="definition-options">
           <label><input name="timed" type="checkbox" checked={timed[track]}
             onChange={event => setTimed({ ...timed, [track]: event.target.checked })} />Giới hạn thời gian cho mỗi lần làm bài</label>

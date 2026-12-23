@@ -18,7 +18,7 @@ export function WorkAccess({ viewer, snapshot }: { viewer: Viewer; snapshot?: st
   return <div className="work-permissions">
     {snapshot === undefined ? <input type="hidden" name="work-access-form" value="1"/> :
       <input type="hidden" name="snapshot" value={snapshot}/>}
-    <p className="supporting">Quyền chỉ áp dụng cho chương trình này. Quản trị viên gốc luôn có cả hai quyền.</p>
+    <p className="supporting">Quyền chỉ áp dụng cho chương trình này.</p>
     <div className="work-roles">
       <WorkPeople label="Giao việc" name="work-assign" people={staff} initial={initial("assign")}
         description="Chọn nhân sự thực hiện và theo dõi công việc đã giao." />

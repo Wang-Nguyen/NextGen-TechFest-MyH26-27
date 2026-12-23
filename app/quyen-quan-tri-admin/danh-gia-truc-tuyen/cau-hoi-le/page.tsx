@@ -100,7 +100,7 @@ export default async function AssessmentBank({ searchParams }: {
           <BankUpload kind="workbook" />
           <div>
             <h3>Tệp mẫu {trackLabel}</h3>
-            <p>Giữ nguyên tiêu đề các cột và điền mỗi câu hỏi trên một dòng. Mỗi lần nhập tối đa 150 câu.</p>
+            <p>Giữ tiêu đề cột. Mỗi dòng một câu, tối đa 150 câu.</p>
             <a className={secondary} href={`${onlineAdminPath}/excel?mau=1&loai=${track}`}><Download size={16} aria-hidden />Tải Excel mẫu</a>
           </div>
         </div>
