@@ -13,7 +13,7 @@ import { articleAttachmentId, articleAttachmentIds, articleAttachmentPath, artic
 import { articleFormat, parseArticleDate } from "./article-editorial";
 import { articleFileError, readArticleFile } from "./article-file-server";
 import { categoryKey } from "./page-categories";
-import { assessmentChoices, assessmentLetters, assessmentImportColumns, enrolmentImportColumns, legacyEnrolmentColumns } from "./admin-import-columns";
+import { assessmentChoices, assessmentLetters, recognizedQuestionLimit, assessmentImportColumns, enrolmentImportColumns, legacyEnrolmentColumns } from "./admin-import-columns";
 import { readAdminWorkbook, type WorkbookLayout } from "./admin-workbook";
 import { encodeAssessmentMcq } from "./assessment-mcq";
 import { assessmentPdfText, parseAssessmentText, readAssessmentDocx } from "./assessment-docx";
@@ -1603,8 +1603,11 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         requireRule(!assessmentFile?.questions && !assessmentFile?.mcq || !entered, "Chỉ dùng một cách nhập câu hỏi.", "questions");
         const questions = assessmentFile?.questions ?? entered;
         const lines = questions.split(/\r?\n/).map(v => v.trim()).filter(Boolean);
-        const count = track === "digital" ? 20 : 12;
         const manual = form.getAll("mcqPrompt");
+        const recognized = form.get("questionSource") === "recognized";
+        if (recognized) requireRule(manual.length > 0 && manual.length <= recognizedQuestionLimit,
+          `Chọn từ 1 đến ${recognizedQuestionLimit} câu.`, "manualQuestions");
+        const count = recognized ? manual.length : track === "digital" ? 20 : 12;
         const options = assessmentChoices.map(letter => form.getAll(`mcqOption${letter}`));
         const answers = form.getAll("mcqAnswer");
         const hasManual = [manual, ...options, answers].some(column => column.length > 0);

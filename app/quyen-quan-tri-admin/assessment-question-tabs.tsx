@@ -6,7 +6,7 @@ import { ConfirmationDialog, RemoveDraftItem } from "./delete-dialog";
 import AssessmentSelect from "./assessment-select";
 import { ChevronDown, ChevronUp, FileUp, ListChecks, Sparkles, Plus, X } from "lucide-react";
 import { useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
-import { assessmentChoices, assessmentLetters } from "@/lib/admin-import-columns";
+import { assessmentChoices, assessmentLetters, recognizedQuestionLimit } from "@/lib/admin-import-columns";
 import AdminImportFile from "./admin-import-file";
 import { OperationField, OperationFieldError } from "./operation-field-error";
 
@@ -97,14 +97,13 @@ function AssessmentUpload() {
           template={{ docx: "/techfest/mau-de-danh-gia.docx", pdf: "/techfest/mau-de-danh-gia.pdf" }} />
       </div>
       {!file?.name.toLowerCase().endsWith(".xlsx") && <div className="assessment-ai-source">
-        <small>Gemini chỉ nhận tệp hoặc nội dung khi bạn bấm nhận diện. Tối đa 20 câu.</small>
         <button type="button" className="admin-primary" disabled={!file || busy} onClick={async event => {
           const input = event.currentTarget.form?.querySelector<HTMLInputElement>('input[name="assessmentFile"]');
           const validity = input?.validationMessage ?? "";
           input?.setCustomValidity("Vui lòng chờ nhận diện xong.");
           try { await analyze(); } finally { input?.setCustomValidity(validity); }
         }}>
-          <Sparkles size={16} aria-hidden />{busy ? "Đang nhận diện…" : "Nhận diện bằng AI"}
+          <Sparkles size={16} aria-hidden />{busy ? "Đang nhận diện…" : "Nhận diện câu hỏi"}
         </button>
         {error && <p role="alert">{error}</p>}
       </div>}
@@ -117,13 +116,13 @@ function AssessmentUpload() {
         <ConfirmationDialog dialog={reset} kind="discard" title="Nhập lại đề?" message="Các câu vừa nhận diện và thay đổi chưa lưu sẽ bị bỏ." actionLabel="Nhập lại" onConfirm={() => { setItems([]); setFile(null); }} />
       </div>
       {!!duplicates.length && <p role="status">Trùng nội dung với câu trước · Câu {duplicates.join(", ")}</p>}
-      <p className="supporting">Năng lực số cần 20 câu, nghề nghiệp cần 12 câu. Mỗi câu chọn một đáp án đúng.</p>
+      <input type="hidden" name="questionSource" value="recognized" />
       <OperationFieldError name="manualQuestions" />
       {items.map((item, index) => <QuestionCard key={item.key} index={index} initial={item} onPrompt={prompt => setItems(rows => rows.map(q => q.key === item.key ? {...q,prompt} : q))}>
         <RemoveDraftItem label={`Xóa câu ${index+1}`} showText onRemove={() => setItems(list => list.filter(q => q.key !== item.key))} />
       </QuestionCard>)}
       <button type="button" className="festival-button outlined admin-button-refined assessment-add-question"
-        disabled={items.length >= 20} onClick={() => setItems([...items, { key:next.current++, prompt:"", options:[], answer:"" }])}>
+        disabled={items.length >= recognizedQuestionLimit} onClick={() => setItems([...items, { key:next.current++, prompt:"", options:[], answer:"" }])}>
         <Plus size={16} aria-hidden /> Thêm câu hỏi
       </button>
     </>}

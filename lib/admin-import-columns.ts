@@ -4,3 +4,5 @@ export const legacyEnrolmentColumns = ["STT", "Họ và tên", "Mã số học s
 export const assessmentChoices = ["A", "B", "C", "D"] as const;
 export const assessmentLetters = [...assessmentChoices, "E", "F", "G", "H", "I", "J"] as const;
 export const adminWorkbookMaxBytes = 1024 * 1024;
+
+export const recognizedQuestionLimit = 30;
