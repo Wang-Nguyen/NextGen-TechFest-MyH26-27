@@ -150,7 +150,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <h1>{heading}</h1>
         </div>
         {zonesPage && !zoneTab && <AdminBackLink href={adminPath+"?m=schools"} destination="danh sách trường và đơn vị" />}
-        {current === "tests" ? <div className="admin-overview-actions assessment-actions">
+        {current === "tests" ? <div className="admin-overview-actions assessment-header-actions">
           <Link className="admin-primary admin-overview-secondary" href={adminPath+"?m=experiences"}>
             <ClipboardList size={17} aria-hidden/>Hoạt động trải nghiệm
           </Link>

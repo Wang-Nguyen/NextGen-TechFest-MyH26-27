@@ -124,6 +124,29 @@ test("manages mentors from the directory and opens registrations separately", as
   await expect(row).toHaveCount(0);
 });
 
+test("assessment header actions fit their labels on desktop and mobile", async ({page}, info) => {
+  await page.goto("/quyen-quan-tri-admin");
+  await loginOwner(page);
+  await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
+  await page.goto("/quyen-quan-tri-admin?m=tests");
+  const header = page.locator(".ops-module-intro");
+  const links = header.locator(".assessment-header-actions a");
+  await expect(links).toHaveCount(2);
+  for (const width of [1366,768,375,320]) {
+    await page.setViewportSize({width,height:850});
+    await page.evaluate(() => document.fonts.ready);
+    await header.screenshot({path:info.outputPath("assessment-header-"+width+".png")});
+    const [first,second] = await links.evaluateAll(items => items.map(el => {
+      const {top,bottom,left,right,height} = el.getBoundingClientRect();
+      return {top,bottom,left,right,height,fits:el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight};
+    }));
+    expect(first.fits && second.fits).toBe(true);
+    expect(first.height).toBe(second.height);
+    expect(first.right<=second.left || first.bottom<=second.top).toBe(true);
+    expect(Math.max(first.right,second.right)).toBeLessThanOrEqual(width);
+  }
+});
+
 test("opens the document assessment editor from the button beside the question bank", async ({ page }, testInfo) => {
   const path = "/quyen-quan-tri-admin";
   await page.goto(path);

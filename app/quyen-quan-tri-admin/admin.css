@@ -2529,10 +2529,11 @@ dialog.delete-dialog {
   .assessment-ai-source button { width: 100%; }
 }
 
-.ops-module-intro:has(.assessment-actions) { flex-wrap:wrap; gap:14px; }
-.assessment-actions { margin-left:auto; justify-content:flex-end; }
-.assessment-actions .admin-primary { min-height:40px; white-space:nowrap; }
+.ops-module-intro:has(.assessment-header-actions) { flex-wrap:wrap; gap:14px; }
+.assessment-header-actions { margin-left:auto; justify-content:flex-end; max-width:100%; }
+.assessment-header-actions .admin-primary { min-height:44px; justify-content:center; text-align:center; }
+.assessment-header-actions svg { flex:none; }
 @media(max-width:620px) {
-  .assessment-actions { width:100%; }
-  .assessment-actions .admin-primary { flex:1 1 184px; justify-content:center; }
+  .assessment-header-actions { width:100%; }
+  .assessment-header-actions .admin-primary { flex:1 1 200px; }
 }
