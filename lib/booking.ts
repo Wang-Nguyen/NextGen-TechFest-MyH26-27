@@ -1,3 +1,4 @@
+import { visibleResource, protectedResource } from "./admin-operations";
 import { permitted } from "./access-policy";
 import { randomUUID } from "node:crypto";
 import { rows, audit, hasAdminAccess, publishedSites, type Viewer } from "./admin-operations";
@@ -17,8 +18,8 @@ function transaction<T>(fn:()=>T) {
     if(connection.isTransaction) connection.exec("ROLLBACK");
   }
 }
-export function mentorList(){
-  return rows("SELECT id,name,specialty,bio,visible FROM ops_mentors ORDER BY name,id");
+export function mentorList(viewer?:Viewer){
+  return rows(`SELECT id,name,specialty,bio,visible FROM ops_mentors WHERE ${viewer ? visibleResource(viewer,"mentors","id") : "1=1"} ORDER BY name,id`);
 }
 export function ownMentor(viewer: Viewer) {
   return rows(`SELECT m.id,m.name,m.specialty,m.bio,m.visible FROM ops_mentors m
@@ -69,12 +70,12 @@ export function syncMentorDays(){
   });
 }
 
-export function mentorSlots(mentorId?:string){
+export function mentorSlots(mentorId?:string,viewer?:Viewer){
   const now=Date.now();
   return rows(`SELECT s.*,CASE WHEN s.starts<=? THEN 1 ELSE 0 END AS started,(SELECT state FROM ops_consultations WHERE slot=s.id) AS consultation,m.name,r.first_name,r.last_name,r.phone,
     CASE WHEN s.participant IS NULL AND s.starts>? THEN 1 ELSE 0 END AS is_open FROM ops_mentor_slots s
     JOIN ops_mentors m ON m.id=s.mentor LEFT JOIN registrations r ON r.email=s.participant
-    ${mentorId === undefined ? "" : "WHERE s.mentor=?"} ORDER BY s.starts,m.name`, now,now, ...(mentorId === undefined ? [] : [mentorId]));
+    WHERE ${viewer ? visibleResource(viewer,"mentors","m.id") : "1=1"} ${mentorId === undefined ? "" : "AND s.mentor=?"} ORDER BY s.starts,m.name`, now,now, ...(mentorId === undefined ? [] : [mentorId]));
 }
 export function publicSlots(email:string){
   return rows(`SELECT s.id,s.mentor,s.starts,s.ends,s.venue,(SELECT state FROM ops_consultations WHERE slot=s.id) AS consultation,
@@ -127,6 +128,9 @@ export function manageMentor(viewer:Viewer, form:FormData,photo="",self=false){
     const own=self ? ownMentor(viewer) : undefined;
     if(self && (action==="create" ? !!own : !own)) return false;
     const id=action==="create" ? randomUUID() : input("id");
+    const parent = action==="stop-repeat" ? rows("SELECT mentor FROM ops_mentor_patterns WHERE id=?",id)[0]?.mentor
+      : ["remove","confirm","done"].includes(action) ? rows("SELECT mentor FROM ops_mentor_slots WHERE id=?",id)[0]?.mentor : id;
+    if (parent && protectedResource(viewer,"mentors",String(parent))) return false;
     if(action==="stop-repeat"){
       const pattern=rows("SELECT mentor FROM ops_mentor_patterns WHERE id=?",id)[0];
       if(!pattern || (self && pattern.mentor!==own?.id)) return false;

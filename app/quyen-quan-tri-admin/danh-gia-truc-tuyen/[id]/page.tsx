@@ -2,10 +2,10 @@ import AdminBackLink from "../../admin-back-link";
 import Link from "next/link";
 import { BarChart3, CalendarDays, ChevronDown, Clock3, ExternalLink, Files, ListChecks, Pencil, Repeat, School } from "lucide-react";
 import { notFound } from "next/navigation";
-import { canPublishAssessment, assessmentVersion, onlineAssessmentDashboard } from "@/lib/assessment-store";
+import { assignedReviewer, canPublishAssessment, assessmentVersion, onlineAssessmentDashboard } from "@/lib/assessment-store";
 import { interestGroups } from "@/lib/assessment-model";
 import { verificationMode } from "@/lib/mail";
-import { assessmentAdmin, onlineAdminPath, validAdminId } from "../access";
+import { reviewers, assessmentAdmin, onlineAdminPath, validAdminId } from "../access";
 import AdminAssessmentForm from "../admin-form";
 
 const date = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
@@ -18,8 +18,17 @@ export default async function OnlineVersion({ params }: {
   const viewer=await assessmentAdmin();
   if (!viewer) notFound();
   const { id } = await params;
-  const version = validAdminId(id) && assessmentVersion(id);
+  const version = validAdminId(id) && assessmentVersion(id,viewer,true);
   if (!version) notFound();
+  if (version.reviewOnly) return <section className="ops-block bank-panel">
+    <h1>{version.definition.title}</h1>
+    <div className="assessment-admin-links">
+      <Link className="festival-button outlined" href={onlineAdminPath+"/"+id+"/cau-hoi"}>Xem câu hỏi và đáp án</Link>
+      <AdminAssessmentForm operation="state" id={id} label="Công bố" primary confirmation="Công bố bộ đề đã thẩm định?">
+        <input type="hidden" name="state" value="published" />
+      </AdminAssessmentForm>
+    </div>
+  </section>;
   const data = onlineAssessmentDashboard(id, verificationMode());
   const { definition } = version;
   const mayPublish=version.state==="draft" && canPublishAssessment(id,viewer.id);
@@ -59,6 +68,15 @@ export default async function OnlineVersion({ params }: {
         <span><CalendarDays size={17} aria-hidden />{definition.opensAt == null ? "Không giới hạn giờ mở" : "Mở " + timestamp(definition.opensAt)}</span>
         <span><CalendarDays size={17} aria-hidden />{definition.closesAt == null ? "Không giới hạn giờ đóng" : "Đóng " + timestamp(definition.closesAt)}</span>
       </div>
+      {viewer.role==="administrator" && version.author===viewer.id && version.state==="draft" &&
+        <AdminAssessmentForm operation="reviewer" id={id} label="Lưu phân công">
+          <label className="ops-field">Người thẩm định và công bố
+            <select name="reviewer" defaultValue={assignedReviewer(id)}>
+              <option value="">Chưa phân công</option>
+              {reviewers().map(person=><option key={person.id} value={person.id}>{person.label}</option>)}
+            </select>
+          </label>
+        </AdminAssessmentForm>}
       <div className="assessment-admin-links review-actions">
         {(version.state === "draft" || version.state === "closed") && <AdminAssessmentForm operation="state" id={id} label="Lưu trữ" archive
           confirmation="Lưu trữ phiên bản này?"><input type="hidden" name="state" value="archived" /></AdminAssessmentForm>}

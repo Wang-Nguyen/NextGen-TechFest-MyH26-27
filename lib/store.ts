@@ -377,22 +377,36 @@ export function participantSearch(connection: TechFestDatabase, fields: string, 
   return { condition: `${folded} LIKE ? ESCAPE '!'`, parameters: [`%${term}%`] };
 }
 
-function verifiedRegistrationSearch(connection: TechFestDatabase, query: string) {
+export type DirectoryScope = { actor: string; limited: boolean };
+
+export function participantFilter(scope?: DirectoryScope) {
+  if (!scope) return {sql:"",args:[]};
+  const sql = " AND NOT EXISTS (SELECT 1 FROM ops_audit log WHERE log.action='participants.invite' AND log.role='administrator' AND log.target=registrations.email)";
+  if (!scope.limited) return {sql,args:[]};
+  return {sql:sql+` AND (EXISTS (SELECT 1 FROM ops_audit log WHERE log.action='participants.invite' AND log.actor=? AND log.target=registrations.email)
+    OR EXISTS (SELECT 1 FROM ops_school_members m JOIN ops_staff s ON s.id=? WHERE m.email=registrations.email
+      AND (m.school_id=s.scope OR EXISTS(SELECT 1 FROM ops_zone_schools z WHERE z.zone_id=s.scope AND z.school_id=m.school_id)
+        OR EXISTS(SELECT 1 FROM ops_audit a WHERE a.actor=s.id AND a.action='schools.school' AND a.target=m.school_id))))`,
+    args:[scope.actor,scope.actor]};
+}
+
+function verifiedRegistrationSearch(connection: TechFestDatabase, query: string, scope?: DirectoryScope) {
   const fields = `last_name || ' ' || first_name || ' ' || email || ' ' || student_id || ' ' || phone ||
     CASE WHEN phone LIKE '+84%' THEN ' 0' || substr(phone, 4) ELSE '' END`;
   const { condition, parameters } = participantSearch(connection, fields, query);
-  return { where: condition ? `${verifiedRegistrationFilter} AND ${condition}` : verifiedRegistrationFilter, parameters };
+  const access = participantFilter(scope);
+  return { where: (condition ? `${verifiedRegistrationFilter} AND ${condition}` : verifiedRegistrationFilter) + access.sql, parameters:[...parameters,...access.args] };
 }
 
-export function countVerified(mode: DeliveryMode, query = "") {
+export function countVerified(mode: DeliveryMode, query = "", scope?: DirectoryScope) {
   const connection = db();
-  const { where, parameters } = verifiedRegistrationSearch(connection, query);
+  const { where, parameters } = verifiedRegistrationSearch(connection, query, scope);
   return Number(connection.prepare(`SELECT COUNT(*) AS total FROM registrations WHERE ${where}`).get(mode, ...parameters)?.total ?? 0);
 }
 
-export function listVerified(mode: DeliveryMode, limit: number, offset: number, query = "") {
+export function listVerified(mode: DeliveryMode, limit: number, offset: number, query = "", scope?: DirectoryScope) {
   const connection = db();
-  const { where, parameters } = verifiedRegistrationSearch(connection, query);
+  const { where, parameters } = verifiedRegistrationSearch(connection, query, scope);
   return connection.prepare(`
     SELECT email, first_name AS "firstName", last_name AS "lastName", birth_date AS "birthDate",
       phone, student_id AS "studentId", verified_at AS "verifiedAt", locked_at AS "lockedAt",

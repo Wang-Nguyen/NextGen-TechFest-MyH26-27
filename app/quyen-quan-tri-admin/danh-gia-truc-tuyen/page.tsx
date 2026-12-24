@@ -7,19 +7,20 @@ import { assessmentDemos } from "@/lib/assessment-demo";
 import RowDetailsDialog from "../row-details-dialog";
 import AdminAssessmentForm from "./admin-form";
 import VersionList from "./version-list";
-import { assessmentBankStatus, hasAdminAccess, rows } from "@/lib/admin-operations";
+import { visibleResource, assessmentBankStatus, hasAdminAccess, rows } from "@/lib/admin-operations";
 import { documentAssessmentCreation } from "../admin-navigation";
 
 export default async function OnlineAssessmentAdmin() {
   const viewer = await assessmentAdmin();
   if (!viewer) notFound();
-  const versions = assessmentVersions().map(row => ({
+  const versions = assessmentVersions(viewer).map(row => ({
+    reviewOnly: viewer.role!=="administrator" && row.author==="administrator",
     id: String(row.id), title: String(row.title), version: Number(row.version),
     published: row.published_at != null, hidden: Boolean(Number(row.hidden)),
     track: row.track === "digital" ? "Năng lực số" : "Nghề nghiệp", state: String(row.state),
   }));
   const documents = rows(`SELECT b.id, b.title, b.version, b.track, b.published_at, ${assessmentBankStatus} AS status
-    FROM ops_banks b ORDER BY b.rowid DESC`).map(row => ({
+    FROM ops_banks b WHERE ${visibleResource(viewer,"banks","b.id")} ORDER BY b.rowid DESC`).map(row => ({
     id: String(row.id), title: String(row.title), version: Number(row.version), document: true,
     published: row.published_at != null, hidden: false, track: row.track === "digital" ? "Năng lực số" : "Nghề nghiệp",
     state: row.published_at ? "public" : String(row.status),

@@ -2,7 +2,7 @@ import AdminBackLink from "../../../admin-back-link";
 import { notFound } from "next/navigation";
 import { ClipboardCheck } from "lucide-react";
 import { assessmentLetters } from "@/lib/admin-import-columns";
-import { assessmentBankStatus, rows } from "@/lib/admin-operations";
+import { visibleResource, assessmentBankStatus, rows } from "@/lib/admin-operations";
 import { readAssessmentMcq } from "@/lib/assessment-mcq";
 import { assessmentPdfText, parseAssessmentText } from "@/lib/assessment-docx";
 import { assessmentAdmin, onlineAdminPath, validAdminId } from "../../access";
@@ -11,9 +11,10 @@ import AssessmentSelect from "../../../assessment-select";
 
 export default async function PrepareDocument({ params }: { params: Promise<{ bankId: string }> }) {
   const { bankId } = await params;
-  if (!await assessmentAdmin() || !validAdminId(bankId)) notFound();
+  const viewer = await assessmentAdmin();
+  if (!viewer || !validAdminId(bankId)) notFound();
   const [doc] = rows(`SELECT b.title,b.settings,b.questions,b.document,k.answers,${assessmentBankStatus} AS status
-    FROM ops_banks b LEFT JOIN ops_bank_answer_keys k ON k.bank_id=b.id WHERE b.id=?`, bankId);
+    FROM ops_banks b LEFT JOIN ops_bank_answer_keys k ON k.bank_id=b.id WHERE ${visibleResource(viewer,"banks","b.id")} AND b.id=?`, bankId);
   if (!doc) notFound();
   const file: unknown = doc.document;
   const raw = file instanceof Uint8Array ? await assessmentPdfText(file) : String(doc.questions);

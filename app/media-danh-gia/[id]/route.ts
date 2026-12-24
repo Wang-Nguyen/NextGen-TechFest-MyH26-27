@@ -5,7 +5,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   const cache = { "Cache-Control": "private, no-store" };
   if (!validAdminId(id)) return new Response(null, { status: 404, headers: cache });
-  const bytes = onlineAssessmentMedia(id, false) ?? (await assessmentAdmin() ? onlineAssessmentMedia(id, true) : undefined);
+  const bytes = onlineAssessmentMedia(id) ?? onlineAssessmentMedia(id, await assessmentAdmin());
   if (!(bytes instanceof Uint8Array)) return new Response(null, { status: 404, headers: cache });
   return new Response(new Uint8Array(bytes), { headers: {
     "Content-Type": "image/webp", "X-Content-Type-Options": "nosniff", ...cache,

@@ -32,7 +32,7 @@ export async function copyLinkedQuiz(version: string): Promise<Notice & { href?:
     const viewer = await experienceViewer();
     check(viewer && globalOperator(viewer));
     check(version && taskById("digital").quiz === version, "Đề liên kết đã thay đổi.");
-    const original = assessmentVersion(version);
+    const original = assessmentVersion(version,viewer);
     check(original && original.definition.track === "digital", "Không tìm thấy đề liên kết.");
     const id = saveOnlineDefinition(viewer, {
       ...original.definition,

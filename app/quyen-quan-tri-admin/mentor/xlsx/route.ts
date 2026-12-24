@@ -5,7 +5,7 @@ import { bookingWorkbook } from "@/lib/mentor-workbook";
 export async function GET(){
   const viewer=await operator();
   if(!viewer) return new Response(null,{status:403});
-  const file=await bookingWorkbook();
+  const file=await bookingWorkbook(viewer);
   audit(viewer,"mentor.export","bookings");
   return new Response(new Uint8Array(file),{headers:{
     "Content-Disposition":'attachment; filename="lich-mentor.xlsx"',

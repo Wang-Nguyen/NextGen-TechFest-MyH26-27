@@ -3142,6 +3142,9 @@ test("school zone creation and manager assignment restrict the next login", asyn
     await page.getByRole("button",{name:"Đăng nhập",exact:true}).click();
     await expect(page.getByRole("heading",{name:"Tổng quan"})).toBeVisible();
     await expect(page.getByRole("link",{name:"Công việc chương trình"})).toHaveCount(0);
+    for (const section of ["events","schools","tests","experiences","contests","content","reports"]) {
+      await expect(page.locator("nav a[href$='?m="+section+"']").first()).toHaveCount(1);
+    }
     await page.goto(root+"?m=schools");
     await expect(page.getByText(school,{exact:true})).toBeVisible();
     await expect(page.getByText(outside,{exact:true})).toHaveCount(0);
@@ -3220,6 +3223,60 @@ test("program work is scoped to a program and assigns only selected people",asyn
     db.prepare("DELETE FROM ops_program_work WHERE assignee=?").run(id);
     db.prepare("DELETE FROM ops_work_access WHERE staff=?").run(id);
     db.prepare("DELETE FROM ops_staff WHERE id=?").run(id);
+    db.close();
+  }
+});
+
+test("Admin grants and revokes access to one assessment draft", async ({page,browser,baseURL})=>{
+  const root="/quyen-quan-tri-admin";
+  const bank=root+"/danh-gia-truc-tuyen";
+  await page.goto(root);
+  await loginOwner(page);
+  await expect(page.getByRole("heading",{name:"Tổng quan"})).toBeVisible();
+  const db=new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  const user=randomUUID(), password=randomUUID(), id=randomUUID(), secret=randomUUID();
+  const reviewer=await browser.newContext({baseURL});
+  try {
+    db.prepare("INSERT INTO ops_staff VALUES(?,?,?,?,'operations',NULL,1)").run(user,user,"Reviewer",await hashPassword(password));
+    db.prepare("INSERT INTO ops_super_admins(staff_id,totp_secret,approved_at) VALUES(?,?,1)").run(user,"A".repeat(32));
+    const demo=assessmentDemos[0];
+    for(const key of [id,secret]) db.prepare("INSERT INTO ops_assessment_versions(id,family,version,title,track,definition,state,author,created_at) VALUES(?,?,1,?,?,?,'draft','administrator',?)")
+      .run(key,key,key,demo.track,JSON.stringify({...demo,title:key}),Date.now());
+    await page.goto(bank+"/"+id);
+    const assign=async (value:string)=>{
+      await page.getByLabel("Người thẩm định và công bố").selectOption(value);
+      await page.getByRole("button",{name:"Lưu phân công"}).click();
+      await confirmSave(page);
+      await expect(page.getByText("Đã lưu thay đổi.",{exact:true})).toBeVisible();
+    };
+    await assign(user);
+    const staff=await reviewer.newPage();
+    await staff.goto(root);
+    const counter=Buffer.alloc(8);
+    counter.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)));
+    const mac=createHmac("sha1",Buffer.alloc(20)).update(counter).digest();
+    await staff.fill("[name=username]",user);
+    await staff.fill("[name=password]",password);
+    await staff.fill("[name=code]",String((mac.readUInt32BE(mac[19]&15)&0x7fffffff)%1000000).padStart(6,"0"));
+    await staff.getByRole("button",{name:"Đăng nhập",exact:true}).click();
+    await expect(staff.getByRole("heading",{name:"Tổng quan"})).toBeVisible();
+    await staff.goto(bank);
+    await expect(staff.getByRole("link",{name:id,exact:true})).toBeVisible();
+    await expect(staff.locator("body")).not.toContainText(secret);
+    await staff.goto(bank+"/"+id);
+    await expect(staff.getByRole("button",{name:"Công bố",exact:true})).toBeVisible();
+    await expect(staff.getByText("Sửa bản nháp")).toHaveCount(0);
+    await page.reload();
+    await assign("");
+    await staff.reload();
+    await expect(staff.getByRole("button",{name:"Công bố",exact:true})).toHaveCount(0);
+    await expect(staff.locator("body")).not.toContainText(id);
+  } finally {
+    await reviewer.close();
+    db.prepare("DELETE FROM ops_assessment_versions WHERE id IN (?,?)").run(id,secret);
+    db.prepare("DELETE FROM ops_staff_sessions WHERE staff_id=?").run(user);
+    db.prepare("DELETE FROM ops_super_admins WHERE staff_id=?").run(user);
+    db.prepare("DELETE FROM ops_staff WHERE id=?").run(user);
     db.close();
   }
 });

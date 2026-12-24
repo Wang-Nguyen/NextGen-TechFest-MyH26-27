@@ -21,7 +21,7 @@ export async function GET(request: Request) {
   let columns: readonly string[];
   let values: (string | number | boolean | null)[][];
   if (id) {
-    const version = validAdminId(id) && assessmentVersion(id);
+    const version = validAdminId(id) && assessmentVersion(id,viewer);
     if (!version) return new Response("Không tìm thấy bộ đề.", { status: 404, headers });
     const attempts = assessmentAttempts(id, (query.get("q") ?? "").slice(0, 160), query.get("trangthai") ?? "", limit);
     if (attempts.total > limit) return new Response("Vui lòng thu hẹp bộ lọc trước khi xuất hơn 5.000 lượt.", { status: 422, headers });
@@ -42,7 +42,7 @@ export async function GET(request: Request) {
     const track = query.get("loai") === "career" ? "career" : "digital";
     const sample = query.get("mau") === "1";
     const bank = sample ? undefined : bankQuestions(track, (query.get("q") ?? "").slice(0, 160), 1, query.get("kho") === "1", limit,
-      (query.get("nhom") ?? "").slice(0, 32), (query.get("muc") ?? "").slice(0, 32));
+      (query.get("nhom") ?? "").slice(0, 32), (query.get("muc") ?? "").slice(0, 32),viewer);
     if (bank && bank.total > limit) return new Response("Vui lòng thu hẹp bộ lọc trước khi xuất hơn 5.000 câu.", { status: 422, headers });
     const questions = bank ? bank.items.map(item => item.question) : assessmentDemos.find(demo => demo.track === track)!.questions.slice(0, 1);
     columns = questionColumns;

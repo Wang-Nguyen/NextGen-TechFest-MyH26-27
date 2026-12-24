@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { SQLInputValue } from "node:sqlite";
 import sharp from "sharp";
 import { db } from "./store";
-import { rows, audit, globalOperator, schoolScope, scopeFilter, profileMentors, type Viewer } from "./admin-operations";
+import { protectedResource, visibleResource, rows, audit, globalOperator, schoolScope, scopeFilter, profileMentors, type Viewer } from "./admin-operations";
 
 import {
   tasks,
@@ -104,14 +104,15 @@ export function assignedForWork(activity: string, work: string) {
 }
 
 export function allowed(v: Viewer, t: Task, work?: string) {
+  if (globalOperator(v) && protectedResource(v,"experiences",t.id)) return false;
   if (!globalOperator(v) && !(v.role==="mentor" && mentors(t.site,v).some(m=>m.id===v.id)
     && one("SELECT 1 FROM ops_experience_mentors WHERE activity=? AND mentor=?",t.id,v.id))) return false;
   if (!work) return true;
   const scope=workScope(v);
   return !!one(`SELECT 1 FROM ops_experience_work w WHERE w.id=? AND w.activity=? AND ${scope.sql}`,work,t.id,...scope.values);
 }
-export function quizOptions() {
-  return rows("SELECT id,title,definition FROM ops_assessment_versions WHERE track='digital' AND state='published'")
+export function quizOptions(v?: Viewer) {
+  return rows(`SELECT id,title,definition FROM ops_assessment_versions WHERE track='digital' AND state='published' AND ${v ? visibleResource(v,"versions","id") : "1=1"}`)
     .filter((row) => {
       const def = JSON.parse(String(row.definition));
       return (
@@ -121,7 +122,7 @@ export function quizOptions() {
     .map((row) => ({ id: String(row.id), title: String(row.title) }));
 }
 export function changeListing(v: Viewer, id: string, revision: number, operation: "publish" | "hide" | "delete") {
-  check(globalOperator(v));
+  check(globalOperator(v) && !protectedResource(v,"experiences",id));
   check(["publish", "hide", "delete"].includes(operation));
   transaction(() => {
     const t = taskById(id);
@@ -163,7 +164,7 @@ function replaceMentors(v: Viewer, id: string, ids: string[]) {
 }
 
 export function assignMentors(v: Viewer, id: string, f: FormData) {
-  check(globalOperator(v) && id !== "digital");
+  check(globalOperator(v) && id !== "digital" && !protectedResource(v,"experiences",id));
   transaction(() => {
     const task = taskById(id);
     check(task.revision === number(f, "revision", 1e9), "Hoạt động đã thay đổi. Hãy tải lại.");
@@ -177,13 +178,14 @@ export function assignMentors(v: Viewer, id: string, f: FormData) {
 }
 
 export function configure(v: Viewer, id: string, f: FormData) {
-  check(globalOperator(v));
+  check(globalOperator(v) && !protectedResource(v,"experiences",id));
   return transaction(() => {
     const t = taskById(id);
     ensureTask(t);
     check(number(f, "revision", 1e9) === t.revision, "Cấu hình đã thay đổi. Hãy tải lại.");
     const site = text(f, "site", 80),
       quiz = id === "digital" ? text(f, "quiz", 80) : "";
+    check(!protectedResource(v,"events",site) && !protectedResource(v,"versions",quiz));
     if (site)
       check(
         one("SELECT id FROM ops_sites WHERE id=? AND id NOT IN (SELECT site_id FROM ops_removed_sites)", site),

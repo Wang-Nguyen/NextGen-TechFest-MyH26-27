@@ -8,7 +8,7 @@ import AdminBackLink from "./admin-back-link";
 import { forbidden, redirect } from "next/navigation";
 import { ShieldCheck, ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, ClipboardList, ClipboardCheck, Plus, Ticket, UsersRound } from "lucide-react";
 import { isMailPreview, verificationMode } from "@/lib/mail";
-import { adminViewer, workPrograms, audit, can, globalOperator, hasAdminAccess, isAdministrator, reportFor, roles } from "@/lib/admin-operations";
+import { directoryScope, adminViewer, workPrograms, audit, can, globalOperator, hasAdminAccess, isAdministrator, reportFor, roles } from "@/lib/admin-operations";
 import AdminLoginForm from "./login-form";
 import Enrollment from "./owner-enrollment";
 import { hasPasswordHash } from "@/lib/password";
@@ -93,7 +93,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     audit(viewer,"page.denied",key || "unknown");
     forbidden();
   }
-  const verifiedCount = !params.m && hasAdminAccess(viewer) ? countVerified(verificationMode()) : null;
+  const verifiedCount = !params.m && hasAdminAccess(viewer) ? countVerified(verificationMode(),"",directoryScope(viewer)) : null;
   const totals = !params.m && can(viewer,"reports") ? reportFor(viewer).reduce<{registered:number;checked:number;complete:number}>((sum,row) => ({
     registered: sum.registered + Number(row.registered), checked: sum.checked + Number(row.checked), complete: sum.complete + Number(row.complete),
   }), { registered:0, checked:0, complete:0 }) : null;

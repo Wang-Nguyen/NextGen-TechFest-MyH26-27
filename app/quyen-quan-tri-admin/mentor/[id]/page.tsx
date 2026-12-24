@@ -22,7 +22,7 @@ export default async function ManageMentorPage({ params, searchParams }: {
   const { id } = await params;
   const viewer = await operator();
   if (!viewer) redirect(`${adminPath}?m=mentor`);
-  const mentor = mentorList().find(item => String(item.id) === id);
+  const mentor = mentorList(viewer).find(item => String(item.id) === id);
   if (!mentor) notFound();
   const { result, view } = await searchParams;
   const readOnly = view === "1";

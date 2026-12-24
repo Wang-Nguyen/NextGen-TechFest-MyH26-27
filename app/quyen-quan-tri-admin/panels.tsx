@@ -1,3 +1,4 @@
+import { directoryScope, visibleResource, protectedResource } from "@/lib/admin-operations";
 import { permitted } from "@/lib/access-policy";
 import { WorkAccess } from "./program-work";
 import { workPrograms } from "@/lib/admin-operations";
@@ -422,7 +423,7 @@ function Events({v}:{v:Viewer}) {
   const scope=siteScope(v);
   const data=eventRows(v);
   const history=can(v,"events") ? rows(`SELECT v.* FROM ops_site_versions v JOIN ops_sites s ON s.id=v.site_id
-    WHERE ${scopeFilter("s.id")} AND s.id NOT IN (SELECT site_id FROM ops_removed_sites)
+    WHERE ${scopeFilter("s.id")} AND ${visibleResource(v,"events","s.id")} AND s.id NOT IN (SELECT site_id FROM ops_removed_sites)
     ORDER BY v.rowid DESC`,scope) : [];
   const headings = ["STT", "Ngày hội", "Ngày tổ chức", "Địa điểm", "Đăng ký / Sức chứa", "Trạng thái", "Chi tiết"];
   return <>
@@ -579,7 +580,7 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
     rows(`SELECT s.id,s.label FROM ops_sites s LEFT JOIN ops_program_endings p ON p.site_id=s.id
       WHERE p.ended_at IS NULL AND ${scopeFilter("s.id")} ORDER BY s.day,s.label`,scope);
   const schools = schoolsFor(v);
-  const groups=rows(`SELECT g.id,g.school_id,g.status,g.expected,h.label AS school,s.label AS site,d.contact_name,d.contact_email,d.contact_phone,d.closed_at,p.ended_at,
+  const groups=rows(`SELECT CASE WHEN ${visibleResource(v,"groups","g.id")} THEN 1 ELSE 0 END AS editable,g.id,g.school_id,g.status,g.expected,h.label AS school,s.label AS site,d.contact_name,d.contact_email,d.contact_phone,d.closed_at,p.ended_at,
     COALESCE(r.issued, 0) AS issued
     FROM ops_groups g JOIN ops_sites s ON s.id=g.site_id JOIN ops_schools h ON h.id=g.school_id
     LEFT JOIN ops_group_details d ON d.group_id=g.id
@@ -613,12 +614,12 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
           <td role="cell"><span className="school-directory-mobile-label">Suất đã cấp</span>{schoolTotals.get(s(row.id))?.issued ?? 0}</td>
           {canManageUnits && <td role="cell" className="school-directory-actions">
             <div className="admin-row-actions">
-              <SchoolNameDialog schoolId={s(row.id)} label={s(row.label)} />
-              {!row.deletion_status && <OperationForm module="schools" operation="school-delete" record={s(row.id)} label="Xóa"
+              {Boolean(row.editable) && <SchoolNameDialog schoolId={s(row.id)} label={s(row.label)} />}
+              {Boolean(row.editable) && !row.deletion_status && <OperationForm module="schools" operation="school-delete" record={s(row.id)} label="Xóa"
                 buttonTone="danger" buttonIcon={<Trash2 size={14} aria-hidden="true" />}
                 confirmation={{ message: `Xóa “${row.label}” khỏi danh sách trường và đơn vị?`, actionLabel: "Xác nhận xóa" }} />}
             </div>
-            {row.deletion_status && <p className="school-directory-delete-note"><LockKeyhole size={13} aria-hidden="true" />
+            {!row.editable ? <span>Chỉ xem</span> : row.deletion_status && <p className="school-directory-delete-note"><LockKeyhole size={13} aria-hidden="true" />
               {row.deletion_status === "delegation" ? "Còn đoàn đã đăng ký" : "Đang gắn với tài khoản hoặc phạm vi quản lý"}
             </p>}
           </td>}
@@ -655,9 +656,9 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
     </Block>}
     <Block title="Đoàn theo điểm tổ chức"><Table heads={delegationColumns} count={groups.length} tableClassName="ops-response-table ops-delegation-table">
       {groups.map(r => {
-        const canApprove = canManageUnits && r.status === "pending";
-        const canClose = canManageUnits && r.status === "approved" && !r.closed_at;
-        const canDelete = canManageUnits && Number(r.issued) === 0;
+        const canApprove = canManageUnits && !!r.editable && r.status === "pending";
+        const canClose = canManageUnits && !!r.editable && r.status === "approved" && !r.closed_at;
+        const canDelete = canManageUnits && !!r.editable && Number(r.issued) === 0;
         const status = r.closed_at ? "Đã đóng" : r.status === "approved" ? "Đã xác nhận" : "Chờ duyệt";
         const cells = [r.school, r.site, r.issued, status];
         return <tr key={r.id} role="row">{cells.map((cell, i) => <td key={delegationColumns[i]} role="cell">
@@ -748,12 +749,12 @@ export function AssessmentCreationForm({ viewer }: { viewer: Viewer }) {
 function Tests({ v,filters }: { v: Viewer; filters:Record<string,string> }) {
   const manage = ops(v);
   const data = v.role === "school" ? [] : rosterFor(v).filter(r => r.checked_at);
-  const versions=manage?rows("SELECT id,track,title,version FROM ops_assessment_versions WHERE state='published' ORDER BY title,version DESC"):[];
+  const versions=manage?rows(`SELECT id,track,title,version FROM ops_assessment_versions WHERE state='published' AND ${visibleResource(v,"versions","id")} ORDER BY title,version DESC`):[];
   const code=(filters.maHoSo??"").trim().slice(0,64).toUpperCase();
   const completed=data.filter(r=>r.digital==="done" && r.career==="done" && !r.released);
   const profiles=paginate(completed.filter(r=>s(r.code).toUpperCase().includes(code)),Number(filters.hoSo),20);
   const banks=manage?rows(`SELECT b.id,b.track,b.title,b.version,${assessmentBankStatus} AS status,b.author,b.questions,b.published_at,k.answers,
-    CASE WHEN b.document IS NULL THEN 0 ELSE 1 END as has_document FROM ops_banks b LEFT JOIN ops_bank_answer_keys k ON k.bank_id=b.id
+    CASE WHEN b.document IS NULL THEN 0 ELSE 1 END as has_document FROM ops_banks b LEFT JOIN ops_bank_answer_keys k ON k.bank_id=b.id WHERE ${visibleResource(v,"banks","b.id")}
     ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=b.id AND log.action LIKE 'tests.%'),b.rowid) DESC,b.rowid DESC`):[];
   return <>
     {manage && <Block title="Bài đánh giá" icon={FileText}
@@ -802,11 +803,11 @@ function Tests({ v,filters }: { v: Viewer; filters:Record<string,string> }) {
     {manage && <Block title="Đồng bộ bài đánh giá theo ngày hội">
       <p className="supporting">Chỉ nhận bài có câu trả lời sau điểm danh, khớp một suất. Bỏ qua bài đã ghi nhận hoặc chờ nhập phiếu giấy.</p>
       <OperationForm module="tests" operation="link-event" label="Lưu phân công" showCancel={false}>
-        <Select name="site" label="Điểm tổ chức" items={options(publishedSites())}/>
+        <Select name="site" label="Điểm tổ chức" items={options(publishedSites().filter(site=>!protectedResource(v,"events",String(site.id))))}/>
         {["digital","career"].map(track=><Select key={track} name={track} label={trackLabel(track)}
           items={versions.filter(r=>r.track===track).map(r=>({value:s(r.id),label:r.title+" · Phiên bản "+r.version}))}/>)}
       </OperationForm>
-      {rows("SELECT s.label,v.title,v.version FROM ops_event_tests e JOIN ops_sites s ON s.id=e.site_id JOIN ops_assessment_versions v ON v.id=e.version_id ORDER BY s.day").map((r,i)=><p key={i}>{r.label} · {r.title} · Phiên bản {r.version}</p>)}
+      {rows(`SELECT s.label,v.title,v.version FROM ops_event_tests e JOIN ops_sites s ON s.id=e.site_id JOIN ops_assessment_versions v ON v.id=e.version_id WHERE ${visibleResource(v,"versions","v.id")} AND ${visibleResource(v,"events","s.id")} ORDER BY s.day`).map((r,i)=><p key={i}>{r.label} · {r.title} · Phiên bản {r.version}</p>)}
     </Block>}
     {(manage || v.role==="mentor") && completed.length>0 && <Block title="Hồ sơ năng lực chờ phát hành">
       <form method="get" action="/quyen-quan-tri-admin#ho-so">
@@ -844,7 +845,7 @@ function trackRows(v: Viewer, id?: string) {
     FROM ops_tracks t LEFT JOIN ops_track_approvals a ON a.track_id=t.id
     LEFT JOIN ops_track_editorial e ON e.track_id=t.id
     LEFT JOIN ops_program_endings p ON p.track_id=t.id
-    WHERE t.id NOT IN (SELECT track_id FROM ops_removed_tracks) AND (? IS NULL OR t.id=?)
+    WHERE ${visibleResource(v,"contests","t.id")} AND t.id NOT IN (SELECT track_id FROM ops_removed_tracks) AND (? IS NULL OR t.id=?)
     ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=t.id AND log.action LIKE 'contests.track%'),
       e.published_at,a.approved_at,t.rowid) DESC,t.rowid DESC`, id ?? null, id ?? null);
 }
@@ -919,9 +920,10 @@ export function managedProgram(v: Viewer, kind: ProgramKind, id: string) {
   if (!canViewAdminModule(v, kind)) return;
   if (kind === "events") {
     const [event] = eventRows(v, id);
+    const editable = event && !protectedResource(v,"events",id);
     if (event) return { title: s(event.label), content: <>
-      {can(v,"events") && <EventManagement v={v} r={event} />}
-      {can(v,"sites") && <EventSlots site={id} capacity={Number(event.capacity)} />}
+      {editable && can(v,"events") && <EventManagement v={v} r={event} />}
+      {editable && can(v,"sites") && <EventSlots site={id} capacity={Number(event.capacity)} />}
       {can(v,"attendance") && <EventAttendance v={v} site={id} published={Number(event.has_live) === 1} />}
     </> };
   } else {
@@ -941,7 +943,7 @@ function Contests({v}:{v:Viewer}) {
     (SELECT COUNT(*) FROM ops_marks m WHERE m.entry_id=e.id) AS scored FROM ops_entries e JOIN ops_tracks t ON t.id=e.track_id
     LEFT JOIN ops_track_approvals q ON q.track_id=e.track_id
     LEFT JOIN ops_program_endings p ON p.track_id=e.track_id
-    WHERE NOT EXISTS(SELECT 1 FROM ops_removed_tracks x WHERE x.track_id=e.track_id)
+    WHERE ${visibleResource(v,"contests","e.track_id")} AND ${visibleResource(v,"entries","e.id")} AND NOT EXISTS(SELECT 1 FROM ops_removed_tracks x WHERE x.track_id=e.track_id)
       ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=e.id AND log.action LIKE 'contests.%'),
         (SELECT MAX(recorded) FROM ops_contest_submissions x WHERE x.entry_id=e.id),e.rowid) DESC,e.rowid DESC`):
     rows(`SELECT e.id,e.alias,e.submission,e.status,t.title,t.rules,m.score,j.score AS draft_score,j.feedback FROM ops_assignments a
@@ -1058,7 +1060,7 @@ function managedArticles(v: Viewer) {
     LEFT JOIN ops_article_presentation p ON p.article_id=a.id
     LEFT JOIN ops_article_files m ON m.article_id=a.id AND m.kind=p.format
     LEFT JOIN ops_staff staff ON staff.id=a.author
-    WHERE (?=1 OR a.author=?)
+    WHERE ${visibleResource(v,"articles","a.id")} AND (?=1 OR a.author=?)
     ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=a.id AND log.action LIKE 'content.%'),a.rowid) DESC,a.rowid DESC`,
     Number(hasAdminAccess(v)),v.id);
 }
@@ -1081,14 +1083,14 @@ function articlesForReview(v: Viewer) {
       WHERE action IN ('content.review','content.approve','content.return','content.publish','content.archive')
       GROUP BY target
     ) workflow ON workflow.target=a.id
-    WHERE (?=1 OR (a.author<>? AND a.status IN ('review','approved','published')))
+    WHERE ${visibleResource(v,"articles","a.id")} AND (?=1 OR (a.author<>? AND a.status IN ('review','approved','published')))
       AND (a.status IN ('review','approved','published','archived') OR (a.status='draft' AND workflow.was_returned=1))
     ORDER BY COALESCE(workflow.recorded,a.published_at,a.rowid) DESC,a.rowid DESC`,
   Number(hasAdminAccess(v)),v.id);
 }
 
-function managedArticleCategories() {
-  return rows(`SELECT c.id,c.name FROM ops_article_categories c
+function managedArticleCategories(v: Viewer) {
+  return rows(`SELECT c.id,c.name FROM ops_article_categories c WHERE ${visibleResource(v,"categories","c.id")}
     ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log
       WHERE log.target=c.id AND log.action LIKE 'content.category-%'),c.rowid) DESC,c.rowid DESC`)
     .map(row => ({ id: s(row.id), name: s(row.name) }));
@@ -1112,7 +1114,7 @@ function newsSearchText(value: string) {
 
 function NewsCategories({ v, query = "", addingCategory }: { v: Viewer; query?: string; addingCategory?: boolean }) {
   const mayManage = hasAdminAccess(v);
-  const categories = managedArticleCategories();
+  const categories = managedArticleCategories(v);
   const articleIds = managedArticles(v).map(row => s(row.id));
   const membership = articleCategoryIds(articleIds);
   const counts = new Map<string, number>();
@@ -1225,7 +1227,7 @@ function NewsReview({ v, state, article, query = "", category, author }: ReviewF
   const data = articlesForReview(v);
   const tab = state === "published" ? "published" : reviewTabs.find(item => item.key === state)?.key ?? "review";
   const term = newsSearchText(query);
-  const categories = managedArticleCategories();
+  const categories = managedArticleCategories(v);
   const membership = articleCategoryIds(data.map(row => s(row.id)));
   const authors = [...new Map(data.map(row => [s(row.author), articleAuthor(row, v)]))
     .entries()].sort((a, b) => a[1].localeCompare(b[1], "vi"));
@@ -1371,7 +1373,7 @@ function Content({ v, category, article, query = "", state }: {
   const mayWrite = can(v,"content");
   const mayApprove = hasAdminAccess(v);
   const data = managedArticles(v);
-  const categories = managedArticleCategories();
+  const categories = managedArticleCategories(v);
   const membership = articleCategoryIds(data.map(row => s(row.id)));
   const activeCategory = category === uncategorizedArticles.id ? uncategorizedArticles : categories.find(item => item.id === category);
   const filter = activeCategory?.id;
@@ -1524,7 +1526,7 @@ function Staff({ v }: { v: Viewer }) {
     FROM ops_staff a LEFT JOIN ops_super_admins p ON p.staff_id=a.id
     LEFT JOIN ops_sites s ON s.id=a.scope LEFT JOIN ops_schools h ON h.id=a.scope
     LEFT JOIN ops_zones z ON z.id=a.scope
-    WHERE ?=1 OR (a.role NOT IN ('administrator','super') AND ${scopeFilter("h.id","school")})
+    WHERE ?=1 OR (${visibleResource(v,"staff","a.id")} AND a.role NOT IN ('administrator','super') AND ${scopeFilter("h.id","school")})
     ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=a.id AND log.action LIKE 'staff.%'),a.rowid) DESC,a.rowid DESC`,
     Number(mayManageSuper),schoolScope(v));
   const schools = options(schoolsFor(v));
@@ -1635,10 +1637,10 @@ function Reports({ v, chosen, from = "", to = "" }: { v: Viewer; chosen?: string
     {hasAdminAccess(v) && <>
     <Block title="Sự cố tại điểm tổ chức">
       <OperationForm module="reports" operation="incident" label="Ghi nhận sự cố" showCancel={false}>
-        <Select name="site" label="Điểm tổ chức" items={options(publishedSites())}/>
+        <Select name="site" label="Điểm tổ chức" items={options(publishedSites().filter(site=>!protectedResource(v,"events",String(site.id))))}/>
         <Input name="title" label="Mô tả sự cố, không ghi thông tin cá nhân" maxLength={300}/>
       </OperationForm>
-      {rows("SELECT i.*,s.label FROM ops_incidents i JOIN ops_sites s ON s.id=i.site_id ORDER BY CASE WHEN resolved IS NULL THEN 0 ELSE 1 END,created DESC").map(r=>
+      {rows(`SELECT i.*,s.label FROM ops_incidents i JOIN ops_sites s ON s.id=i.site_id WHERE ${visibleResource(v,"incidents","i.id")} AND ${visibleResource(v,"events","s.id")} ORDER BY CASE WHEN resolved IS NULL THEN 0 ELSE 1 END,created DESC`).map(r=>
         <details key={r.id}><summary>{r.resolved?"Đã xử lý":"Đang mở"} · {r.label} · {r.title}</summary>
           <p>{dateTime.format(Number(r.created))} · {r.resolution || "Chưa có kết quả xử lý"}</p>
           {!r.resolved && <OperationForm module="reports" operation="resolve" record={s(r.id)} label="Đóng sự cố" showCancel={false}>
@@ -1649,7 +1651,7 @@ function Reports({ v, chosen, from = "", to = "" }: { v: Viewer; chosen?: string
     <Block title="Báo cáo sau ngày hội">
       <p className="supporting">Hạn lập báo cáo: 48 giờ sau ngày hội.</p>
       <a href={adminPath+"/bao-cao/csv?sau-hoi=1"}>Tải tất cả báo cáo sau ngày hội (CSV)</a>
-      {rows("SELECT * FROM ops_event_reports ORDER BY created DESC").map(r=>{
+      {rows(`SELECT * FROM ops_event_reports WHERE ${visibleResource(v,"events","site_id")} ORDER BY created DESC`).map(r=>{
         const a=JSON.parse(s(r.summary));
         return <p key={r.site_id}>{a.site} · {dateTime.format(Number(r.created))} · {Number(r.created)<=Number(r.deadline)?"Đúng hạn":"Trễ hạn"} · {a.complete}/{a.checked} đủ hai bài · {a.open} sự cố đang mở</p>;
       })}
@@ -1680,7 +1682,7 @@ export default function Panel({ filters={}, v, module, page, query, category, ar
   if(!canViewAdminModule(v,module)) return null;
   switch(module) {
     case "my-mentor": return <PersonalMentor viewer={v} result={filters.result}/>;
-    case "mentor": return hasAdminAccess(v) ? <MentorPanel filters={filters}/> : null;
+    case "mentor": return hasAdminAccess(v) ? <MentorPanel viewer={v} filters={filters}/> : null;
     case "events": return <Events v={v}/>;
     case "schools": return zonesPage && isAdministrator(v) ? <SchoolZones v={v} zoneTab={zoneTab} zoneId={zoneId} schools={schoolsFor(v)} /> : <Schools v={v} addingUnit={addingUnit} />;
     case "experiences": return <section className="ops-block"><ExperiencePanel v={v} f={filters}/></section>;
@@ -1694,10 +1696,10 @@ export default function Panel({ filters={}, v, module, page, query, category, ar
     case "staff": return <Staff v={v}/>;
     case "participants": {
       const mode = verificationMode();
-      const total = countVerified(mode, query);
+      const total = countVerified(mode, query,directoryScope(v));
       const pages = Math.max(1, Math.ceil(total / adminListPageSize));
       const currentPage = Number.isSafeInteger(page) ? Math.min(Math.max(page, 1), pages) : 1;
-      const entries = total ? listVerified(mode, adminListPageSize, (currentPage - 1) * adminListPageSize, query) : [];
+      const entries = total ? listVerified(mode, adminListPageSize, (currentPage - 1) * adminListPageSize, query,directoryScope(v)) : [];
       return <ParticipantDirectory entries={entries.map(entry => ({ ...entry }))} total={total} page={currentPage} pages={pages}
         query={query ?? ""} today={todayInVietnam()} canDelete={isAdministrator(v)} />;
     }

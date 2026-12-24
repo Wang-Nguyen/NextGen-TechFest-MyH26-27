@@ -11,10 +11,11 @@ const date = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "
 const timestamp = (value: unknown) => value == null ? "—" : date.format(Number(value));
 
 export default async function AttemptDetail({ params }: { params: Promise<{ id: string; attemptId: string }> }) {
-  if (!await assessmentAdmin()) notFound();
+  const viewer = await assessmentAdmin();
+  if (!viewer) notFound();
   const { id, attemptId } = await params;
   if (!validAdminId(id) || !validAdminId(attemptId)) notFound();
-  const version = assessmentVersion(id);
+  const version = assessmentVersion(id,viewer);
   const attempt = assessmentAttemptReview(id, attemptId);
   if (!attempt || !version) notFound();
   const { result } = attempt;

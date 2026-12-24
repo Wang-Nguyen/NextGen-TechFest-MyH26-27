@@ -4,14 +4,14 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import sharp from "sharp";
-import { assessmentBankStatus, rows } from "@/lib/admin-operations";
+import { visibleResource, assessmentBankStatus, rows } from "@/lib/admin-operations";
 import { assessmentDemos } from "@/lib/assessment-demo";
 import { documentDefinition } from "@/lib/assessment-document";
 import { AssessmentError } from "@/lib/assessment-validation";
-import { bankQuestion, bankQuestions, finalizeOnlineAssessment, grantOnlineAttempt, releaseOnlineAttempts, removeBankQuestion, saveBankQuestions, saveOnlineDefinition, setOnlineState } from "@/lib/assessment-store";
+import { assessmentVersion, assignReviewer, bankQuestion, bankQuestions, finalizeOnlineAssessment, grantOnlineAttempt, releaseOnlineAttempts, removeBankQuestion, saveBankQuestions, saveOnlineDefinition, setOnlineState } from "@/lib/assessment-store";
 import type { AssessmentTrack, Question } from "@/lib/assessment-model";
 import { readAssessmentWorkbook } from "@/lib/assessment-workbook";
-import { assessmentAdmin, onlineAdminPath, validAdminId } from "./access";
+import { reviewers, assessmentAdmin, onlineAdminPath, validAdminId } from "./access";
 import { deleteOnlineVersion, renameOnlineVersion } from "@/lib/assessment-store";
 
 function json(form: FormData, field: string): unknown {
@@ -81,7 +81,7 @@ export async function administerAssessment(_previous: { error?: string; message?
       destination = `${onlineAdminPath}/${saveOnlineDefinition(viewer, { ...sample, title })}`;
     } else if (operation === "document") {
       if (!id) throw new AssessmentError("Chọn đề tài liệu.");
-      const [doc] = rows(`SELECT b.track,b.settings,b.opens_at,b.closes_at FROM ops_banks b WHERE b.id=? AND (${assessmentBankStatus})='approved'`, id);
+      const [doc] = rows(`SELECT b.track,b.settings,b.opens_at,b.closes_at FROM ops_banks b WHERE ${visibleResource(viewer,"banks","b.id")} AND b.id=? AND (${assessmentBankStatus})='approved'`, id);
       if (!doc || (doc.track !== "digital" && doc.track !== "career")) throw new AssessmentError("Đề tài liệu chưa được duyệt hoặc đã bị xóa.");
       const definition = documentDefinition(doc.track, String(form.get("title") ?? "").trim(),
         String(form.get("content") ?? ""), form.getAll("key"), Number(form.get("minutes")));
@@ -114,7 +114,7 @@ export async function administerAssessment(_previous: { error?: string; message?
         if (!(file instanceof File) || !file.size) throw new AssessmentError("Chọn tệp Excel.");
         saveBankQuestions(viewer, track, await readAssessmentWorkbook(file, track));
       } else {
-        const existing = id ? bankQuestion(id) : undefined;
+        const existing = id ? bankQuestion(id,viewer) : undefined;
         if (id && (!existing || existing.track !== track || existing.archived)) throw new AssessmentError("Câu hỏi không còn chỉnh sửa được.");
         const value = questionFields(form, track, existing ? JSON.parse(existing.body) as Question : undefined);
         const image = form.get("image");
@@ -136,12 +136,22 @@ export async function administerAssessment(_previous: { error?: string; message?
     } else {
       if (!id) throw new AssessmentError("Thiếu mã bản ghi.");
       switch (operation) {
+        case "reviewer": {
+          const reviewer = String(form.get("reviewer") ?? "");
+          if (viewer.role!=="administrator" || (reviewer && !reviewers().some(person=>person.id===reviewer)))
+            throw new AssessmentError("Người thẩm định không hợp lệ.");
+          assignReviewer(viewer,id,reviewer);
+          break;
+        }
         case "rename":
           renameOnlineVersion(viewer, id, String(form.get("title") ?? ""));
           destination = `${onlineAdminPath}/${id}`;
           break;
         case "delete-version": deleteOnlineVersion(viewer, id); break;
-        case "state": setOnlineState(viewer, id, String(form.get("state"))); break;
+        case "state":
+          setOnlineState(viewer, id, String(form.get("state")));
+          if (viewer.role!=="administrator" && !assessmentVersion(id,viewer)) destination=onlineAdminPath;
+          break;
         case "release": releaseOnlineAttempts(viewer, id, optionalId(form.get("attemptId"))); break;
         case "expire": finalizeOnlineAssessment(viewer, id); break;
         case "grant": {
@@ -166,8 +176,9 @@ export async function administerAssessment(_previous: { error?: string; message?
 }
 
 export async function selectAssessmentQuestions(track: AssessmentTrack, search: string, page: number) {
-  if (!await assessmentAdmin() || (track !== "career" && track !== "digital") || typeof search !== "string") return;
-  const result = bankQuestions(track, search.slice(0, 160), page, false, 20);
+  const viewer = await assessmentAdmin();
+  if (!viewer || (track !== "career" && track !== "digital") || typeof search !== "string") return;
+  const result = bankQuestions(track, search.slice(0, 160), page, false, 20,"","",viewer);
   return { ...result, items: result.items.map(item => ({
     id: item.id, prompt: item.question.prompt, type: item.question.type, group: item.question.group,
   })) };

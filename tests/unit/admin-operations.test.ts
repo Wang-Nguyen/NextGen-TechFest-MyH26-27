@@ -1,3 +1,6 @@
+import { assignReviewer, assessmentVersions, assessmentVersion, renameOnlineVersion, deleteOnlineVersion } from "../../lib/assessment-store";
+import { protectedResource, programPreview, directoryScope } from "../../lib/admin-operations";
+import { countVerified } from "../../lib/store";
 import { adminViewer, startStaffSession, can, schoolsFor, reportFor, workStaff, workAccessAccounts, workAccessSnapshot, workPrograms, programTasks, workPermissions } from "../../lib/admin-operations";
 import { siteSettings } from "../../lib/admin-operations";
 import { defaults,campaignActive } from "../../lib/site-options";
@@ -49,6 +52,46 @@ function operate(module: Module, operation: string, values: Record<string, strin
   for (const [key, value] of Object.entries(values)) form.set(key, value);
   return perform(viewer, module, form, "smtp");
 }
+
+it.each(["super","operations"] as const)("keeps Admin originals protected for %s even with a direct ID", async role=>{
+  const manager: Viewer={id:"manager",role,name:"Manager",scope:"school"};
+  await operate("schools","school",{label:"Assigned"});
+  const school=String(rows("SELECT id FROM ops_schools")[0].id);
+  database.prepare("INSERT INTO ops_staff VALUES(?,?,?,?,?,?,1)").run(manager.id,"manager","Manager","x",role,school);
+  manager.scope=school;
+  expect(schoolsFor(manager)[0]).toMatchObject({label:"Assigned",editable:0});
+  await expect(operate("schools","school-edit",{id:school,label:"Changed"},manager)).rejects.toThrow();
+  await operate("events","save",{label:"Private",venue:"Hall",day:"2099-06-03",capacity:"10"});
+  const event=String(rows("SELECT id FROM ops_sites")[0].id);
+  expect(programPreview(manager,"ngay-hoi",event)).toBeUndefined();
+  expect(programPreview(admin,"ngay-hoi",event)?.label).toBe("Private");
+  await expect(operate("events","save",{id:event,label:"Changed",venue:"Hall",day:"2099-06-03",capacity:"10"},manager)).rejects.toThrow();
+  await operate("events","save",{label:"Own",venue:"Hall",day:"2099-06-03",capacity:"10"},manager);
+  const own=String(rows("SELECT id FROM ops_sites WHERE label='Own'")[0].id);
+  expect(programPreview(manager,"ngay-hoi",own)?.label).toBe("Own");
+  await operate("content","draft",{title:"Admin draft",body:"Private"});
+  const article=String(rows("SELECT id FROM ops_content")[0].id);
+  for (const staff of [manager,{...manager,role:"editor" as const},{...manager,role:"approver" as const}]) {
+    expect(protectedResource(staff,"articles",article)).toBe(true);
+    await expect(operate("content","edit",{id:article,title:"Changed",body:"Changed"},staff)).rejects.toThrow();
+  }
+  addParticipant("user@example.com","0102");
+  database.prepare("INSERT INTO ops_school_members(email,school_id) VALUES(?,?)").run("user@example.com",school);
+  expect(countVerified("smtp","",directoryScope(manager))).toBe(1);
+  database.exec("INSERT INTO ops_audit(recorded,actor,role,action,target) VALUES(1,'administrator','administrator','participants.invite','user@example.com')");
+  expect(countVerified("smtp","",directoryScope(manager))).toBe(0);
+  const version=saveOnlineDefinition(admin,experienceQuestions[0]);
+  expect(assessmentVersions(manager)).toHaveLength(0);
+  assignReviewer(admin,version,manager.id);
+  expect(assessmentVersions(manager)).toHaveLength(1);
+  expect(assessmentVersion(version,manager,true)?.reviewOnly).toBe(true);
+  expect(assessmentVersion(version,manager)).toBeUndefined();
+  expect(()=>renameOnlineVersion(manager,version,"Changed")).toThrow();
+  expect(()=>deleteOnlineVersion(manager,version)).toThrow();
+  assignReviewer(admin,version,"");
+  expect(assessmentVersion(version,manager,true)).toBeUndefined();
+  expect(()=>setOnlineState(manager,version,"published")).toThrow();
+});
 
 it("stores document settings and respects the Vietnam opening window", async () => {
   const values = { title: "Lịch đề", track: "career", minutes: "30", attemptLimit: "2", purpose: "Định hướng",
@@ -216,6 +259,8 @@ it("grades an uploaded DOCX with shuffled options while keeping the key private"
   const definition = documentDefinition("digital", "Thi thử", content.split("\nĐáp án")[0], keys, 15);
   const version = saveOnlineDefinition(admin, { ...definition, shuffleOptions: true });
   expect(()=>setOnlineState(admin,version,"published")).toThrow("Cần người khác");
+  expect(()=>setOnlineState({id:"reviewer",role:"super"},version,"published")).toThrow("không có quyền");
+  assignReviewer(admin,version,"reviewer");
   setOnlineState({id:"reviewer",role:"super"},version,"published");
   const email = "an@example.com";
   addParticipant(email, "0101");
@@ -1028,6 +1073,7 @@ it("routes AI Quest through the timed online assessment store",()=>{
   addParticipant(email,"XP1");
   const base=experienceQuestions.find(x=>x.track==="digital")!;
   const quiz=saveQuiz(admin,{...base,title:"AI Quest",minutes:12,questions:base.questions.slice(0,20)});
+  assignReviewer(admin,quiz,"reviewer");
   publishQuiz({id:"reviewer",role:"super"},quiz,"published");
   configure(admin,"digital",fields({revision:"0",instruction:"20 câu",mode:"solo",rule:"average",criteria:"Kết quả: 100",capacity:"0",count:"1",mb:"2",open:"on",quiz}));
   register(email,"digital","","smtp",1);
@@ -1096,6 +1142,7 @@ it.runIf(process.env.TECHFEST_LOAD_TEST==="1")("exercises 1500 check-ins, saves 
     const content=Array.from({length:count},(_,index)=>"Câu "+(index+1)+": Kiểm tra "+index+"?\nA. Một\nB. Hai\nC. Ba\nD. Bốn").join("\n");
     const def=documentDefinition(track as "digital"|"career","Thử tải "+track,content,Array(count).fill("B"),i?8:12);
     const id=saveOnlineDefinition(admin,def);
+    assignReviewer(admin,id,"reviewer");
     setOnlineState({id:"reviewer",role:"super"},id,"published");
     return id;
   });
@@ -1151,9 +1198,9 @@ it("isolates zone sessions, school data, work and approvals across assignments",
   const lead=adminViewer(token)!;
   const other=adminViewer(startStaffSession("other"))!;
   const peer=adminViewer(startStaffSession("peer"))!;
-  expect(lead.role).toBe("school");
-  expect(can(lead,"staff")).toBe(false);
-  expect(can(lead,"events")).toBe(false);
+  expect(lead.role).toBe("super");
+  expect(can(lead,"staff")).toBe(true);
+  expect(can(lead,"events")).toBe(true);
   expect(schoolsFor(lead).map(r=>r.id)).toEqual(["a"]);
   expect(schoolsFor(other).map(r=>r.id)).toEqual(["b"]);
   expect(workPrograms(lead)).toEqual([]);

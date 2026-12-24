@@ -207,7 +207,7 @@ it("checks active status and TOTP for regular staff and requires Super Admin app
     const viewer=adminViewer(token)!;
     expect(viewer.directoryRole).toBe(role);
     expect(can(viewer,"schools")).toBe(true);
-    expect(can(viewer,"participants")).toBe(false);
+    expect(can(viewer,"participants")).toBe(role==="super");
     expect(await signInWithTotp("test-"+role,password,codeAt(now))).toBeUndefined();
     database.prepare("UPDATE ops_staff SET active=0 WHERE id=?").run(id);
     expect(adminViewer(token)).toBeUndefined();

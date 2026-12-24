@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ClipboardCheck, Download, Plus } from "lucide-react";
 import { adminPath } from "@/lib/admin-path";
-import { assessmentBankStatus, hasAdminAccess, rows } from "@/lib/admin-operations";
+import { visibleResource, assessmentBankStatus, hasAdminAccess, rows } from "@/lib/admin-operations";
 import { readAssessmentMcq } from "@/lib/assessment-mcq";
 import { assessmentAdmin, onlineAdminPath } from "../access";
 import OperationForm from "../../operation-form";
@@ -14,7 +14,7 @@ export default async function DocumentBank() {
   if (!viewer) notFound();
   const documents = rows(`SELECT b.id,b.title,b.track,b.version,b.questions,b.published_at,
     CASE WHEN b.document IS NULL THEN 0 ELSE 1 END AS pdf, k.bank_id, ${assessmentBankStatus} AS status
-    FROM ops_banks b LEFT JOIN ops_bank_answer_keys k ON k.bank_id=b.id ORDER BY b.rowid DESC`);
+    FROM ops_banks b LEFT JOIN ops_bank_answer_keys k ON k.bank_id=b.id WHERE ${visibleResource(viewer,"banks","b.id")} ORDER BY b.rowid DESC`);
   return <>
     <header className="version-heading">
       <div className="assessment-page-heading">

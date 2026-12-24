@@ -270,6 +270,32 @@ export function latestReleasedAssessments(email: string) {
   }));
 }
 
+// The latest Admin assignment for this draft supersedes any previous one.
+export function assignedReviewer(id: string) {
+  return String(one("SELECT target FROM ops_audit WHERE role='administrator' AND action=? ORDER BY id DESC LIMIT 1",
+    "assessment.reviewer."+id)?.target ?? "");
+}
+
+export function assignReviewer(actor: Actor, id: string, reviewer: string) {
+  withWrite(() => {
+    rule(actor.role==="administrator" && one("SELECT 1 FROM ops_assessment_versions WHERE id=? AND author=? AND state='draft'",id,actor.id),
+      "Chỉ Admin được giao bản nháp của mình.");
+    rule(!reviewer || canPublishAssessment(id,reviewer),"Người soạn đề không thể tự thẩm định.");
+    recordAudit(actor,"assessment.reviewer."+id,reviewer);
+  });
+}
+
+function requireVersionAccess(actor: Actor, id?: string) {
+  if (actor.role !== "administrator" && id)
+    rule(!one("SELECT 1 FROM ops_assessment_versions WHERE id=? AND author='administrator'",id),"Bạn không có quyền với bộ đề này.");
+}
+
+// Historically question imports logged only the track. Keep unattributed questions private.
+function questionFilter(actor: Actor) {
+  return actor.role==="administrator" ? "1=1" :
+    "id IN (SELECT target FROM ops_audit WHERE action='assessment.question-create' AND role<>'administrator')";
+}
+
 function recordAudit(actor: Actor, action: string, target: string) {
   write("INSERT INTO ops_audit(recorded,actor,role,action,target) VALUES(?,?,?,?,?)", Date.now(), actor.id, actor.role, action, target);
 }
@@ -278,6 +304,8 @@ export function saveOnlineDefinition(actor: Actor, value: unknown, source?: stri
   rule(value && typeof value === "object" && "track" in value && (value.track === "digital" || value.track === "career"), "Loại bài đánh giá không hợp lệ.");
   const track = value.track;
   return withWrite(() => {
+    requireVersionAccess(actor,edit);
+    requireVersionAccess(actor,source);
     const existing = edit ? one("SELECT id,state,family,track FROM ops_assessment_versions WHERE id=?", edit) : undefined;
     if (edit) rule(existing && existing.state === "draft" && existing.track === track, "Chỉ sửa bản nháp cùng loại.");
     const parent = source ? one("SELECT family,track FROM ops_assessment_versions WHERE id=?", source) : undefined;
@@ -288,7 +316,7 @@ export function saveOnlineDefinition(actor: Actor, value: unknown, source?: stri
     const selected = Array.from(new Set(bankIds));
     rule(selected.length <= 150, "Chỉ chọn tối đa 150 câu.");
     const bank = selected.length ? all(`SELECT id,body FROM ops_assessment_questions
-      WHERE track=? AND archived_at IS NULL AND id IN (${selected.map(() => "?").join(",")})`, track, ...selected) : [];
+      WHERE ${questionFilter(actor)} AND track=? AND archived_at IS NULL AND id IN (${selected.map(() => "?").join(",")})`, track, ...selected) : [];
     const byId = new Map(bank.map(question => [question.id, question]));
     const storedQuestions = selected.map(bankId => {
       const question = byId.get(bankId);
@@ -320,11 +348,15 @@ export function setOnlineState(actor: Actor, id: string, state: string) {
   withWrite(() => {
     const row = one("SELECT * FROM ops_assessment_versions WHERE id=?", id);
     rule(row, "Không tìm thấy bộ đề.");
+    const delegated = row.author==="administrator" && row.state==="draft" && state==="published" &&
+      ["super","operations"].includes(actor.role) && assignedReviewer(id)===actor.id;
+    if (!delegated) requireVersionAccess(actor,id);
     const transitions: Record<string, string[]> = { draft: ["published", "archived"], published: ["closed"], closed: ["archived"], archived: [] };
     rule(transitions[String(row.state)].includes(state), "Chuyển trạng thái không hợp lệ.");
     if (state === "published") {
       rule(canPublishAssessment(id,actor.id),"Cần người khác thẩm định và công bố bộ đề do bạn soạn hoặc chỉnh sửa.");
       validateDefinition(definitionFor(row));
+      if (!delegated && actor.role!=="administrator") rule(!one("SELECT 1 FROM ops_assessment_versions WHERE family=? AND author='administrator' AND state='published'",row.family),"Không thể thay thế bộ đề của Admin.");
       write("UPDATE ops_assessment_versions SET state='closed' WHERE family=? AND id<>? AND state='published'", row.family, id);
     }
     write("UPDATE ops_assessment_versions SET state=?,published_at=? WHERE id=?",
@@ -352,6 +384,7 @@ export function closeExpiredAttempts(){
 }
 
 export function finalizeOnlineAssessment(actor: Actor, id: string) {
+  if (actor.role!=="system") requireVersionAccess(actor,id);
   return withWrite(() => {
     const count = finalizeExpired(id);
     if (count) recordAudit(actor, "assessment.expire", id);
@@ -360,6 +393,7 @@ export function finalizeOnlineAssessment(actor: Actor, id: string) {
 }
 
 export function releaseOnlineAttempts(actor: Actor, versionId: string, attemptId?: string) {
+  requireVersionAccess(actor,versionId);
   return withWrite(() => {
     finalizeExpired(versionId);
     const changed = write(`UPDATE ops_assessment_attempts SET released_at=?
@@ -371,6 +405,7 @@ export function releaseOnlineAttempts(actor: Actor, versionId: string, attemptId
 }
 
 export function grantOnlineAttempt(actor: Actor, versionId: string, attemptId: string) {
+  requireVersionAccess(actor,versionId);
   withWrite(() => {
     const row = one("SELECT email FROM ops_assessment_attempts WHERE id=? AND version_id=?", attemptId, versionId);
     rule(row, "Không tìm thấy lượt làm bài.");
@@ -383,6 +418,7 @@ export function grantOnlineAttempt(actor: Actor, versionId: string, attemptId: s
 }
 
 export function renameOnlineVersion(actor: Actor, id: string, title: string) {
+  requireVersionAccess(actor,id);
   withWrite(() => {
     const row = one("SELECT definition FROM ops_assessment_versions WHERE id=?", id);
     rule(row, "Không tìm thấy bộ đề.");
@@ -395,6 +431,7 @@ export function renameOnlineVersion(actor: Actor, id: string, title: string) {
 }
 
 export function deleteOnlineVersion(actor: Actor, id: string) {
+  requireVersionAccess(actor,id);
   rule(actor.role === "administrator" || actor.role === "super", "Chỉ quản trị viên được xóa bộ đề.");
   withWrite(() => {
     const version = one("SELECT state,published_at FROM ops_assessment_versions WHERE id=?", id);
@@ -421,18 +458,25 @@ export function assessmentAttemptReview(versionId: string, id: string) {
     result: row.result ? savedResult(row, definitionFor(row)) : undefined };
 }
 
-export function assessmentVersions() {
-  return all(`SELECT id,title,track,state,version,published_at,
+export function assessmentVersions(actor: Actor) {
+  const restricted = actor.role!=="administrator";
+  return all(`SELECT id,title,track,state,version,published_at,author,
     CASE WHEN EXISTS (SELECT 1 FROM ops_audit WHERE target=v.id AND action='assessment.hide') THEN 1 ELSE 0 END AS hidden
-    FROM ops_assessment_versions v ORDER BY created_at DESC,id`);
+    FROM ops_assessment_versions v
+    WHERE ?=1 OR v.author<>'administrator' OR (v.state='draft' AND ?=(
+      SELECT a.target FROM ops_audit a WHERE a.role='administrator' AND a.action='assessment.reviewer.' || v.id
+      ORDER BY a.id DESC LIMIT 1))
+    ORDER BY created_at DESC,id`,Number(!restricted),actor.id);
 }
 
-export function assessmentVersion(id: string) {
+export function assessmentVersion(id: string, actor: Actor, review = false) {
   const row = one("SELECT * FROM ops_assessment_versions WHERE id=?", id);
   if (!row) return;
+  const reviewOnly = actor.role!=="administrator" && row.author==="administrator";
+  if (reviewOnly && !(review && row.state==="draft" && assignedReviewer(id)===actor.id)) return;
   const definition = definitionFor(row);
   const fromBank = new Set(all("SELECT question_id FROM ops_assessment_question_use WHERE version_id=?", id).map(item => String(item.question_id)));
-  return { id, version: Number(row.version), state: String(row.state), definition,
+  return { id, reviewOnly, author:String(row.author), version: Number(row.version), state: String(row.state), definition,
     bankIds: definition.questions.map(question => question.id).filter(questionId => fromBank.has(questionId)) };
 }
 
@@ -491,12 +535,12 @@ export function onlineAssessmentDashboard(versionId: string, deliveryMode: strin
   };
 }
 
-export function bankQuestions(track: AssessmentTrack, search = "", page = 1, archived = false, size = 25, group = "", difficulty = "") {
+export function bankQuestions(track: AssessmentTrack, search = "", page = 1, archived = false, size = 25, group = "", difficulty = "", actor: Actor) {
   const like = `%${search.toLowerCase().replace(/[!%_]/g, "!$&")}%`;
   const json = (name: "group" | "difficulty") => process.env.TECHFEST_DATABASE_URL
     ? `(body::jsonb ->> '${name}')` : `json_extract(body,'$.${name}')`;
   const args = [track, like, ...(group ? [group] : []), ...(difficulty ? [difficulty] : [])];
-  const where = `FROM ops_assessment_questions WHERE track=? AND LOWER(body) LIKE ? ESCAPE '!' AND archived_at IS ${archived ? "NOT " : ""}NULL
+  const where = `FROM ops_assessment_questions WHERE ${questionFilter(actor)} AND track=? AND LOWER(body) LIKE ? ESCAPE '!' AND archived_at IS ${archived ? "NOT " : ""}NULL
     ${group ? `AND ${json("group")}=?` : ""} ${difficulty ? `AND ${json("difficulty")}=?` : ""}`;
   const total = Number(one(`SELECT COUNT(*) AS count ${where}`, ...args)?.count);
   const pageNumber = Math.min(Number.isSafeInteger(page) ? Math.max(1, page) : 1, Math.max(1, Math.ceil(total / size)));
@@ -505,8 +549,8 @@ export function bankQuestions(track: AssessmentTrack, search = "", page = 1, arc
   return { items, total, page: pageNumber };
 }
 
-export function bankQuestion(id: string) {
-  const row = one("SELECT id,track,body,archived_at FROM ops_assessment_questions WHERE id=?", id);
+export function bankQuestion(id: string, actor: Actor) {
+  const row = one(`SELECT id,track,body,archived_at FROM ops_assessment_questions WHERE id=? AND ${questionFilter(actor)}`, id);
   return row && { id, track: row.track as AssessmentTrack, body: String(row.body), archived: row.archived_at !== null };
 }
 
@@ -514,9 +558,11 @@ export function saveBankQuestions(actor: Actor, track: AssessmentTrack, entries:
   rule(entries.length > 0 && entries.length <= 150 && (!id || entries.length === 1), "Số câu hỏi không hợp lệ.");
   const questions = entries.map((value, index) => validateQuestion(value, track, index + 1));
   return withWrite(() => {
+    if (id) rule(bankQuestion(id,actor),"Không có quyền sửa câu hỏi.");
     if (media) write("INSERT INTO ops_assessment_media(id,content) VALUES(?,?)", media.id, media.bytes);
     for (const question of questions) {
       const storedId = id ?? randomUUID();
+      if (!id) recordAudit(actor,"assessment.question-create",storedId);
       const body = JSON.stringify({ ...question, id: storedId });
       if (id) rule(write("UPDATE ops_assessment_questions SET body=?,updated_at=? WHERE id=? AND track=? AND archived_at IS NULL",
         body, Date.now(), id, track).changes, "Câu hỏi không còn chỉnh sửa được.");
@@ -528,6 +574,7 @@ export function saveBankQuestions(actor: Actor, track: AssessmentTrack, entries:
 
 export function removeBankQuestion(actor: Actor, id: string, deleteQuestion: boolean) {
   withWrite(() => {
+    rule(bankQuestion(id,actor),"Không có quyền xóa câu hỏi.");
     if (deleteQuestion) {
       rule(write(`DELETE FROM ops_assessment_questions WHERE id=? AND NOT EXISTS
         (SELECT 1 FROM ops_assessment_question_use WHERE question_id=?)`, id, id).changes,
@@ -538,8 +585,14 @@ export function removeBankQuestion(actor: Actor, id: string, deleteQuestion: boo
   });
 }
 
-export function onlineAssessmentMedia(id: string, staff: boolean) {
+export function onlineAssessmentMedia(id: string, actor?: Actor) {
+  const pattern = '%"/media-danh-gia/'+id+'"%';
+  const staff = actor && (actor.role==="administrator" ||
+    one(`SELECT 1 FROM ops_assessment_questions WHERE ${questionFilter(actor)} AND body LIKE ?`,pattern) ||
+    one(`SELECT 1 FROM ops_assessment_versions v WHERE definition LIKE ? AND
+      (author<>'administrator' OR (state='draft' AND ?=(SELECT a.target FROM ops_audit a
+        WHERE a.role='administrator' AND a.action='assessment.reviewer.' || v.id ORDER BY a.id DESC LIMIT 1)))`,pattern,actor.id));
   return one(`SELECT content FROM ops_assessment_media WHERE id=? AND (?=1 OR EXISTS (
     SELECT 1 FROM ops_assessment_versions WHERE published_at IS NOT NULL AND definition LIKE ?
-  ))`, id, staff ? 1 : 0, `%"/media-danh-gia/${id}"%`)?.content;
+  ))`, id, staff ? 1 : 0, pattern)?.content;
 }

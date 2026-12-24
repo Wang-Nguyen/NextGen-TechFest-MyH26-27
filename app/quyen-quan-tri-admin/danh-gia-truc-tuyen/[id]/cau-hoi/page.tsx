@@ -7,9 +7,10 @@ import { assessmentAdmin, onlineAdminPath, validAdminId } from "../../access";
 import ReviewQuestions from "../questions";
 
 export default async function QuestionPreview({ params }: { params: Promise<{ id: string }> }) {
-  if (!await assessmentAdmin()) notFound();
+  const viewer = await assessmentAdmin();
+  if (!viewer) notFound();
   const { id } = await params;
-  const version = validAdminId(id) && assessmentVersion(id);
+  const version = validAdminId(id) && assessmentVersion(id,viewer,true);
   if (!version) notFound();
   const { definition } = version;
   const byType = new Map<string, number>();

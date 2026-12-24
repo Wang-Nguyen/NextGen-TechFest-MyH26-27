@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { strToU8, zipSync } from "fflate";
-import { adminViewer, audit, hasAdminAccess, rows, can, canExportSupport } from "@/lib/admin-operations";
+import { visibleResource, adminViewer, audit, hasAdminAccess, rows, can, canExportSupport } from "@/lib/admin-operations";
 import { parseReportDates, reportData, reportTable, reportTitles, type ReportKind } from "@/lib/admin-reports";
 import { adminCookieName } from "@/lib/store";
 
@@ -20,7 +20,7 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   if(params.has("sau-hoi")){
     if(!hasAdminAccess(viewer)) return new Response(null,{status:403});
-    const records=rows("SELECT summary FROM ops_event_reports ORDER BY created DESC").map(r=>{
+    const records=rows(`SELECT summary FROM ops_event_reports WHERE ${visibleResource(viewer,"events","site_id")} ORDER BY created DESC`).map(r=>{
       const a=JSON.parse(String(r.summary));
       return [a.site,a.day,a.checked,a.complete,a.missing,a.paper,a.released,a.incidents,a.open];
     });

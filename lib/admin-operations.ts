@@ -17,7 +17,7 @@ import { assessmentChoices, assessmentLetters, recognizedQuestionLimit, assessme
 import { readAdminWorkbook, type WorkbookLayout } from "./admin-workbook";
 import { encodeAssessmentMcq } from "./assessment-mcq";
 import { assessmentPdfText, parseAssessmentText, readAssessmentDocx } from "./assessment-docx";
-import { adminCredentials, ownerSettings, ownerUsername, administratorEmail, adminSessionKind, clearParticipantAccountAccess, db, hash, newToken, participantSearch, revokeAdminSessions, sessionDuration, type AdminSessionKind } from "./store";
+import { participantFilter, adminCredentials, ownerSettings, ownerUsername, administratorEmail, adminSessionKind, clearParticipantAccountAccess, db, hash, newToken, participantSearch, revokeAdminSessions, sessionDuration, type AdminSessionKind } from "./store";
 import { isValidEmail, normalizePhone, readRegistration, type DeliveryMode } from "./registration";
 import { normalizeTotpSecret } from "./totp";
 
@@ -420,10 +420,10 @@ export function adminViewer(token?: string): Viewer | undefined {
     WHERE s.token_hash=? AND s.expires>? AND a.active=1 AND (a.role<>'super' OR p.approved_at IS NOT NULL)`,
     hash("password-totp:"+token), Date.now());
   if (row && row.role !== "administrator" && Object.hasOwn(roles,String(row.role))) {
-    // A school assignment replaces global permissions for the whole session.
-    const role = row.scope && (row.role === "operations" || row.role === "super") ? "school" : row.role;
+    // Keep the configured role and apply the assigned unit independently.
+    const role = row.role;
     const revoked=rows("SELECT capability FROM ops_role_restrictions WHERE role=?",role).map(r=>r.capability as Capability);
-    return { ...(role !== row.role ? {directoryRole: row.role as "operations" | "super"} : {}), id:String(row.id), name:String(row.label), role:role as Role, scope:row.scope as string|null, ...(revoked.length?{revoked}:{}) };
+    return { ...(row.scope && (role === "operations" || role === "super") ? {directoryRole: row.role as "operations" | "super"} : {}), id:String(row.id), name:String(row.label), role:role as Role, scope:row.scope as string|null, ...(revoked.length?{revoked}:{}) };
   }
 }
 
@@ -476,9 +476,42 @@ export function audit(viewer: Viewer, action: string, target: string) {
 
 const scopedSites = new Set<Role>(["coordinator", "checkin", "mentor"]);
 export function siteScope(viewer: Viewer) {
+  if (globalOperator(viewer) && !isAdministrator(viewer)) return "operator:"+viewer.id;
   if (!scopedSites.has(viewer.role) && viewer.role !== "auditor") return null;
   return viewer.scope && one("SELECT 1 FROM ops_schools WHERE id=?",viewer.scope) ? "unit:"+viewer.scope : "";
 }
+// Use immutable creation records, never the last editor or publisher.
+const protectedIds = {
+  events: "SELECT site_id FROM ops_site_versions WHERE version=1 AND author='administrator'",
+  contests: "SELECT target FROM ops_audit WHERE action='contests.track' AND role='administrator' UNION SELECT track_id FROM ops_track_approvals WHERE author='administrator'",
+  schools: "SELECT target FROM ops_audit WHERE action='schools.school' AND role='administrator'",
+  groups: "SELECT target FROM ops_audit WHERE action='schools.group' AND role='administrator'",
+  staff: "SELECT target FROM ops_audit WHERE action='staff.add' AND role='administrator'",
+  articles: "SELECT id FROM ops_content WHERE author='administrator'",
+  media: "SELECT id FROM ops_media_library WHERE author='administrator'",
+  categories: "SELECT target FROM ops_audit WHERE action='content.category-add' AND role='administrator'",
+  banks: "SELECT id FROM ops_banks WHERE author='administrator'",
+  versions: "SELECT id FROM ops_assessment_versions WHERE author='administrator'",
+  mentors: "SELECT target FROM ops_audit WHERE action='mentor.create' AND role='administrator'",
+  experiences: "SELECT target FROM ops_audit WHERE action='experience.configure' AND role='administrator'",
+  entries: "SELECT entry_id FROM ops_contest_submissions WHERE version=1 AND author='administrator'",
+  incidents: "SELECT id FROM ops_incidents WHERE reporter='administrator'",
+} as const;
+type Resource = keyof typeof protectedIds;
+
+// Column expressions are fixed by the calling query. User-supplied IDs are bound separately.
+export function visibleResource(viewer: Pick<Viewer,"role">, resource: Resource, column: string) {
+  return viewer.role === "administrator" ? "1=1" : column+" NOT IN ("+protectedIds[resource]+")";
+}
+
+export function protectedResource(viewer: Pick<Viewer,"role">, resource: Resource, id: string) {
+  return viewer.role !== "administrator" && !!id && !!one("SELECT 1 WHERE ? IN ("+protectedIds[resource]+")",id);
+}
+
+export function directoryScope(viewer: Viewer) {
+  return isAdministrator(viewer) ? undefined : { actor:viewer.id, limited:!!viewer.scope };
+}
+
 export function schoolScope(viewer: Viewer) {
   if (isAdministrator(viewer)) return null;
   if (viewer.directoryRole || globalOperator(viewer)) return "manager:"+viewer.id;
@@ -506,7 +539,7 @@ export function schoolsFor(viewer: Viewer) {
     WHEN 'administrator' THEN ? WHEN 'bootstrap' THEN ? ELSE log.actor END)
     FROM ops_audit log LEFT JOIN ops_staff a ON a.id=log.actor
     WHERE log.target=h.id AND log.action='schools.school' ORDER BY log.recorded LIMIT 1) AS creator` : "";
-  return rows(`SELECT h.id,h.label,${schoolDeletionStatus} AS deletion_status${creator} FROM ops_schools h
+  return rows(`SELECT h.id,h.label,CASE WHEN ${visibleResource(viewer,"schools","h.id")} THEN 1 ELSE 0 END AS editable,${schoolDeletionStatus} AS deletion_status${creator} FROM ops_schools h
     WHERE ${scopeFilter("h.id","school")} ORDER BY h.rowid DESC`,
     ...(creator ? [ownerUsername,configuredAdmin("super")?.username ?? "Super Admin"] : []),schoolScope(viewer));
 }
@@ -533,7 +566,8 @@ export function scopeFilter(column: string, kind: ZoneKind = "site") {
   const target = zoneTargets[kind];
   return `EXISTS (SELECT 1 FROM (SELECT CAST(? AS TEXT) AS scope_id) AS current_scope
     WHERE current_scope.scope_id IS NULL OR current_scope.scope_id=${column}
-      OR ${kind === "school" ? `EXISTS (SELECT 1 FROM ops_audit creator WHERE creator.action='schools.school'
+      OR ${kind === "site" ? `(current_scope.scope_id LIKE 'operator:%' AND ${column} NOT IN (${protectedIds.events})) OR` : ""}
+      ${kind === "school" ? `EXISTS (SELECT 1 FROM ops_audit creator WHERE creator.action='schools.school'
           AND creator.target=${column} AND 'manager:' || creator.actor=current_scope.scope_id)
         OR EXISTS (SELECT 1 FROM ops_staff manager WHERE 'manager:' || manager.id=current_scope.scope_id
           AND (manager.scope=${column} OR EXISTS(SELECT 1 FROM ops_zone_schools units
@@ -547,7 +581,7 @@ export function scopeFilter(column: string, kind: ZoneKind = "site") {
 function matchesScope(scope: string | null, targetId: string | undefined, kind: ZoneKind = "site") {
   if (scope === null) return true;
   if (!scope || !targetId) return false;
-  if (scope.startsWith("unit:") || scope.startsWith("manager:"))
+  if (scope.startsWith("operator:") || scope.startsWith("unit:") || scope.startsWith("manager:"))
     return !!one(`SELECT 1 FROM (SELECT ? AS target_id) requested WHERE ${scopeFilter("requested.target_id",kind)}`, targetId,scope);
   const target = zoneTargets[kind];
   return scope === targetId || Boolean(one(`SELECT 1 FROM ${target.table} WHERE zone_id=? AND ${target.column}=?`, scope, targetId));
@@ -642,6 +676,7 @@ function openAssessment(id: string, online: boolean) {
 
 export function revealAssessmentQr(viewer: Viewer, id: string, online = false) {
   requireRule(globalOperator(viewer));
+  requireRule(!protectedResource(viewer,online ? "versions" : "banks",id));
   requireRule(openAssessment(id, online), "Bài đánh giá chưa mở hoặc đã đóng.");
   const column = online ? "version_id" : "bank_id";
   run(`INSERT INTO ops_activity_qr(token,${column},activity_id) VALUES(?,?,'assessment') ON CONFLICT(${column}) DO NOTHING`,
@@ -672,6 +707,7 @@ export function participantActivities(kind: ProgramKind, id: string, email: stri
 
 export function revealProgramQr(viewer: Viewer, kind: ProgramKind, id: string) {
   requireRule(globalOperator(viewer));
+  requireRule(!protectedResource(viewer,kind,id));
   const column = programColumn[kind];
   const connection = storage();
   connection.exec("BEGIN IMMEDIATE");
@@ -836,8 +872,7 @@ export function workStaff(viewer: Viewer) {
     (SELECT z.label FROM ops_zones z WHERE z.id=ops_staff.scope) AS zone_label
     FROM ops_staff WHERE active=1
     AND NOT EXISTS (SELECT 1 FROM ops_role_restrictions r
-      WHERE r.capability='work' AND r.role=CASE WHEN ops_staff.scope IS NOT NULL
-        AND ops_staff.role IN ('operations','super') THEN 'school' ELSE ops_staff.role END)
+      WHERE r.capability='work' AND r.role=ops_staff.role)
     AND (role NOT IN ('super','administrator','auditor') OR (role='super'
       AND EXISTS (SELECT 1 FROM ops_super_admins a WHERE a.staff_id=ops_staff.id AND a.approved_at IS NOT NULL)))
     ORDER BY label,username`).filter(r => {
@@ -854,7 +889,7 @@ export function workAccessAccounts(viewer: Viewer) {
     WHERE s.active=1 AND (s.role<>'super' OR EXISTS (
       SELECT 1 FROM ops_super_admins a WHERE a.staff_id=s.id AND a.approved_at IS NOT NULL))
     AND NOT EXISTS (SELECT 1 FROM ops_role_restrictions r
-      WHERE r.role=CASE WHEN s.scope IS NOT NULL AND s.role IN ('operations','super') THEN 'school' ELSE s.role END
+      WHERE r.role=s.role
         AND r.capability IN ('work','delegate'))
     ORDER BY s.label,s.username`);
   if (hasAdminAccess(viewer)) {
@@ -916,7 +951,7 @@ export function programTasks(viewer:Viewer, kind:string, program:string) {
 }
 
 export function zoneEventAccess(viewer: Viewer) {
-  if (viewer.role !== "school" || !one("SELECT 1 FROM ops_zones WHERE kind='school' AND id=?",viewer.scope)) return null;
+  if ((viewer.role !== "school" && !viewer.directoryRole) || !one("SELECT 1 FROM ops_zones WHERE kind='school' AND id=?",viewer.scope)) return null;
   return new Set(workPrograms(viewer).filter(p=>p.kind==="events").map(p=>String(p.id)));
 }
 
@@ -927,7 +962,7 @@ export function groupAccess(viewer: Viewer) {
   return {
     sql: `g.site_id IN (${Array.from(events,()=>"?").join(",")})
       AND NOT EXISTS (SELECT 1 FROM ops_audit log WHERE log.action='schools.group'
-        AND log.target=g.id AND log.role='school' AND log.actor<>?)`,
+        AND log.target=g.id AND log.role IN ('school','operations','super') AND log.actor<>?)`,
     values: [...events,viewer.id],
   };
 }
@@ -1191,6 +1226,52 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
   connection.exec("BEGIN IMMEDIATE");
   try {
     if(moderation && !hasAdminAccess(viewer)) requireRule(one("SELECT 1 FROM ops_content WHERE id=? AND author<>? AND status IN ('review','approved','published')",text("id",64),viewer.id));
+    if (!isAdministrator(viewer)) {
+      const key = (field="id") => String(form.get(field) ?? "").trim();
+      const guard = (kind: Resource, value = key()) => requireRule(!protectedResource(viewer,kind,value));
+      if (module==="events") guard("events");
+      if (module==="sites") guard("events",key("site"));
+      if (module==="schools") {
+        if (operation.startsWith("school-")) guard("schools");
+        if (["approve","close","delete"].includes(operation)) guard("groups");
+      }
+      if (module==="staff") guard("staff");
+      if (module==="participants") {
+        const filter=participantFilter(directoryScope(viewer));
+        requireRule(one("SELECT 1 FROM registrations WHERE email=?"+filter.sql,key().toLowerCase(),...filter.args));
+      }
+      if (module==="reports") {
+        guard("incidents");
+        guard("events",key("site"));
+        const incident = one("SELECT site_id FROM ops_incidents WHERE id=?",key());
+        if (incident) guard("events",String(incident.site_id));
+      }
+      if (module==="tests") {
+        if (["profile-transfer","release"].includes(operation))
+          requireRule(!one("SELECT 1 FROM ops_profiles WHERE member_id=? AND author='administrator'",key()));
+        guard("banks");
+        if (operation==="link-event") {
+          guard("events",key("site"));
+          for (const field of ["career","digital"]) guard("versions",key(field));
+        }
+      }
+      if (module==="contests" && !["mark","mark-draft"].includes(operation)) {
+        guard("contests");
+        guard("contests",key("track"));
+        for (const entryId of new Set([key("entry"),key()])) {
+          if (!entryId) continue;
+          guard("entries",entryId);
+          const entry = one("SELECT track_id FROM ops_entries WHERE id=?",entryId);
+          if (entry) guard("contests",String(entry.track_id));
+        }
+      }
+      if (module==="content" && !work) {
+        const kind = operation.startsWith("category-") ? "categories" : operation.startsWith("media-") ? "media" : "articles";
+        guard(kind);
+        for (const value of form.getAll("selectedId")) guard(kind,String(value));
+        for (const value of form.getAll("category")) guard("categories",String(value));
+      }
+    }
     const staffState=(key:string)=>one("SELECT role,scope,active FROM ops_staff WHERE id=?",key);
     const previousStaff=module==="staff" && operation!=="policy" ? staffState(String(form.get("id")??"")) : undefined;
     if (module==="staff" && !isAdministrator(viewer) && !["add","policy"].includes(operation)) {
@@ -1198,14 +1279,15 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       requireUnit(viewer,String(previousStaff.scope));
     }
     if (module==="tests" && operation==="release") {
-      const roster = one("SELECT g.school_id FROM ops_roster r JOIN ops_groups g ON g.id=r.group_id WHERE r.id=?",text("id",64));
-      requireRule(roster);
+      const roster = one("SELECT g.school_id,g.site_id FROM ops_roster r JOIN ops_groups g ON g.id=r.group_id WHERE r.id=?",text("id",64));
+      requireRule(roster && !protectedResource(viewer,"events",String(roster.site_id)));
       requireUnit(viewer,String(roster.school_id));
     }
     if (module==="schools" && ["school-edit","school-delete"].includes(operation)) requireUnit(viewer,text("id",64));
     if (module==="schools" && ["approve","close","delete"].includes(operation)) {
-      const group = one("SELECT school_id FROM ops_groups WHERE id=?", text("id",64));
-      requireRule(group);
+      const access = groupAccess(viewer);
+      const group = one(`SELECT g.school_id,g.site_id FROM ops_groups g WHERE g.id=? AND ${access.sql}`, text("id",64),...access.values);
+      requireRule(group && !protectedResource(viewer,"events",String(group.site_id)));
       requireUnit(viewer,String(group.school_id));
     }
     if(module==="staff" && ["disable","delete"].includes(operation)){
@@ -1574,6 +1656,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         const kind = text("kind", 8);
         requireRule(kind === "events" || kind === "contests");
         target = text("id", 80);
+        requireRule(!protectedResource(viewer,kind,target));
         const email = text("email", 254);
         requireRule(isValidEmail(email));
         const [program] = kind === "events" ? publishedSites(target) : publishedTracks(target);
@@ -1748,6 +1831,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         const draft = one(`SELECT p.released,r.site_id,(SELECT school_id FROM ops_groups WHERE id=r.group_id) AS school_id,COALESCE(e.editor_id,p.author) AS editor
           FROM ops_profiles p JOIN ops_roster r ON r.id=p.member_id
           LEFT JOIN ops_profile_editors e ON e.member_id=p.member_id WHERE p.member_id=?`, target);
+        requireRule(draft && !protectedResource(viewer,"events",String(draft.site_id)));
         requireRule(draft?.released === null, "Chỉ có thể chuyển giao hồ sơ chưa phát hành.");
         requireRule(draft.editor === text("editor",64), "Người phụ trách đã thay đổi. Tải lại trang để kiểm tra.");
         requireUnit(viewer,String(draft.school_id));
@@ -2008,7 +2092,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         break;
       }
       case "content/site-settings": {
-        requireRule(hasAdminAccess(viewer));
+        requireRule(isAdministrator(viewer));
         const {revision}=siteSettings();
         requireRule(num("baseRevision",0,99999999)===revision,"Cấu hình vừa được cập nhật. Hãy tải lại trang.");
         const restore=text("restore",10,false);
@@ -2561,11 +2645,12 @@ export function rosterFor(viewer: Viewer, supportOnly = false, siteId?: string) 
     LEFT JOIN ops_progress d ON d.member_id=r.id AND d.track='digital'
     LEFT JOIN ops_progress c ON c.member_id=r.id AND c.track='career'
     LEFT JOIN ops_profiles p ON p.member_id=r.id
+      AND (?=1 OR p.author<>'administrator' OR EXISTS(SELECT 1 FROM ops_profile_editors x WHERE x.member_id=p.member_id AND x.editor_id=?))
     WHERE ${scopeFilter("s.id")} AND ${scopeFilter("h.id", "school")} AND ${access.sql}
       AND (CAST(? AS TEXT) IS NULL OR s.id=?)
       AND a.deleted_at IS NULL AND a.locked_at IS NULL
       AND (?=0 OR (r.checked_at IS NOT NULL AND (d.status IS NULL OR d.status<>'done' OR c.status IS NULL OR c.status<>'done')))
-    ORDER BY r.rowid DESC`,Number(viewer.role!=="school"),Number(viewer.role!=="school"),site,school,...access.values,siteId ?? null,siteId ?? null,supportOnly ? 1 : 0);
+    ORDER BY r.rowid DESC`,Number(viewer.role!=="school"),Number(viewer.role!=="school"),Number(isAdministrator(viewer)),viewer.id,site,school,...access.values,siteId ?? null,siteId ?? null,supportOnly ? 1 : 0);
 }
 
 export function reportFor(viewer: Viewer) {
@@ -2624,7 +2709,7 @@ export function programRegistrationCode(kind: ProgramKind, id: string, email: st
 }
 
 export function canManageProgramAttendance(viewer: Viewer, kind: ProgramKind, id: string) {
-  return permitted(viewer,"check") && (globalOperator(viewer) || (kind === "events" && (viewer.role === "checkin" || viewer.role === "coordinator") &&
+  return permitted(viewer,"check") && (!globalOperator(viewer) || !protectedResource(viewer,kind,id)) && (globalOperator(viewer) || (kind === "events" && (viewer.role === "checkin" || viewer.role === "coordinator") &&
     matchesScope(siteScope(viewer), id)));
 }
 
@@ -2932,7 +3017,7 @@ export function participantProgramRegistrations(email: string) {
 type ProgramAnswer = { label: string; answer: string };
 
 export function canReadProgramResponses(viewer: Viewer, kind: ProgramKind, id: string) {
-  return can(viewer, kind) && (globalOperator(viewer) || (kind === "events" && matchesScope(siteScope(viewer), id)));
+  return !protectedResource(viewer,kind,id) && can(viewer, kind) && (globalOperator(viewer) || (kind === "events" && matchesScope(siteScope(viewer), id)));
 }
 
 function responseScope(viewer: Viewer) {
@@ -3026,14 +3111,14 @@ export function submitProgramRegistration(kind: ProgramKind, id: string, schema:
 }
 export function programPreview(viewer: Viewer, kind: string, id: string) {
   if (kind === "ngay-hoi" && can(viewer,"events")) {
-    if (!matchesScope(siteScope(viewer), id)) return undefined;
+    if (protectedResource(viewer,"events",id) || !matchesScope(siteScope(viewer), id)) return undefined;
     return one(`SELECT s.id,s.label,s.venue,s.day,s.capacity,e.details,p.ended_at FROM ops_sites s
       LEFT JOIN ops_site_editorial e ON e.site_id=s.id AND e.version=(
         SELECT MAX(version) FROM ops_site_versions WHERE site_id=s.id)
       LEFT JOIN ops_program_endings p ON p.site_id=s.id
       WHERE s.id=? AND s.id NOT IN (SELECT site_id FROM ops_removed_sites)`,id);
   }
-  if (kind === "cuoc-thi" && globalOperator(viewer)) {
+  if (kind === "cuoc-thi" && globalOperator(viewer) && !protectedResource(viewer,"contests",id)) {
     return one(`SELECT t.id,t.title,t.rules,t.quota,a.deadline,e.details,p.ended_at FROM ops_tracks t
       LEFT JOIN ops_track_approvals a ON a.track_id=t.id LEFT JOIN ops_track_editorial e ON e.track_id=t.id
       LEFT JOIN ops_program_endings p ON p.track_id=t.id
@@ -3126,7 +3211,7 @@ export function articleCategoryIds(ids: string[]) {
 }
 
 function canReadArticleMedia(article: Row | undefined, viewer?: Viewer) {
-  return article && (article.status === "published" || (viewer && can(viewer, "content") &&
+  return article && (article.status === "published" || (viewer && (isAdministrator(viewer) || article.author!=="administrator") && can(viewer, "content") &&
     (hasAdminAccess(viewer) || (permitted(viewer,"author") && article.author === viewer.id) || (permitted(viewer,"moderate") && article.author!==viewer.id && ["review","approved"].includes(String(article.status))))));
 }
 
@@ -3165,7 +3250,7 @@ const mediaInfo = `SELECT m.id,m.name,m.author,m.created_at,LENGTH(m.content) AS
 
 export function libraryFiles(resourcesOnly = false, viewer?: Viewer) {
   const personal = viewer && !hasAdminAccess(viewer);
-  return rows(mediaInfo + (personal ? " WHERE m.author=?" : resourcesOnly ? " WHERE d.resource=1" : "") + " ORDER BY m.created_at DESC,m.id DESC", ...(personal ? [viewer.id] : []))
+  return rows(mediaInfo + (personal ? " WHERE m.author=?" : viewer && !isAdministrator(viewer) ? " WHERE m.author<>'administrator'" : resourcesOnly ? " WHERE d.resource=1" : "") + " ORDER BY m.created_at DESC,m.id DESC", ...(personal ? [viewer.id] : []))
     .map(row => ({ id: String(row.id), name: String(row.name), author: String(row.author), createdAt: Number(row.created_at),
       size: Number(row.size), format: String(row.format), mime: String(row.mime), resource: Boolean(row.resource) }));
 }

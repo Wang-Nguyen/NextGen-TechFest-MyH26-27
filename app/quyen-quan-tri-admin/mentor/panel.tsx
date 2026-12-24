@@ -6,9 +6,9 @@ import { mentorList, mentorSlots } from "@/lib/booking";
 import { DeleteMentor } from "./delete-mentor";
 import "./mentor.css";
 
-export default function MentorPanel({ filters }: { filters: Record<string, string> }) {
-  const mentors = mentorList();
-  const slots = mentorSlots();
+export default function MentorPanel({ filters, viewer }: { viewer: import("@/lib/admin-operations").Viewer; filters: Record<string, string> }) {
+  const mentors = mentorList(viewer);
+  const slots = mentorSlots(undefined,viewer);
   const booked = slots.filter(slot => slot.participant);
   const visible = mentors.filter(mentor => mentor.visible);
   return <div className="mentor-admin">

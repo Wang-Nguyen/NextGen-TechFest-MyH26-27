@@ -15,9 +15,10 @@ const timestamp = (value: unknown) => value == null ? "—" : date.format(Number
 export default async function VersionAttempts({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<{ q?: string; trang?: string; trangthai?: string }>;
 }) {
-  if (!await assessmentAdmin()) notFound();
+  const viewer = await assessmentAdmin();
+  if (!viewer) notFound();
   const { id } = await params;
-  const version = validAdminId(id) && assessmentVersion(id);
+  const version = validAdminId(id) && assessmentVersion(id,viewer);
   if (!version) notFound();
   const query = await searchParams;
   const search = typeof query.q === "string" ? query.q.slice(0, 160) : "";

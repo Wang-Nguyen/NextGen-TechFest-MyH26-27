@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Lịch hẹn Mentor" };
 export default async function MentorBookingsPage() {
   const viewer = await operator();
   if (!viewer) redirect(`${adminPath}?m=mentor`);
-  const bookings = mentorSlots().filter(slot => slot.participant);
+  const bookings = mentorSlots(undefined,viewer).filter(slot => slot.participant);
   return <AdminWorkspace name={viewer.name} role={roles[viewer.role]} title={moduleTitles.mentor} current="mentor"
     links={adminModuleLinks(viewer)} mailPreview={isAdministrator(viewer) && isMailPreview()}>
     <div className="mentor-route" data-color="violet">

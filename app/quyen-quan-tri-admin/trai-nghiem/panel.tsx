@@ -5,7 +5,7 @@ import ActivityQR from "./activity-qr";
 import Form from "next/form";
 import Link from "next/link";
 import { adminPath } from "@/lib/admin-path";
-import { globalOperator, rows, type Viewer } from "@/lib/admin-operations";
+import { visibleResource, globalOperator, rows, type Viewer } from "@/lib/admin-operations";
 
 import { schoolScope, scopeFilter } from "@/lib/admin-operations";
 import { allowed, catalog, mentors, quizOptions } from "@/lib/experience";
@@ -231,11 +231,11 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
   }
   const stats = new Map(activityStats(v).map((r) => [r.activity, r]));
   const sites = manager
-    ? rows("SELECT id,label FROM ops_sites WHERE id NOT IN (SELECT site_id FROM ops_removed_sites) ORDER BY label").map(
+    ? rows(`SELECT id,label FROM ops_sites WHERE ${visibleResource(v,"events","id")} AND id NOT IN (SELECT site_id FROM ops_removed_sites) ORDER BY label`).map(
         (r) => ({ id: String(r.id), label: String(r.label) }),
       )
     : [];
-  const quizzes = manager ? quizOptions().map((q) => ({ id: q.id, label: q.title })) : [];
+  const quizzes = manager ? quizOptions(v).map((q) => ({ id: q.id, label: q.title })) : [];
   const items = all
     .map((t) => ({
       t,

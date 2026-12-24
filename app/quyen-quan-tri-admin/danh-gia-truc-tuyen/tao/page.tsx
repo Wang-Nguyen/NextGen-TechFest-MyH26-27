@@ -14,16 +14,17 @@ function inputDate(value?: number) {
 export default async function AssessmentDefinitionForm({ searchParams }: {
   searchParams: Promise<{ sua?: string }>;
 }) {
-  if (!await assessmentAdmin()) notFound();
+  const viewer = await assessmentAdmin();
+  if (!viewer) notFound();
   const { sua } = await searchParams;
   if (!sua) redirect(documentAssessmentCreation.href);
   if (!validAdminId(sua)) notFound();
-  const current = assessmentVersion(sua);
+  const current = assessmentVersion(sua,viewer);
   if (!current || current.state !== "draft") notFound();
   const { definition } = current;
   const track = definition.track;
-  function picker(kind: AssessmentTrack) {
-    const bank = bankQuestions(kind, "", 1, false, 20);
+  const picker = (kind: AssessmentTrack) => {
+    const bank = bankQuestions(kind, "", 1, false, 20,"","",viewer);
     return <QuestionPicker track={kind} original={current?.bankIds ?? []} initial={{ ...bank, items: bank.items.map(item => ({
       id: item.id, prompt: item.question.prompt, type: item.question.type, group: item.question.group,
     })) }} />;

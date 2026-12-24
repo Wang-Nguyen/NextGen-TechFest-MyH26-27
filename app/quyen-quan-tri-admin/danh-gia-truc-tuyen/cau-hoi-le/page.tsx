@@ -12,7 +12,8 @@ import QuestionFields from "./question-fields";
 export default async function AssessmentBank({ searchParams }: {
   searchParams: Promise<{ loai?: string; q?: string; trang?: string; kho?: string; sua?: string; nhom?: string; muc?: string }>;
 }) {
-  if (!await assessmentAdmin()) notFound();
+  const viewer = await assessmentAdmin();
+  if (!viewer) notFound();
   const params = await searchParams;
   const track = params.loai === "career" ? "career" : "digital";
   const search = typeof params.q === "string" ? params.q.slice(0, 160) : "";
@@ -21,8 +22,8 @@ export default async function AssessmentBank({ searchParams }: {
   const levels = { basic: "Cơ bản", intermediate: "Trung bình", advanced: "Nâng cao" };
   const group = typeof params.nhom === "string" && Object.hasOwn(groups, params.nhom) ? params.nhom : "";
   const difficulty = typeof params.muc === "string" && Object.hasOwn(levels, params.muc) ? params.muc : "";
-  const data = bankQuestions(track, search, Number(params.trang) || 1, archived, 25, group, difficulty);
-  const editing = validAdminId(params.sua) ? bankQuestion(params.sua) : undefined;
+  const data = bankQuestions(track, search, Number(params.trang) || 1, archived, 25, group, difficulty,viewer);
+  const editing = validAdminId(params.sua) ? bankQuestion(params.sua,viewer) : undefined;
   const selected = editing?.track === track && !editing.archived ? editing : undefined;
   const question = selected ? JSON.parse(selected.body) as Question : undefined;
   const base = `${onlineAdminPath}/cau-hoi-le`;

@@ -1,3 +1,4 @@
+import { assignReviewer } from "../../lib/assessment-store";
 import sharp from "sharp";
 import { register, upload, submit, evidence, mine } from "../../lib/experience";
 import { listPeople, activityStats } from "../../lib/experience-list";
@@ -81,6 +82,7 @@ function exerciseOnlineAssessment() {
   deleteOnlineVersion(admin, disposable);
   renameOnlineVersion(admin, version, "Đánh giá chính thức");
   expect(()=>setOnlineState(admin,version,"published")).toThrow("Cần người khác");
+  assignReviewer(admin,version,"reviewer");
   setOnlineState({id:"reviewer",role:"super"},version,"published");
 
   expect(() => renameOnlineVersion(admin, version, "Tên mới")).toThrow("bản nháp");
@@ -130,14 +132,16 @@ function exerciseOnlineAssessment() {
     vi.restoreAllMocks();
   }
   const next = saveOnlineDefinition(admin, { ...definition, title: "Phiên bản mới" }, version);
+  assignReviewer(admin,next,"reviewer");
   setOnlineState({id:"reviewer",role:"super"},next,"published");
   expect(() => renameOnlineVersion(admin, version, "Tên mới")).toThrow("bản nháp");
   deleteOnlineVersion(admin, version);
-  expect(assessmentVersions().find(item => item.id === version)?.hidden).toBeTruthy();
+  expect(assessmentVersions(admin).find(item => item.id === version)?.hidden).toBeTruthy();
   expect(() => renameOnlineVersion(admin, version, "Tên mới")).toThrow("bản nháp");
   expect(onlineAssessmentCatalog().map(item => item.id)).toEqual([next]);
   expect(onlineAssessmentAttempt(id, email)?.result).toMatchObject({ track: "digital" });
   const career = saveOnlineDefinition(admin, assessmentDemos[1]);
+  assignReviewer(admin,career,"reviewer");
   setOnlineState({id:"reviewer",role:"super"},career,"published");
   const careerAttempt = startOnlineAssessment(career, email);
   const likert = assessmentDemos[1].questions[0];
