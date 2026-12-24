@@ -1367,3 +1367,11 @@ it("separates viewing from ownership across operators and rejects mixed bulk del
   await perform(admin,"content",form,"smtp");
   expect(articleCategories().filter(item=>["Tin A","Tin B"].includes(item.name))).toHaveLength(0);
 });
+
+it("rejects self deletion and protects the Admin account from Super Admin",async()=>{
+  await expect(operate("staff","delete",{id:admin.id},admin)).rejects.toThrow("không thể xóa tài khoản của mình");
+  const viewer:Viewer={...admin,id:"super-viewer",role:"super"};
+  for(const operation of ["edit","disable","delete"])
+    await expect(operate("staff",operation,{id:admin.id,label:"Changed"},viewer)).rejects.toThrow();
+  await expect(operate("staff","delete",{id:viewer.id},viewer)).rejects.toThrow();
+});

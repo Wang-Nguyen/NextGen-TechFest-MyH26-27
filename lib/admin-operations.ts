@@ -1343,6 +1343,8 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       requireRule(group && !protectedResource(viewer,"events",String(group.site_id)));
       requireUnit(viewer,String(group.school_id));
     }
+    if (module==="staff" && operation==="delete")
+      requireRule(text("id",64)!==viewer.id,"Bạn không thể xóa tài khoản của mình.");
     if(module==="staff" && ["disable","delete"].includes(operation)){
       const key=text("id",64);
       const bootstrap=configuredAdmin("super");

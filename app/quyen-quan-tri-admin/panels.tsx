@@ -1528,12 +1528,12 @@ function Staff({ v }: { v: Viewer }) {
     FROM ops_staff a LEFT JOIN ops_super_admins p ON p.staff_id=a.id
     LEFT JOIN ops_sites s ON s.id=a.scope LEFT JOIN ops_schools h ON h.id=a.scope
     LEFT JOIN ops_zones z ON z.id=a.scope
-    WHERE ?=1 OR (${visibleResource(v,"staff","a.id")} AND a.role NOT IN ('administrator','super') AND ${scopeFilter("h.id","school")})
+    WHERE a.id=? OR ?=1 OR (${visibleResource(v,"staff","a.id")} AND a.role NOT IN ('administrator','super') AND ${scopeFilter("h.id","school")})
     ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=a.id AND log.action LIKE 'staff.%'),a.rowid) DESC,a.rowid DESC`,
-    Number(mayManageSuper),schoolScope(v));
+    v.id,Number(mayManageSuper),schoolScope(v));
   const schools = options(schoolsFor(v));
   const regularRoles = fixed(Object.entries(roles).filter(([role]) => role !== "administrator" && role !== "super"));
-  const roleLabels = Object.fromEntries(Object.entries(roles).filter(([key]) =>  mayManageSuper || key !== "administrator"));
+  const roleLabels = Object.fromEntries(Object.entries(roles).filter(([key]) =>  hasAdminAccess(v) || key !== "administrator"));
   const accounts: StaffAccount[] = people.map(r => {
     const isSuper = r.role === "super";
     const status = r.pending ? "pending" : r.active ? "active" : "locked";
@@ -1556,7 +1556,7 @@ function Staff({ v }: { v: Viewer }) {
     };
   });
   for (const role of ["super", "administrator"] as const) {
-    if (role === "administrator" && !mayManageSuper) continue;
+    if (role === "administrator" && !hasAdminAccess(v)) continue;
     const account = configuredAdmin(role);
     if (account) accounts.push({
       id: account.id, name: account.label, username: account.username, role, scope: "Toàn hệ thống",
@@ -1570,7 +1570,7 @@ function Staff({ v }: { v: Viewer }) {
     });
   }
   return <>
-  <StaffDirectory accounts={accounts} roleLabels={roleLabels}>
+  <StaffDirectory viewerId={v.id} accounts={accounts.sort((a,b)=>Number(b.id===v.id)-Number(a.id===v.id))} roleLabels={roleLabels}>
     <StaffAccountForm><div className="ops-grid staff-account-fields">
         <Input name="label" label="Tên hiển thị" /><Input name="username" label="Tên đăng nhập" maxLength={64} />
         <StaffScopeFields roles={mayManageSuper ? [...regularRoles,{ value: "super", label: roles.super }] : regularRoles} schools={schools} />

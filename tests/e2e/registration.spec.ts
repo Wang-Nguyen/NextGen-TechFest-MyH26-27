@@ -3374,3 +3374,41 @@ for(const role of ["super","operations"]) test(role+" can only view another ment
     db.close();
   }
 });
+
+test("staff directory shows self and read-only Admin to Super Admin",async ({page})=>{
+  const root="/quyen-quan-tri-admin";
+  await page.goto(root);
+  await loginOwner(page);
+  await page.goto(root+"?m=staff");
+  const own=page.locator("tbody tr").filter({hasText:"Tài khoản của bạn"});
+  await expect(own).toBeVisible();
+  await expect(own.getByRole("button",{name:"Xóa",exact:true})).toHaveCount(0);
+  await page.context().clearCookies();
+  const db=new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  const user=randomUUID(),password=randomUUID();
+  try {
+    db.prepare("INSERT INTO ops_staff VALUES(?,?,?,?,'super',NULL,1)").run(user,user,"Super Test",await hashPassword(password));
+    db.prepare("INSERT INTO ops_super_admins(staff_id,totp_secret,approved_at) VALUES(?,?,1)").run(user,"A".repeat(32));
+    db.prepare("INSERT INTO ops_audit(actor,role,action,target,recorded) VALUES('administrator','administrator','staff.add',?,?)").run(user,Date.now());
+    const staff=page;
+    await staff.goto(root);
+    const counter=Buffer.alloc(8);
+    counter.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)));
+    const mac=createHmac("sha1",Buffer.alloc(20)).update(counter).digest();
+    await staff.fill("[name=username]",user);
+    await staff.fill("[name=password]",password);
+    await staff.fill("[name=code]",String((mac.readUInt32BE(mac[19]&15)&0x7fffffff)%1000000).padStart(6,"0"));
+    await staff.getByRole("button",{name:"Đăng nhập",exact:true}).click();
+    await expect(staff.getByRole("heading",{name:"Tổng quan"})).toBeVisible();
+    await page.goto(root+"?m=staff");
+    for(const width of [1366,375]){
+      await page.setViewportSize({width,height:820});
+      await expect(own).toContainText("Super Test");
+      await expect(own.locator("button")).toHaveCount(0);
+      const owner=page.locator("tbody tr").filter({has:page.locator('[data-role="administrator"]')});
+      await expect(owner).toContainText("Chỉ xem");
+      await expect(owner.locator("button,form")).toHaveCount(0);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    }
+  } finally { db.close(); }
+});

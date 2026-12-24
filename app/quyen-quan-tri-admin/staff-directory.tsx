@@ -215,7 +215,8 @@ function SchoolLink({ url }: { url: string }) {
   </details>;
 }
 
-export default function StaffDirectory({ accounts, roleLabels, children }: {
+export default function StaffDirectory({ accounts, roleLabels, children, viewerId }: {
+  viewerId: string;
   accounts: StaffAccount[];
   roleLabels: Record<string, string>;
   children: ReactNode;
@@ -302,7 +303,7 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
             <td>{results.indexOf(account)+1}</td>
             <td><div className="admin-account-cell">
               <span className="admin-avatar" aria-hidden="true">{Array.from(account.name.trim())[0]?.toUpperCase() || "T"}</span>
-              <span><strong>{account.name}</strong>{account.email && <><br/><small>{account.email}</small></>}{account.needsPassword && <><br/><small>Cần cấp mật khẩu</small></>}{account.needsKey && <><br/><small>Cần cấp khóa TOTP</small></>}</span>
+              <span><strong>{account.name}</strong>{account.id===viewerId && <><br/><small>Tài khoản của bạn</small></>}{account.email && <><br/><small>{account.email}</small></>}{account.needsPassword && <><br/><small>Cần cấp mật khẩu</small></>}{account.needsKey && <><br/><small>Cần cấp khóa TOTP</small></>}</span>
             </div></td>
             <td><span className="admin-role-badge" data-role={account.role}>{roleLabels[account.role]}</span></td>
             <td>{account.scope}</td>
@@ -319,9 +320,9 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
                     label={operationLabels[account.operation]} buttonTone={account.operation === "disable" ? "danger" : "success"}
                     buttonIcon={account.operation === "disable" ? <LockKeyhole size={15} aria-hidden="true" /> :
                       account.operation === "enable" ? <LockKeyholeOpen size={15} aria-hidden="true" /> : <ShieldCheck size={15} aria-hidden="true" />} />}
-                {account.role!=="administrator" && account.edit && <OperationForm module="staff" operation="delete" record={account.id} label="Xóa" buttonTone="danger" buttonIcon={<Trash2 size={15} aria-hidden="true" />}
+                {account.id!==viewerId && account.role!=="administrator" && account.edit && <OperationForm module="staff" operation="delete" record={account.id} label="Xóa" buttonTone="danger" buttonIcon={<Trash2 size={15} aria-hidden="true" />}
                   onResult={setNotice} confirmation={{ message: `Xóa tài khoản “${account.name}” và kết thúc các phiên đăng nhập của tài khoản này?`, actionLabel: "Xóa tài khoản" }} />}
-                {!account.signInLink && !account.operation && !account.edit && "—"}
+                {!account.signInLink && !account.operation && !account.edit && "Chỉ xem"}
               </div>
             </td>
           </tr>)}</tbody>
