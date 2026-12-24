@@ -418,6 +418,10 @@ export function listVerified(mode: DeliveryMode, limit: number, offset: number, 
   `).all(mode, ...parameters, limit, offset) as unknown as (Registration & { verifiedAt: number; lockedAt: number | null; googleLinked: 0 | 1 })[];
 }
 
+export function allowAdminReset(phone:string) {
+  return Boolean(recordLimitedAction(phone,"admin-sms-reset",Date.now(),5 * minute,10,40));
+}
+
 export function recordAdminLoginAttempt(username: string) {
   return Boolean(recordLimitedAction(username.toLowerCase(), "admin-login", Date.now(), 5 * minute, 12, 60));
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import SecurityForm from "./security-form";
+import PhoneRecovery from "./phone-recovery";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { ArrowLeft, CircleAlert, Eye, EyeOff, KeyRound, LockKeyhole, ArrowRight, UserRound } from "lucide-react";
@@ -12,7 +12,7 @@ export default function AdminLoginForm({ preview }: { preview: boolean }) {
   const [error, submit, pending] = useActionState(login, "");
   const [recover,setRecover]=useState(false);
   if(recover) return <>
-    <SecurityForm recover/>
+    <PhoneRecovery/>
     <button className="login-recovery-back" type="button" onClick={()=>setRecover(false)}><ArrowLeft size={16}/>Quay lại đăng nhập</button>
   </>;
   return <>
@@ -53,6 +53,6 @@ export default function AdminLoginForm({ preview }: { preview: boolean }) {
     </button>
     </form>
     <Link className="admin-login-home" href="/"><ArrowLeft size={16} aria-hidden/>Về trang chủ</Link>
-    <button className="login-recovery-link" type="button" disabled={pending} onClick={()=>setRecover(true)}>Mất thiết bị hoặc TOTP</button>
+    <button className="login-recovery-link" type="button" disabled={pending} onClick={()=>setRecover(true)}>Quên mật khẩu?</button>
   </>;
 }

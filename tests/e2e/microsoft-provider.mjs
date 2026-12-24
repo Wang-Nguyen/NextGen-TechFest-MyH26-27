@@ -24,7 +24,7 @@ globalThis.fetch = async (input, init) => {
   }
   if (url.startsWith("https://verify.twilio.com/")) {
     const params = new URLSearchParams(await new Request(input, init).text());
-    const to = params.get("To") || "+84901234567";
+    const to = params.get("To") || "+" + params.get("VerificationSid").slice(2);
     const sid = "VE" + to.slice(1);
     const status = params.has("Code") && params.get("Code") === "123456" ? "approved" : "pending";
     return Response.json({ to, sid, status });

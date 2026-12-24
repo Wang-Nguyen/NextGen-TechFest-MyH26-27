@@ -30,7 +30,7 @@ export function enrollOwner(session:string|undefined, key:string, code:unknown) 
   });
 }
 
-function loginAccount(username:string) {
+export function loginAccount(username:string) {
   for(const kind of ["administrator","super"] as const) {
     const account=configuredAdmin(kind);
     if(account?.username.toLowerCase()!==username.toLowerCase()) continue;

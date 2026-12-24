@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Bell, CircleUserRound, X } from "lucide-react";
 import { accountSummary, inbox, saveContact } from "./account-actions";
+import PhoneRecovery from "./phone-recovery";
 import SecurityForm from "./security-form";
 
 export default function AccountMenu({name,role}:{name:string;role:string}){
@@ -71,6 +72,8 @@ export default function AccountMenu({name,role}:{name:string;role:string}){
           <button className="admin-primary" disabled={pending}>Lưu hồ sơ</button>
           {message && <span role="status">{message}</span>}
         </form>
+        {profile.recovery && <p>Số khôi phục · +84 ••••• {profile.recovery}</p>}
+        {profile.recovery==="" && <PhoneRecovery link/>}
         {profile.staff && <SecurityForm/>}
       </>}
     </dialog>

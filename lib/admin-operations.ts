@@ -2382,6 +2382,8 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
           "Hãy xác minh số điện thoại bằng mã SMS.", "otp");
         run("INSERT INTO ops_staff(id,username,label,password_hash,role,scope,active) VALUES(?,?,?,?,?,?,?)",
           id, username, text("label"), passwordHash, role, scope || null, isSuper ? 0 : 1);
+        requireRule(!one("SELECT 1 FROM ops_staff_phones WHERE phone=? UNION ALL SELECT 1 FROM ops_owner_phone WHERE phone=?",sms.phone,sms.phone),
+          "Số điện thoại đã liên kết với tài khoản khác.");
         run("INSERT INTO ops_staff_phones VALUES(?,?,?)", id, sms.phone, Date.now());
         if (secret) run("INSERT INTO ops_super_admins(staff_id,totp_secret) VALUES(?,?)", id, secret);
         break;

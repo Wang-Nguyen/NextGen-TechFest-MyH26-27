@@ -216,7 +216,7 @@ it("uses the configured ADMIN01 authenticator without email login",async()=>{
 });
 
 async function createVerifiedStaff(form: FormData) {
-  const proof={phone:"+84901234567",sid:"VEtest",sessionHash:"test-session"};
+  const proof={phone:"+8490123456"+rows("SELECT staff_id FROM ops_staff_phones").length,sid:"VEtest",sessionHash:"test-session"};
   const hash=await hashPassword(password);
   await expect(perform(root,"staff",form,"preview",hash)).rejects.toThrow("xác minh số điện thoại");
   database.prepare("INSERT INTO ops_staff_sms VALUES(?,?,?,?,?,1)").run(root.id,proof.phone,proof.sessionHash,Date.now(),proof.sid);

@@ -3490,3 +3490,50 @@ test("Super Admin manages accounts and Admin has operational access only",async 
     }
   } finally { db.close(); }
 });
+
+test("owner links a mobile number and resets password by SMS",async({page,browser,baseURL})=>{
+  const path="/quyen-quan-tri-admin";
+  await page.goto(path);
+  await loginOwner(page);
+  await page.getByRole("button",{name:"Hồ sơ cá nhân"}).first().click();
+  const link=page.locator(".phone-recovery");
+  await link.locator("[name=phone]").fill("0901234568");
+  await link.getByText("Gửi mã SMS").click();
+  await link.locator("[name=otp]").fill("123456");
+  const db=new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  db.prepare("DELETE FROM ops_totp WHERE account='administrator'").run();
+  const counter=Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)));
+  const mac=createHmac("sha1",Buffer.alloc(20)).update(counter).digest();
+  await link.locator("[name=code]").fill(String((mac.readUInt32BE(mac[19]&15)&0x7fffffff)%1000000).padStart(6,"0"));
+  await link.getByText("Xác nhận mã").click();
+  await expect(page.getByText(/Đã xác minh số khôi phục|Số khôi phục ·/)).toBeVisible({timeout:6000});
+  const other=await browser.newPage({baseURL,extraHTTPHeaders:{"X-Real-IP":"192.0.2.10"}});
+  try {
+    await other.goto(path);
+    await other.getByText("Quên mật khẩu?").click();
+    const form=other.locator(".phone-recovery");
+    for(const width of [1280,375]){
+      await other.setViewportSize({width,height:810});
+      expect(await form.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    }
+    await form.locator("[name=phone]").fill("901234568");
+    await form.getByText("Gửi mã SMS").click();
+    await form.locator("[name=otp]").fill("000000");
+    await form.getByText("Xác nhận mã").click();
+    await expect(form.getByRole("alert")).toBeVisible();
+    await form.locator("[name=otp]").fill("123456");
+    await form.getByText("Xác nhận mã").click();
+    const password=randomUUID();
+    await form.locator("[name=next]").fill(password,{timeout:6000});
+    await form.locator("[name=confirm]").fill(password);
+    await form.getByText("Đổi mật khẩu và đăng nhập").click();
+    await expect(other.getByRole("heading",{name:"Tổng quan"})).toBeVisible({timeout:10000});
+    await page.reload();
+    await expect(page.locator("#login-name")).toBeVisible();
+  } finally {
+    db.prepare("DELETE FROM ops_owner_phone WHERE account='administrator'").run();
+    db.close();
+    await other.close();
+  }
+});

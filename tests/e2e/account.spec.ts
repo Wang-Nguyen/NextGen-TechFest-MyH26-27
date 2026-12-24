@@ -12,17 +12,17 @@ test("staff profile and private notifications work on mobile",async({page})=>{
   const password=randomUUID();
   try {
     db.prepare("INSERT INTO ops_staff(id,username,label,password_hash,role) VALUES(?,?,?,?,?)")
-      .run(id,id,"Test",await hashPassword(password),"operations");
+      .run(id,id,"Test",await hashPassword(password),"administrator");
     db.prepare("INSERT INTO ops_super_admins(staff_id,totp_secret) VALUES(?,?)").run(id,"A".repeat(32));
     const insert=db.prepare("INSERT INTO ops_notifications(id,recipient,message,created) VALUES(?,?,?,?)");
     insert.run(randomUUID(),id,"Tin cá nhân",Date.now());
     insert.run(id,"another","Tin riêng khác",Date.now());
     await page.goto("/quyen-quan-tri-admin");
-    const recovery=page.getByRole("button",{name:"Mất thiết bị hoặc TOTP"});
+    const recovery=page.getByRole("button",{name:"Quên mật khẩu?"});
     const home=await page.getByRole("link",{name:"Về trang chủ"}).boundingBox();
     expect((await recovery.boundingBox())!.y).toBeGreaterThanOrEqual(home!.y+home!.height);
     await recovery.click();
-    await expect(page.getByLabel("Mã dự phòng")).toBeVisible();
+    await expect(page.getByLabel("Số điện thoại")).toBeVisible();
     await page.getByText("Quay lại đăng nhập").click();
     await page.locator("#login-name").fill(id);
     await page.locator("#login-password").fill(password);

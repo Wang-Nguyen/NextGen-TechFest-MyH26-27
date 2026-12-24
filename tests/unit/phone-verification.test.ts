@@ -3,6 +3,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { requestReset, verifyReset, resetByPhone } from "../../lib/admin-phone";
+import { rows, adminViewer, startStaffSession } from "../../lib/admin-operations";
 import { db, googleParticipantLogin } from "../../lib/store";
 import { checkSms, sendSms, profileReady } from "../../lib/phone-verification";
 import { saveParticipantProfile } from "../../lib/participant-profile";
@@ -65,4 +67,22 @@ it("limits invalid codes and expires challenges", async () => {
   db().prepare("UPDATE participant_sms SET attempts=0,sent_at=0").run();
   await expect(checkSms(session,phone,"123456")).resolves.toBeUndefined();
   expect(fetch).toHaveBeenCalledTimes(6);
+});
+
+it("binds staff password recovery to the browser and verified phone, and consumes it once", async()=>{
+  rows("SELECT 1");
+  const conn=db();
+  conn.prepare("INSERT INTO ops_staff VALUES('a','staffA','Staff','old','administrator',NULL,1)").run();
+  conn.prepare("INSERT INTO ops_super_admins(staff_id,totp_secret) VALUES('a',?)").run("A".repeat(32));
+  conn.prepare("INSERT INTO ops_staff_phones VALUES('a',?,?)").run(phone,Date.now());
+  const old=startStaffSession("a");
+  await requestReset(phone,"first");
+  expect(await resetByPhone(phone,"first","new-password")).toBeUndefined();
+  expect(await verifyReset(phone,"wrong","123456","second")).toBe(false);
+  expect(await verifyReset(phone,"first","123456","second")).toBe(true);
+  expect(await resetByPhone(phone,"first","new-password")).toBeUndefined();
+  const token=await resetByPhone(phone,"second","new-password");
+  expect(adminViewer(token)?.id).toBe("a");
+  expect(adminViewer(old)).toBeUndefined();
+  expect(await resetByPhone(phone,"second","another-password")).toBeUndefined();
 });

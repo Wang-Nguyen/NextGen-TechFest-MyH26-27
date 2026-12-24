@@ -3,6 +3,7 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { linkedPhone } from "@/lib/admin-phone";
 import sharp from "sharp";
 import { adminPath } from "@/lib/admin-path";
 import { isAdminNetworkAllowed } from "@/lib/admin-network";
@@ -26,6 +27,7 @@ export async function accountSummary(){
   const contact=rows("SELECT email,phone,avatar FROM ops_contacts WHERE account=?",id)[0];
   return {
     email:String(contact?.email??""),phone:String(contact?.phone??""),avatar:String(contact?.avatar??""),
+    recovery:id==="bootstrap" ? null : linkedPhone(id).slice(-4),
     staff:!!rows("SELECT id FROM ops_staff WHERE id=?",id).length,
     unread:Number(rows("SELECT COUNT(*) AS total FROM ops_notifications WHERE recipient=? AND seen=0",id)[0].total)
   };
