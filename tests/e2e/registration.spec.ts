@@ -3389,7 +3389,7 @@ test("staff directory shows self and read-only Admin to Super Admin",async ({pag
       const rect=el.getBoundingClientRect();
       const first=el.querySelector("option")!.getBoundingClientRect();
       return first.top>=rect.bottom && first.bottom<=innerHeight && first.right<=innerWidth;
-    })).toBe(true,{timeout:3000});
+    }),{timeout:3000}).toBe(true);
     await page.keyboard.press("Escape");
   }
   const own=page.locator("tbody tr").filter({hasText:"Tài khoản của bạn"});
