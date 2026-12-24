@@ -3387,8 +3387,17 @@ test("staff directory shows self and read-only Admin to Super Admin",async ({pag
   const db=new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
   const user=randomUUID(),password=randomUUID();
   try {
-    const zone=randomUUID();
+    const zone=randomUUID(),unit=randomUUID(),event=randomUUID(),track=randomUUID(),peer=randomUUID();
     db.prepare("INSERT INTO ops_zones(id,label,kind) VALUES(?,'Vạn Tường','school')").run(zone);
+    db.prepare("INSERT INTO ops_schools VALUES(?,'Trường cùng vùng')").run(unit);
+    db.prepare("INSERT INTO ops_zone_schools VALUES(?,?)").run(zone,unit);
+    db.prepare("INSERT INTO ops_staff VALUES(?,?,?,'x','operations',?,1)").run(peer,peer,"Peer",unit);
+    db.prepare("INSERT INTO ops_sites VALUES(?,'Ngày hội cùng vùng','Hội trường','2099-06-03',3,'published')").run(event);
+    db.prepare("INSERT INTO ops_site_versions(site_id,version,label,venue,day,capacity,author,published_at) SELECT id,1,label,venue,day,capacity,'administrator',1 FROM ops_sites WHERE id=?").run(event);
+    db.prepare("INSERT INTO ops_groups VALUES(?,?,?,2,'approved')").run(randomUUID(),event,unit);
+    db.prepare("INSERT INTO ops_tracks VALUES(?,'Cuộc thi cùng vùng','Thể lệ',1)").run(track);
+    db.prepare("INSERT INTO ops_audit(actor,role,action,target,recorded) VALUES('administrator','administrator','contests.track',?,?)").run(track,Date.now());
+    db.prepare("INSERT INTO ops_work_access VALUES('contests',?,?,'assign')").run(track,peer);
     db.prepare("INSERT INTO ops_staff VALUES(?,?,?,?,'super',?,1)").run(user,user,"Super Test",await hashPassword(password),zone);
     db.prepare("INSERT INTO ops_super_admins(staff_id,totp_secret,approved_at) VALUES(?,?,1)").run(user,"A".repeat(32));
     db.prepare("INSERT INTO ops_audit(actor,role,action,target,recorded) VALUES('administrator','administrator','staff.add',?,?)").run(user,Date.now());
@@ -3406,9 +3415,14 @@ test("staff directory shows self and read-only Admin to Super Admin",async ({pag
     await page.goto(root+"?m=schools");
     for(const width of [1366,375]){
       await page.setViewportSize({width,height:820});
+      await expect(page.locator("select[name=group] option:disabled").filter({hasText:"Ngày hội cùng vùng"})).toHaveCount(1);
       await expect(page.locator(".ops-module-intro .admin-scope-badge")).toHaveText("Vạn Tường (van-tuong)");
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     }
+    await page.goto(root+"?m=events");
+    await expect(page.getByText("Ngày hội cùng vùng",{exact:true}).first()).toBeVisible();
+    await page.goto(root+"?m=contests");
+    await expect(page.getByText("Cuộc thi cùng vùng",{exact:true}).first()).toBeVisible();
     await page.goto(root+"?m=staff");
     for(const width of [1366,375]){
       await page.setViewportSize({width,height:820});

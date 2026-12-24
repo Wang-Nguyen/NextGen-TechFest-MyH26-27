@@ -1,4 +1,4 @@
-import { canModerateArticle, ownsResource, directoryScope, visibleResource, protectedResource } from "@/lib/admin-operations";
+import { departmentPrograms, canModerateArticle, ownsResource, directoryScope, visibleResource, protectedResource } from "@/lib/admin-operations";
 import { permitted } from "@/lib/access-policy";
 import { WorkAccess } from "./program-work";
 import { workPrograms } from "@/lib/admin-operations";
@@ -86,7 +86,7 @@ export function adminModuleLinks(v: Viewer, assigned = isAdministrator(v) ? [] :
 }
 
 type DataRow = ReturnType<typeof rows>[number];
-type Option = { value: string; label: string };
+type Option = { value: string; label: string; disabled?:boolean };
 const s = (v: unknown) => v == null ? "" : String(v);
 const statuses: Record<string,string> = {
   draft: "Nháp", published: "Đã công bố", pending: "Chờ duyệt", approved: "Đã duyệt", review: "Chờ duyệt",
@@ -139,7 +139,7 @@ function Select({label,name,items,required=true,emptyLabel,value=""}:{label:stri
     <span className="ops-select-control">
       <select name={name} required={required} defaultValue={value}>
         <option value="">{emptyLabel ?? (required ? "Chọn một mục" : "Toàn hệ thống")}</option>
-        {items.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}
+        {items.map(item=><option key={item.value} value={item.value} disabled={item.disabled}>{item.label}</option>)}
       </select>
       <ChevronDown size={16} aria-hidden="true" />
     </span>
@@ -304,6 +304,7 @@ function RowDisclosure({ label, icon: Icon, children }: { label: string; icon: L
 }
 
 function eventRows(v: Viewer, id?: string) {
+  const shared=departmentPrograms(v,"events","s.id");
   const scope=siteScope(v);
   return rows(`SELECT s.*,e.details,p.ended_at,v.version,v.author,a.submitted_by,a.approved_at,
       (SELECT COUNT(*) FROM ops_program_registrations WHERE site_id=s.id) AS registration_count,
@@ -316,11 +317,11 @@ function eventRows(v: Viewer, id?: string) {
     LEFT JOIN ops_site_editorial e ON e.site_id=v.site_id AND e.version=v.version
     LEFT JOIN ops_site_reviews a ON a.site_id=v.site_id AND a.version=v.version
     LEFT JOIN ops_program_endings p ON p.site_id=s.id
-    WHERE ${scopeFilter("s.id")} AND (? IS NULL OR s.id=?) AND s.id NOT IN (SELECT site_id FROM ops_removed_sites)
+    WHERE (${scopeFilter("s.id")} OR ${shared.sql}) AND (? IS NULL OR s.id=?) AND s.id NOT IN (SELECT site_id FROM ops_removed_sites)
     AND (?=0 OR EXISTS(SELECT 1 FROM ops_groups g WHERE g.site_id=s.id AND ${scopeFilter("g.school_id", "school")}))
     ORDER BY COALESCE(p.ended_at,CASE WHEN COALESCE(v.saved_at,0)>COALESCE(NULLIF(live.published_at,0),first.saved_at,0)
       THEN v.saved_at ELSE COALESCE(NULLIF(live.published_at,0),first.saved_at,0) END) DESC,s.rowid DESC`,
-    Date.now(),scope,id ?? null,id ?? null,Number(v.role==="school"),schoolScope(v));
+    Date.now(),scope,...shared.values,id ?? null,id ?? null,Number(v.role==="school"),schoolScope(v));
 }
 
 function eventStatus(r: DataRow) {
@@ -580,15 +581,19 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
     rows(`SELECT s.id,s.label FROM ops_sites s LEFT JOIN ops_program_endings p ON p.site_id=s.id
       WHERE p.ended_at IS NULL AND ${scopeFilter("s.id")} ORDER BY s.day,s.label`,scope);
   const schools = schoolsFor(v);
-  const groups=rows(`SELECT CASE WHEN ?='administrator' OR ?=(SELECT actor FROM ops_audit WHERE target=g.id AND action='schools.group' ORDER BY id LIMIT 1) THEN 1 ELSE 0 END AS editable,g.id,g.school_id,g.status,g.expected,h.label AS school,s.label AS site,d.contact_name,d.contact_email,d.contact_phone,d.closed_at,p.ended_at,
+  const shared=v.role==="super" && v.scope
+    ? {sql:"(g.school_id=? OR g.school_id IN (SELECT school_id FROM ops_zone_schools WHERE zone_id=?))",values:[v.scope,v.scope]}
+    : {sql:"1=0",values:[]};
+  const normal=`(${scopeFilter("s.id")} AND ${access.sql})`;
+  const groups=rows(`SELECT CASE WHEN ${normal} THEN 1 ELSE 0 END AS can_enrol, CASE WHEN ?='administrator' OR ?=(SELECT actor FROM ops_audit WHERE target=g.id AND action='schools.group' ORDER BY id LIMIT 1) THEN 1 ELSE 0 END AS editable,g.id,g.school_id,g.status,g.expected,h.label AS school,s.label AS site,d.contact_name,d.contact_email,d.contact_phone,d.closed_at,p.ended_at,
     COALESCE(r.issued, 0) AS issued
     FROM ops_groups g JOIN ops_sites s ON s.id=g.site_id JOIN ops_schools h ON h.id=g.school_id
     LEFT JOIN ops_group_details d ON d.group_id=g.id
     LEFT JOIN (SELECT group_id,COUNT(*) AS issued FROM ops_roster GROUP BY group_id) r ON r.group_id=g.id
     LEFT JOIN ops_program_endings p ON p.site_id=g.site_id
-    WHERE ${scopeFilter("s.id")} AND ${scopeFilter("h.id", "school")} AND ${access.sql} AND s.id NOT IN (SELECT site_id FROM ops_removed_sites)
-    ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=g.id AND log.action LIKE 'schools.%'),g.rowid) DESC,g.rowid DESC`,v.role,v.id,scope,school,...access.values);
-  const approved=groups.filter(r=>r.status==="approved" && r.closed_at===null && !r.ended_at).map(r=>({value:s(r.id),label:`${r.school} · ${r.site}`}));
+    WHERE (${normal} OR ${shared.sql}) AND ${scopeFilter("h.id", "school")} AND s.id NOT IN (SELECT site_id FROM ops_removed_sites)
+    ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=g.id AND log.action LIKE 'schools.%'),g.rowid) DESC,g.rowid DESC`,scope,...access.values,v.role,v.id,scope,...access.values,...shared.values,school);
+  const approved=groups.filter(r=>r.status==="approved" && r.closed_at===null && !r.ended_at).map(r=>({value:s(r.id),disabled:!r.can_enrol,label:`${r.school} · ${r.site}${r.can_enrol ? "" : " · Chỉ xem"}`}));
   const delegationColumns = ["Trường hoặc đơn vị", "Điểm tổ chức", "Đã cấp", "Trạng thái", "Chi tiết"];
   const schoolTotals = new Map<string, { groups: number; issued: number }>();
   for (const group of groups) {
@@ -656,9 +661,9 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
     </Block>}
     <Block title="Đoàn theo điểm tổ chức"><Table heads={delegationColumns} count={groups.length} tableClassName="ops-response-table ops-delegation-table">
       {groups.map(r => {
-        const canApprove = canManageUnits && !!r.editable && r.status === "pending";
-        const canClose = canManageUnits && !!r.editable && r.status === "approved" && !r.closed_at;
-        const canDelete = canManageUnits && !!r.editable && Number(r.issued) === 0;
+        const canApprove = canManageUnits && !!r.can_enrol && !!r.editable && r.status === "pending";
+        const canClose = canManageUnits && !!r.can_enrol && !!r.editable && r.status === "approved" && !r.closed_at;
+        const canDelete = canManageUnits && !!r.can_enrol && !!r.editable && Number(r.issued) === 0;
         const status = r.closed_at ? "Đã đóng" : r.status === "approved" ? "Đã xác nhận" : "Chờ duyệt";
         const cells = [r.school, r.site, r.issued, status];
         return <tr key={r.id} role="row">{cells.map((cell, i) => <td key={delegationColumns[i]} role="cell">
@@ -669,7 +674,7 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
             <dl className="admin-details-meta">
               <div><dt>Trường hoặc đơn vị</dt><dd>{r.school}</dd></div>
               <div><dt>Điểm tổ chức</dt><dd>{r.site}</dd></div>
-              {Number(r.issued)>0 && <div><dt>Mã tham gia</dt><dd><a href={adminPath+"/doan-qr?group="+encodeURIComponent(s(r.id))}>Tải danh sách và mã QR (ZIP)</a></dd></div>}
+              {!!r.can_enrol && Number(r.issued)>0 && <div><dt>Mã tham gia</dt><dd><a href={adminPath+"/doan-qr?group="+encodeURIComponent(s(r.id))}>Tải danh sách và mã QR (ZIP)</a></dd></div>}
               <div><dt>Số học sinh dự kiến</dt><dd>{r.expected}</dd></div>
               <div><dt>Đã cấp</dt><dd>{r.issued}</dd></div>
               <div><dt>Trạng thái</dt><dd>{status}</dd></div>
@@ -839,15 +844,16 @@ function Tests({ v,filters }: { v: Viewer; filters:Record<string,string> }) {
 }
 
 function trackRows(v: Viewer, id?: string) {
+  const shared=departmentPrograms(v,"contests","t.id");
   if (!ops(v)) return [];
   return rows(`SELECT t.*,a.author,a.deadline,a.approved_at,e.details,e.published_at,p.ended_at,
       (SELECT COUNT(*) FROM ops_program_registrations WHERE track_id=t.id) AS registration_count
     FROM ops_tracks t LEFT JOIN ops_track_approvals a ON a.track_id=t.id
     LEFT JOIN ops_track_editorial e ON e.track_id=t.id
     LEFT JOIN ops_program_endings p ON p.track_id=t.id
-    WHERE ${visibleResource(v,"contests","t.id")} AND t.id NOT IN (SELECT track_id FROM ops_removed_tracks) AND (? IS NULL OR t.id=?)
+    WHERE (${visibleResource(v,"contests","t.id")} OR ${shared.sql}) AND t.id NOT IN (SELECT track_id FROM ops_removed_tracks) AND (? IS NULL OR t.id=?)
     ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=t.id AND log.action LIKE 'contests.track%'),
-      e.published_at,a.approved_at,t.rowid) DESC,t.rowid DESC`, id ?? null, id ?? null);
+      e.published_at,a.approved_at,t.rowid) DESC,t.rowid DESC`, ...shared.values,id ?? null, id ?? null);
 }
 
 function contestStatus(r: DataRow) {
@@ -922,14 +928,20 @@ export function managedProgram(v: Viewer, kind: ProgramKind, id: string) {
     const [event] = eventRows(v, id);
     const editable = event && ownsResource(v,"events",id);
     if (event) return { title: s(event.label), content: <>
-      {!editable && <p>{event.venue} · {event.day} · Chỉ xem</p>}
+      {!editable && <Block title="Thông tin ngày hội">
+        <p>{event.venue} · {s(event.day).split("-").reverse().join("/")}</p>
+        <Link className="festival-button outlined" href={adminPath+"/xem-truoc/ngay-hoi/"+id}><Eye size={16} aria-hidden /> Xem ngày hội</Link>
+      </Block>}
       {editable && can(v,"events") && <EventManagement v={v} r={event} />}
       {editable && can(v,"sites") && <EventSlots site={id} capacity={Number(event.capacity)} />}
-      {can(v,"attendance") && <EventAttendance v={v} site={id} published={Number(event.has_live) === 1} />}
+      {!protectedResource(v,"events",id) && can(v,"attendance") && <EventAttendance v={v} site={id} published={Number(event.has_live) === 1} />}
     </> };
   } else {
     const [track] = trackRows(v, id);
-    if (track) return { title: s(track.title), content: ownsResource(v,"contests",id) ? <ContestManagement v={v} r={track} /> : <Block title="Thể lệ"><p className="ops-wrap">{track.rules}</p></Block> };
+    if (track) return { title: s(track.title), content: ownsResource(v,"contests",id) ? <ContestManagement v={v} r={track} /> : <Block title="Thể lệ">
+      <p className="ops-wrap">{track.rules}</p>
+      <Link className="festival-button outlined" href={adminPath+"/xem-truoc/cuoc-thi/"+id}><Eye size={16} aria-hidden /> Xem cuộc thi</Link>
+    </Block> };
   }
 }
 

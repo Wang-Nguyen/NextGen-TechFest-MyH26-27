@@ -1375,3 +1375,24 @@ it("rejects self deletion and protects the Admin account from Super Admin",async
     await expect(operate("staff",operation,{id:admin.id,label:"Changed"},viewer)).rejects.toThrow();
   await expect(operate("staff","delete",{id:viewer.id},viewer)).rejects.toThrow();
 });
+
+it("shares program previews within the Super Admin department without transferring permissions",async()=>{
+  database.exec(`INSERT INTO ops_schools VALUES('unit','Trường A'),('outside','Trường B');
+    INSERT INTO ops_staff VALUES('peer','peer','Peer','x','operations','unit',1);
+    INSERT INTO ops_tracks VALUES('track','Robot','Thể lệ',1);
+    INSERT INTO ops_audit(actor,role,action,target,recorded) VALUES('administrator','administrator','contests.track','track',1);
+    INSERT INTO ops_work_access VALUES('contests','track','peer','assign');`);
+  await operate("events","save",{label:"Ngày hội A",venue:"Hall",day:"2099-06-03",capacity:"10"});
+  const event=String(rows("SELECT id FROM ops_sites WHERE label='Ngày hội A'")[0].id);
+  database.prepare("INSERT INTO ops_groups VALUES('group',?,'unit',2,'approved')").run(event);
+  const viewer:Viewer={id:"leader",role:"super",name:"Leader",scope:"unit"};
+  expect(programPreview(viewer,"ngay-hoi",event)?.label).toBe("Ngày hội A");
+  expect(programPreview(viewer,"cuoc-thi","track")?.title).toBe("Robot");
+  for(const other of [{...viewer,scope:"outside"},{...viewer,role:"operations" as const},{...viewer,scope:null}]){
+    expect(programPreview(other,"ngay-hoi",event)).toBeUndefined();
+    expect(programPreview(other,"cuoc-thi","track")).toBeUndefined();
+  }
+  expect(workPrograms(viewer)).toEqual([]);
+  await expect(operate("events","delete",{id:event},viewer)).rejects.toThrow();
+  await expect(operate("contests","delete",{id:"track"},viewer)).rejects.toThrow();
+});

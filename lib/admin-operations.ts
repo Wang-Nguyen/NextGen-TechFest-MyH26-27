@@ -985,6 +985,34 @@ export function programTasks(viewer:Viewer, kind:string, program:string) {
     viewer.id,Number(rights.assign),viewer.id,Number(rights.approve));
 }
 
+// Read-only expansion for program lists and previews. Never use it to authorize writes.
+export function departmentPrograms(viewer:Viewer, kind:ProgramKind, column:string) {
+  if (viewer.role!=="super" || !viewer.scope) return {sql:"1=0",values:[]};
+  const source = kind==="events"
+    ? "SELECT site_id AS program, author FROM ops_site_versions WHERE version=1"
+    : "SELECT target AS program, actor AS author FROM ops_audit WHERE action='contests.track'";
+  const groups = kind==="events" ? "UNION SELECT site_id FROM ops_groups WHERE school_id IN (SELECT id FROM units)" : "";
+  return {sql: `${column} IN (
+    WITH department AS (SELECT CAST(? AS TEXT) AS scope_id),
+    units AS (
+      SELECT id FROM ops_schools WHERE id=(SELECT scope_id FROM department)
+      UNION SELECT school_id FROM ops_zone_schools WHERE zone_id=(SELECT scope_id FROM department)
+    ), peers AS (
+      SELECT id FROM ops_staff WHERE active=1 AND (scope IN (SELECT id FROM units)
+        OR scope IN (SELECT id FROM ops_zones WHERE id=(SELECT scope_id FROM department) AND kind='school'))
+    )
+    SELECT program FROM (${source}) creators WHERE author IN (SELECT id FROM peers)
+    UNION SELECT program FROM ops_work_access WHERE kind=? AND staff IN (SELECT id FROM peers)
+    UNION SELECT program FROM ops_program_work w WHERE kind=? AND assignee IN (SELECT id FROM peers) AND ${activeTask}
+    ${groups}
+  )`,values:[viewer.scope,kind,kind]};
+}
+
+function sharedProgram(viewer:Viewer,kind:ProgramKind,id:string) {
+  const shared=departmentPrograms(viewer,kind,"CAST(? AS TEXT)");
+  return shared.values.length>0 && !!one("SELECT 1 WHERE "+shared.sql,id,...shared.values);
+}
+
 export function zoneEventAccess(viewer: Viewer) {
   if ((viewer.role !== "school" && !viewer.directoryRole) || !one("SELECT 1 FROM ops_zones WHERE kind='school' AND id=?",viewer.scope)) return null;
   return new Set(workPrograms(viewer).filter(p=>p.kind==="events").map(p=>String(p.id)));
@@ -3166,14 +3194,14 @@ export function submitProgramRegistration(kind: ProgramKind, id: string, schema:
 }
 export function programPreview(viewer: Viewer, kind: string, id: string) {
   if (kind === "ngay-hoi" && can(viewer,"events")) {
-    if (protectedResource(viewer,"events",id) || !matchesScope(siteScope(viewer), id)) return undefined;
+    if ((protectedResource(viewer,"events",id) || !matchesScope(siteScope(viewer), id)) && !sharedProgram(viewer,"events",id)) return undefined;
     return one(`SELECT s.id,s.label,s.venue,s.day,s.capacity,e.details,p.ended_at FROM ops_sites s
       LEFT JOIN ops_site_editorial e ON e.site_id=s.id AND e.version=(
         SELECT MAX(version) FROM ops_site_versions WHERE site_id=s.id)
       LEFT JOIN ops_program_endings p ON p.site_id=s.id
       WHERE s.id=? AND s.id NOT IN (SELECT site_id FROM ops_removed_sites)`,id);
   }
-  if (kind === "cuoc-thi" && globalOperator(viewer) && !protectedResource(viewer,"contests",id)) {
+  if (kind === "cuoc-thi" && globalOperator(viewer) && (!protectedResource(viewer,"contests",id) || sharedProgram(viewer,"contests",id))) {
     return one(`SELECT t.id,t.title,t.rules,t.quota,a.deadline,e.details,p.ended_at FROM ops_tracks t
       LEFT JOIN ops_track_approvals a ON a.track_id=t.id LEFT JOIN ops_track_editorial e ON e.track_id=t.id
       LEFT JOIN ops_program_endings p ON p.track_id=t.id
