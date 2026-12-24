@@ -128,14 +128,17 @@ export function StaffPhone() {
     <div className="ops-field">
       <label htmlFor={id}>Số điện thoại</label>
       <div className="staff-sms-line">
-        <input id={id} name="phone" type="tel" autoComplete="tel" required maxLength={18}
-          placeholder="09xxxxxxxx" value={phone} readOnly={sending} onChange={e=>{
-            setPhone(e.target.value);
+        <div className="staff-phone-input">
+          <span id={id+"-prefix"}>+84</span>
+          <input id={id} aria-describedby={id+"-prefix"} name="phone" type="tel" autoComplete="tel-national" required pattern="[35789][0-9]{8}"
+          placeholder="901234567" value={phone} readOnly={sending} onChange={e=>{
+            setPhone(e.target.value.replace(/[\s().-]/g,"").replace(/^\+84/,"").replace(/^0/,""));
             setSent(false);
             setError("");
             if (code.current) code.current.value="";
           }}/>
-        <button type="button" className="festival-button outlined" disabled={sending || !phone.trim()} onClick={send}>
+        </div>
+        <button type="button" className="festival-button outlined" disabled={sending || !/^[35789]\d{8}$/.test(phone)} onClick={send}>
           {sending?"Đang gửi…":sent?"Gửi lại":"Gửi mã"}
         </button>
       </div>

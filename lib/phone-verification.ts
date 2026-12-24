@@ -38,7 +38,8 @@ type Session = { email: string; token: string; staff?: boolean };
 
 export function staffPhone(raw: unknown) {
   const number = String(raw ?? "").replace(/[ .-]/g, "").replace(/^0/, "+84");
-  return /^\+84[35789]\d{8}$/.test(number) ? number : "";
+  const local = number.replace(/^\+84/, "");
+  return /^[35789]\d{8}$/.test(local) ? "+84" + local : "";
 }
 
 function smsStorage(session: Session) {

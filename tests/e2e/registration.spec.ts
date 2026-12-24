@@ -2954,7 +2954,12 @@ test("staff dialog creates and edits an account with a local TOTP QR",async({pag
   const username="writer-"+randomUUID().slice(0,8);
   await dialog.locator("[name=label]").fill("Biên tập thử");
   await dialog.locator("[name=username]").fill(username);
-  await dialog.locator("[name=phone]").fill("0901234567");
+  const phone = dialog.locator("[name=phone]");
+  await expect(dialog.getByText("+84",{exact:true})).toBeVisible();
+  for (const value of ["0901234567","+84 901 234 567","901234567"]) {
+    await phone.fill(value);
+    await expect(phone).toHaveValue("901234567");
+  }
   await dialog.getByRole("button",{name:"Gửi mã",exact:true}).click();
   await expect(dialog.getByText(/Đã gửi mã qua SMS/)).toBeVisible();
   await dialog.locator("[name=otp]").fill("000000");
