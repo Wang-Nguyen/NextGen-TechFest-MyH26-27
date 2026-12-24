@@ -3387,7 +3387,9 @@ test("staff directory shows self and read-only Admin to Super Admin",async ({pag
   const db=new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
   const user=randomUUID(),password=randomUUID();
   try {
-    db.prepare("INSERT INTO ops_staff VALUES(?,?,?,?,'super',NULL,1)").run(user,user,"Super Test",await hashPassword(password));
+    const zone=randomUUID();
+    db.prepare("INSERT INTO ops_zones(id,label,kind) VALUES(?,'Vạn Tường','school')").run(zone);
+    db.prepare("INSERT INTO ops_staff VALUES(?,?,?,?,'super',?,1)").run(user,user,"Super Test",await hashPassword(password),zone);
     db.prepare("INSERT INTO ops_super_admins(staff_id,totp_secret,approved_at) VALUES(?,?,1)").run(user,"A".repeat(32));
     db.prepare("INSERT INTO ops_audit(actor,role,action,target,recorded) VALUES('administrator','administrator','staff.add',?,?)").run(user,Date.now());
     const staff=page;
@@ -3400,6 +3402,13 @@ test("staff directory shows self and read-only Admin to Super Admin",async ({pag
     await staff.fill("[name=code]",String((mac.readUInt32BE(mac[19]&15)&0x7fffffff)%1000000).padStart(6,"0"));
     await staff.getByRole("button",{name:"Đăng nhập",exact:true}).click();
     await expect(staff.getByRole("heading",{name:"Tổng quan"})).toBeVisible();
+    await expect(page.locator(".admin-scope-badge")).toHaveText("Vạn Tường (van-tuong)");
+    await page.goto(root+"?m=schools");
+    for(const width of [1366,375]){
+      await page.setViewportSize({width,height:820});
+      await expect(page.locator(".ops-module-intro .admin-scope-badge")).toHaveText("Vạn Tường (van-tuong)");
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    }
     await page.goto(root+"?m=staff");
     for(const width of [1366,375]){
       await page.setViewportSize({width,height:820});

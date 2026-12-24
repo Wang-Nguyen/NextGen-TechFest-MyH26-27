@@ -176,6 +176,26 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
   box-shadow: var(--admin-shadow);
 }
 .admin-page-intro { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: clamp(16px, 2vw, 25px); }
+.admin-scoped-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.admin-scope-badge {
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 4px 12px;
+  border: 1px solid light-dark(#bfd6ff, #435d94);
+  border-radius: 18px;
+  background: light-dark(#eff6ff, #1c3054);
+  color: light-dark(#2149c2, #b7cfff);
+  font-size: .82rem;
+  font-weight: 550;
+  line-height: 1.4;
+}
 .admin-intro-copy { display: flex; align-items: center; gap: 13px; }
 .admin-intro-icon { background: var(--admin-icon-bg); color: var(--admin-icon-ink); width: 48px; height: 48px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--admin-icon-ink) 12%, transparent); }
 .admin-page-intro h1 { margin: 0; color: var(--admin-ink); font-size: clamp(1.32rem, 1.9vw, 1.85rem); line-height: 1.25; letter-spacing: -.035em; }

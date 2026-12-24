@@ -8,7 +8,8 @@ import AdminBackLink from "./admin-back-link";
 import { forbidden, redirect } from "next/navigation";
 import { ShieldCheck, ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, ClipboardList, ClipboardCheck, Plus, Ticket, UsersRound } from "lucide-react";
 import { isMailPreview, verificationMode } from "@/lib/mail";
-import { directoryScope, adminViewer, workPrograms, audit, can, globalOperator, hasAdminAccess, isAdministrator, reportFor, roles } from "@/lib/admin-operations";
+import { articleSlug } from "@/lib/article-editorial";
+import { rows, directoryScope, adminViewer, workPrograms, audit, can, globalOperator, hasAdminAccess, isAdministrator, reportFor, roles } from "@/lib/admin-operations";
 import AdminLoginForm from "./login-form";
 import Enrollment from "./owner-enrollment";
 import { hasPasswordHash } from "@/lib/password";
@@ -85,6 +86,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     query.set("m", "experiences");
     redirect(adminPath + "?" + query);
   }
+  const scope = viewer.scope;
+  const assignedLabel = scope ? rows(`SELECT label FROM ops_zones WHERE id=?
+    UNION ALL SELECT label FROM ops_schools WHERE id=?
+    UNION ALL SELECT label FROM ops_sites WHERE id=? LIMIT 1`,scope,scope,scope)[0]?.label : null;
+  const label = String(assignedLabel ?? "");
+  const code = articleSlug(label);
+  const scopeBadge = label && <span className="admin-scope-badge">{label}{code && " ("+code+")"}</span>;
   const key = params.m && Object.hasOwn(moduleTitles, params.m) ? params.m as AdminModule : null;
   const fullModule = key && canViewAdminModule(viewer, key);
   const myPrograms = assigned.filter(p => p.kind === key);
@@ -135,7 +143,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       {!params.m && <section className="admin-page-intro admin-overview-intro" aria-labelledby="admin-overview-title">
         <div className="admin-overview-copy">
           <p className="admin-overview-date"><CalendarDays size={16} aria-hidden="true" />{overviewDate.format(Date.now())}</p>
-          <h1 id="admin-overview-title">Tổng quan vận hành</h1>
+          <div className="admin-scoped-heading"><h1 id="admin-overview-title">Tổng quan vận hành</h1>{scopeBadge}</div>
         </div>
         {createActions.length > 0 && <div className="admin-overview-actions">
           {createActions.map(({ href, label }, index) => <Link key={href}
@@ -147,7 +155,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       {params.m && current !== "staff" && current !== "participants" && current !== "news-review" && current !== "media" && !articleEditorRoute && <div className="admin-page-intro ops-module-intro" data-color={color}>
         <div className="admin-intro-copy">
           <span className="admin-intro-icon"><IntroIcon size={22} aria-hidden="true" /></span>
-          <h1>{heading}</h1>
+          <div className="admin-scoped-heading"><h1>{heading}</h1>{scopeBadge}</div>
         </div>
         {zonesPage && !zoneTab && <AdminBackLink href={adminPath+"?m=schools"} destination="danh sách trường và đơn vị" />}
         {current === "tests" ? <div className="admin-overview-actions assessment-header-actions">
