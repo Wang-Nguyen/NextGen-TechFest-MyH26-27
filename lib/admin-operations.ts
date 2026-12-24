@@ -577,7 +577,11 @@ const schoolDeletionStatus = `CASE
 
 export function schoolsFor(viewer: Viewer) {
   if (!can(viewer,"schools")) return [];
-  const creator = isAdministrator(viewer) ? `,(SELECT COALESCE(a.username,CASE log.actor
+  const creator = isAdministrator(viewer) ? `,(SELECT manager.username FROM ops_zone_schools member
+    JOIN ops_staff manager ON manager.scope=member.zone_id AND manager.active=1
+    WHERE member.school_id=h.id AND manager.role IN ('super','administrator')
+    ORDER BY CASE WHEN manager.role='super' THEN 0 ELSE 1 END,manager.username LIMIT 1) AS manager,
+    (SELECT COALESCE(a.username,CASE log.actor
     WHEN 'administrator' THEN ? WHEN 'bootstrap' THEN ? ELSE log.actor END)
     FROM ops_audit log LEFT JOIN ops_staff a ON a.id=log.actor
     WHERE log.target=h.id AND log.action='schools.school' ORDER BY log.recorded LIMIT 1) AS creator` : "";
@@ -1542,6 +1546,15 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
           requireRule(!one("SELECT 1 FROM ops_zone_schools WHERE school_id=?",school),"Đơn vị đã thuộc vùng khác.");
           run("INSERT INTO ops_zone_schools(zone_id,school_id) VALUES(?,?)",target,school);
         }
+        break;
+      }
+      case "schools/zone-delete": {
+        requireRule(isSuperAdmin(viewer));
+        target=text("id",64);
+        requireRule(one("SELECT 1 FROM ops_zones WHERE id=? AND kind='school'",target),"Vùng không còn tồn tại.");
+        run("UPDATE ops_staff SET scope=NULL WHERE scope=?",target);
+        run("DELETE FROM ops_zone_schools WHERE zone_id=?",target);
+        requireRule(run("DELETE FROM ops_zones WHERE id=? AND kind='school'",target).changes);
         break;
       }
       case "schools/zone-assign": {

@@ -68,6 +68,7 @@ export const moduleTitles = {
 } satisfies Record<AdminModule, string>;
 
 export function canViewAdminModule(v: Viewer, module: AdminModule) {
+  if (module === "staff") return Object.hasOwn(activeRoles,v.role);
   if (module === "experiences") return can(v, "tests");
   if (module === "my-mentor") return permitted(v,"mentor");
   if (module === "reports") return can(v,"reports");
@@ -499,6 +500,8 @@ function SchoolZones({ v, schools, zoneTab, zoneId }: { v: Viewer; schools: Data
   const zones = rows("SELECT id,label FROM ops_zones WHERE kind='school' ORDER BY label");
   const membership = new Map(rows("SELECT school_id,zone_id FROM ops_zone_schools").map(r=>[r.school_id,r.zone_id]));
   const managers = zoneManagers(v);
+  const assignments = rows(`SELECT s.scope,s.username,s.label FROM ops_staff s JOIN ops_zones z ON z.id=s.scope
+    WHERE z.kind='school' AND s.active=1 AND s.role IN ('super','administrator') ORDER BY s.username`);
   const editor = (zone?: DataRow) => {
     const choices = schools.filter(h=>!membership.has(h.id) || membership.get(h.id)===zone?.id);
     return <OperationForm module="schools" operation="zone" record={zone ? s(zone.id) : undefined}
@@ -536,7 +539,7 @@ function SchoolZones({ v, schools, zoneTab, zoneId }: { v: Viewer; schools: Data
     <div className="zone-stats">
       <div><MapPinned aria-hidden/><strong>{zones.length}</strong>Vùng quản lý</div>
       <div><School aria-hidden/><strong>{schools.filter(h=>!membership.has(h.id)).length}</strong>Đơn vị chưa gán</div>
-      <div><UsersRound aria-hidden/><strong>{managers.filter(m=>zones.some(z=>z.id===m.scope)).length}</strong>Tài khoản phụ trách</div>
+      <div><UsersRound aria-hidden/><strong>{assignments.length}</strong>Tài khoản phụ trách</div>
     </div>
     <Block title="Danh sách vùng" icon={MapPinned} id="vung-quan-ly" action={
       <div className="zone-tools">
@@ -546,9 +549,9 @@ function SchoolZones({ v, schools, zoneTab, zoneId }: { v: Viewer; schools: Data
       <Table heads={["Tên vùng","Đơn vị","Tài khoản","Thao tác"]} count={zones.length} tableClassName="school-directory-table zone-directory">
         {zones.map(zone=>{
           const units = schools.filter(h=>membership.get(h.id)===zone.id);
-          const assigned = managers.filter(m=>m.scope===zone.id);
+          const assigned = assignments.filter(m=>m.scope===zone.id);
           return <tr key={zone.id} role="row">
-            <td role="cell" className="school-directory-name"><strong>{zone.label}</strong></td>
+            <td role="cell" className="school-directory-name"><strong>{zone.label}</strong>{assigned.length>0 && <div className="supporting">{assigned.map(m=>m.username).join(", ")}</div>}</td>
             <td role="cell"><span className="school-directory-mobile-label">Đơn vị</span>{units.length}</td>
             <td role="cell"><span className="school-directory-mobile-label">Tài khoản</span>{assigned.length}</td>
             <td role="cell" className="school-directory-actions">
@@ -562,6 +565,9 @@ function SchoolZones({ v, schools, zoneTab, zoneId }: { v: Viewer; schools: Data
                 </RowDetailsDialog>
                 <Link className="admin-icon-button admin-details-trigger" aria-label={"Gán tài khoản vào "+zone.label} title="Gán tài khoản"
                   href={listHref+"&them=phan-cong&zone="+encodeURIComponent(s(zone.id))}><UserRoundPlus size={16} aria-hidden/></Link>
+                <OperationForm module="schools" operation="zone-delete" record={s(zone.id)} iconOnly
+                  buttonIcon={<Trash2 size={16} aria-hidden/>} label={"Xóa vùng "+zone.label} buttonTone="danger"
+                  confirmation={{actionLabel:"Xóa vùng",message:`Xóa vùng “${zone.label}” và gỡ liên kết với các tài khoản, trường và đơn vị? Dữ liệu của các trường vẫn được giữ.`}} />
               </div>
             </td>
           </tr>;
@@ -612,9 +618,9 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
     </Block>}
     <Block title="Danh sách trường và đơn vị" action={<div className="zone-actions"><span className="supporting school-directory-count">{schools.length} mục</span>
         {isSuperAdmin(v) && <Link className="admin-primary" href={adminPath+"?m=schools&view=vung"}><MapPinned size={18} aria-hidden/>Vùng quản lý</Link>}</div>}>
-      <Table tableClassName="school-directory-table" heads={["Trường hoặc đơn vị", ...(isAdministrator(v) ? ["Tài khoản tạo"] : []), "Số đoàn", "Suất đã cấp", ...(canManageUnits ? ["Thao tác"] : [])]} count={schools.length}>
+      <Table tableClassName="school-directory-table" heads={["Trường hoặc đơn vị", ...(isAdministrator(v) ? ["Tài khoản phụ trách"] : []), "Số đoàn", "Suất đã cấp", ...(canManageUnits ? ["Thao tác"] : [])]} count={schools.length}>
         {schools.map(row => <tr key={row.id} role="row"><td role="cell" className="school-directory-name">{row.label}</td>
-          {isAdministrator(v) && <td role="cell" className="school-directory-creator"><span className="school-directory-mobile-label">Tài khoản tạo</span>{row.creator || "Chưa ghi nhận"}</td>}
+          {isAdministrator(v) && <td role="cell" className="school-directory-creator"><span className="school-directory-mobile-label">Tài khoản phụ trách</span>{row.manager || row.creator || "Chưa ghi nhận"}</td>}
           <td role="cell"><span className="school-directory-mobile-label">Số đoàn</span>{schoolTotals.get(s(row.id))?.groups ?? 0}</td>
           <td role="cell"><span className="school-directory-mobile-label">Suất đã cấp</span>{schoolTotals.get(s(row.id))?.issued ?? 0}</td>
           {canManageUnits && <td role="cell" className="school-directory-actions">
@@ -1540,9 +1546,9 @@ function Staff({ v }: { v: Viewer }) {
     FROM ops_staff a LEFT JOIN ops_super_admins p ON p.staff_id=a.id
     LEFT JOIN ops_sites s ON s.id=a.scope LEFT JOIN ops_schools h ON h.id=a.scope
     LEFT JOIN ops_zones z ON z.id=a.scope
-    WHERE a.id=? OR ?=1 OR (${visibleResource(v,"staff","a.id")} AND a.role NOT IN ('administrator','super') AND ${scopeFilter("h.id","school")})
+    WHERE ?=1 OR a.role IN ('super','administrator','editor')
     ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=a.id AND log.action LIKE 'staff.%'),a.rowid) DESC,a.rowid DESC`,
-    v.id,Number(mayManageSuper),schoolScope(v));
+    Number(mayManageSuper));
   const regularRoles = fixed(Object.entries(activeRoles));
   const roleLabels:Record<string,string> = {...activeRoles};
   for (const person of people) {
@@ -1556,7 +1562,7 @@ function Staff({ v }: { v: Viewer }) {
     if (!isSuper && Object.hasOwn(activeRoles,s(r.role)) && mayManageSuper) operation = r.active ? "disable" : mayManageSuper ? "enable" : undefined;
     const editable = mayManageSuper;
     return {
-      id: s(r.id), name: s(r.label), email:s(r.email), username: s(r.username), needsKey: Boolean(r.needs_key), needsPassword: Boolean(r.needs_password), role: s(r.role),
+      id: s(r.id), name: s(r.label), email:mayManageSuper ? s(r.email) : "", username: s(r.username), needsKey: mayManageSuper && Boolean(r.needs_key), needsPassword: mayManageSuper && Boolean(r.needs_password), role: s(r.role),
       scope: Object.hasOwn(activeRoles,s(r.role)) ? s(r.scope) || (r.role==="editor" ? "Nội dung" : "Toàn hệ thống") : "Đã ngừng sử dụng", status, operation,
       edit: editable ? <StaffAccountForm record={s(r.id)}>
         <div className="ops-grid staff-account-fields">
@@ -1570,7 +1576,7 @@ function Staff({ v }: { v: Viewer }) {
     };
   });
   for (const role of ["super", "administrator"] as const) {
-    if (role === "administrator" && !hasAdminAccess(v)) continue;
+
     const account = configuredAdmin(role);
     if (account) accounts.push({
       id: account.id, name: account.label, username: account.username, role, scope: "Toàn hệ thống",
@@ -1585,12 +1591,12 @@ function Staff({ v }: { v: Viewer }) {
   }
   return <>
   <StaffDirectory viewerId={v.id} accounts={accounts.sort((a,b)=>Number(b.id===v.id)-Number(a.id===v.id))} roleLabels={roleLabels}>
-    <StaffAccountForm><div className="ops-grid staff-account-fields">
+    {mayManageSuper && <StaffAccountForm><div className="ops-grid staff-account-fields">
         <Input name="label" label="Tên hiển thị" /><Input name="username" label="Tên đăng nhập" maxLength={64} />
         <StaffScopeFields roles={regularRoles} initialRole="editor" />
         <StaffPassword required min={staffPasswordMin} max={staffPasswordMax}/>
         <StaffTotpField />
-    </div></StaffAccountForm>
+    </div></StaffAccountForm>}
   </StaffDirectory></>;
 }
 

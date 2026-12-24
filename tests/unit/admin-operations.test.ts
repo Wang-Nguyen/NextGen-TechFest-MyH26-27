@@ -1408,3 +1408,19 @@ it("limits role changes to Super Admin and invalidates a promoted Agency session
   expect(can(promoted,"staff")).toBe(false);
   expect(can(root,"audit")).toBe(true);
 });
+
+it("only Super Admin may delete a zone and deletion preserves schools and accounts",async()=>{
+  database.exec(`INSERT INTO ops_schools VALUES('unit','School');
+    INSERT INTO ops_zones VALUES('zone','Zone','school');
+    INSERT INTO ops_zone_schools VALUES('zone','unit');
+    INSERT INTO ops_staff VALUES('lead','QUANGND','Lead','x','super','zone',1);`);
+  expect(schoolsFor(root)[0].manager).toBe("QUANGND");
+  for(const viewer of [admin,{...admin,role:"editor" as const}]){
+    await expect(operate("schools","zone-delete",{id:"zone"},viewer)).rejects.toThrow();
+  }
+  await operate("schools","zone-delete",{id:"zone"},root);
+  expect(rows("SELECT id FROM ops_zones")).toEqual([]);
+  expect(rows("SELECT * FROM ops_zone_schools")).toEqual([]);
+  expect(rows("SELECT id FROM ops_schools")).toEqual([{id:"unit"}]);
+  expect(rows("SELECT scope FROM ops_staff WHERE id='lead'")).toEqual([{scope:null}]);
+});

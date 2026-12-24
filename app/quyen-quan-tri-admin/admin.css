@@ -2549,7 +2549,15 @@ dialog.delete-dialog {
 }
 .zone-secondary { color:var(--admin-blue); border:1px solid var(--admin-line); background:var(--admin-surface); }
 .zone-secondary:hover { background:var(--admin-hover); border-color:var(--admin-blue); }
-.zone-directory .admin-row-actions { flex-wrap:nowrap; }
+.zone-directory .admin-row-actions { flex-wrap:wrap; gap:6px; align-items:center; }
+.admin-content .zone-directory .admin-row-actions :is(.admin-details-trigger, .ops-submit > button.admin-icon-action) {
+  width: 36px;
+  min-inline-size: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 10px;
+}
 .zone-directory td { overflow-wrap:anywhere; }
 .zone-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; padding:5px; border-radius:14px; background:var(--admin-hover); margin-bottom:22px; }
 .zone-tabs button { background:transparent; border:1px solid transparent; color:var(--admin-muted); }

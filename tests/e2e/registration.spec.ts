@@ -3288,7 +3288,8 @@ test("all staff roles have scoped navigation and restricted report downloads", a
   await loginOwner(page);
   await expect(page.getByRole("heading",{name:"Tổng quan"})).toBeVisible();
   await page.goto(root+"?m=staff");
-  await expect(page.locator(".staff-extra-filters")).toHaveCount(0);
+  await expect(page.locator(".staff-extra-filters")).toBeVisible();
+  await expect(page.getByRole("button",{name:"Thêm tài khoản",exact:true})).toHaveCount(0);
   const password=randomUUID(), encoded=await hashPassword(password);
   const database=new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
   try {
@@ -3324,7 +3325,8 @@ test("all staff roles have scoped navigation and restricted report downloads", a
       }
       if(role!=="super"){
         await page.goto(root+"?m=staff");
-        await expect(page.getByRole("alert").filter({hasText:"Bạn không có quyền"})).toBeVisible();
+        await expect(page.locator(".staff-extra-filters")).toBeVisible();
+        await expect(page.locator("tbody tr button,tbody tr form")).toHaveCount(0);
       }
       database.prepare("DELETE FROM ops_staff_sessions WHERE staff_id=?").run(user);
       database.prepare("DELETE FROM ops_super_admins WHERE staff_id=?").run(user);
@@ -3379,8 +3381,9 @@ test("Super Admin manages accounts and Admin has operational access only",async 
   await page.goto(root);
   await loginOwner(page);
   await page.goto(root+"?m=staff");
-  await expect(page.locator("nav a[href$='?m=staff']")).toHaveCount(0);
-  await expect(page.locator(".staff-extra-filters")).toHaveCount(0);
+  await expect(page.locator("nav a[href$='?m=staff']").first()).toBeVisible();
+  await expect(page.locator(".staff-extra-filters")).toBeVisible();
+  await expect(page.getByRole("button",{name:"Thêm tài khoản",exact:true})).toHaveCount(0);
   await page.context().clearCookies();
   const db=new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
   const user=randomUUID(),password=randomUUID();
@@ -3415,6 +3418,14 @@ test("Super Admin manages accounts and Admin has operational access only",async 
       await page.setViewportSize({width,height:820});
       await expect(page.locator("select[name=group] option:enabled").filter({hasText:"Ngày hội cùng vùng"})).toHaveCount(1);
       await expect(page.locator(".ops-module-intro")).toBeVisible();
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    }
+    await page.goto(root+"?m=schools&view=vung");
+    for(const width of [1366,375]){
+      await page.setViewportSize({width,height:820});
+      const row=page.locator(".zone-directory tbody tr").filter({hasText:"Vạn Tường"});
+      await expect(row).toContainText(user);
+      await expect(row.getByRole("button",{name:"Xóa vùng Vạn Tường",exact:true})).toBeVisible();
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     }
     await page.goto(root+"?m=events");

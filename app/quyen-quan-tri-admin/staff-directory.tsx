@@ -238,9 +238,9 @@ export default function StaffDirectory({ accounts, roleLabels, children, viewerI
         <span className="admin-intro-icon"><UsersRound size={22} aria-hidden="true" /></span>
         <div><h1>Quản lý tài khoản quản trị</h1></div>
       </div>
-      <button type="button" className="admin-primary" onClick={() => {setNotice(undefined);dialog.current?.showModal();}}>
+      {children && <button type="button" className="admin-primary" onClick={() => {setNotice(undefined);dialog.current?.showModal();}}>
         <Plus size={19} aria-hidden="true" />Thêm tài khoản
-      </button>
+      </button>}
     </section>
     {notice?.message && <div className={`staff-notice ${notice.ok ? "staff-success" : "staff-error"}`}>
       {notice.ok ? <Check size={20} aria-hidden /> : <CircleAlert size={20} aria-hidden />}
@@ -317,7 +317,7 @@ export default function StaffDirectory({ accounts, roleLabels, children, viewerI
         label="tài khoản quản trị" onPageChange={setRequestedPage} />
       {results.length === 0 && <p className="admin-directory-empty">Không tìm thấy tài khoản phù hợp.</p>}
     </section>
-    <dialog ref={dialog} className="admin-staff-dialog staff-editor" aria-labelledby="admin-add-title" onClose={e=>{if(e.target===e.currentTarget) closed(e.currentTarget,false);}}>
+    {children && <dialog ref={dialog} className="admin-staff-dialog staff-editor" aria-labelledby="admin-add-title" onClose={e=>{if(e.target===e.currentTarget) closed(e.currentTarget,false);}}>
       <div className="admin-dialog-heading">
         <h2 id="admin-add-title"><UserPlus aria-hidden/>Thêm tài khoản quản trị</h2>
         <button type="button" className="admin-icon-button" aria-label="Đóng biểu mẫu" onClick={() => dialog.current?.close()}>
@@ -325,7 +325,7 @@ export default function StaffDirectory({ accounts, roleLabels, children, viewerI
         </button>
       </div>
       <div key={revision}>{children}</div>
-    </dialog>
+    </dialog>}
     <dialog ref={editDialog} className="admin-staff-dialog staff-editor" aria-labelledby="admin-edit-title" onClose={e=>{if(e.target===e.currentTarget) closed(e.currentTarget,true);}}>
       <div className="admin-dialog-heading">
         <h2 id="admin-edit-title"><Pencil aria-hidden/>Sửa tài khoản quản trị</h2>
