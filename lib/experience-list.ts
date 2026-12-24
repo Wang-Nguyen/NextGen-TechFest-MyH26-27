@@ -1,4 +1,4 @@
-import { rows, globalOperator, scopeFilter, siteScope, schoolScope, can, type Viewer } from "./admin-operations";
+import { isAdministrator, rows, globalOperator, scopeFilter, siteScope, schoolScope, can, type Viewer } from "./admin-operations";
 import { workScope, allowed, catalog, check, taskById } from "./experience";
 import { stages, stamp } from "./experience-model";
 export type Filters = Record<string, string | undefined>;
@@ -18,9 +18,10 @@ export function listPeople(v: Viewer, f: Filters, all = false) {
     );
     values.push("%" + f.find.slice(0, 120) + "%");
   }
-  if (f.mentor) {
-    conditions.push("EXISTS(SELECT 1 FROM ops_experience_mentors am WHERE am.activity=w.activity AND am.mentor=?)");
-    values.push(f.mentor);
+  if (f.mentor && isAdministrator(v)) {
+    conditions.push(`(EXISTS(SELECT 1 FROM ops_audit log WHERE log.action='experience.configure' AND log.target=w.activity AND log.actor=?)
+      OR EXISTS(SELECT 1 FROM ops_experience_marks marks WHERE marks.work=w.id AND marks.actor=?))`);
+    values.push(f.mentor, f.mentor);
   }
   for (const key of ["from", "to"] as const) {
     const time = Date.parse(f[key] + (key === "from" ? "T00:00:00+07:00" : "T23:59:59.999+07:00"));

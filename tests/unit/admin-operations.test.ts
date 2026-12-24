@@ -974,6 +974,8 @@ it("keeps experience revisions private, rejects stale scores and publishes only 
   const id=register(email,"prompt","","smtp",1);
   expect(register(email,"prompt","","smtp",1)).toBe(id);
   expect(()=>register(other,"prompt","","smtp",1)).toThrow("Hết suất");
+  expect(listPeople(admin,{xp:"prompt",mentor:admin.id,find:"XP1"}).total).toBe(1);
+  expect(listPeople(admin,{xp:"prompt",mentor:root.id,find:"XP1"}).total).toBe(0);
   expect(listPeople(mentor,{xp:"prompt",find:"XP1"}).total).toBe(1);
   expect(()=>listPeople(mentor,{xp:"poster"})).toThrow();
   const png=await sharp({create:{width:12,height:10,channels:3,background:"blue"}}).png().toBuffer();

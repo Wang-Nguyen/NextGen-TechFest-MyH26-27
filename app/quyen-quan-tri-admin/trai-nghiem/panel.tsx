@@ -5,7 +5,7 @@ import ActivityQR from "./activity-qr";
 import Form from "next/form";
 import Link from "next/link";
 import { adminPath } from "@/lib/admin-path";
-import { ownsResource, visibleResource, globalOperator, rows, type Viewer } from "@/lib/admin-operations";
+import { configuredAdmin, isAdministrator, ownsResource, visibleResource, globalOperator, rows, type Viewer } from "@/lib/admin-operations";
 
 import { schoolScope, scopeFilter } from "@/lib/admin-operations";
 import { allowed, catalog, mentors, quizOptions } from "@/lib/experience";
@@ -107,6 +107,18 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
   const assignments = rows(
     `SELECT a.activity,s.id,s.label FROM ops_experience_mentors a JOIN ops_staff s ON a.mentor=s.id WHERE ${scopeFilter("s.scope","school")} ORDER BY s.label`,schoolScope(v),
   ).filter((r) => all.some((t) => t.id === r.activity) && (!selected || r.activity === selected.id));
+  const accounts = isAdministrator(v) ? [
+    ...(["administrator", "super"] as const).flatMap(kind => {
+      const account = configuredAdmin(kind);
+      return account?.active ? [{ id: account.id, username: account.username, role: account.role }] : [];
+    }),
+    ...rows("SELECT id,username,role FROM ops_staff WHERE active=1 AND role IN ('super','administrator') ORDER BY role DESC,username"),
+  ] : [];
+  const accountActivities = f.mentor && !selected && isAdministrator(v) ? new Set(rows(
+    `SELECT target AS activity FROM ops_audit WHERE action='experience.configure' AND actor=?
+      UNION SELECT w.activity FROM ops_experience_work w JOIN ops_experience_marks m ON m.work=w.id WHERE m.actor=?`,
+    f.mentor, f.mentor,
+  ).map(row => row.activity)) : null;
   const filter = (
     <Form key={search(f)} className="xp-filters" data-participants={!!selected} role="search" aria-label="Bộ lọc hoạt động" action={adminPath + "#experiences"}>
       <input type="hidden" name="m" value="experiences" />
@@ -117,17 +129,17 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
         defaultValue={f.find}
         placeholder={selected ? "Tên, mã, trường…" : "Tìm tên hoạt động…"}
       /></label>
-      <label className="xp-mentor-filter">{selected && <span>Mentor</span>}
+      {isAdministrator(v) && <label className="xp-mentor-filter">{selected && <span>Tài khoản</span>}
       <FilterField icon={UserRound}>
-      <select name="mentor" aria-label="Lọc Mentor" defaultValue={f.mentor}>
-        <option value="">Tất cả Mentor</option>
-        {Array.from(new Map(assignments.map((m) => [String(m.id), m.label]))).map(([id, name]) => (
-          <option key={id} value={id}>
-            {name}
+      <select name="mentor" aria-label="Lọc theo tài khoản" defaultValue={f.mentor}>
+        <option value="">Tất cả tài khoản</option>
+        {accounts.map(account => (
+          <option key={account.id} value={String(account.id)}>
+            {account.username} · {account.role === "super" ? "Super Admin" : "Admin"}
           </option>
         ))}
       </select>
-      </FilterField></label>
+      </FilterField></label>}
       {selected ? (
         <>
           <input type="hidden" name="xp" value={selected.id} />
@@ -247,11 +259,11 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
           : registrationStatus(t, Number(stats.get(t.id)?.people || 0)),
     }))
     .filter(
-      ({ t, assigned, status }) =>
+      ({ t, status }) =>
         (!f.find || t.title.toLowerCase().includes(f.find.toLowerCase())) &&
         (!f.stage || status === f.stage) &&
         (!f.group || t.group === f.group) &&
-        (!f.mentor || assigned.some((m) => m.id === f.mentor)),
+        (!accountActivities || accountActivities.has(t.id)),
     );
   const pool = new Map(
     [...new Set(items.map((x) => x.t.site))].map((site) => [

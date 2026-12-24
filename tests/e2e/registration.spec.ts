@@ -151,6 +151,9 @@ test("activity filters keep icons and arrows inside each field", async ({page}, 
   await page.goto("/quyen-quan-tri-admin?m=experiences");
   const filters = page.locator(".xp-filters");
   await expect(filters.locator("select")).toHaveCount(3);
+  const accounts = filters.getByLabel("Lọc theo tài khoản");
+  await expect(accounts.locator('option[value="administrator"]')).toContainText("Super Admin");
+  await expect(accounts.locator('option[value=""]')).toHaveText("Tất cả tài khoản");
   for (const width of [1366,375]) {
     await page.setViewportSize({width,height:850});
     await filters.screenshot({animations:"disabled",path:info.outputPath("filters-"+width+".png")});
@@ -164,9 +167,11 @@ test("activity filters keep icons and arrows inside each field", async ({page}, 
       })).toBe(true);
     }
   }
+  await accounts.selectOption("administrator");
   await filters.locator("select[name=group]").selectOption("B");
   await filters.getByRole("button",{name:"Lọc",exact:true}).click();
   await expect(page).toHaveURL(/group=B/);
+  await expect(accounts).toHaveValue("administrator");
 });
 
 test("assessment header actions fit their labels on desktop and mobile", async ({page}, info) => {
