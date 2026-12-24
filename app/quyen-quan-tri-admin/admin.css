@@ -370,6 +370,15 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
     color: var(--admin-ink);
     box-shadow: 0 10px 24px light-dark(#1a264026, #0006);
   }
+  .admin-staff-filters .admin-role-filter > select::picker(select) {
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: none;
+    align-self: start;
+    justify-self: start;
+    max-block-size: min(320px, calc(100% - 16px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
   :is(.admin-role-filter, .ops-select-control) > select option {
     min-block-size: 36px;
     padding: 7px 10px;

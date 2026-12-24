@@ -3380,6 +3380,18 @@ test("staff directory shows self and read-only Admin to Super Admin",async ({pag
   await page.goto(root);
   await loginOwner(page);
   await page.goto(root+"?m=staff");
+  for(const width of [1366,375]){
+    await page.setViewportSize({width,height:720});
+    const filter=page.getByLabel("Lọc vai trò",{exact:true});
+    await filter.click();
+    await expect(filter).toHaveJSProperty("tagName","SELECT");
+    await expect.poll(()=>filter.evaluate(el=>{
+      const rect=el.getBoundingClientRect();
+      const first=el.querySelector("option")!.getBoundingClientRect();
+      return first.top>=rect.bottom && first.bottom<=innerHeight && first.right<=innerWidth;
+    })).toBe(true,{timeout:3000});
+    await page.keyboard.press("Escape");
+  }
   const own=page.locator("tbody tr").filter({hasText:"Tài khoản của bạn"});
   await expect(own).toBeVisible();
   await expect(own.getByRole("button",{name:"Xóa",exact:true})).toHaveCount(0);
