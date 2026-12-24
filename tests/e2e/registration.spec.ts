@@ -3520,12 +3520,16 @@ test("owner links a mobile number and resets password by SMS",async({page,browse
     await form.locator("[name=phone]").fill("901234568");
     await form.getByText("Gửi mã SMS").click();
     await form.locator("[name=otp]").fill("000000");
+    await expect(form.locator("[name=phone]")).toHaveCount(0);
+    await expect(form.locator("small")).toContainText("+84 901 234 568");
     await form.getByText("Xác nhận mã").click();
     await expect(form.getByRole("alert")).toBeVisible();
     await form.locator("[name=otp]").fill("123456");
     await form.getByText("Xác nhận mã").click();
     const password=randomUUID();
     await form.locator("[name=next]").fill(password,{timeout:6000});
+    await expect(form.locator("[name=phone]")).toHaveCount(0);
+    await expect(form.locator("small")).toContainText("+84 901 234 568");
     await form.locator("[name=confirm]").fill(password);
     await form.getByText("Đổi mật khẩu và đăng nhập").click();
     await expect(other.getByRole("heading",{name:"Tổng quan"})).toBeVisible({timeout:10000});
