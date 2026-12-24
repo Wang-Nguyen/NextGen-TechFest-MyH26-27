@@ -23,6 +23,7 @@ import { reportTable } from "../../lib/admin-reports";
 import { readArticleDocument } from "../../lib/article-document";
 import { db } from "../../lib/store";
 
+const root: Viewer={id:"root",role:"super",name:"Super Admin",scope:null};
 const admin: Viewer = { id: "administrator", name: "Admin", role: "administrator", scope: null };
 const judge: Viewer = { id: "judge-a", name: "Judge A", role: "judge", scope: null };
 const directory = mkdtempSync(join(tmpdir(), "techfest-admin-test-"));
@@ -53,7 +54,7 @@ function operate(module: Module, operation: string, values: Record<string, strin
   return perform(viewer, module, form, "smtp");
 }
 
-it.each(["super","operations"] as const)("keeps Admin originals protected for %s even with a direct ID", async role=>{
+it.each(["operations"] as const)("keeps Admin originals protected for %s even with a direct ID", async role=>{
   const manager: Viewer={id:"manager",role,name:"Manager",scope:"school"};
   await operate("schools","school",{label:"Assigned"});
   const school=String(rows("SELECT id FROM ops_schools")[0].id);
@@ -259,7 +260,7 @@ it("grades an uploaded DOCX with shuffled options while keeping the key private"
   const definition = documentDefinition("digital", "Thi thử", content.split("\nĐáp án")[0], keys, 15);
   const version = saveOnlineDefinition(admin, { ...definition, shuffleOptions: true });
   expect(()=>setOnlineState(admin,version,"published")).toThrow("Cần người khác");
-  expect(()=>setOnlineState({id:"reviewer",role:"super"},version,"published")).toThrow("không có quyền");
+  expect(()=>setOnlineState({id:"reviewer",role:"editor"},version,"published")).toThrow("không có quyền");
   assignReviewer(admin,version,"reviewer");
   setOnlineState({id:"reviewer",role:"super"},version,"published");
   const email = "an@example.com";
@@ -699,7 +700,7 @@ describe("contest scoring", () => {
     await expect(operate("contests","mark",{entry:"entry",score:"85"},{...judge,revoked:["grade"]})).rejects.toThrow();
     await operate("contests", "mark", { entry: "entry", score: "85" }, judge);
     await expect(operate("contests","mark",{entry:"entry",score:"90"},judge)).rejects.toThrow("khóa");
-    await operate("staff", "disable", { id: "judge-b" });
+    await operate("staff", "disable", { id: "judge-b" },root);
     await expect(operate("contests", "approve", { entry: "entry" })).rejects.toThrow("Cần đủ điểm");
     await expect(operate("contests", "unassign", { entry: "entry", judge: judge.id })).rejects.toThrow("chưa có điểm");
     await operate("contests", "unassign", { entry: "entry", judge: "judge-b" });
@@ -1125,13 +1126,13 @@ it("publishes versioned site settings with a bounded display window and validate
     intro:"Giới thiệu",cta:"Xem lịch",destination:"/ngay-hoi",start:"2027-01-01",end:"2027-01-02"};
   await expect(operate("content","site-settings",{...settings,destination:"https://example.com"})).rejects.toThrow();
   await expect(operate("content","site-settings",settings,{...admin,id:"editor",role:"editor"})).rejects.toThrow();
-  await operate("content","site-settings",settings);
+  await operate("content","site-settings",settings,root);
   const {options,revision}=siteSettings();
   expect(revision).toBe(1);
   expect(options.intro).not.toBe(defaults.intro);
   expect(campaignActive(options,Date.parse("2026-12-31T17:00:00Z"))).toBe(true);
   expect(campaignActive(options,Date.parse("2027-01-02T17:00:00Z"))).toBe(false);
-  await expect(operate("content","site-settings",settings)).rejects.toThrow();
+  await expect(operate("content","site-settings",settings,root)).rejects.toThrow();
 });
 
 it.runIf(process.env.TECHFEST_LOAD_TEST==="1")("exercises 1500 check-ins, saves and submissions for both tracks",async()=>{
@@ -1170,7 +1171,7 @@ it.runIf(process.env.TECHFEST_LOAD_TEST==="1")("exercises 1500 check-ins, saves 
   expect(reportTable(admin,"danh-gia")?.records[0].slice(3,6)).toEqual([1500,1500,0]);
 },180000);
 
-it("isolates zone sessions, school data, work and approvals across assignments", async () => {
+it("revokes sessions after zone changes and rejects retired staff roles", async () => {
   database.exec(`
     INSERT INTO ops_schools VALUES('a','A'),('b','B');
     INSERT INTO ops_staff(id,username,label,password_hash,role) VALUES
@@ -1183,55 +1184,35 @@ it("isolates zone sessions, school data, work and approvals across assignments",
       ('secret','private','a',2,'approved');
   `);
   const old = startStaffSession("lead");
-  await operate("schools","zone",{label:"North",schools:"a"});
-  await operate("schools","zone",{label:"South",schools:"b"});
+  await operate("schools","zone",{label:"North",schools:"a"},root);
+  await operate("schools","zone",{label:"South",schools:"b"},root);
   const [north,south] = rows("SELECT id FROM ops_zones ORDER BY label").map(r=>String(r.id));
   await expect(operate("schools","zone",{id:south,label:"South",schools:"a"})).rejects.toThrow();
   const assign = new FormData();
   assign.set("operation","zone-assign");
   assign.set("zone",north);
-  for (const account of ["lead","peer"]) assign.append("accounts",account);
-  await perform(admin,"schools",assign,"smtp");
-  await operate("schools","zone-assign",{zone:south,accounts:"other"});
+  for (const account of ["lead"]) assign.append("accounts",account);
+  await perform(root,"schools",assign,"smtp");
+  await expect(operate("schools","zone-assign",{zone:south,accounts:"other"},root)).rejects.toThrow();
   expect(adminViewer(old)).toBeUndefined();
   const token = startStaffSession("lead");
   const lead=adminViewer(token)!;
   const other=adminViewer(startStaffSession("other"))!;
   const peer=adminViewer(startStaffSession("peer"))!;
   expect(lead.role).toBe("super");
+  expect(reportFor(lead).length).toBeGreaterThan(0);
   expect(can(lead,"staff")).toBe(true);
   expect(can(lead,"events")).toBe(true);
-  expect(schoolsFor(lead).map(r=>r.id)).toEqual(["a"]);
-  expect(schoolsFor(other).map(r=>r.id)).toEqual(["b"]);
-  expect(workPrograms(lead)).toEqual([]);
-  expect(reportFor(lead)).toEqual([]);
-  await expect(operate("schools","zone-assign",{zone:south,accounts:"lead"},lead)).rejects.toThrow();
-  database.exec(`INSERT INTO ops_work_access VALUES('events','event','lead','approve'),
-    ('events','event','lead','assign'),('events','event','other','approve')`);
-  expect(reportFor(lead).map(r=>r.school)).toEqual(["A"]);
-  expect(reportFor(other).map(r=>r.school)).toEqual(["B"]);
-  expect(workStaff(lead).map(r=>r.id)).toEqual(["peer"]);
-  const base={kind:"events",program:"event"};
-  const job={...base,task:"Prepare",assignee:"peer"};
-  await expect(operate("content","work-assign",{...job,assignee:"other"},lead)).rejects.toThrow();
-  await operate("content","work-assign",job,lead);
-  expect(workPrograms(peer).map(p=>p.id)).toEqual(["event"]);
-  database.prepare("INSERT INTO ops_audit(recorded,actor,role,action,target) VALUES(1,'lead','school','schools.group','ga')").run();
-  expect(reportFor(peer)).toEqual([]);
-  expect(reportFor(lead).map(r=>r.school)).toEqual(["A"]);
-  await expect(operate("schools","enrol",{group:"ga",students:"student@example.com"},peer)).rejects.toThrow("Không tìm thấy đoàn");
-  const id=String(programTasks(peer,"events","event")[0].id);
-  await operate("content","work-submit",{...base,id,result:"done"},peer);
-  expect(programTasks(other,"events","event")).toEqual([]);
-  expect(workPrograms(other)[0].pending).toBe(0);
-  const updated=String(programTasks(lead,"events","event")[0].updated);
-  await expect(operate("content","work-approve",{...base,id,updated},other)).rejects.toThrow();
-  await operate("content","work-approve",{...base,id,updated},lead);
-  await operate("schools","zone-assign",{zone:south,accounts:"peer"});
-  expect(workPrograms(adminViewer(startStaffSession("peer"))!)).toEqual([]);
-  await operate("schools","zone-assign",{zone:south,accounts:"lead"});
+  expect(schoolsFor(lead).map(r=>r.id).sort()).toEqual(["a","b"]);
+  expect(other).toBeUndefined();
+  expect(peer).toBeUndefined();
+  expect(workPrograms(lead).map(p=>p.id).sort()).toEqual(["event","private"]);
+  await expect(operate("schools","zone-assign",{zone:south,accounts:"lead"},admin)).rejects.toThrow();
+  await expect(operate("schools","zone-assign",{zone:south,accounts:"peer"},root)).rejects.toThrow();
+  expect(adminViewer(startStaffSession("peer"))).toBeUndefined();
+  await operate("schools","zone-assign",{zone:south,accounts:"lead"},root);
   expect(adminViewer(token)).toBeUndefined();
-  expect(workPrograms(adminViewer(startStaffSession("lead"))!)).toEqual([]);
+  expect(adminViewer(startStaffSession("lead"))?.role).toBe("super");
 });
 
 it("lists eligible work accounts and saves administrator selections", async () => {
@@ -1241,7 +1222,7 @@ it("lists eligible work accounts and saves administrator selections", async () =
   expect(ids).toContain(admin.id);
   expect(ids).not.toContain("locked");
   expect(ids).not.toContain("limited");
-  await operate("events","save",{label:"Ngày hội",venue:"Hội trường",day:"2099-06-03",capacity:"10","work-access-form":"1","work-approve":admin.id});
+  await operate("events","save",{label:"Ngày hội",venue:"Hội trường",day:"2099-06-03",capacity:"10","work-access-form":"1","work-approve":admin.id},root);
   expect(database.prepare("SELECT staff,permission FROM ops_work_access").all()).toEqual([{staff:admin.id,permission:"approve"}]);
 });
 
@@ -1252,16 +1233,16 @@ it("scopes work delegation, corrections and independent approvals to each progra
   const staff=(id:string):Viewer=>({...admin,id,role:"mentor"});
   const grants={"work-access-form":"1","work-assign":"lead","work-approve":"reviewer"};
   const event={label:"Ngày hội",venue:"Hội trường",day:"2099-06-03",capacity:"10"};
-  await expect(operate("events","save",{...event,...grants,"work-assign":"participant@example.com"})).rejects.toThrow();
+  await expect(operate("events","save",{...event,...grants,"work-assign":"participant@example.com"},root)).rejects.toThrow();
   expect(workPrograms(admin)).toHaveLength(0);
-  await operate("events","save",{...event,...grants});
+  await operate("events","save",{...event,...grants},root);
   await expect(operate("contests","track",{title:"Robot",deadline:"2099-06-03T13:30",quota:"2",...grants})).rejects.toThrow();
   await expect(operate("tests","bank",{title:"Đề",track:"career",questions:Array.from({length:12},(_,i)=>"Câu "+i).join("\n"),...grants})).rejects.toThrow();
   expect(workPrograms(staff("lead"))).toHaveLength(1);
   expect(workPrograms(staff("other"))).toHaveLength(0);
   const program=String(workPrograms(admin).find(p=>p.kind==="events")!.id);
   const base={kind:"events",program};
-  expect(workPermissions({...admin,id:"super1",role:"super"},base.kind,program)).toEqual({assign:false,approve:false});
+  expect(workPermissions({...admin,id:"super1",role:"super"},base.kind,program)).toEqual({assign:true,approve:true});
   expect(workPermissions(admin,base.kind,program)).toEqual({assign:true,approve:true});
   const job={...base,task:"Chuẩn bị",assignee:"worker"};
   await expect(operate("content","work-assign",job,staff("reviewer"))).rejects.toThrow();
@@ -1281,19 +1262,19 @@ it("scopes work delegation, corrections and independent approvals to each progra
   await expect(operate("content","work-access",base)).rejects.toThrow();
   await expect(operate("events","save",{...event,id:program,"work-access-form":"1"})).rejects.toThrow();
   expect(workPermissions(staff("lead"),"events",program).assign).toBe(true);
-  const update = {...base, snapshot:workAccessSnapshot(admin,"events",program), "work-approve":"other"};
+  const update = {...base, snapshot:workAccessSnapshot(root,"events",program), "work-approve":"other"};
   await expect(operate("content","work-permissions",update,staff("lead"))).rejects.toThrow();
-  await operate("content","work-permissions",update);
+  await operate("content","work-permissions",update,root);
   expect(workPermissions(staff("other"),"events",program)).toEqual({assign:false,approve:true});
   expect(workPermissions(staff("lead"),"events",program).assign).toBe(false);
-  await expect(operate("content","work-permissions",update)).rejects.toThrow("Phân quyền đã thay đổi");
+  await expect(operate("content","work-permissions",update,root)).rejects.toThrow("Phân quyền đã thay đổi");
   await expect(operate("content","work-permissions",{...update,program:"missing"})).rejects.toThrow();
   database.prepare("INSERT INTO ops_tracks(id,title,rules,quota) VALUES(?,?,?,1)").run(program,"Robot","Thể lệ");
   database.prepare("INSERT INTO ops_banks(id,track,version,title,questions,author,status) VALUES(?,'digital',1,'Đề','Câu hỏi','test','review')").run(program);
   for (const kind of ["contests","tests"]) {
     expect(workPermissions(staff("other"),kind,program).approve).toBe(false);
     await expect(operate("content","work-permissions",{...update,kind})).rejects.toThrow();
-    await operate("content","work-permissions",{kind,program,snapshot:workAccessSnapshot(admin,kind,program),"work-assign":"lead"});
+    await operate("content","work-permissions",{kind,program,snapshot:workAccessSnapshot(root,kind,program),"work-assign":"lead"},root);
     expect(workPermissions(staff("lead"),kind,program)).toEqual({assign:true,approve:false});
     expect(programTasks(admin,kind,program)).toHaveLength(0);
   }
@@ -1307,7 +1288,7 @@ it("refuses writes by auditors and protects the last approved Super Admin",async
     await expect(operate(module,op,{},reader)).rejects.toThrow();
   expect(rows("SELECT * FROM ops_audit WHERE action='permission.denied'")).toHaveLength(4);
   database.exec("INSERT INTO ops_staff VALUES('root2','root2','Root','x','super',NULL,1); INSERT INTO ops_super_admins(staff_id,totp_secret,approved_at) VALUES('root2','test',1)");
-  for(const op of ["delete","disable"]) await expect(operate("staff",op,{id:"root2"})).rejects.toThrow("cuối cùng");
+  for(const op of ["delete","disable"]) await expect(operate("staff",op,{id:"root2"},root)).rejects.toThrow("cuối cùng");
 });
 
 it("keeps existing restrictions and rejects manual role policy changes",async()=>{
@@ -1326,18 +1307,19 @@ it("keeps existing restrictions and rejects manual role policy changes",async()=
   expect(can(adminViewer(startStaffSession("editor1"))!,"content")).toBe(false);
 });
 
-it.each(["super","operations"] as const)("limits the %s directory to assigned and self-created units",async role=>{
+it.each(["super","operations"] as const)("enforces the new system role for %s sessions",async role=>{
   database.exec(`INSERT INTO ops_schools VALUES('assigned','Assigned'),('outside','Outside');
     INSERT INTO ops_staff VALUES('manager','manager-login','Manager','x','${role}','assigned',1);
     INSERT INTO ops_super_admins(staff_id,totp_secret,approved_at) VALUES('manager','AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',1)`);
   const manager=adminViewer(startStaffSession("manager"))!;
+  if(role==="operations"){ expect(manager).toBeUndefined(); return; }
   await operate("schools","school",{label:"Mine"},manager);
-  expect(schoolsFor(manager).map(r=>r.label)).toEqual(["Mine","Assigned"]);
-  expect(schoolsFor(manager)[0]).not.toHaveProperty("creator");
+  expect(schoolsFor(manager).map(r=>r.label)).toEqual(["Mine","Outside","Assigned"]);
+  expect(schoolsFor(manager)[0]).toHaveProperty("creator");
   expect(schoolsFor(admin)).toHaveLength(3);
   expect(schoolsFor(admin)[0].creator).toBe("manager-login");
-  await expect(operate("schools","school-edit",{id:"outside",label:"Changed"},manager)).rejects.toThrow();
-  await expect(operate("schools","school-delete",{id:"outside"},manager)).rejects.toThrow();
+  await operate("schools","school-edit",{id:"outside",label:"Changed"},manager);
+  await operate("schools","school-delete",{id:"outside"},manager);
   for(const role of ["mentor","checkin","school","coordinator","auditor"] as const){
     const staff={id:"staff",name:"Staff",role,scope:"assigned"};
     expect(can(staff,"schools")).toBe(false);
@@ -1347,10 +1329,10 @@ it.each(["super","operations"] as const)("limits the %s directory to assigned an
 
 it("separates viewing from ownership across operators and rejects mixed bulk deletion",async()=>{
   const creator:Viewer={...admin,role:"super",id:"creator"};
-  const peer:Viewer={...creator,id:"peer"};
+  const peer:Viewer={...creator,role:"editor",id:"peer"};
   await operate("schools","school",{label:"Trường A"},creator);
   const id=String(rows("SELECT id FROM ops_schools WHERE label='Trường A'")[0].id);
-  for(const role of ["operations","super"] as const) {
+  for(const role of ["operations","editor"] as const) {
     const viewer={...peer,role};
     await expect(operate("schools","school-edit",{id,label:"Trường B"},viewer)).rejects.toThrow();
     await expect(operate("schools","school-delete",{id},viewer)).rejects.toThrow();
@@ -1358,7 +1340,7 @@ it("separates viewing from ownership across operators and rejects mixed bulk del
   await operate("schools","school-edit",{id,label:"Trường C"},creator);
   await operate("schools","school-edit",{id,label:"Trường D"},admin);
   await operate("content","category-add",{categoryName:"Tin A"},creator);
-  await operate("content","category-add",{categoryName:"Tin B"},peer);
+  await operate("content","category-add",{categoryName:"Tin B"},root);
   const form=new FormData();
   form.set("operation","category-delete-many");
   for(const name of ["Tin B","Tin A"]) form.append("selectedId",articleCategories().find(item=>item.name===name)!.id);
@@ -1368,15 +1350,15 @@ it("separates viewing from ownership across operators and rejects mixed bulk del
   expect(articleCategories().filter(item=>["Tin A","Tin B"].includes(item.name))).toHaveLength(0);
 });
 
-it("rejects self deletion and protects the Admin account from Super Admin",async()=>{
-  await expect(operate("staff","delete",{id:admin.id},admin)).rejects.toThrow("không thể xóa tài khoản của mình");
+it("rejects self deletion and protects system accounts from Admin",async()=>{
+  await expect(operate("staff","delete",{id:root.id},root)).rejects.toThrow("không thể xóa tài khoản của mình");
   const viewer:Viewer={...admin,id:"super-viewer",role:"super"};
   for(const operation of ["edit","disable","delete"])
-    await expect(operate("staff",operation,{id:admin.id,label:"Changed"},viewer)).rejects.toThrow();
+    await expect(operate("staff",operation,{id:admin.id,label:"Changed"},admin)).rejects.toThrow();
   await expect(operate("staff","delete",{id:viewer.id},viewer)).rejects.toThrow();
 });
 
-it("shares program previews within the Super Admin department without transferring permissions",async()=>{
+it("shares program previews globally for Super Admin without granting Agency access",async()=>{
   database.exec(`INSERT INTO ops_schools VALUES('unit','Trường A'),('outside','Trường B');
     INSERT INTO ops_staff VALUES('peer','peer','Peer','x','operations','unit',1);
     INSERT INTO ops_tracks VALUES('track','Robot','Thể lệ',1);
@@ -1388,21 +1370,41 @@ it("shares program previews within the Super Admin department without transferri
   const viewer:Viewer={id:"leader",role:"super",name:"Leader",scope:"unit"};
   expect(programPreview(viewer,"ngay-hoi",event)?.label).toBe("Ngày hội A");
   expect(programPreview(viewer,"cuoc-thi","track")?.title).toBe("Robot");
-  for(const other of [{...viewer,scope:"outside"},{...viewer,role:"operations" as const},{...viewer,scope:null}]){
+  for(const other of [{...viewer,role:"operations" as const},{...viewer,role:"editor" as const}]){
     expect(programPreview(other,"ngay-hoi",event)).toBeUndefined();
     expect(programPreview(other,"cuoc-thi","track")).toBeUndefined();
   }
-  expect(workPrograms(viewer)).toEqual([]);
-  await expect(operate("events","delete",{id:event},viewer)).rejects.toThrow();
-  await expect(operate("contests","delete",{id:"track"},viewer)).rejects.toThrow();
+  expect(workPrograms(viewer)).toHaveLength(2);
+  await expect(operate("events","delete",{id:event},{...viewer,role:"editor"})).rejects.toThrow();
+  await expect(operate("contests","delete",{id:"track"},{...viewer,role:"editor"})).rejects.toThrow();
 });
 
 it("removes a locked mentor with active assignments without deleting the activity",async()=>{
   addStaff("retired","mentor",null,false);
   database.exec(`INSERT INTO ops_experiences(id,config) VALUES('verify','{}');
     INSERT INTO ops_experience_mentors VALUES('verify','retired');`);
-  await operate("staff","delete",{id:"retired"});
+  await operate("staff","delete",{id:"retired"},root);
   expect(rows("SELECT id FROM ops_staff WHERE id='retired'")).toHaveLength(0);
   expect(rows("SELECT mentor FROM ops_experience_mentors WHERE mentor='retired'")).toHaveLength(0);
   expect(rows("SELECT id FROM ops_experiences WHERE id='verify'")).toHaveLength(1);
+});
+
+it("limits role changes to Super Admin and invalidates a promoted Agency session",async()=>{
+  database.exec(`INSERT INTO ops_staff VALUES('agent','agency-test','Agency','x','editor',NULL,1);
+    INSERT INTO ops_super_admins(staff_id,totp_secret) VALUES('agent','AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA');`);
+  const token=startStaffSession("agent");
+  const agency=adminViewer(token)!;
+  expect(can(agency,"content")).toBe(true);
+  const change={id:"agent",username:"agency-test",label:"Agency",role:"administrator"};
+  for(const viewer of [agency,admin]){
+    await expect(operate("staff","edit",change,viewer)).rejects.toThrow();
+    expect(can(viewer,"audit")).toBe(false);
+  }
+  await expect(operate("staff","edit",{...change,role:"mentor"},root)).rejects.toThrow();
+  await operate("staff","edit",change,root);
+  expect(adminViewer(token)).toBeUndefined();
+  const promoted=adminViewer(startStaffSession("agent"))!;
+  expect(can(promoted,"events")).toBe(true);
+  expect(can(promoted,"staff")).toBe(false);
+  expect(can(root,"audit")).toBe(true);
 });

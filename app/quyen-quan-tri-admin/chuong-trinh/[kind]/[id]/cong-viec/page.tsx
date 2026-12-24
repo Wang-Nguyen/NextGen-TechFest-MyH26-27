@@ -2,7 +2,7 @@
 import { notFound, redirect } from "next/navigation";
 import { programId } from "@/lib/access-context";
 import { adminPath } from "@/lib/admin-path";
-import { adminViewer, isAdministrator, roles, workPrograms } from "@/lib/admin-operations";
+import { adminViewer, isSuperAdmin, isAdministrator, roles, workPrograms } from "@/lib/admin-operations";
 import { isMailPreview } from "@/lib/mail";
 import { adminCookieName } from "@/lib/store";
 import AdminWorkspace from "../../../../admin-workspace";
@@ -24,7 +24,7 @@ export default async function WorkPage({ params }: { params: Promise<{kind:strin
   if (!current) notFound();
   const back = kind !== "tests" && isAdministrator(viewer) ? programManagementPath(kind,id) : `${adminPath}?m=${kind}`;
   return <AdminWorkspace name={viewer.name} role={roles[viewer.role]} title={"Công việc · " + moduleTitles[kind]}
-    current={kind} links={adminModuleLinks(viewer)} mailPreview={isAdministrator(viewer) && isMailPreview()}>
+    current={kind} links={adminModuleLinks(viewer)} mailPreview={isSuperAdmin(viewer) && isMailPreview()}>
     <AdminBackLink href={back} destination={moduleTitles[kind]} />
     <ProgramWork viewer={viewer} current={current} />
   </AdminWorkspace>;

@@ -1,4 +1,4 @@
-﻿import { isAdministrator, workAccessAccounts, workAccessSnapshot, programTasks, roles, workPermissions, workStaff, type Viewer, type Role, type workPrograms } from "@/lib/admin-operations";
+﻿import { isSuperAdmin, workAccessAccounts, workAccessSnapshot, programTasks, roles, workPermissions, workStaff, type Viewer, type Role, type workPrograms } from "@/lib/admin-operations";
 import OperationForm from "./operation-form";
 import WorkPeople from "./work-people";
 
@@ -32,7 +32,7 @@ export default function ProgramWork({viewer,current}:{viewer:Viewer;current:Retu
   const kind = String(current.kind), program = String(current.id);
   const rights = workPermissions(viewer,kind,program);
   const tasks = programTasks(viewer,kind,program);
-  const snapshot = isAdministrator(viewer) ? workAccessSnapshot(viewer,kind,program) : undefined;
+  const snapshot = isSuperAdmin(viewer) ? workAccessSnapshot(viewer,kind,program) : undefined;
   const fields = <><input type="hidden" name="kind" value={kind}/><input type="hidden" name="program" value={program}/></>;
   return <section id="cong-viec" className="ops-block work-board">
     <h2>{current.title}</h2>

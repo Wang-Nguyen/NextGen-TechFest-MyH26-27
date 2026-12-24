@@ -411,7 +411,7 @@ export default function ArticleEditor({ body = "", cover = "", coverAlt = "", ti
                 <input type="radio" name="articleIntent" value={value} checked={intent === value} onChange={() => setIntent(value)} />
                 <span>{label}</span>
               </label>)}
-            <p className="supporting">{intent === "review" ? "Quản trị viên hoặc Super Admin sẽ duyệt và đăng bài." :
+            <p className="supporting">{intent === "review" ? "Admin hoặc Super Admin sẽ duyệt và đăng bài." :
               intent === "published" ? "Bài sẽ hiển thị công khai trong mục Tin tức." : "Lưu bài để tiếp tục chỉnh sửa."}</p>
           </fieldset> : <p className="article-publishing-state">Trạng thái <strong>{status}</strong></p>}
           <label className="article-featured">

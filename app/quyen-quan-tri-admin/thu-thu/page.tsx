@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { ArrowUpRight, Inbox, RefreshCw } from "lucide-react";
-import { adminViewer, isAdministrator, roles } from "@/lib/admin-operations";
+import { adminViewer, isSuperAdmin, roles } from "@/lib/admin-operations";
 import { isMailPreview } from "@/lib/mail";
 import { listMailPreviews } from "@/lib/mail-preview";
 import { adminCookieName } from "@/lib/store";
@@ -21,7 +21,7 @@ export default async function MailPreviewPage() {
   const session = (await cookies()).get(adminCookieName)?.value;
   const viewer = adminViewer(session);
   if (!viewer) redirect(`${adminPath}?chuyen-den=thu-thu`);
-  if (!isAdministrator(viewer)) redirect(adminPath);
+  if (!isSuperAdmin(viewer)) redirect(adminPath);
 
   const messages = await listMailPreviews();
   const now = Date.now();

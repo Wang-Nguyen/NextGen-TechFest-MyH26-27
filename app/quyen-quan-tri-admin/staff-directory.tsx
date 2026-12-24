@@ -28,34 +28,19 @@ const statusLabels = { active: "Đang hoạt động", pending: "Chờ duyệt",
 const operationLabels = { approve: "Duyệt tài khoản", disable: "Khóa", enable: "Mở khóa" };
 
 type Option = { value: string; label: string };
-export function StaffScopeFields({ roles, schools, defaultRole, defaultScope = "", roleLocked = false }: {
-  roles: Option[]; schools: Option[]; defaultRole?: string; defaultScope?: string; roleLocked?: boolean;
+export function StaffScopeFields({ roles, defaultRole, defaultScope = "", roleLocked = false, initialRole }: {
+  roles: Option[]; initialRole?:string; defaultRole?: string; defaultScope?: string; roleLocked?: boolean;
 }) {
-  const [role, setRole] = useState(defaultRole ?? roles[0]?.value ?? "");
-  const [scope, setScope] = useState(defaultScope);
-  const hasLocationScope = ["super", "operations", "school", "coordinator", "checkin", "mentor", "auditor"].includes(role);
+  const retired=defaultRole && !roles.some(item=>item.value===defaultRole);
   return <>
     {defaultRole && <input type="hidden" name="originalScope" value={defaultScope} />}
-    {!roleLocked && <OperationField required className={hasLocationScope ? "staff-role-wide" : ""}><span>Vai trò</span>
-      <select name="role" required value={role} onChange={event => {
-        const next = event.target.value;
-        setRole(next);
-        setScope(next === defaultRole ? defaultScope : "");
-      }}>
+    {!roleLocked && <OperationField required className="staff-role-wide"><span>Vai trò</span>
+      <select name="role" required defaultValue={retired ? "" : defaultRole ?? initialRole}>
+        {retired && <option value="" disabled>Chọn vai trò mới</option>}
         {roles.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
       </select>
       <OperationFieldError name="role" />
     </OperationField>}
-    {hasLocationScope ? <OperationField required className="staff-scope"><span>Phạm vi</span>
-      <select name="scope" value={scope} required onChange={event => setScope(event.target.value)}>
-        <option value="" disabled>Chọn trường hoặc đơn vị</option>
-        {schools.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
-      </select>
-      {!schools.length && <small>Chưa có đơn vị để phân công.</small>}
-      <OperationFieldError name="scope" />
-    </OperationField> : <input type="hidden" name="scope" value="" />}
-    {defaultRole && scope !== defaultScope &&
-      <small className="staff-scope-note" role="status">Đổi phạm vi sẽ đăng xuất tài khoản, thu hồi quyền chương trình và lưu trữ việc cũ.</small>}
   </>;
 }
 
@@ -287,7 +272,7 @@ export default function StaffDirectory({ accounts, roleLabels, children, viewerI
           setRequestedPage(1);
         }}>
           <option value="">Tất cả vai trò</option>
-          {Object.entries(roleLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          {Object.entries(roleLabels).filter(([,label])=>label!=="Đã ngừng sử dụng").map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>
         <ChevronDown className="admin-select-chevron" size={16} aria-hidden="true" />
       </label>
@@ -320,7 +305,7 @@ export default function StaffDirectory({ accounts, roleLabels, children, viewerI
                     label={operationLabels[account.operation]} buttonTone={account.operation === "disable" ? "danger" : "success"}
                     buttonIcon={account.operation === "disable" ? <LockKeyhole size={15} aria-hidden="true" /> :
                       account.operation === "enable" ? <LockKeyholeOpen size={15} aria-hidden="true" /> : <ShieldCheck size={15} aria-hidden="true" />} />}
-                {account.id!==viewerId && account.role!=="administrator" && account.edit && <OperationForm module="staff" operation="delete" record={account.id} label="Xóa" buttonTone="danger" buttonIcon={<Trash2 size={15} aria-hidden="true" />}
+                {account.id!==viewerId && account.id!=="administrator" && account.edit && <OperationForm module="staff" operation="delete" record={account.id} label="Xóa" buttonTone="danger" buttonIcon={<Trash2 size={15} aria-hidden="true" />}
                   onResult={setNotice} confirmation={{ message: `Xóa tài khoản “${account.name}” và kết thúc các phiên đăng nhập của tài khoản này?`, actionLabel: "Xóa tài khoản" }} />}
                 {!account.signInLink && !account.operation && !account.edit && "Chỉ xem"}
               </div>

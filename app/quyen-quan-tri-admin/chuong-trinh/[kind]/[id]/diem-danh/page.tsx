@@ -5,7 +5,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { programId } from "@/lib/access-context";
 import { isAdminNetworkAllowed } from "@/lib/admin-network";
-import { adminViewer, canManageProgramAttendance, globalOperator, isAdministrator, programAttendanceList, programAttendanceNotice, roles, type ProgramAttendanceView } from "@/lib/admin-operations";
+import { adminViewer, canManageProgramAttendance, globalOperator, isSuperAdmin, programAttendanceList, programAttendanceNotice, roles, type ProgramAttendanceView } from "@/lib/admin-operations";
 import { adminPath } from "@/lib/admin-path";
 import { isMailPreview, verificationMode } from "@/lib/mail";
 import { adminCookieName } from "@/lib/store";
@@ -60,7 +60,7 @@ export default async function ProgramAttendancePage({ params, searchParams }: {
   };
 
   return <AdminWorkspace name={viewer.name} role={roles[viewer.role]} title={moduleTitles[kind]} current={kind}
-    links={adminModuleLinks(viewer)} mailPreview={isAdministrator(viewer) && isMailPreview()}>
+    links={adminModuleLinks(viewer)} mailPreview={isSuperAdmin(viewer) && isMailPreview()}>
     <div className="ops-program-detail" data-color={adminNavigation[kind].color}>
       <div className="admin-page-intro ops-module-intro">
         <AdminBackLink href={managementPath} destination="chi tiết chương trình" />

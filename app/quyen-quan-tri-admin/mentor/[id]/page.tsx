@@ -7,7 +7,7 @@ import { CalendarDays, CalendarPlus, MapPin, Pencil, UserRound } from "lucide-re
 import { adminPath } from "@/lib/admin-path";
 import { mentorList, mentorSlots, slotTime } from "@/lib/booking";
 import { adminModuleLinks, moduleTitles } from "../../panels";
-import { isAdministrator, roles } from "@/lib/admin-operations";
+import { isSuperAdmin, roles } from "@/lib/admin-operations";
 import { isMailPreview } from "@/lib/mail";
 import AdminWorkspace from "../../admin-workspace";
 import { MentorProfileForm, MentorScheduleManager, MentorStatusForm } from "../management";
@@ -31,7 +31,7 @@ export default async function ManageMentorPage({ params, searchParams }: {
     result === "photo" ? "Ảnh cần là JPG, PNG hoặc WebP và không vượt quá 5 MB." :
       result ? "Chưa lưu được. Kiểm tra thông tin, khung giờ và các lịch đã có." : "";
   return <AdminWorkspace name={viewer.name} role={roles[viewer.role]} title={moduleTitles.mentor} current="mentor"
-    links={adminModuleLinks(viewer)} mailPreview={isAdministrator(viewer) && isMailPreview()}>
+    links={adminModuleLinks(viewer)} mailPreview={isSuperAdmin(viewer) && isMailPreview()}>
     <div className="mentor-route" data-color="violet">
       <header className="mentor-route-heading">
         <AdminBackLink href={`${adminPath}?m=mentor`} destination="danh sách Mentor" />

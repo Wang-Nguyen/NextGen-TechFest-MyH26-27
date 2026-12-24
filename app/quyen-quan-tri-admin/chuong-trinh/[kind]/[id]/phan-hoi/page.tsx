@@ -3,7 +3,7 @@ import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { programId } from "@/lib/access-context";
 import { isAdminNetworkAllowed } from "@/lib/admin-network";
-import { adminViewer, isAdministrator, programPreview, roles } from "@/lib/admin-operations";
+import { adminViewer, isSuperAdmin, programPreview, roles } from "@/lib/admin-operations";
 import { adminPath } from "@/lib/admin-path";
 import { isMailPreview } from "@/lib/mail";
 import { adminCookieName } from "@/lib/store";
@@ -28,7 +28,7 @@ export default async function ProgramResponsesPage({ params, searchParams }: {
   const { trang } = await searchParams;
   const requestedPage = typeof trang === "string" ? Number(trang) : 1;
   return <AdminWorkspace name={viewer.name} role={roles[viewer.role]} title={moduleTitles[kind]} current={kind}
-    links={adminModuleLinks(viewer)} mailPreview={isAdministrator(viewer) && isMailPreview()}>
+    links={adminModuleLinks(viewer)} mailPreview={isSuperAdmin(viewer) && isMailPreview()}>
     <div className="ops-program-detail" data-color={adminNavigation[kind].color}>
       <div className="admin-page-intro ops-module-intro">
         <AdminBackLink href={programManagementPath(kind, id)} destination="chi tiết chương trình" />

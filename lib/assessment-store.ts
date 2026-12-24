@@ -272,13 +272,13 @@ export function latestReleasedAssessments(email: string) {
 
 // The latest Admin assignment for this draft supersedes any previous one.
 export function assignedReviewer(id: string) {
-  return String(one("SELECT target FROM ops_audit WHERE role='administrator' AND action=? ORDER BY id DESC LIMIT 1",
+  return String(one("SELECT target FROM ops_audit WHERE role IN ('super','administrator') AND action=? ORDER BY id DESC LIMIT 1",
     "assessment.reviewer."+id)?.target ?? "");
 }
 
 export function assignReviewer(actor: Actor, id: string, reviewer: string) {
   withWrite(() => {
-    rule(actor.role==="administrator" && one("SELECT 1 FROM ops_assessment_versions WHERE id=? AND author=? AND state='draft'",id,actor.id),
+    rule(["super","administrator"].includes(actor.role) && one("SELECT 1 FROM ops_assessment_versions WHERE id=? AND author=? AND state='draft'",id,actor.id),
       "Chỉ Admin được giao bản nháp của mình.");
     rule(!reviewer || canPublishAssessment(id,reviewer),"Người soạn đề không thể tự thẩm định.");
     recordAudit(actor,"assessment.reviewer."+id,reviewer);
@@ -286,13 +286,13 @@ export function assignReviewer(actor: Actor, id: string, reviewer: string) {
 }
 
 function requireVersionAccess(actor: Actor, id?: string) {
-  if (actor.role !== "administrator" && id)
+  if (!["super","administrator"].includes(actor.role) && id)
     rule(one("SELECT 1 FROM ops_assessment_versions WHERE id=? AND author=?",id,actor.id),"Bạn không có quyền với bộ đề này.");
 }
 
 // Historically question imports logged only the track. Keep unattributed questions private.
 function questionFilter(actor: Actor) {
-  return actor.role==="administrator" ? "1=1" :
+  return ["super","administrator"].includes(actor.role) ? "1=1" :
     "id IN (SELECT target FROM ops_audit WHERE action='assessment.question-create' AND role<>'administrator')";
 }
 
@@ -356,7 +356,7 @@ export function setOnlineState(actor: Actor, id: string, state: string) {
     if (state === "published") {
       rule(canPublishAssessment(id,actor.id),"Cần người khác thẩm định và công bố bộ đề do bạn soạn hoặc chỉnh sửa.");
       validateDefinition(definitionFor(row));
-      if (!delegated && actor.role!=="administrator") rule(!one("SELECT 1 FROM ops_assessment_versions WHERE family=? AND author='administrator' AND state='published'",row.family),"Không thể thay thế bộ đề của Admin.");
+      if (!delegated && !["super","administrator"].includes(actor.role)) rule(!one("SELECT 1 FROM ops_assessment_versions WHERE family=? AND author='administrator' AND state='published'",row.family),"Không thể thay thế bộ đề của Admin.");
       write("UPDATE ops_assessment_versions SET state='closed' WHERE family=? AND id<>? AND state='published'", row.family, id);
     }
     write("UPDATE ops_assessment_versions SET state=?,published_at=? WHERE id=?",
@@ -432,7 +432,7 @@ export function renameOnlineVersion(actor: Actor, id: string, title: string) {
 
 export function deleteOnlineVersion(actor: Actor, id: string) {
   requireVersionAccess(actor,id);
-  rule(actor.role === "administrator" || actor.role === "super", "Chỉ quản trị viên được xóa bộ đề.");
+  rule(["super","administrator"].includes(actor.role), "Chỉ quản trị viên được xóa bộ đề.");
   withWrite(() => {
     const version = one("SELECT state,published_at FROM ops_assessment_versions WHERE id=?", id);
     rule(version, "Không tìm thấy bộ đề.");
@@ -459,12 +459,12 @@ export function assessmentAttemptReview(versionId: string, id: string) {
 }
 
 export function assessmentVersions(actor: Actor) {
-  const restricted = actor.role!=="administrator";
+  const restricted = !["super","administrator"].includes(actor.role);
   return all(`SELECT id,title,track,state,version,published_at,author,
     CASE WHEN EXISTS (SELECT 1 FROM ops_audit WHERE target=v.id AND action='assessment.hide') THEN 1 ELSE 0 END AS hidden
     FROM ops_assessment_versions v
     WHERE ?=1 OR v.author<>'administrator' OR (v.state='draft' AND ?=(
-      SELECT a.target FROM ops_audit a WHERE a.role='administrator' AND a.action='assessment.reviewer.' || v.id
+      SELECT a.target FROM ops_audit a WHERE a.role IN ('super','administrator') AND a.action='assessment.reviewer.' || v.id
       ORDER BY a.id DESC LIMIT 1))
     ORDER BY created_at DESC,id`,Number(!restricted),actor.id);
 }
@@ -472,7 +472,7 @@ export function assessmentVersions(actor: Actor) {
 export function assessmentVersion(id: string, actor: Actor, review = false) {
   const row = one("SELECT * FROM ops_assessment_versions WHERE id=?", id);
   if (!row) return;
-  const reviewOnly = actor.role!=="administrator" && row.author!==actor.id;
+  const reviewOnly = !["super","administrator"].includes(actor.role) && row.author!==actor.id;
   if (reviewOnly && row.author==="administrator" && !(review && row.state==="draft" && assignedReviewer(id)===actor.id)) return;
   const definition = definitionFor(row);
   const fromBank = new Set(all("SELECT question_id FROM ops_assessment_question_use WHERE version_id=?", id).map(item => String(item.question_id)));
@@ -545,12 +545,12 @@ export function bankQuestions(track: AssessmentTrack, search = "", page = 1, arc
   const total = Number(one(`SELECT COUNT(*) AS count ${where}`, ...args)?.count);
   const pageNumber = Math.min(Number.isSafeInteger(page) ? Math.max(1, page) : 1, Math.max(1, Math.ceil(total / size)));
   const items = all(`SELECT id,body,(SELECT actor FROM ops_audit WHERE target=ops_assessment_questions.id AND action='assessment.question-create' ORDER BY id LIMIT 1) AS creator ${where} ORDER BY updated_at DESC,id LIMIT ? OFFSET ?`, ...args, size, (pageNumber - 1) * size)
-    .map(row => ({ id: String(row.id), editable:actor.role==="administrator" || row.creator===actor.id, question: parse<AssessmentDefinition["questions"][number]>(row.body) }));
+    .map(row => ({ id: String(row.id), editable:["super","administrator"].includes(actor.role) || row.creator===actor.id, question: parse<AssessmentDefinition["questions"][number]>(row.body) }));
   return { items, total, page: pageNumber };
 }
 
 export function bankQuestion(id: string, actor: Actor) {
-  const row = one(`SELECT id,track,body,archived_at FROM ops_assessment_questions WHERE id=? AND ${questionFilter(actor)} AND (?=1 OR ?=(SELECT actor FROM ops_audit WHERE target=ops_assessment_questions.id AND action='assessment.question-create' ORDER BY id LIMIT 1))`, id, Number(actor.role==="administrator"),actor.id);
+  const row = one(`SELECT id,track,body,archived_at FROM ops_assessment_questions WHERE id=? AND ${questionFilter(actor)} AND (?=1 OR ?=(SELECT actor FROM ops_audit WHERE target=ops_assessment_questions.id AND action='assessment.question-create' ORDER BY id LIMIT 1))`, id, Number(["super","administrator"].includes(actor.role)),actor.id);
   return row && { id, track: row.track as AssessmentTrack, body: String(row.body), archived: row.archived_at !== null };
 }
 
@@ -587,11 +587,11 @@ export function removeBankQuestion(actor: Actor, id: string, deleteQuestion: boo
 
 export function onlineAssessmentMedia(id: string, actor?: Actor) {
   const pattern = '%"/media-danh-gia/'+id+'"%';
-  const staff = actor && (actor.role==="administrator" ||
+  const staff = actor && (["super","administrator"].includes(actor.role) ||
     one(`SELECT 1 FROM ops_assessment_questions WHERE ${questionFilter(actor)} AND body LIKE ?`,pattern) ||
     one(`SELECT 1 FROM ops_assessment_versions v WHERE definition LIKE ? AND
       (author<>'administrator' OR (state='draft' AND ?=(SELECT a.target FROM ops_audit a
-        WHERE a.role='administrator' AND a.action='assessment.reviewer.' || v.id ORDER BY a.id DESC LIMIT 1)))`,pattern,actor.id));
+        WHERE a.role IN ('super','administrator') AND a.action='assessment.reviewer.' || v.id ORDER BY a.id DESC LIMIT 1)))`,pattern,actor.id));
   return one(`SELECT content FROM ops_assessment_media WHERE id=? AND (?=1 OR EXISTS (
     SELECT 1 FROM ops_assessment_versions WHERE published_at IS NOT NULL AND definition LIKE ?
   ))`, id, staff ? 1 : 0, pattern)?.content;

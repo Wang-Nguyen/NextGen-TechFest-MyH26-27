@@ -3288,15 +3288,12 @@ test("all staff roles have scoped navigation and restricted report downloads", a
   await loginOwner(page);
   await expect(page.getByRole("heading",{name:"Tổng quan"})).toBeVisible();
   await page.goto(root+"?m=staff");
-  await expect(page.getByText(/Ma trận phân quyền/)).toHaveCount(0);
+  await expect(page.locator(".staff-extra-filters")).toHaveCount(0);
   const password=randomUUID(), encoded=await hashPassword(password);
   const database=new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
   try {
     for(const [role,main,canExport] of [
-      ["super","staff",true],["operations","events",true],["coordinator","events",true],
-      ["school","tests",true],["checkin","events",false],["mentor","my-mentor",false],
-      ["judge","contests",false],["editor","content",false],["approver","news-review",false],
-      ["auditor","reports",true],
+      ["super","staff",true],["administrator","events",true],["editor","content",false],
     ] as const) {
       const user=randomUUID();
       await page.context().clearCookies();
@@ -3312,7 +3309,7 @@ test("all staff roles have scoped navigation and restricted report downloads", a
       await page.getByRole("button",{name:"Đăng nhập",exact:true}).click();
       await expect(page.locator("nav a[href$='?m="+main+"']").first(),role).toBeVisible();
       const directory = page.locator("nav a[href$='?m=schools']").first();
-      if (role==="operations" || role==="super") await expect(directory).toBeVisible();
+      if (role==="administrator" || role==="super") await expect(directory).toBeVisible();
       else await expect(directory).toHaveCount(0);
       expect((await page.request.get(root+"/bao-cao/csv")).status(),role).toBe(canExport?200:403);
       for(const width of [390,768,1366]){
@@ -3321,6 +3318,10 @@ test("all staff roles have scoped navigation and restricted report downloads", a
       }
       await page.goto(root+"?m="+main);
       await expect(page.locator("body")).not.toContainText("Application error");
+      if(role==="editor"){
+        await expect(page.locator("nav a[href$='?m=media']").first()).toBeVisible();
+        await expect(page.locator("nav a[href$='?m=news-review'],nav a[href$='?m=reports']")).toHaveCount(0);
+      }
       if(role!=="super"){
         await page.goto(root+"?m=staff");
         await expect(page.getByRole("alert").filter({hasText:"Bạn không có quyền"})).toBeVisible();
@@ -3332,7 +3333,7 @@ test("all staff roles have scoped navigation and restricted report downloads", a
   } finally {database.close();}
 });
 
-for(const role of ["super","operations"]) test(role+" can only view another mentor profile", async ({page})=>{
+for(const role of ["super","administrator"]) test(role+" can manage another mentor profile", async ({page})=>{
   const root="/quyen-quan-tri-admin";
   await page.goto(root);
   await loginOwner(page);
@@ -3360,13 +3361,11 @@ for(const role of ["super","operations"]) test(role+" can only view another ment
       await page.setViewportSize({width,height:820});
       await page.goto(root+"?m=mentor");
       const actions=page.locator(".mentor-row-actions").filter({has:page.locator('a[href*="'+id+'"]')});
-      await expect(actions.locator("a,button")).toHaveCount(1);
-      await expect(actions.locator("a")).toHaveAttribute("title","Xem hồ sơ");
+      await expect(actions.locator("a,button")).toHaveCount(3);
+      await expect(actions.locator("a").first()).toHaveAttribute("title","Xem hồ sơ");
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
       await page.goto(root+"/mentor/"+id);
-      await expect(page.locator(".mentor-read-bio")).toBeVisible();
-      await expect(page.locator(".mentor-route form,.mentor-route a[href*='them-gio']")).toHaveCount(0);
-      await expect(page.getByText("Sửa hồ sơ",{exact:true})).toHaveCount(0);
+      await expect(page.locator(".mentor-form [name=name]")).toBeVisible();
     }
   } finally {
     db.prepare("DELETE FROM ops_mentor_owners WHERE mentor=?").run(id);
@@ -3375,36 +3374,13 @@ for(const role of ["super","operations"]) test(role+" can only view another ment
   }
 });
 
-test("staff directory shows self and read-only Admin to Super Admin",async ({page})=>{
+test("Super Admin manages accounts and Admin has operational access only",async ({page})=>{
   const root="/quyen-quan-tri-admin";
   await page.goto(root);
   await loginOwner(page);
   await page.goto(root+"?m=staff");
-  for(const width of [1366,375]){
-    await page.setViewportSize({width,height:720});
-    const arrows=page.locator(".staff-extra-filters .ops-select-control > svg");
-    await expect(arrows).toHaveCount(2);
-    for(const arrow of await arrows.all()){
-      const offset=await arrow.evaluate(el=>{
-        const field=el.parentElement!.querySelector("select")!.getBoundingClientRect();
-        const icon=el.getBoundingClientRect();
-        return [Math.round(field.right-icon.right),Math.round(icon.top+icon.height/2-field.top-field.height/2)];
-      });
-      expect(offset).toEqual([16,0]);
-    }
-    const filter=page.getByLabel("Lọc vai trò",{exact:true});
-    await filter.click();
-    await expect(filter).toHaveJSProperty("tagName","SELECT");
-    await expect.poll(()=>filter.evaluate(el=>{
-      const rect=el.getBoundingClientRect();
-      const first=el.querySelector("option")!.getBoundingClientRect();
-      return first.top>=rect.bottom && first.bottom<=innerHeight && first.right<=innerWidth;
-    }),{timeout:3000}).toBe(true);
-    await page.keyboard.press("Escape");
-  }
-  const own=page.locator("tbody tr").filter({hasText:"Tài khoản của bạn"});
-  await expect(own).toBeVisible();
-  await expect(own.getByRole("button",{name:"Xóa",exact:true})).toHaveCount(0);
+  await expect(page.locator("nav a[href$='?m=staff']")).toHaveCount(0);
+  await expect(page.locator(".staff-extra-filters")).toHaveCount(0);
   await page.context().clearCookies();
   const db=new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
   const user=randomUUID(),password=randomUUID();
@@ -3437,8 +3413,8 @@ test("staff directory shows self and read-only Admin to Super Admin",async ({pag
     await page.goto(root+"?m=schools");
     for(const width of [1366,375]){
       await page.setViewportSize({width,height:820});
-      await expect(page.locator("select[name=group] option:disabled").filter({hasText:"Ngày hội cùng vùng"})).toHaveCount(1);
-      await expect(page.locator(".ops-module-intro .admin-scope-badge")).toHaveText("Vạn Tường (van-tuong)");
+      await expect(page.locator("select[name=group] option:enabled").filter({hasText:"Ngày hội cùng vùng"})).toHaveCount(1);
+      await expect(page.locator(".ops-module-intro")).toBeVisible();
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     }
     await page.goto(root+"?m=events");
@@ -3446,13 +3422,39 @@ test("staff directory shows self and read-only Admin to Super Admin",async ({pag
     await page.goto(root+"?m=contests");
     await expect(page.getByText("Cuộc thi cùng vùng",{exact:true}).first()).toBeVisible();
     await page.goto(root+"?m=staff");
+  for(const width of [1366,375]){
+    await page.setViewportSize({width,height:720});
+    const arrows=page.locator(".staff-extra-filters .ops-select-control > svg");
+    await expect(arrows).toHaveCount(2);
+    for(const arrow of await arrows.all()){
+      const offset=await arrow.evaluate(el=>{
+        const field=el.parentElement!.querySelector("select")!.getBoundingClientRect();
+        const icon=el.getBoundingClientRect();
+        return [Math.round(field.right-icon.right),Math.round(icon.top+icon.height/2-field.top-field.height/2)];
+      });
+      expect(offset).toEqual([16,0]);
+    }
+    const filter=page.getByLabel("Lọc vai trò",{exact:true});
+    await filter.click();
+    await expect(filter).toHaveJSProperty("tagName","SELECT");
+    await expect.poll(()=>filter.evaluate(el=>{
+      const rect=el.getBoundingClientRect();
+      const first=el.querySelector("option")!.getBoundingClientRect();
+      return first.top>=rect.bottom && first.bottom<=innerHeight && first.right<=innerWidth;
+    }),{timeout:3000}).toBe(true);
+    await page.keyboard.press("Escape");
+  }
+  const own=page.locator("tbody tr").filter({hasText:"Tài khoản của bạn"});
+  await expect(own).toBeVisible();
+  await expect(own.getByRole("button",{name:"Xóa",exact:true})).toHaveCount(0);
+    await expect(page.getByLabel("Lọc vai trò",{exact:true}).locator("option")).toHaveText(["Tất cả vai trò","Super Admin","Admin","Agency"]);
     for(const width of [1366,375]){
       await page.setViewportSize({width,height:820});
       await expect(own).toContainText("Super Test");
-      await expect(own.locator("button")).toHaveCount(0);
+      await expect(own.getByRole("button",{name:/Xóa|Khóa/})).toHaveCount(0);
       const owner=page.locator("tbody tr").filter({has:page.locator('[data-role="administrator"]')});
-      await expect(owner).toContainText("Chỉ xem");
-      await expect(owner.locator("button,form")).toHaveCount(0);
+      await expect(owner).toContainText("Admin");
+      await expect(owner.getByRole("button",{name:"Sửa",exact:true})).toBeVisible();
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     }
   } finally { db.close(); }

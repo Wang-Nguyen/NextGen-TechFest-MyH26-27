@@ -20,7 +20,10 @@ export const capabilities = {
 export type Capability = keyof typeof capabilities;
 export function eligible(role: Role, key: Capability) {
   if (!Object.hasOwn(capabilities,key)) return false;
-  return role==="administrator" || role==="super" || capabilities[key][1].split(" ").includes(role);
+  if (role==="super") return true;
+  if (role==="administrator") return key!=="audit" && key!=="accounts";
+  if (role==="editor") return key==="author";
+  return  capabilities[key][1].split(" ").includes(role);
 }
 export function permitted(v: Viewer, key: Capability) {
   return eligible(v.role,key) && !v.revoked?.includes(key);

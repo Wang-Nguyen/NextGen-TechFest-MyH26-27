@@ -113,37 +113,21 @@ Trong **Google Auth Platform**, thiết lập **Audience → External** và tạ
 
 | Vai trò | Phạm vi | Mục và quyền chính |
 | --- | --- | --- |
-| **Quản trị viên** (`administrator`) | Toàn hệ thống | Có quyền công bố trực tiếp ngày hội, hạng mục và tin tức khi đủ điều kiện. Có thể sửa thông tin, khóa/mở khóa và xóa tài khoản cấp dưới, cấp lại khóa TOTP, tạo và duyệt Super Admin, gỡ ngày hội đã công bố khỏi website và danh sách quản trị. |
-| **Super Admin** (`super`) | Toàn hệ thống | Vận hành, duyệt và công bố theo quy trình. Xem danh sách nhân sự cấp dưới, có thể tạo và khóa tài khoản nhân sự thông thường. Quyền hiển thị tài khoản Quản trị viên và sửa, xóa nhân sự thuộc Quản trị viên. |
-| **Ban điều hành** (`operations`) | Toàn hệ thống nghiệp vụ | Ngày hội, điểm, trường và đoàn, check-in, đánh giá, cuộc thi và nội dung cá nhân. Duyệt, công bố hoặc cấp suất theo điều kiện của từng nghiệp vụ. |
-| **Điều phối điểm** (`coordinator`) | Một điểm | Quản lý ngày hội, đoàn, check-in, đánh giá tại điểm được giao. |
-| **Nhân viên check-in** (`checkin`) | Một điểm | Ghi nhận có mặt bằng mã tham gia tại điểm được giao. |
-| **Đại diện trường** (`school`) | Một trường | Đăng ký đoàn trên lịch đã công bố, cấp suất cho tài khoản đã đối chiếu đúng trường, xem check-in và tiến độ của trường. |
-| **Mentor** (`mentor`) | Một điểm | Xem danh sách suất, ghi nhận đánh giá và soạn hồ sơ năng lực tại điểm được giao. |
-| **Giám khảo** (`judge`) | Hồ sơ được phân công | Xem thể lệ, bài nộp được phân công và ghi điểm trong giai đoạn chấm. |
-| **Biên tập viên** (`editor`) | Nội dung do mình soạn | Tạo bản nháp, sửa bản nháp của mình và gửi duyệt. |
-| **Người duyệt nội dung** (`approver`) | Nội dung cá nhân | Soạn và gửi bài cho Quản trị viên hoặc Super Admin duyệt. |
-| **Kiểm tra báo cáo** (`auditor`) | Báo cáo và nhật ký | Xem thống kê bài viết cá nhân và tra nhật ký theo phần dữ liệu được hiển thị cho vai trò. |
+| **Super Admin** (`super`) | Toàn hệ thống | Quản lý tài khoản quản trị, phân quyền, bảo mật, cấu hình, nhật ký và toàn bộ nghiệp vụ. |
+| **Admin** (`administrator`) | Nghiệp vụ | Quản lý chương trình, trường, học sinh, đánh giá, duyệt nội dung và báo cáo. |
+| **Agency** (`editor`) | Nội dung cá nhân | Tạo, sửa bản nháp, tải media và gửi duyệt. |
 
-Mỗi nhân sự xem bài viết, thư viện media và thống kê bài viết của mình. Chỉ Quản trị viên và Super Admin quản lý danh mục, truy cập báo cáo vận hành và xử lý bài trong **Duyệt Tin**. Chọn **Duyệt và xuất bản** để đăng ngay hoặc trả bài về bản nháp cho tác giả chỉnh sửa.
+ADMIN01 là Admin. Để khởi tạo Super Admin trên môi trường mới, cấu hình tài khoản riêng bằng `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` và `ADMIN_TOTP_SECRET`. Super Admin mới tạo trên giao diện cần được phê duyệt. Hệ thống chặn tự xóa, tự hạ quyền và khóa Super Admin cuối cùng.
 
-Cả Quản trị viên và Super Admin có thể mời, sửa thông tin, khóa và mở khóa tài khoản người tham gia. Máy chủ kiểm tra quyền theo mục và tiếp tục kiểm tra phạm vi điểm, trường, người soạn hoặc hồ sơ được phân công trước khi thực hiện thao tác. [Quy tắc phân quyền](lib/admin-operations.ts)
+Các mã vai trò cũ được giữ để đối chiếu lịch sử. Tài khoản thuộc vai trò đã ngừng sử dụng không đăng nhập được. Super Admin có thể chuyển tài khoản đó sang một vai trò đang hoạt động. Việc đổi vai trò kết thúc phiên nhân sự cũ.
 
-Trong **Tài khoản và quyền**, Điều phối, check-in, mentor và đại diện trường có thể chọn điểm, trường hoặc vùng cùng loại. Khi sửa nhân sự, để trống ô khóa TOTP để giữ nguyên khóa. Cấp lại khóa sẽ kết thúc các phiên của tài khoản đó.
-
-#### Gán vùng và phân công chương trình
-
-1. Vào **Trường và đơn vị → Vùng quản lý → Tạo vùng quản lý**, đặt tên và chọn một hoặc nhiều đơn vị. Mỗi đơn vị thuộc tối đa một vùng trường. Mở tên vùng để sửa danh sách.
-2. Chọn **Gán tài khoản vào vùng**. Quản trị viên gốc có thể gán Super Admin nhân sự đã duyệt, Ban điều hành và Đại diện trường. Super Admin toàn hệ thống có thể gán hai nhóm sau. Tài khoản cấu hình trên máy chủ không nằm trong danh sách này.
-3. Gán vùng trước khi giao việc. Khi chuyển vùng, tài khoản phải đăng nhập lại, dùng quyền Đại diện trường trong vùng mới, mất quyền chương trình cũ và các việc đã nhận được lưu trữ. Quyền toàn hệ thống của tài khoản đó không còn hiệu lực trong vùng.
-4. Quản trị viên gốc có thể giao việc từ **Công việc chương trình** hoặc cấp quyền giao, duyệt khi tạo ngày hội. Tài khoản khác chỉ thấy chương trình sau khi nhận việc hoặc được cấp quyền tương ứng. Người giao theo dõi việc mình giao. Người duyệt xem bài đã gửi trong phạm vi và không được tự duyệt.
-5. Tài khoản vùng chỉ xem đoàn của đơn vị trong vùng tại ngày hội được phân công. Các đoàn do tài khoản đại diện khác tạo được ẩn cả trong báo cáo và tệp xuất.
+Vùng được giao hiển thị bên cạnh tiêu đề. Super Admin và Admin xem dữ liệu nghiệp vụ toàn hệ thống. Chỉ Super Admin quản lý vùng và thay đổi quyền chương trình.
 
 ### Kích hoạt TOTP
 
-- Tại **Tài khoản Quản trị → ADMIN01 → Sửa**, chỉ chủ tài khoản được đổi tên hiển thị, mật khẩu hoặc khóa TOTP. Tên đăng nhập giữ nguyên. Khi đổi thông tin đăng nhập, xác nhận bằng mật khẩu và mã TOTP hiện tại chưa sử dụng. Nếu đổi khóa, hãy thêm khóa mới vào ứng dụng và xác nhận mã mới trước khi bỏ khóa cũ. Sau khi lưu, những phiên khác sẽ hết hiệu lực.
+- Tại **Tài khoản Quản trị → ADMIN01 → Sửa**, Super Admin có thể đổi tên hiển thị, mật khẩu hoặc khóa TOTP. Tên đăng nhập giữ nguyên. Khi đổi thông tin đăng nhập, xác nhận bằng mật khẩu và mã TOTP hiện tại chưa sử dụng. Nếu đổi khóa, hãy thêm khóa mới vào ứng dụng và xác nhận mã mới trước khi bỏ khóa cũ. Sau khi lưu, những phiên khác sẽ hết hiệu lực.
 - Mật khẩu (dạng mã băm) và khóa mới lưu trong bảng `admin_owner_settings`, được ưu tiên hơn giá trị khởi tạo tương ứng trên Railway. Các bản sao bên ngoài không tự cập nhật.
-- Khi chưa thay đổi thông tin trên website, Quản trị viên chính dùng `ADMIN01`, mật khẩu tương ứng với `OWNER_PASSWORD_HASH` và mã từ khóa `OWNER_TOTP_SECRET` của tài khoản này.
+- Khi chưa thay đổi thông tin trên website, Admin dùng `ADMIN01`, mật khẩu tương ứng với `OWNER_PASSWORD_HASH` và mã từ khóa `OWNER_TOTP_SECRET` của tài khoản này.
 - Trong **Tài khoản Quản trị**, đặt mật khẩu khi tạo tài khoản. Với nhân sự có nhãn **Cần cấp mật khẩu**, chọn **Sửa** và đặt mật khẩu trước khi đăng nhập. Để trống ô mật khẩu mới nếu muốn giữ mật khẩu hiện tại. Chọn **Tạo khóa TOTP**, chuyển riêng khóa cho đúng người nhận và lưu. Super Admin mới cần được Quản trị viên chính duyệt. Super Admin cấu hình qua môi trường dùng `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` và `ADMIN_TOTP_SECRET`.
 - Chỉ Quản trị viên và Super Admin có thể quản lý tài khoản người tham gia và xem lịch của tất cả Mentor.
 

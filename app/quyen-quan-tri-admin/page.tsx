@@ -9,7 +9,7 @@ import { forbidden, redirect } from "next/navigation";
 import { ShieldCheck, ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, ClipboardList, ClipboardCheck, Plus, Ticket, UsersRound } from "lucide-react";
 import { isMailPreview, verificationMode } from "@/lib/mail";
 import { articleSlug } from "@/lib/article-editorial";
-import { rows, directoryScope, adminViewer, workPrograms, audit, can, globalOperator, hasAdminAccess, isAdministrator, reportFor, roles } from "@/lib/admin-operations";
+import { rows, directoryScope, adminViewer, workPrograms, audit, can, globalOperator, hasAdminAccess, isSuperAdmin, isAdministrator, reportFor, roles } from "@/lib/admin-operations";
 import AdminLoginForm from "./login-form";
 import Enrollment from "./owner-enrollment";
 import { hasPasswordHash } from "@/lib/password";
@@ -67,7 +67,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     );
   }
 
-  const mayOpenMailPreview = showMailPreview && isAdministrator(viewer);
+  const mayOpenMailPreview = showMailPreview && isSuperAdmin(viewer);
   if (openMailPreview && mayOpenMailPreview) redirect(`${adminPath}/thu-thu`);
   if ((params.m === "sites" || params.m === "attendance") && canViewAdminModule(viewer,"events")) {
     redirect(`${adminPath}?m=events`);
@@ -86,7 +86,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     query.set("m", "experiences");
     redirect(adminPath + "?" + query);
   }
-  const scope = viewer.scope;
+  const scope = viewer.scope ?? (hasAdminAccess(viewer) ? rows("SELECT scope FROM ops_staff WHERE id=?",viewer.id)[0]?.scope : null);
   const assignedLabel = scope ? rows(`SELECT label FROM ops_zones WHERE id=?
     UNION ALL SELECT label FROM ops_schools WHERE id=?
     UNION ALL SELECT label FROM ops_sites WHERE id=? LIMIT 1`,scope,scope,scope)[0]?.label : null;
@@ -105,7 +105,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const totals = !params.m && can(viewer,"reports") ? reportFor(viewer).reduce<{registered:number;checked:number;complete:number}>((sum,row) => ({
     registered: sum.registered + Number(row.registered), checked: sum.checked + Number(row.checked), complete: sum.complete + Number(row.complete),
   }), { registered:0, checked:0, complete:0 }) : null;
-  const zonesPage = allowed && key === "schools" && params.view === "vung" && isAdministrator(viewer);
+  const zonesPage = allowed && key === "schools" && params.view === "vung" && isSuperAdmin(viewer);
   const zoneTab = zonesPage && (params.them === "vung" || params.them === "phan-cong") ? params.them : undefined;
   const title = zoneTab ? "Tạo vùng quản lý" : zonesPage ? "Vùng quản lý" : allowed && key ? moduleTitles[key] : "Tổng quan";
   const current = allowed ? key : null;
@@ -137,7 +137,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   return (
     <AdminWorkspace name={viewer.name} role={roles[viewer.directoryRole ?? viewer.role]} title={title} current={current}
       links={links} mailPreview={mayOpenMailPreview}>
-      {!params.m && isAdministrator(viewer) && !ownerAuthenticator() && (hasPasswordHash(adminCredentials("administrator").passwordHash)
+      {!params.m && viewer.id==="administrator" && !ownerAuthenticator() && (hasPasswordHash(adminCredentials("administrator").passwordHash)
         ? <Enrollment username={ownerUsername}/>
         : <p className="supporting">Cấu hình mật khẩu quản trị trên máy chủ trước khi kích hoạt TOTP.</p>)}
       {!params.m && <section className="admin-page-intro admin-overview-intro" aria-labelledby="admin-overview-title">

@@ -138,7 +138,7 @@ export async function administerAssessment(_previous: { error?: string; message?
       switch (operation) {
         case "reviewer": {
           const reviewer = String(form.get("reviewer") ?? "");
-          if (viewer.role!=="administrator" || (reviewer && !reviewers().some(person=>person.id===reviewer)))
+          if (!["super","administrator"].includes(viewer.role) || (reviewer && !reviewers().some(person=>person.id===reviewer)))
             throw new AssessmentError("Người thẩm định không hợp lệ.");
           assignReviewer(viewer,id,reviewer);
           break;
@@ -150,7 +150,7 @@ export async function administerAssessment(_previous: { error?: string; message?
         case "delete-version": deleteOnlineVersion(viewer, id); break;
         case "state":
           setOnlineState(viewer, id, String(form.get("state")));
-          if (viewer.role!=="administrator" && !assessmentVersion(id,viewer)) destination=onlineAdminPath;
+          if (!["super","administrator"].includes(viewer.role) && !assessmentVersion(id,viewer)) destination=onlineAdminPath;
           break;
         case "release": releaseOnlineAttempts(viewer, id, optionalId(form.get("attemptId"))); break;
         case "expire": finalizeOnlineAssessment(viewer, id); break;

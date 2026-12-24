@@ -18,10 +18,10 @@ function authenticate(work:()=>string|undefined) {
 
 export function enrollOwner(session:string|undefined, key:string, code:unknown) {
   const secret=normalizeTotpSecret(key);
-  if(!secret || !hasPasswordHash(adminCredentials("administrator").passwordHash) || adminViewer(session)?.role!=="administrator" || !recordAdminLoginAttempt("owner-enrollment")) return;
+  if(!secret || !hasPasswordHash(adminCredentials("administrator").passwordHash) || adminViewer(session)?.id!=="administrator" || !recordAdminLoginAttempt("owner-enrollment")) return;
   return authenticate(()=>{
     const tick=totpTick(secret,code);
-    if(tick===undefined || ownerAuthenticator() || adminViewer(session)?.role!=="administrator") return;
+    if(tick===undefined || ownerAuthenticator() || adminViewer(session)?.id!=="administrator") return;
     db().prepare("INSERT INTO admin_authenticators(email,secret,last_tick,recovery_codes) VALUES(?,?,?,?)")
       .run(administratorEmail,secret,tick,"[]");
     if(!redeemTotp("administrator",tick)) return;
@@ -63,7 +63,8 @@ export async function signInWithTotp(username:string,password:unknown,code:unkno
 
 export async function updateOwner(session:string|undefined, form:FormData) {
   const denied="Phiên quản trị không hợp lệ hoặc đã hết hạn.";
-  if(adminViewer(session)?.role!=="administrator") return {error:denied};
+  const actor=adminViewer(session);
+  if(!actor || (actor.id!=="administrator" && actor.role!=="super")) return {error:denied};
   const value=(name:string)=>String(form.get(name)??"");
   const label=value("label").trim();
   if(!label || label.length>160 || label.includes("\0")) return {error:"Tên hiển thị không hợp lệ."};
@@ -87,7 +88,7 @@ export async function updateOwner(session:string|undefined, form:FormData) {
   let error=denied;
   const token=authenticate(()=>{
     const viewer=adminViewer(session);
-    if(viewer?.role!=="administrator") return;
+    if(!viewer || viewer.id!==actor.id || viewer.role!==actor.role) return;
     if(changing){
       const tick=oldKey && totpTick(oldKey,value("currentCode"));
       const nextTick=secret ? totpTick(secret,value("newCode")) : undefined;
@@ -95,22 +96,22 @@ export async function updateOwner(session:string|undefined, form:FormData) {
         error="Mã xác nhận khóa mới không đúng. Hãy quét mã QR mới và nhập lại.";
         return;
       }
-      if(typeof tick!=="number" || !redeemTotp(viewer.id,tick)){
+      if(typeof tick!=="number" || !redeemTotp("administrator",tick)){
         error="Mã TOTP hiện tại không đúng hoặc đã dùng. Hãy đợi mã tiếp theo.";
         return;
       }
-      if(nextTick!==undefined && nextTick>tick) redeemTotp(viewer.id,nextTick);
+      if(nextTick!==undefined && nextTick>tick) redeemTotp("administrator",nextTick);
       revokeAdminSessions("administrator");
     }
     db().prepare(`INSERT INTO admin_owner_settings(id,label,password_hash,totp_secret) VALUES(?,?,?,?)
       ON CONFLICT(id) DO UPDATE SET label=excluded.label,
         password_hash=COALESCE(excluded.password_hash,admin_owner_settings.password_hash),
         totp_secret=COALESCE(excluded.totp_secret,admin_owner_settings.totp_secret)`)
-      .run(viewer.id,label,nextHash,secret??null);
-    audit(viewer,"staff.edit",viewer.id);
-    if(password) audit(viewer,"auth.password-change",viewer.id);
-    if(secret) audit(viewer,"auth.totp-change",viewer.id);
-    return changing ? startAdminSession("administrator") : session;
+      .run("administrator",label,nextHash,secret??null);
+    audit(viewer,"staff.edit","administrator");
+    if(password) audit(viewer,"auth.password-change","administrator");
+    if(secret) audit(viewer,"auth.totp-change","administrator");
+    return changing && viewer.id==="administrator" ? startAdminSession("administrator") : session;
   });
   return token ? {token} : {error};
 }

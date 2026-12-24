@@ -15,7 +15,7 @@ export async function assessmentAdmin() {
 
 export function reviewers() {
   const people = rows(`SELECT s.id,s.label FROM ops_staff s JOIN ops_super_admins a ON a.staff_id=s.id
-    WHERE s.active=1 AND (s.role='operations' OR (s.role='super' AND a.approved_at IS NOT NULL))
+    WHERE s.active=1 AND (s.role='administrator' OR (s.role='super' AND a.approved_at IS NOT NULL))
     ORDER BY s.label`).map(r=>({id:String(r.id),label:String(r.label)}));
   const bootstrap = configuredAdmin("super");
   if (bootstrap?.active) people.push({id:bootstrap.id,label:bootstrap.label});

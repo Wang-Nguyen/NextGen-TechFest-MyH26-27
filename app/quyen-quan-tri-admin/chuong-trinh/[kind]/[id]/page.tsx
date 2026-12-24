@@ -8,7 +8,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ClipboardCheck, UsersRound } from "lucide-react";
 import { programId } from "@/lib/access-context";
-import { adminViewer, canManageProgramAttendance, canReadProgramResponses, isAdministrator, roles } from "@/lib/admin-operations";
+import { adminViewer, canManageProgramAttendance, canReadProgramResponses, isSuperAdmin, roles } from "@/lib/admin-operations";
 import { isMailPreview } from "@/lib/mail";
 import { adminCookieName } from "@/lib/store";
 import AdminWorkspace from "../../../admin-workspace";
@@ -30,7 +30,7 @@ export default async function ProgramManagementPage({ params }: { params: Promis
   const color = adminNavigation[kind].color;
 
   return <AdminWorkspace name={viewer.name} role={roles[viewer.role]} title={moduleTitles[kind]} current={kind}
-    links={adminModuleLinks(viewer)} mailPreview={isAdministrator(viewer) && isMailPreview()}>
+    links={adminModuleLinks(viewer)} mailPreview={isSuperAdmin(viewer) && isMailPreview()}>
     <div className="ops-program-detail" data-color={color}>
       <div className="admin-page-intro ops-module-intro">
         <AdminBackLink href={`${adminPath}?m=${kind}`} destination={kind === "events" ? "danh sách ngày hội" : "danh sách hạng mục thi"} />

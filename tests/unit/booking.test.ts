@@ -17,6 +17,7 @@ import type { Viewer } from "../../lib/admin-operations";
 
 const globals = globalThis as typeof globalThis & { techfestDb?: ReturnType<typeof db> };
 const admin: Viewer = { id: "administrator", name: "Admin", role: "administrator", scope: null };
+const root:Viewer={...admin,id:"root",role:"super"};
 const other: Viewer = { id: "mentor", name: "Mentor", role: "mentor", scope: null };
 const now = Date.UTC(2026, 11, 1, 0);
 let directory: string;
@@ -49,7 +50,7 @@ it("limits foreign mentor profiles to viewing even for privileged operators",()=
   const id=createMentor("QuangND","IT",creator);
   expect(createSlot(id,"09:00","10:00")).toBe(true);
   const slot=String(mentorSlots(id)[0].id);
-  for(const role of ["super","operations"] as const){
+  for(const role of ["editor","operations"] as const){
     const viewer={...creator,role,id:"another"};
     expect(mentorList(viewer).find(m=>m.id===id)?.editable).toBe(0);
     const form=new FormData();
@@ -63,6 +64,7 @@ it("limits foreign mentor profiles to viewing even for privileged operators",()=
     }
   }
   expect(mentorList(creator)[0].editable).toBe(1);
+  expect(mentorList(root)[0].editable).toBe(1);
   const form=new FormData();
   form.set("id",id);
   form.set("action","delete");
@@ -215,24 +217,25 @@ it("uses the configured ADMIN01 authenticator without email login",async()=>{
 
 it("checks active status and TOTP for regular staff and requires Super Admin approval",async()=>{
   database.exec("INSERT INTO ops_schools VALUES('unit','Unit')");
-  for(const role of ["operations","super"]) {
+  for(const role of ["editor","administrator","super"]) {
     const form=new FormData();
-    for(const [key,value] of Object.entries({operation:"add",scope:"unit",role,label:role,username:"test-"+role,totpSecret:"A".repeat(32)})) form.set(key,value);
-    await perform(admin,"staff",form,"preview",await hashPassword(password));
+    for(const [key,value] of Object.entries({operation:"add",scope:"",role,label:role,username:"test-"+role,totpSecret:"A".repeat(32)})) form.set(key,value);
+    await perform(root,"staff",form,"preview",await hashPassword(password));
     const id=String(rows("SELECT id FROM ops_staff WHERE role=?",role)[0].id);
     if(role==="super") {
       expect(await signInWithTotp("test-"+role,password,codeAt(now))).toBeUndefined();
       const approve=new FormData();
       approve.set("id",id);
       approve.set("operation","approve");
-      await perform(admin,"staff",approve,"preview");
+      await perform(root,"staff",approve,"preview");
     }
     expect(await signInWithTotp("test-"+role,"incorrect",codeAt(now))).toBeUndefined();
     const token=await signInWithTotp("test-"+role,password,codeAt(now));
     const viewer=adminViewer(token)!;
-    expect(viewer.directoryRole).toBe(role);
-    expect(can(viewer,"schools")).toBe(true);
-    expect(can(viewer,"participants")).toBe(role==="super");
+    expect(viewer.role).toBe(role);
+    expect(can(viewer,"schools")).toBe(role!=="editor");
+    expect(can(viewer,"staff")).toBe(role==="super");
+    expect(can(viewer,"participants")).toBe(role!=="editor");
     expect(await signInWithTotp("test-"+role,password,codeAt(now))).toBeUndefined();
     database.prepare("UPDATE ops_staff SET active=0 WHERE id=?").run(id);
     expect(adminViewer(token)).toBeUndefined();
@@ -245,10 +248,10 @@ it("requires a password for legacy staff, allows a reset and invalidates old ses
   expect(await signInWithTotp("legacy","disabled",codeAt(now))).toBeUndefined();
   const form=new FormData();
   for(const [key,value] of Object.entries({operation:"edit",id:"legacy",username:"legacy",label:"Legacy"})) form.set(key,value);
-  await perform(admin,"staff",form,"preview",await hashPassword(password));
+  await perform(root,"staff",form,"preview",await hashPassword(password));
   const token=await signInWithTotp("legacy",password,codeAt(now));
   expect(adminViewer(token)?.id).toBe("legacy");
-  await perform(admin,"staff",form,"preview",await hashPassword("new-password"));
+  await perform(root,"staff",form,"preview",await hashPassword("new-password"));
   expect(adminViewer(token)).toBeUndefined();
   vi.mocked(Date.now).mockReturnValue(now+30000);
   expect(await signInWithTotp("legacy",password,codeAt(now+30000))).toBeUndefined();
@@ -336,8 +339,8 @@ it("only lets the owner rotate credentials, and never partially applies invalid 
 it("recovers staff TOTP once and revokes existing sessions",async()=>{
   const form=new FormData();
   database.exec("INSERT INTO ops_schools VALUES('unit','Unit')");
-  for(const [key,value] of Object.entries({operation:"add",scope:"unit",role:"operations",label:"Ops",username:"recover-test",totpSecret:"A".repeat(32)})) form.set(key,value);
-  await perform(admin,"staff",form,"preview",await hashPassword(password));
+  for(const [key,value] of Object.entries({operation:"add",scope:"",role:"editor",label:"Ops",username:"recover-test",totpSecret:"A".repeat(32)})) form.set(key,value);
+  await perform(root,"staff",form,"preview",await hashPassword(password));
   const token=await signInWithTotp("recover-test",password,codeAt(now));
   expect(adminViewer(token)).toBeDefined();
   vi.mocked(Date.now).mockReturnValue(now+30000);

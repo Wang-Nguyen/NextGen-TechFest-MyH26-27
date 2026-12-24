@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { adminPath } from "@/lib/admin-path";
-import { adminViewer, can, globalOperator, isAdministrator, roles } from "@/lib/admin-operations";
+import { adminViewer, can, globalOperator, isSuperAdmin, roles } from "@/lib/admin-operations";
 import { isMailPreview } from "@/lib/mail";
 import { adminCookieName } from "@/lib/store";
 import AdminWorkspace from "../../../admin-workspace";
@@ -23,7 +23,7 @@ export default async function ProgramCreationPage({ params }: { params: Promise<
   if (!can(viewer, kind) || !globalOperator(viewer)) notFound();
 
   return <AdminWorkspace name={viewer.name} role={roles[viewer.role]} title={moduleTitles[kind]} current={kind}
-    links={adminModuleLinks(viewer)} mailPreview={isAdministrator(viewer) && isMailPreview()}>
+    links={adminModuleLinks(viewer)} mailPreview={isSuperAdmin(viewer) && isMailPreview()}>
     <div className="ops-program-detail" data-color={adminNavigation[kind].color}>
       <div className="admin-page-intro ops-module-intro">
         <AdminBackLink href={listPath} destination={kind === "events" ? "danh sách ngày hội" : "danh sách hạng mục thi"} />

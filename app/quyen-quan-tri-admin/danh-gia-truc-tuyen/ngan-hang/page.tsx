@@ -42,7 +42,7 @@ export default async function DocumentBank() {
             <td><div className="review-icons">
               {Boolean(Number(item.pdf)) && <a href={`${adminPath}/bai-danh-gia/${item.id}/tai-ve`} aria-label="Tải PDF" title="Tải PDF"><Download size={18} aria-hidden /></a>}
               <Link href={href} title="Xem đề và thiết lập tự chấm" aria-label="Xem đề và thiết lập tự chấm"><ClipboardCheck size={18} aria-hidden /></Link>
-              {hasAdminAccess(viewer) && (viewer.role==="administrator" || item.author===viewer.id) && <OperationForm iconOnly operation="bank-delete" module="tests" record={String(item.id)} label="Xóa đề tài liệu"
+              {hasAdminAccess(viewer) && (["super","administrator"].includes(viewer.role) || item.author===viewer.id) && <OperationForm iconOnly operation="bank-delete" module="tests" record={String(item.id)} label="Xóa đề tài liệu"
                 buttonIcon={<Trash2 size={18} aria-hidden />} buttonTone="danger"
                 confirmation={{ actionLabel: "Xóa đề", message: `Xóa vĩnh viễn “${item.title}” cùng tài liệu và đáp án? Các bản trực tuyến đã tạo vẫn được giữ.` }} />}
             </div></td>

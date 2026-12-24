@@ -27,18 +27,27 @@ import { contestTeamRegistration, readTeamRegistration, type TeamRegistration } 
 import { contestFields, contestFormats, editorialData, eventFields, eventRegistrationDeadline, localProgramDateTime, maxProgramCapacity, missingProgramFields, programRegistrationStatus, programSchedule, programTimePattern, registrationAnswerLimits, registrationQuestions, teamSizeError, validProgramDay, type ProgramKind } from "./program-editorial";
 
 export const roles = {
-  administrator: "Quản trị viên",
   super: "Super Admin",
+  administrator: "Admin",
+  editor: "Agency",
   operations: "Ban điều hành",
   coordinator: "Điều phối điểm",
   checkin: "Nhân viên check-in",
   school: "Đại diện trường",
   mentor: "Mentor",
   judge: "Giám khảo",
-  editor: "Biên tập viên",
+
   approver: "Người duyệt nội dung",
   auditor: "Kiểm tra báo cáo",
 } as const;
+// Other role codes remain for displaying historical audits only.
+export const activeRoles = {super:roles.super, administrator:roles.administrator, editor:roles.editor};
+export function activeRole(value:unknown): value is keyof typeof activeRoles {
+  return typeof value==="string" && Object.hasOwn(activeRoles,value);
+}
+export function isSuperAdmin(viewer:Viewer | undefined) {
+  return viewer?.role==="super";
+}
 export type Role = keyof typeof roles;
 export type Viewer = { directoryRole?: "super" | "operations"; revoked?: Capability[]; id: string; name: string; role: Role; scope: string | null };
 
@@ -59,6 +68,7 @@ export type Module = keyof typeof permissions;
 
 export function can(viewer: Viewer, module: Module) {
   if (!Object.hasOwn(permissions,module)) return false;
+  if (module==="staff" || module==="audit") return isSuperAdmin(viewer);
   if (module==="schools") return (globalOperator(viewer) || !!viewer.directoryRole) && !viewer.revoked?.includes("schools");
   if (module==="reports") return permitted(viewer,"reports") && (viewer.role!=="school" || !!viewer.scope);
   if (module==="content") return permitted(viewer,"author") || permitted(viewer,"moderate");
@@ -69,9 +79,8 @@ export function hasAdminAccess(viewer: Viewer | undefined): viewer is Viewer & {
   return viewer?.role === "administrator" || viewer?.role === "super";
 }
 
-export function isAdministrator(viewer: Viewer | undefined): viewer is Viewer & { role: "administrator" } {
-  return viewer?.role === "administrator";
-}
+// Operational administration is shared. System settings and security require isSuperAdmin.
+export function isAdministrator(viewer: Viewer | undefined):boolean { return hasAdminAccess(viewer); }
 
 let initialized: ReturnType<typeof db> | undefined;
 
@@ -418,12 +427,10 @@ export function adminViewer(token?: string): Viewer | undefined {
   const row = one(`SELECT a.id,a.label,a.role,a.scope FROM ops_staff_sessions s
     JOIN ops_staff a ON a.id=s.staff_id JOIN ops_super_admins p ON p.staff_id=a.id
     WHERE s.token_hash=? AND s.expires>? AND a.active=1 AND (a.role<>'super' OR p.approved_at IS NOT NULL)`,
-    hash("password-totp:"+token), Date.now());
-  if (row && row.role !== "administrator" && Object.hasOwn(roles,String(row.role))) {
-    // Keep the configured role and apply the assigned unit independently.
-    const role = row.role;
-    const revoked=rows("SELECT capability FROM ops_role_restrictions WHERE role=?",role).map(r=>r.capability as Capability);
-    return { ...(row.scope && (role === "operations" || role === "super") ? {directoryRole: row.role as "operations" | "super"} : {}), id:String(row.id), name:String(row.label), role:role as Role, scope:row.scope as string|null, ...(revoked.length?{revoked}:{}) };
+    hash("password-totp-v2:"+token), Date.now());
+  if (row && activeRole(row.role)) {
+    const revoked=row.role==="editor" ? rows("SELECT capability FROM ops_role_restrictions WHERE role='editor'").map(r=>r.capability as Capability) : [];
+    return {id:String(row.id),name:String(row.label),role:row.role,scope:null,...(revoked.length?{revoked}:{})};
   }
 }
 
@@ -431,12 +438,12 @@ export function staffAccount(username: string) {
   const row = one(`SELECT a.id,a.role,a.password_hash,p.totp_secret FROM ops_staff a
     LEFT JOIN ops_super_admins p ON p.staff_id=a.id
     WHERE a.username=? AND a.active=1 AND (a.role<>'super' OR p.approved_at IS NOT NULL)`, username);
-  if (!row || !Object.hasOwn(roles, String(row.role)) || row.role === "administrator") return;
+  if (!row || !activeRole(row.role)) return;
   return { id: String(row.id), role: row.role as Role, passwordHash: String(row.password_hash), totpSecret: row.totp_secret as string | null };
 }
 
 export function activeSchoolAccount(id: string) {
-  return Boolean(/^[a-f0-9-]{36}$/.test(id) && one("SELECT 1 FROM ops_staff WHERE id=? AND role='school' AND active=1", id));
+  return activeRole("school") && !!one("SELECT 1 FROM ops_staff WHERE id=? AND role='school' AND active=1",id);
 }
 
 export function schoolSignInPath(id: string) {
@@ -446,14 +453,14 @@ export function schoolSignInPath(id: string) {
 export function startStaffSession(id: string) {
   const token = newToken();
   run("DELETE FROM ops_staff_sessions WHERE expires<=?", Date.now());
-  run("INSERT INTO ops_staff_sessions VALUES(?,?,?)", hash("password-totp:"+token), id, Date.now() + sessionDuration);
+  run("INSERT INTO ops_staff_sessions VALUES(?,?,?)", hash("password-totp-v2:"+token), id, Date.now() + sessionDuration);
   const staff = one("SELECT role,label,scope FROM ops_staff WHERE id=?", id);
   if (staff) audit({ id, name: String(staff.label), role: staff.role as Role, scope: staff.scope as string | null }, "auth.login", id);
   return token;
 }
 
 export function endStaffSession(token?: string) {
-  if (token && /^[a-f0-9]{64}$/.test(token)) run("DELETE FROM ops_staff_sessions WHERE token_hash=?", hash("password-totp:"+token));
+  if (token && /^[a-f0-9]{64}$/.test(token)) run("DELETE FROM ops_staff_sessions WHERE token_hash=?", hash("password-totp-v2:"+token));
 }
 
 export function redeemTotp(account: string, tick: number) {
@@ -523,7 +530,7 @@ const owners = {
 } satisfies Record<Resource,string>;
 
 export function ownsResource(v: Pick<Viewer,"id"|"role">, kind:Resource, id:string) {
-  if (v.role==="administrator") return true;
+  if (v.role==="administrator" || v.role==="super") return true;
   const owner=one("SELECT ("+owners[kind]+") AS owner",id)?.owner;
   // Built-in activities start without an author until their first configuration.
   return owner===v.id || (kind==="experiences" && owner==null);
@@ -531,11 +538,11 @@ export function ownsResource(v: Pick<Viewer,"id"|"role">, kind:Resource, id:stri
 
 // Column expressions are fixed by the calling query. User-supplied IDs are bound separately.
 export function visibleResource(viewer: Pick<Viewer,"role">, resource: Resource, column: string) {
-  return viewer.role === "administrator" ? "1=1" : column+" NOT IN ("+protectedIds[resource]+")";
+  return viewer.role === "administrator" || viewer.role==="super" ? "1=1" : column+" NOT IN ("+protectedIds[resource]+")";
 }
 
 export function protectedResource(viewer: Pick<Viewer,"role">, resource: Resource, id: string) {
-  return viewer.role !== "administrator" && !!id && !!one("SELECT 1 WHERE ? IN ("+protectedIds[resource]+")",id);
+  return viewer.role !== "administrator" && viewer.role!=="super" && !!id && !!one("SELECT 1 WHERE ? IN ("+protectedIds[resource]+")",id);
 }
 
 export function canModerateArticle(v:Viewer,id:string) {
@@ -574,7 +581,7 @@ export function schoolsFor(viewer: Viewer) {
     WHEN 'administrator' THEN ? WHEN 'bootstrap' THEN ? ELSE log.actor END)
     FROM ops_audit log LEFT JOIN ops_staff a ON a.id=log.actor
     WHERE log.target=h.id AND log.action='schools.school' ORDER BY log.recorded LIMIT 1) AS creator` : "";
-  return rows(`SELECT h.id,h.label,CASE WHEN ?='administrator' OR ?=(SELECT actor FROM ops_audit WHERE target=h.id AND action='schools.school' ORDER BY id LIMIT 1) THEN 1 ELSE 0 END AS editable,${schoolDeletionStatus} AS deletion_status${creator} FROM ops_schools h
+  return rows(`SELECT h.id,h.label,CASE WHEN ? IN ('super','administrator') OR ?=(SELECT actor FROM ops_audit WHERE target=h.id AND action='schools.school' ORDER BY id LIMIT 1) THEN 1 ELSE 0 END AS editable,${schoolDeletionStatus} AS deletion_status${creator} FROM ops_schools h
     WHERE ${scopeFilter("h.id","school")} ORDER BY h.rowid DESC`,
     viewer.role,viewer.id,...(creator ? [ownerUsername,configuredAdmin("super")?.username ?? "Super Admin"] : []),schoolScope(viewer));
 }
@@ -805,13 +812,6 @@ function validateStaffUsername(username: string, staffId?: string) {
   "Tên đăng nhập không hợp lệ hoặc không khả dụng.", "username");
 }
 
-function validateStaffScope(viewer: Viewer, role: Role, scope: string) {
-  if (role === "school" || role === "operations" || role === "super" || role === "auditor" || scopedSites.has(role)) {
-    requireRule(scope, "Chọn trường hoặc đơn vị.", "scope");
-    requireUnit(viewer, scope);
-  } else requireRule(!scope);
-}
-
 function requireProgramEditorial(info: Record<string,string>, contest: boolean, rules?: unknown) {
   const missing = missingProgramFields(info, contest);
   if (contest && !rules) missing.push("thể lệ");
@@ -887,7 +887,7 @@ const workProgramsSql = `
 export function zoneManagers(viewer: Viewer) {
   if (!hasAdminAccess(viewer)) return [];
   return rows(`SELECT s.id,s.label,s.username,s.role,s.scope FROM ops_staff s
-    WHERE s.active=1 AND (s.role IN ('school','operations') OR
+    WHERE s.active=1 AND (s.role='administrator' OR
       (?=1 AND s.role='super' AND EXISTS (SELECT 1 FROM ops_super_admins a
         WHERE a.staff_id=s.id AND a.approved_at IS NOT NULL)))
     AND s.id<>? ORDER BY s.label,s.username`,Number(isAdministrator(viewer)),viewer.id);
@@ -1031,7 +1031,7 @@ export function groupAccess(viewer: Viewer) {
 }
 
 export function workAccessSnapshot(viewer: Viewer, kind: string, program: string) {
-  requireRule(isAdministrator(viewer));
+  requireRule(isSuperAdmin(viewer));
   const grants = rows("SELECT staff,permission FROM ops_work_access WHERE kind=? AND program=? ORDER BY permission,staff",kind,program);
   return JSON.stringify({ kind, program, grants: grants.map(g => [String(g.permission), String(g.staff)]) });
 }
@@ -1371,9 +1371,10 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       requireRule(group && !protectedResource(viewer,"events",String(group.site_id)));
       requireUnit(viewer,String(group.school_id));
     }
+    if (module==="staff" && operation==="disable") requireRule(text("id",64)!==viewer.id);
     if (module==="staff" && operation==="delete")
       requireRule(text("id",64)!==viewer.id,"Bạn không thể xóa tài khoản của mình.");
-    if(module==="staff" && ["disable","delete"].includes(operation)){
+    if(module==="staff" && ["disable","delete","edit"].includes(operation) && !(operation==="edit" && (!form.get("role") || form.get("role")==="super"))){
       const key=text("id",64);
       const bootstrap=configuredAdmin("super");
       const enabled=rows("SELECT s.id FROM ops_staff s JOIN ops_super_admins a ON a.staff_id=s.id WHERE s.active=1 AND s.role='super' AND a.approved_at IS NOT NULL").map(r=>r.id);
@@ -1524,7 +1525,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         break;
       }
       case "schools/zone": {
-        requireRule(isAdministrator(viewer));
+        requireRule(isSuperAdmin(viewer));
         target = text("id",64,false) || id;
         const label = text("label");
         const schools = [...new Set(form.getAll("schools").map(String))];
@@ -1544,7 +1545,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         break;
       }
       case "schools/zone-assign": {
-        requireRule(isAdministrator(viewer));
+        requireRule(isSuperAdmin(viewer));
         target = text("zone",64);
         requireRule(one("SELECT 1 FROM ops_zones WHERE id=? AND kind='school'",target),"Chọn vùng hợp lệ.");
         const accounts = new Set(form.getAll("accounts").map(String));
@@ -2130,7 +2131,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       }
       case "content/work-permissions": {
         const kind = text("kind",16), program = text("program",64);
-        requireRule(isAdministrator(viewer) && workPrograms(viewer).some(p => p.kind === kind && p.id === program));
+        requireRule(isSuperAdmin(viewer) && workPrograms(viewer).some(p => p.kind === kind && p.id === program));
         requireRule(form.get("snapshot") === workAccessSnapshot(viewer,kind,program),
           "Phân quyền đã thay đổi. Tải lại trang trước khi lưu.");
         saveWorkAccess(viewer,kind,program,form);
@@ -2175,7 +2176,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         break;
       }
       case "content/site-settings": {
-        requireRule(isAdministrator(viewer));
+        requireRule(isSuperAdmin(viewer));
         const {revision}=siteSettings();
         requireRule(num("baseRevision",0,99999999)===revision,"Cấu hình vừa được cập nhật. Hãy tải lại trang.");
         const restore=text("restore",10,false);
@@ -2353,9 +2354,8 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         requireRule(passwordHash,"Hãy đặt mật khẩu cho tài khoản.","password");
         const username = text("username",64); const role = text("role",24); const scope = text("scope",64,false);
         validateStaffUsername(username);
-        requireRule(Object.hasOwn(roles,role) && role !== "administrator" && (role !== "super" || isAdministrator(viewer)),
-          "Chỉ Quản trị viên có quyền tạo tài khoản Super Admin.");
-        validateStaffScope(viewer, role as Role, scope);
+        requireRule(isSuperAdmin(viewer) && activeRole(role), "Vai trò không hợp lệ.");
+        requireRule(!scope);
         const isSuper = role === "super";
         const secret = normalizeTotpSecret(text("totpSecret", 136, false));
         requireRule(secret, "Nhập khóa TOTP Base32 hợp lệ.", "totpSecret");
@@ -2382,7 +2382,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
           }
           break;
         }
-        const staff = one("SELECT username,role,scope FROM ops_staff WHERE id=? AND role<>'administrator'", target);
+        const staff = one("SELECT username,role,scope FROM ops_staff WHERE id=?", target);
         requireRule(staff, "Tài khoản không còn tồn tại hoặc không thể quản lý.");
         if (editing) {
           requireRule(!form.has("originalScope") || form.get("originalScope") === (staff.scope ?? ""),
@@ -2398,17 +2398,15 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
           }
           const username = text("username", 64);
           const role = text("role", 24, false) || String(staff.role);
-          const regional = role === "super" || role === "operations";
-          const scope = regional && staff.role === role && !form.has("scope")
-            ? String(staff.scope ?? "") : text("scope", 64, false);
-          requireRule(Object.hasOwn(roles, role) && role !== "administrator" &&
-            (staff.role === "super" ? role === "super" : role !== "super"),
-          "Vai trò Quản trị viên và Super Admin được quản lý qua luồng cấp quyền riêng.", "role");
-          validateStaffUsername(username, target);
-          if (staff.role !== role || staff.scope !== (scope || null)) {
-            validateStaffScope(viewer, role as Role, scope);
-            if (staff.scope !== (scope || null)) resetScopeAccess(target);
+          const scope = staff.role===role ? String(staff.scope ?? "") : "";
+          requireRule(activeRole(role) && (target!==viewer.id || role===staff.role),
+            "Không thể đổi vai trò của chính mình hoặc chọn vai trò đã ngừng sử dụng.", "role");
+          if (staff.role!==role) {
+            resetScopeAccess(target);
+            if (role==="super") requireRule(run("UPDATE ops_super_admins SET approved_at=?,approved_by=? WHERE staff_id=?",Date.now(),viewer.id,target).changes);
           }
+          validateStaffUsername(username, target);
+
           run("UPDATE ops_staff SET username=?,label=?,role=?,scope=?,password_hash=COALESCE(?,password_hash) WHERE id=?",
             username, text("label"), role, scope || null, passwordHash ?? null, target);
           if (passwordHash) run("DELETE FROM ops_recovery WHERE staff_id=?",target);
@@ -2455,7 +2453,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
           break;
         }
         const staff = one("SELECT role FROM ops_staff WHERE id=?", target);
-        requireRule(staff && staff.role !== "administrator" && (staff.role !== "super" || isAdministrator(viewer)));
+        requireRule(staff && (!enable || activeRole(staff.role)) && target!==viewer.id);
         if (enable) requireRule(isAdministrator(viewer) && (staff.role !== "super" ||
           one("SELECT 1 FROM ops_super_admins WHERE staff_id=? AND approved_at IS NOT NULL", target)), "Super Admin cần được duyệt trước khi mở khóa.");
         requireRule(run("UPDATE ops_staff SET active=? WHERE id=? AND active=?", enable ? 1 : 0, target, enable ? 0 : 1).changes,
@@ -2488,7 +2486,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         break;
       }
       case "participants/delete": {
-        requireRule(isAdministrator(viewer), "Chỉ Quản trị viên được xóa tài khoản người tham gia.");
+        requireRule(isAdministrator(viewer), "Chỉ Admin hoặc Super Admin được xóa tài khoản người tham gia.");
         const email = text("id", 254).toLowerCase();
         requireRule(one(`SELECT 1 FROM registrations
           WHERE email=? AND delivery_mode=? AND verified_at IS NOT NULL AND deleted_at IS NULL`, email, mode),
@@ -2539,7 +2537,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       }
     }
     if (form.has("work-access-form")) {
-      requireRule(module==="events" && operation==="save" && target===id && globalOperator(viewer));
+      requireRule(module==="events" && operation==="save" && target===id && isSuperAdmin(viewer));
       saveWorkAccess(viewer,module,target,form);
     }
     if ((image && !articleSave) || replacedContestCover) pruneUnusedProgramImages();

@@ -21,9 +21,9 @@ function transaction<T>(fn:()=>T) {
 export function mentorList(viewer?:Viewer){
   if (!viewer) return rows("SELECT id,name,specialty,bio,visible FROM ops_mentors ORDER BY name,id");
   return rows(`SELECT m.id,m.name,m.specialty,m.bio,m.visible,
-    CASE WHEN ?='administrator' OR (?='super' AND ?=${mentorOwnerSql}) THEN 1 ELSE 0 END AS editable
+    CASE WHEN ? IN ('administrator','super') OR ?=${mentorOwnerSql} THEN 1 ELSE 0 END AS editable
     FROM ops_mentors m WHERE ${visibleResource(viewer,"mentors","m.id")} ORDER BY m.name,m.id`,
-    viewer.role,viewer.role,viewer.id);
+    viewer.role,viewer.id);
 }
 export function ownMentor(viewer: Viewer) {
   return rows(`SELECT m.id,m.name,m.specialty,m.bio,m.visible FROM ops_mentors m

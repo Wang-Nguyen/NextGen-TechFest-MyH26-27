@@ -5,7 +5,7 @@ import { CalendarCheck, Download, Inbox } from "lucide-react";
 import { adminPath } from "@/lib/admin-path";
 import { mentorSlots, slotTime } from "@/lib/booking";
 import { adminModuleLinks, moduleTitles } from "../../panels";
-import { isAdministrator, roles } from "@/lib/admin-operations";
+import { isSuperAdmin, roles } from "@/lib/admin-operations";
 import { isMailPreview } from "@/lib/mail";
 import AdminWorkspace from "../../admin-workspace";
 import { operator } from "../access";
@@ -18,7 +18,7 @@ export default async function MentorBookingsPage() {
   if (!viewer) redirect(`${adminPath}?m=mentor`);
   const bookings = mentorSlots(undefined,viewer).filter(slot => slot.participant);
   return <AdminWorkspace name={viewer.name} role={roles[viewer.role]} title={moduleTitles.mentor} current="mentor"
-    links={adminModuleLinks(viewer)} mailPreview={isAdministrator(viewer) && isMailPreview()}>
+    links={adminModuleLinks(viewer)} mailPreview={isSuperAdmin(viewer) && isMailPreview()}>
     <div className="mentor-route" data-color="violet">
       <header className="mentor-route-heading">
         <AdminBackLink href={`${adminPath}?m=mentor`} destination="quản lý Mentor" />

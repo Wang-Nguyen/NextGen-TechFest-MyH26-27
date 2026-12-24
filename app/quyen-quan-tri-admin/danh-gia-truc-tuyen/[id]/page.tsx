@@ -68,7 +68,7 @@ export default async function OnlineVersion({ params }: {
         <span><CalendarDays size={17} aria-hidden />{definition.opensAt == null ? "Không giới hạn giờ mở" : "Mở " + timestamp(definition.opensAt)}</span>
         <span><CalendarDays size={17} aria-hidden />{definition.closesAt == null ? "Không giới hạn giờ đóng" : "Đóng " + timestamp(definition.closesAt)}</span>
       </div>
-      {viewer.role==="administrator" && version.author===viewer.id && version.state==="draft" &&
+      {["super","administrator"].includes(viewer.role) && version.author===viewer.id && version.state==="draft" &&
         <AdminAssessmentForm operation="reviewer" id={id} label="Lưu phân công">
           <label className="ops-field">Người thẩm định và công bố
             <select name="reviewer" defaultValue={assignedReviewer(id)}>

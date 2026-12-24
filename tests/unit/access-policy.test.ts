@@ -27,7 +27,7 @@ describe("Admin network policy", () => {
 });
 
 const modulesByRole = {
-  administrator: Object.keys(permissions),
+  administrator: Object.keys(permissions).filter(key=>key!=="staff" && key!=="audit"),
   super: Object.keys(permissions),
   operations: ["events", "sites", "schools", "attendance", "tests", "contests", "content", "reports"],
   coordinator: ["events", "sites", "attendance", "tests", "reports"],

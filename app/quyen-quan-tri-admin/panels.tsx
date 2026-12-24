@@ -1,4 +1,4 @@
-import { departmentPrograms, canModerateArticle, ownsResource, directoryScope, visibleResource, protectedResource } from "@/lib/admin-operations";
+import { activeRoles, isSuperAdmin, departmentPrograms, canModerateArticle, ownsResource, directoryScope, visibleResource, protectedResource } from "@/lib/admin-operations";
 import { permitted } from "@/lib/access-policy";
 import { WorkAccess } from "./program-work";
 import { workPrograms } from "@/lib/admin-operations";
@@ -70,7 +70,7 @@ export const moduleTitles = {
 export function canViewAdminModule(v: Viewer, module: AdminModule) {
   if (module === "experiences") return can(v, "tests");
   if (module === "my-mentor") return permitted(v,"mentor");
-  if (module === "reports") return can(v,"reports") || permitted(v,"author");
+  if (module === "reports") return can(v,"reports");
   if (module === "content" || module === "media") return permitted(v,"author");
   if (module === "news-review") return permitted(v,"moderate");
   if (module === "mentor") return ops(v);
@@ -215,7 +215,7 @@ function ProgramFields({ viewer,row, contest=false }: { viewer:Viewer; row?:Data
       <ProgramCoverInput current={info.coverUrl} alt={info.coverAlt} />
       {paragraph("contact","Đại diện hoặc kênh hỗ trợ công khai", "Ví dụ: tên bộ phận, email, số điện thoại và giờ hỗ trợ.")}
     </> },
-    ...(!contest && !row ? [{title:"Phân quyền công việc", icon:<FileText size={15} aria-hidden/>, content:<WorkAccess viewer={viewer}/>}] : []),
+    ...(!contest && !row && isSuperAdmin(viewer) ? [{title:"Phân quyền công việc", icon:<FileText size={15} aria-hidden/>, content:<WorkAccess viewer={viewer}/>}] : []),
   ]} />;
 }
 
@@ -585,7 +585,7 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
     ? {sql:"(g.school_id=? OR g.school_id IN (SELECT school_id FROM ops_zone_schools WHERE zone_id=?))",values:[v.scope,v.scope]}
     : {sql:"1=0",values:[]};
   const normal=`(${scopeFilter("s.id")} AND ${access.sql})`;
-  const groups=rows(`SELECT CASE WHEN ${normal} THEN 1 ELSE 0 END AS can_enrol, CASE WHEN ?='administrator' OR ?=(SELECT actor FROM ops_audit WHERE target=g.id AND action='schools.group' ORDER BY id LIMIT 1) THEN 1 ELSE 0 END AS editable,g.id,g.school_id,g.status,g.expected,h.label AS school,s.label AS site,d.contact_name,d.contact_email,d.contact_phone,d.closed_at,p.ended_at,
+  const groups=rows(`SELECT CASE WHEN ${normal} THEN 1 ELSE 0 END AS can_enrol, CASE WHEN ? IN ('super','administrator') OR ?=(SELECT actor FROM ops_audit WHERE target=g.id AND action='schools.group' ORDER BY id LIMIT 1) THEN 1 ELSE 0 END AS editable,g.id,g.school_id,g.status,g.expected,h.label AS school,s.label AS site,d.contact_name,d.contact_email,d.contact_phone,d.closed_at,p.ended_at,
     COALESCE(r.issued, 0) AS issued
     FROM ops_groups g JOIN ops_sites s ON s.id=g.site_id JOIN ops_schools h ON h.id=g.school_id
     LEFT JOIN ops_group_details d ON d.group_id=g.id
@@ -611,7 +611,7 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
       </OperationForm>
     </Block>}
     <Block title="Danh sách trường và đơn vị" action={<div className="zone-actions"><span className="supporting school-directory-count">{schools.length} mục</span>
-        {isAdministrator(v) && <Link className="admin-primary" href={adminPath+"?m=schools&view=vung"}><MapPinned size={18} aria-hidden/>Vùng quản lý</Link>}</div>}>
+        {isSuperAdmin(v) && <Link className="admin-primary" href={adminPath+"?m=schools&view=vung"}><MapPinned size={18} aria-hidden/>Vùng quản lý</Link>}</div>}>
       <Table tableClassName="school-directory-table" heads={["Trường hoặc đơn vị", ...(isAdministrator(v) ? ["Tài khoản tạo"] : []), "Số đoàn", "Suất đã cấp", ...(canManageUnits ? ["Thao tác"] : [])]} count={schools.length}>
         {schools.map(row => <tr key={row.id} role="row"><td role="cell" className="school-directory-name">{row.label}</td>
           {isAdministrator(v) && <td role="cell" className="school-directory-creator"><span className="school-directory-mobile-label">Tài khoản tạo</span>{row.creator || "Chưa ghi nhận"}</td>}
@@ -1534,7 +1534,7 @@ function Content({ v, category, article, query = "", state }: {
 }
 
 function Staff({ v }: { v: Viewer }) {
-  const mayManageSuper = isAdministrator(v);
+  const mayManageSuper = isSuperAdmin(v);
   const people=rows(`SELECT a.id,a.username,a.label,a.role,a.active,a.scope AS scope_id, (SELECT email FROM ops_contacts WHERE account=a.id) AS email,COALESCE('Vùng · ' || z.label,s.label,h.label) AS scope,
     a.role='super' AND p.approved_at IS NULL AS pending, p.staff_id IS NULL AS needs_key, a.password_hash NOT LIKE 'scrypt-v1:%' AS needs_password
     FROM ops_staff a LEFT JOIN ops_super_admins p ON p.staff_id=a.id
@@ -1543,24 +1543,26 @@ function Staff({ v }: { v: Viewer }) {
     WHERE a.id=? OR ?=1 OR (${visibleResource(v,"staff","a.id")} AND a.role NOT IN ('administrator','super') AND ${scopeFilter("h.id","school")})
     ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=a.id AND log.action LIKE 'staff.%'),a.rowid) DESC,a.rowid DESC`,
     v.id,Number(mayManageSuper),schoolScope(v));
-  const schools = options(schoolsFor(v));
-  const regularRoles = fixed(Object.entries(roles).filter(([role]) => role !== "administrator" && role !== "super"));
-  const roleLabels = Object.fromEntries(Object.entries(roles).filter(([key]) =>  hasAdminAccess(v) || key !== "administrator"));
+  const regularRoles = fixed(Object.entries(activeRoles));
+  const roleLabels:Record<string,string> = {...activeRoles};
+  for (const person of people) {
+    if (!Object.hasOwn(activeRoles,s(person.role))) roleLabels[s(person.role)]="Đã ngừng sử dụng";
+  }
   const accounts: StaffAccount[] = people.map(r => {
     const isSuper = r.role === "super";
     const status = r.pending ? "pending" : r.active ? "active" : "locked";
     let operation: StaffAccount["operation"];
-    if (isSuper && mayManageSuper) operation = r.pending ? "approve" : r.active ? "disable" : "enable";
-    if (!isSuper && r.role !== "administrator" && ownsResource(v,"staff",s(r.id))) operation = r.active ? "disable" : mayManageSuper ? "enable" : undefined;
-    const editable = mayManageSuper && r.role !== "administrator";
+    if (isSuper && mayManageSuper && r.id!==v.id) operation = r.pending ? "approve" : r.active ? "disable" : "enable";
+    if (!isSuper && Object.hasOwn(activeRoles,s(r.role)) && mayManageSuper) operation = r.active ? "disable" : mayManageSuper ? "enable" : undefined;
+    const editable = mayManageSuper;
     return {
       id: s(r.id), name: s(r.label), email:s(r.email), username: s(r.username), needsKey: Boolean(r.needs_key), needsPassword: Boolean(r.needs_password), role: s(r.role),
-      scope: s(r.scope) || (["school","mentor","coordinator","checkin","auditor"].includes(s(r.role)) ? "Chưa gán đơn vị" : "Theo vai trò"), status, operation,
+      scope: Object.hasOwn(activeRoles,s(r.role)) ? s(r.scope) || (r.role==="editor" ? "Nội dung" : "Toàn hệ thống") : "Đã ngừng sử dụng", status, operation,
       edit: editable ? <StaffAccountForm record={s(r.id)}>
         <div className="ops-grid staff-account-fields">
           <Input name="label" label="Tên hiển thị" value={s(r.label)} />
           <Input name="username" label="Tên đăng nhập" value={s(r.username)} maxLength={64} />
-          <StaffScopeFields roles={regularRoles} schools={schools} defaultRole={s(r.role)} defaultScope={s(r.scope_id)} roleLocked={isSuper} />
+          <StaffScopeFields roles={regularRoles} defaultRole={s(r.role)} defaultScope={s(r.scope_id)} roleLocked={r.id===v.id} />
           <StaffPassword required={Boolean(r.needs_password)} min={staffPasswordMin} max={staffPasswordMax}/>
           <StaffTotpField editing required={Boolean(r.needs_key)}/>
         </div>
@@ -1573,7 +1575,7 @@ function Staff({ v }: { v: Viewer }) {
     if (account) accounts.push({
       id: account.id, name: account.label, username: account.username, role, scope: "Toàn hệ thống",
       status: account.active ? "active" : "locked",
-      operation: role === "super" && mayManageSuper ? (account.active ? "disable" : "enable") : undefined,
+      operation: role === "super" && mayManageSuper && account.id!==v.id ? (account.active ? "disable" : "enable") : undefined,
       edit: role === "administrator" && mayManageSuper ? <StaffAccountForm record={account.id}>
         <OwnerFields username={account.username} label={account.label} min={staffPasswordMin} max={staffPasswordMax}/>
       </StaffAccountForm> : role === "super" && mayManageSuper ? <StaffAccountForm record={account.id}>
@@ -1585,7 +1587,7 @@ function Staff({ v }: { v: Viewer }) {
   <StaffDirectory viewerId={v.id} accounts={accounts.sort((a,b)=>Number(b.id===v.id)-Number(a.id===v.id))} roleLabels={roleLabels}>
     <StaffAccountForm><div className="ops-grid staff-account-fields">
         <Input name="label" label="Tên hiển thị" /><Input name="username" label="Tên đăng nhập" maxLength={64} />
-        <StaffScopeFields roles={mayManageSuper ? [...regularRoles,{ value: "super", label: roles.super }] : regularRoles} schools={schools} />
+        <StaffScopeFields roles={regularRoles} initialRole="editor" />
         <StaffPassword required min={staffPasswordMin} max={staffPasswordMax}/>
         <StaffTotpField />
     </div></StaffAccountForm>
@@ -1698,7 +1700,7 @@ export default function Panel({ filters={}, v, module, page, query, category, ar
     case "my-mentor": return <PersonalMentor viewer={v} result={filters.result}/>;
     case "mentor": return ops(v) ? <MentorPanel viewer={v} filters={filters}/> : null;
     case "events": return <Events v={v}/>;
-    case "schools": return zonesPage && isAdministrator(v) ? <SchoolZones v={v} zoneTab={zoneTab} zoneId={zoneId} schools={schoolsFor(v)} /> : <Schools v={v} addingUnit={addingUnit} />;
+    case "schools": return zonesPage && isSuperAdmin(v) ? <SchoolZones v={v} zoneTab={zoneTab} zoneId={zoneId} schools={schoolsFor(v)} /> : <Schools v={v} addingUnit={addingUnit} />;
     case "experiences": return <section className="ops-block"><ExperiencePanel v={v} f={filters}/></section>;
     case "tests": return <Tests v={v} filters={filters}/>;
     case "contests": return <Contests v={v}/>;

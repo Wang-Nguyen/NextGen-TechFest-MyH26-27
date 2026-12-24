@@ -14,14 +14,14 @@ export default async function OnlineAssessmentAdmin() {
   const viewer = await assessmentAdmin();
   if (!viewer) notFound();
   const versions = assessmentVersions(viewer).map(row => ({
-    reviewOnly: viewer.role!=="administrator" && row.author!==viewer.id,
+    reviewOnly: !["super","administrator"].includes(viewer.role) && row.author!==viewer.id,
     id: String(row.id), title: String(row.title), version: Number(row.version),
     published: row.published_at != null, hidden: Boolean(Number(row.hidden)),
     track: row.track === "digital" ? "Năng lực số" : "Nghề nghiệp", state: String(row.state),
   }));
   const documents = rows(`SELECT b.author, b.id, b.title, b.version, b.track, b.published_at, ${assessmentBankStatus} AS status
     FROM ops_banks b WHERE ${visibleResource(viewer,"banks","b.id")} ORDER BY b.rowid DESC`).map(row => ({
-    id: String(row.id), title: String(row.title), version: Number(row.version), document: true, reviewOnly: viewer.role!=="administrator" && row.author!==viewer.id,
+    id: String(row.id), title: String(row.title), version: Number(row.version), document: true, reviewOnly: !["super","administrator"].includes(viewer.role) && row.author!==viewer.id,
     published: row.published_at != null, hidden: false, track: row.track === "digital" ? "Năng lực số" : "Nghề nghiệp",
     state: row.published_at ? "public" : String(row.status),
   }));
