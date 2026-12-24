@@ -1,5 +1,8 @@
 "use server";
 
+import { isSuperAdmin } from "@/lib/admin-operations";
+import { participantSessionHash } from "@/lib/store";
+import { sendSms, checkSms, staffPhone } from "@/lib/phone-verification";
 import { adminPath } from "@/lib/admin-path";
 import { randomUUID } from "node:crypto";
 import { isAdminNetworkAllowed } from "@/lib/admin-network";
@@ -54,6 +57,16 @@ export async function previewEnrolment(form: FormData): Promise<
   }
 }
 
+export async function sendStaffCode(raw: string) {
+  const token = (await cookies()).get(adminCookieName)?.value;
+  const viewer = adminViewer(token);
+  if (!token || !viewer || !isSuperAdmin(viewer) || !can(viewer,"staff") || !isAdminNetworkAllowed(await headers()))
+    return "Phiên đã hết hoặc bạn không có quyền thao tác.";
+  const phone = staffPhone(raw);
+  if (!phone) return "Nhập số di động Việt Nam hợp lệ.";
+  return sendSms({email:viewer.id, token, staff:true}, phone);
+}
+
 export async function operate(module: Module, _state: { ok: boolean; message: string }, form: FormData) {
   if (!isAdminNetworkAllowed(await headers())) {
     return { ok: false, message: "Mạng của bạn chưa được phép truy cập cổng quản trị." };
@@ -77,6 +90,7 @@ export async function operate(module: Module, _state: { ok: boolean; message: st
     revalidatePath(adminPath,"layout");
     return {ok:true,message:"Đã cập nhật tài khoản."};
   }
+  let sms: Parameters<typeof perform>[6];
   let passwordHash: string | undefined;
   if (module==="staff" && (operation==="add" || (operation==="edit" && form.get("password")))) {
     const password=form.get("password");
@@ -84,13 +98,21 @@ export async function operate(module: Module, _state: { ok: boolean; message: st
       return { ok:false, message:`Mật khẩu cần từ ${staffPasswordMin} đến ${staffPasswordMax} ký tự.`, field:"password" };
     }
     passwordHash=await hashPassword(password);
-    const active=adminViewer((await cookies()).get(adminCookieName)?.value);
+    const token=(await cookies()).get(adminCookieName)?.value;
+    if (operation==="add") {
+      if (!token || !isSuperAdmin(viewer)) return {ok:false,message:"Không có quyền tạo tài khoản."};
+      const phone=staffPhone(form.get("phone"));
+      const sid=phone && await checkSms({email:viewer.id, token, staff:true},phone,String(form.get("otp") ?? "").trim());
+      if (!sid) return {ok:false,message:"Mã SMS không đúng hoặc đã hết hạn. Hãy thử lại hoặc gửi mã mới.",field:"otp"};
+      sms={phone,sid,sessionHash:participantSessionHash(token)};
+    }
+    const active=adminViewer(token);
     if(active?.id!==viewer.id || active.role!==viewer.role) return {ok:false,message:"Phiên quản trị đã hết."};
   }
   let message: string;
   try {
     if (module === "participants" && form.get("operation") === "add") return await inviteParticipant(viewer, form);
-    message = await perform(viewer, module, form, verificationMode(), passwordHash, newZoneId);
+    message = await perform(viewer, module, form, verificationMode(), passwordHash, newZoneId, sms);
     revalidatePath(adminPath);
     if (module === "events" || module === "contests") revalidatePath(`${adminPath}/chuong-trinh/[kind]/[id]`, "page");
     if (module === "sites" || module === "attendance") {

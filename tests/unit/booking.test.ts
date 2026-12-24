@@ -215,12 +215,22 @@ it("uses the configured ADMIN01 authenticator without email login",async()=>{
   expect(adminViewer(await signInWithTotp("ADMIN01",password,codeAt(now)))?.role).toBe("super");
 });
 
+async function createVerifiedStaff(form: FormData) {
+  const proof={phone:"+84901234567",sid:"VEtest",sessionHash:"test-session"};
+  const hash=await hashPassword(password);
+  await expect(perform(root,"staff",form,"preview",hash)).rejects.toThrow("xác minh số điện thoại");
+  database.prepare("INSERT INTO ops_staff_sms VALUES(?,?,?,?,?,1)").run(root.id,proof.phone,proof.sessionHash,Date.now(),proof.sid);
+  await perform(root,"staff",form,"preview",hash,undefined,proof);
+  expect(rows("SELECT actor FROM ops_staff_sms WHERE actor=?",root.id)).toHaveLength(0);
+  expect(rows("SELECT phone FROM ops_staff_phones p JOIN ops_staff s ON s.id=p.staff_id WHERE s.username=?",String(form.get("username")))[0].phone).toBe(proof.phone);
+}
+
 it("checks active status and TOTP for regular staff and requires Super Admin approval",async()=>{
   database.exec("INSERT INTO ops_schools VALUES('unit','Unit')");
   for(const role of ["editor","administrator","super"]) {
     const form=new FormData();
     for(const [key,value] of Object.entries({operation:"add",scope:"",role,label:role,username:"test-"+role,totpSecret:"A".repeat(32)})) form.set(key,value);
-    await perform(root,"staff",form,"preview",await hashPassword(password));
+    await createVerifiedStaff(form);
     const id=String(rows("SELECT id FROM ops_staff WHERE role=?",role)[0].id);
     if(role==="super") {
       expect(await signInWithTotp("test-"+role,password,codeAt(now))).toBeUndefined();
@@ -340,7 +350,7 @@ it("recovers staff TOTP once and revokes existing sessions",async()=>{
   const form=new FormData();
   database.exec("INSERT INTO ops_schools VALUES('unit','Unit')");
   for(const [key,value] of Object.entries({operation:"add",scope:"",role:"editor",label:"Ops",username:"recover-test",totpSecret:"A".repeat(32)})) form.set(key,value);
-  await perform(root,"staff",form,"preview",await hashPassword(password));
+  await createVerifiedStaff(form);
   const token=await signInWithTotp("recover-test",password,codeAt(now));
   expect(adminViewer(token)).toBeDefined();
   vi.mocked(Date.now).mockReturnValue(now+30000);

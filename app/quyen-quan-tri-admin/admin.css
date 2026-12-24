@@ -2589,3 +2589,7 @@ dialog.delete-dialog {
   .assessment-header-actions { width:100%; }
   .assessment-header-actions .admin-primary { flex:1 1 200px; }
 }
+
+.staff-sms-line { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; }
+.staff-editor .staff-sms-line .festival-button { min-height:0; height:100%; padding:0 12px; border-radius:10px; white-space:nowrap; }
+.staff-sms-code { grid-column:1/-1; }

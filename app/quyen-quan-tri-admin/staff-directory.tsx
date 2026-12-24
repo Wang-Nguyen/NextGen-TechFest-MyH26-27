@@ -1,5 +1,6 @@
 "use client";
 
+import { sendStaffCode } from "./operations-actions";
 import QRCode from "qrcode";
 import { CircleAlert } from "lucide-react";
 import { Eye, EyeOff, QrCode, UserPlus, Check, ChevronDown, Copy, KeyRound, Link2, LockKeyhole, LockKeyholeOpen, Pencil, Plus, Search, ShieldCheck, Trash2, UsersRound, X } from "lucide-react";
@@ -98,6 +99,56 @@ export function OwnerFields({label,username,min,max}:{label:string;username:stri
       <p>Sau khi lưu, các phiên đăng nhập khác sẽ kết thúc.</p>
     </section>}
   </div>;
+}
+
+export function StaffPhone() {
+  const id=useId();
+  const [phone,setPhone]=useState("");
+  const [sending,setSending]=useState(false);
+  const [sent,setSent]=useState(false);
+  const [error,setError]=useState("");
+  const code=useRef<HTMLInputElement>(null);
+  async function send() {
+    setSending(true);
+    setError("");
+    try {
+      const message=await sendStaffCode(phone);
+      if (message) setError(message);
+      else {
+        setSent(true);
+        if (code.current) {
+          code.current.value="";
+          code.current.focus();
+        }
+      }
+    } catch { setError("Không gửi được mã. Vui lòng thử lại."); }
+    finally { setSending(false); }
+  }
+  return <>
+    <div className="ops-field">
+      <label htmlFor={id}>Số điện thoại</label>
+      <div className="staff-sms-line">
+        <input id={id} name="phone" type="tel" autoComplete="tel" required maxLength={18}
+          placeholder="09xxxxxxxx" value={phone} readOnly={sending} onChange={e=>{
+            setPhone(e.target.value);
+            setSent(false);
+            setError("");
+            if (code.current) code.current.value="";
+          }}/>
+        <button type="button" className="festival-button outlined" disabled={sending || !phone.trim()} onClick={send}>
+          {sending?"Đang gửi…":sent?"Gửi lại":"Gửi mã"}
+        </button>
+      </div>
+      {error && <small role="alert" className="ops-field-error">{error}</small>}
+    </div>
+    <OperationField className="staff-sms-code">
+      <span>Mã xác minh SMS</span>
+      <input ref={code} required name="otp" inputMode="numeric" autoComplete="one-time-code"
+        maxLength={6} pattern="[0-9]{6}" placeholder="Nhập 6 chữ số"/>
+      {sent && <small role="status">Đã gửi mã qua SMS. Mã có hiệu lực tối đa 10 phút.</small>}
+      <OperationFieldError name="otp"/>
+    </OperationField>
+  </>;
 }
 
 export function StaffPassword({required,min,max,label,name="password",hint}:{required:boolean;min?:number;max:number;label?:string;name?:string;hint?:string}) {

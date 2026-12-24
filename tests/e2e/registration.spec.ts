@@ -2943,6 +2943,9 @@ test("staff dialog creates and edits an account with a local TOTP QR",async({pag
   const add=page.getByRole("button",{name:"Thêm tài khoản",exact:true});
   await add.click();
   const dialog=page.getByRole("dialog",{name:"Thêm tài khoản quản trị",exact:true});
+  await expect(dialog.locator('[name="phone"]')).toHaveAttribute("required","");
+  await expect(dialog.locator('[name="otp"]')).toHaveAttribute("required","");
+  await expect(dialog.getByRole("button",{name:"Gửi mã",exact:true})).toBeDisabled();
   for(const width of [375,1280]){
     await page.setViewportSize({width,height:810});
     await dialog.screenshot({path:info.outputPath("staff-"+width+".png")});
@@ -2951,14 +2954,20 @@ test("staff dialog creates and edits an account with a local TOTP QR",async({pag
   const username="writer-"+randomUUID().slice(0,8);
   await dialog.locator("[name=label]").fill("Biên tập thử");
   await dialog.locator("[name=username]").fill(username);
-  await dialog.locator("[name=role]").selectOption("school");
-  await expect(dialog.locator("[name=scope]")).toBeVisible();
+  await dialog.locator("[name=phone]").fill("0901234567");
+  await dialog.getByRole("button",{name:"Gửi mã",exact:true}).click();
+  await expect(dialog.getByText(/Đã gửi mã qua SMS/)).toBeVisible();
+  await dialog.locator("[name=otp]").fill("000000");
   await dialog.locator("[name=role]").selectOption("editor");
   await expect(dialog.locator("[name=scope]")).not.toBeVisible();
   await dialog.locator("[name=password]").fill(randomUUID());
   await dialog.getByRole("button",{name:"Tạo khóa TOTP"}).click();
   await dialog.getByRole("button",{name:"Xem mã QR"}).click();
   await expect(dialog.locator("canvas")).toBeVisible();
+  await dialog.getByRole("button",{name:"Tạo tài khoản",exact:true}).click();
+  await page.getByRole("button",{name:"Xác nhận tạo"}).click();
+  await expect(dialog.getByText(/Mã SMS không đúng/).first()).toBeVisible({timeout:10000});
+  await dialog.locator("[name=otp]").fill("123456");
   await dialog.getByRole("button",{name:"Tạo tài khoản",exact:true}).click();
   await page.getByRole("button",{name:"Xác nhận tạo"}).click();
   await expect(dialog).not.toBeVisible({timeout:15000});

@@ -30,7 +30,7 @@ import { showProgramQr } from "./program-attendance-action";
 import SchoolNameDialog from "./school-name-dialog";
 import RowDetailsDialog from "./row-details-dialog";
 import { staffPasswordMin, staffPasswordMax } from "@/lib/password";
-import StaffDirectory, { OwnerFields, StaffAccountForm, StaffPassword, StaffScopeFields, StaffTotpField, type StaffAccount } from "./staff-directory";
+import StaffDirectory, { OwnerFields, StaffAccountForm, StaffPhone, StaffPassword, StaffScopeFields, StaffTotpField, type StaffAccount } from "./staff-directory";
 import ParticipantDirectory from "./participant-directory";
 import ContestDirectory from "./contest-directory";
 import { todayInVietnam } from "@/lib/registration";
@@ -1595,6 +1595,7 @@ function Staff({ v }: { v: Viewer }) {
         <Input name="label" label="Tên hiển thị" /><Input name="username" label="Tên đăng nhập" maxLength={64} />
         <StaffScopeFields roles={regularRoles} initialRole="editor" />
         <StaffPassword required min={staffPasswordMin} max={staffPasswordMax}/>
+        <StaffPhone />
         <StaffTotpField />
     </div></StaffAccountForm>}
   </StaffDirectory></>;

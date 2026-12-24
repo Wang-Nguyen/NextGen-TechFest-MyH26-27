@@ -1067,7 +1067,7 @@ function saveWorkAccess(viewer: Viewer, kind: string, program: string, form: For
   }
 }
 
-export async function perform(viewer: Viewer, module: Module, form: FormData, mode: string, passwordHash?: string, id = randomUUID()) {
+export async function perform(viewer: Viewer, module: Module, form: FormData, mode: string, passwordHash?: string, id = randomUUID(), sms?: {phone:string; sid:string; sessionHash:string}) {
   const text = (key: string, max = 160, required = true) => {
     const input = form.get(key);
     const value = typeof input === "string" ? input.trim() : "";
@@ -2377,8 +2377,12 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         const isSuper = role === "super";
         const secret = normalizeTotpSecret(text("totpSecret", 136, false));
         requireRule(secret, "Nhập khóa TOTP Base32 hợp lệ.", "totpSecret");
+        requireRule(sms && run(`DELETE FROM ops_staff_sms WHERE actor=? AND phone=? AND sid=? AND session_hash=? AND sent_at>?`,
+          viewer.id, sms.phone, sms.sid, sms.sessionHash, Date.now()-600000).changes,
+          "Hãy xác minh số điện thoại bằng mã SMS.", "otp");
         run("INSERT INTO ops_staff(id,username,label,password_hash,role,scope,active) VALUES(?,?,?,?,?,?,?)",
           id, username, text("label"), passwordHash, role, scope || null, isSuper ? 0 : 1);
+        run("INSERT INTO ops_staff_phones VALUES(?,?,?)", id, sms.phone, Date.now());
         if (secret) run("INSERT INTO ops_super_admins(staff_id,totp_secret) VALUES(?,?)", id, secret);
         break;
       }
