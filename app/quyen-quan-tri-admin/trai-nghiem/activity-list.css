@@ -96,9 +96,9 @@
   display:flex; align-items:center; justify-content:flex-end; gap:6px;
   flex-wrap:wrap; white-space:normal;
 }
-#experiences .xp-controls > button {
+#experiences .xp-controls > button, #experiences .xp-row-actions > button {
   display:inline-flex; align-items:center; justify-content:center; gap:5px;
-  width:36px; height:36px; flex:0 0 36px; padding:0; border-radius:9px;
+  width:36px; height:36px; min-height:36px; flex:0 0 36px; padding:0; border-radius:9px;
   font-size:.8rem; white-space:nowrap; color:var(--admin-primary); border:1px solid var(--admin-line);
 }
 #experiences .xp-controls > .xp-visibility { color:#046556; background:#e5faf3; border-color:#c3ecdf; }
@@ -133,6 +133,11 @@
 }
 
 #experiences .xp-row-actions { display:flex; align-items:center; justify-content:flex-end; gap:6px; }
+#experiences .xp-row-actions > dialog {
+  width:min(420px,94vw); white-space:normal; text-align:left;
+}
+#experiences .xp-qr { display:grid; justify-items:center; gap:14px; padding:16px; }
+#experiences .xp-qr canvas { width:min(100%,300px) !important; height:auto !important; }
 #experiences .xp-submissions {
   display:inline-grid; place-items:center; flex:0 0 36px; height:36px;
   color:var(--admin-primary); background:var(--admin-icon-bg); border-radius:9px;

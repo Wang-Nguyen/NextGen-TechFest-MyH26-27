@@ -1,6 +1,7 @@
 import { sharedAttendancePath, sharedAttendanceTarget } from "./program-attendance-code";
 
 export type AccessContext =
+  | { destination: "nop-bai"; site: string }
   | { destination: "dat-lich" }
   | { destination: "du-thi"; track?: string }
   | { destination: "trai-nghiem"; site:string }
@@ -18,6 +19,7 @@ export function accessContext(query: AccessQuery): AccessContext | undefined {
   switch (destination) {
     case "dat-lich": return { destination };
     case "du-thi": return { destination, track: programId(query["hang-muc"]) };
+    case "nop-bai":
     case "trai-nghiem":
     case "ngay-hoi": {
       const site = programId(query.diem);
@@ -40,7 +42,7 @@ export function accessContextParams(context: AccessContext | undefined) {
   if (!context) return params;
   params.set("chuyen-den", context.destination);
   if (context.destination === "du-thi" && context.track) params.set("hang-muc", context.track);
-  if (context.destination === "ngay-hoi"||context.destination === "trai-nghiem") params.set("diem", context.site);
+  if ("site" in context) params.set("diem", context.site);
   if (context.destination === "diem-danh") {
     params.set("thao-tac", context.direction);
     params.set("ma-qr", context.token);
@@ -62,6 +64,7 @@ export function festivalEntryPath(site: string) {
 
 export function accessDestination(context: AccessContext) {
   switch (context.destination) {
+    case "nop-bai": return "/trai-nghiem/qr/" + encodeURIComponent(context.site);
     case "dat-lich": return "/dat-lich";
     case "du-thi": return contestEntryPath(context.track);
     case "trai-nghiem": return "/trai-nghiem#experience-"+encodeURIComponent(context.site);

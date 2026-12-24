@@ -1,5 +1,6 @@
 import { UsersRound, BriefcaseBusiness, ChevronLeft, ChevronRight, Download, ListChecks, Monitor, Search, SlidersHorizontal, RotateCcw } from "lucide-react";
 import "./activity-list.css";
+import ActivityQR from "./activity-qr";
 import Form from "next/form";
 import Link from "next/link";
 import { adminPath } from "@/lib/admin-path";
@@ -265,6 +266,7 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
             <td><span className="xp-state" data-open={status==="Đang mở"}>{status}</span></td>
             <td>
               <div className="xp-row-actions">
+                <ActivityQR id={t.id} title={t.title} group={t.group} />
                 <Link className="xp-submissions" title="Danh sách bài nộp" aria-label={"Danh sách bài nộp · " + t.title}
                   href={url({ xp:t.id, stage:"submitted" })}><UsersRound size={17} aria-hidden /></Link>
                 {manager && (

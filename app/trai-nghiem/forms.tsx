@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { Camera, ImagePlus, Upload, ChevronUp, Eye } from "lucide-react";
 import type { Task, Entry, Notice } from "@/lib/experience-model";
 import { enroll, saveWork, sendPhoto } from "./actions";
@@ -7,12 +8,14 @@ import ConfirmAction from "./confirm-action";
 import Gallery from "./gallery";
 
 export function TaskPanel({
+  href,
   id,
   title,
   status,
   canSubmit,
   children,
 }: {
+  href: string;
   id: string;
   title: string;
   status: string;
@@ -20,8 +23,8 @@ export function TaskPanel({
   children: React.ReactNode;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const Icon = expanded ? ChevronUp : canSubmit ? Upload : Eye;
-  const label = expanded ? "Thu gọn" : canSubmit ? "Nộp bài" : "Xem chi tiết";
+  const Icon = expanded ? ChevronUp : Eye;
+  const label = expanded ? "Thu gọn" : "Xem kết quả";
   return (
     <article className="profile-pass" id={id}>
       <header className="xp-work-heading">
@@ -29,18 +32,20 @@ export function TaskPanel({
           <h4>{title}</h4>
           <small className="xp-status">{status}</small>
         </div>
-        <button
+        <Link href={href} className={canSubmit ? "xp-open xp-main" : "xp-open"} aria-label={(canSubmit ? "Nộp bài" : "Xem bài") + " · " + title}>
+          {canSubmit ? <><Upload size={17} aria-hidden /> Nộp bài</> : "Xem bài"}
+        </Link>
+        {children && <button
           type="button"
           title={label}
-          className={!expanded && canSubmit ? "xp-main" : "xp-view"}
+          className="xp-view"
           aria-controls={id + "-body"}
           aria-expanded={expanded}
           aria-label={label + " · " + title}
           onClick={() => setExpanded((open) => !open)}
         >
           <Icon size={17} aria-hidden />
-          {!expanded && canSubmit && label}
-        </button>
+        </button>}
       </header>
       <div className="xp-work-body" id={id + "-body"} hidden={!expanded}>
         {children}

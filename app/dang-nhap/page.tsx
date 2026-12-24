@@ -20,7 +20,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<Ac
   if (session && !profileReady(session.email)) redirect(setupPath(context));
   const participant = await currentParticipant();
   if (participant && !context) redirect("/tai-khoan");
-  if (participant && context?.destination === "diem-danh") redirect(accessDestination(context));
+  if (participant && (context?.destination === "diem-danh" || context?.destination === "nop-bai")) redirect(accessDestination(context));
   const error = params["loi-dang-nhap"];
   const message = error === "unavailable" ? "Đăng nhập Google chưa sẵn sàng. Vui lòng liên hệ Ban tổ chức."
     : error === "denied" ? "Tài khoản này chưa được cấp quyền truy cập TechFest."
@@ -31,6 +31,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<Ac
       <header className="techfest-login-heading">
         <h1 id="profile-login-title">{participant ? "Tiếp tục đăng ký" : "Đăng nhập TechFest"}</h1>
         <p>{context?.destination === "diem-danh" ? "Đăng nhập để tiếp tục điểm danh."
+          : context?.destination === "nop-bai" ? "Đăng nhập để nộp bài."
           : context ? "Tiếp tục đăng ký chương trình bằng tài khoản của bạn." : "Hãy đăng nhập để xem nội dung của bạn"}</p>
       </header>
       {participant && context ? <form action={continueRegistration}>

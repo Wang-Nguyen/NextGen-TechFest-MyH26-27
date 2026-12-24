@@ -2547,11 +2547,13 @@ test("experience photo upload, draft, review and release",async({page,browser,ba
   test.setTimeout(200000);
   const email=randomUUID()+"@gmail.com";
   await page.setViewportSize({width:375,height:830});
-  await page.goto("/dang-nhap");
+  await page.goto("/trai-nghiem/qr/prompt");
+  await expect(page).toHaveURL(/dang-nhap.*nop-bai.*prompt/);
   await mockSignIn(page,{email,objectId:randomUUID()});
   await page.getByRole("button",{name:googleButton}).click();
   await completeAccount(page);
-  await expect(page).toHaveURL(/tai-khoan/);
+  await expect(page).toHaveURL(/trai-nghiem\/qr\/prompt/);
+  await expect(page.getByText("Bạn cần đăng ký hoạt động này trước khi nộp bài.")).toBeVisible();
   await page.goto("/ngay-hoi");
   await expect(page.locator("#chuong-trinh-noi-bat")).toHaveCount(0);
   await page.locator(".home-zone-a").getByRole("link",{name:"Khám phá"}).click();
@@ -2561,7 +2563,23 @@ test("experience photo upload, draft, review and release",async({page,browser,ba
   await task.getByText("Xác nhận đăng ký").click();
   await task.getByText("Xem nhiệm vụ").click();
   const work=page.locator("#task-prompt");
-  await work.getByRole("button",{name:/^Nộp bài · Cụm A · Prompt Lab/}).click();
+  await expect(work.getByRole("button",{name:/^Xem kết quả/})).toHaveCount(0);
+  await work.getByRole("link",{name:/^Nộp bài · Cụm A · Prompt Lab/}).click();
+  await expect(page).toHaveURL(/\/trai-nghiem\/nop-bai\//);
+  const submissionURL = page.url();
+  for (const id of ["verify","delivery","poster"]) {
+    await page.goto("/trai-nghiem/qr/"+id);
+    await expect(page.getByRole("link",{name:"Xem hoạt động",exact:true})).toHaveAttribute("href","/trai-nghiem#experience-"+id);
+    await expect(page.locator("textarea[name=note]")).toHaveCount(0);
+  }
+  await page.goto("/trai-nghiem/qr/prompt");
+  await expect(page).toHaveURL(submissionURL);
+  await expect(work.getByLabel("Ghi chú bài làm")).toBeVisible();
+  for (const width of [1366,375]) {
+    await page.setViewportSize({width,height:830});
+    expect(await work.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    await work.screenshot({path:info.outputPath("submission-"+width+".png")});
+  }
   await expect(work.locator('input[type="url"]')).toHaveCount(0);
   await work.getByRole("button",{name:"Nộp bài",exact:true}).click();
   await expect(work.getByText("Chọn ít nhất một ảnh minh chứng trước khi nộp.")).toBeVisible();
@@ -2591,7 +2609,6 @@ test("experience photo upload, draft, review and release",async({page,browser,ba
   await work.getByText("Lưu bản nháp").click();
   await expect(work).toContainText("Bản nháp");
   await page.reload();
-  await work.getByRole("button",{name:/^Nộp bài · Cụm A · Prompt Lab/}).click();
   await expect(work.getByLabel("Ghi chú bài làm")).toHaveValue("Sản phẩm AI");
   const src=await work.locator("img").first().getAttribute("src");
   expect((await page.request.get(src!)).status()).toBe(200);
@@ -2607,8 +2624,6 @@ test("experience photo upload, draft, review and release",async({page,browser,ba
     await confirmation.getByRole("button",{name:"Xác nhận nộp"}).click();
     await expect(work).toContainText("Đã nộp bài");
     await expect(work.getByRole("button",{name:/^Nộp bài/})).toHaveCount(0);
-    const toggleWork = work.getByRole("button",{name:/Xem chi tiết|Thu gọn/});
-    if (await toggleWork.getAttribute("aria-expanded") === "false") await toggleWork.click();
     await expect(work.getByText("Ảnh minh chứng (2)")).toBeVisible();
     await work.screenshot({path:info.outputPath("submitted-mobile.png")});
     const admin=await staff.newPage();
@@ -2617,6 +2632,15 @@ test("experience photo upload, draft, review and release",async({page,browser,ba
     await loginOwner(admin);
     await expect(admin.getByRole("heading",{name:"Tổng quan"})).toBeVisible();
     await admin.goto(path+"?m=experiences");
+    await admin.getByRole("button",{name:"QR nộp bài · Prompt Lab"}).click();
+    const qr=admin.getByRole("dialog",{name:"Cụm A · Prompt Lab"});
+    await expect(qr.getByRole("link",{name:"Tải mã QR"})).toHaveAttribute("href",/^data:image\/png/);
+    await expect(qr.getByRole("link",{name:"Mở liên kết nộp bài"})).toHaveAttribute("href","/trai-nghiem/qr/prompt");
+    for (const width of [375,1366]) {
+      await admin.setViewportSize({width,height:830});
+      expect(await qr.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    }
+    await qr.getByLabel("Đóng chi tiết").click();
     await admin.locator("#experiences").getByRole("row").filter({hasText:"Prompt Lab"}).getByRole("button",{name:"Cấu hình"}).click();
     const settings=admin.getByRole("dialog",{name:"Prompt Lab"});
     await expect(settings.getByLabel("Hướng dẫn nhiệm vụ")).toBeVisible();
@@ -2657,8 +2681,8 @@ test("experience photo upload, draft, review and release",async({page,browser,ba
     await dialog.locator("[name=feedback]").fill("Bổ sung ví dụ");
     await dialog.getByRole("button",{name:"Yêu cầu bổ sung"}).click();
     await expect(dialog.locator("strong").filter({hasText:/^Yêu cầu bổ sung$/})).toBeVisible();
-    await page.reload();
-    await work.getByRole("button",{name:/^Nộp bài · Cụm A · Prompt Lab/}).click();
+    await page.goto("/tai-khoan");
+    await work.getByRole("link",{name:/^Nộp bài · Cụm A · Prompt Lab/}).click();
     await expect(work).toContainText("Bổ sung ví dụ");
     await work.getByLabel("Ghi chú bài làm").fill("Sản phẩm AI có ví dụ");
     await work.getByRole("button",{name:"Nộp bài",exact:true}).click();
@@ -2726,8 +2750,10 @@ test("experience photo upload, draft, review and release",async({page,browser,ba
     await expect(dialog).toContainText("Đã công bố kết quả");
     await dialog.getByRole("button",{name:"Đóng",exact:true}).click();
     await expect(admin.locator("#experiences").getByRole("button",{name:/^Xem bài · /}).first()).toBeVisible();
-    await page.reload();
-    await work.getByRole("button",{name:/^Xem chi tiết/}).click();
+    await page.goto("/tai-khoan");
+    await work.getByRole("button",{name:/^Xem kết quả/}).click();
+    await expect(work.locator(".xp-work-body > *")).toHaveCount(1);
+    await expect(work.locator(".xp-work-body .xp-work-part, .xp-work-body form")).toHaveCount(0);
     await expect(work.locator(".xp-result")).toBeVisible();
     await expect(work.locator(".xp-result")).toContainText("81/100");
     await expect(work.locator(".xp-result")).toContainText("Lập luận rõ");
