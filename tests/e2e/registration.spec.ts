@@ -124,6 +124,26 @@ test("manages mentors from the directory and opens registrations separately", as
   await expect(row).toHaveCount(0);
 });
 
+test("activity summary and submission QR fit desktop and mobile", async ({page}, info) => {
+  await page.goto("/quyen-quan-tri-admin");
+  await loginOwner(page);
+  await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
+  await page.goto("/quyen-quan-tri-admin?m=experiences");
+  const table = page.locator("#experiences .xp-table");
+  await expect(table.locator("thead th")).toHaveText(["STT","Hoạt động","Đăng ký","Đã nộp","Đã chấm","Hoàn thành","Trạng thái","Thao tác"]);
+  const row = table.locator("tbody tr").filter({hasText:"Kiểm chứng thông tin"});
+  for (const width of [1366,375,320]) {
+    await page.setViewportSize({width,height:850});
+    await row.screenshot({animations:"disabled",path:info.outputPath("row-"+width+".png")});
+    await row.getByRole("button",{name:/^QR nộp bài/}).click();
+    const qr=page.getByRole("dialog",{name:/Kiểm chứng thông tin/});
+    await expect(qr.getByRole("link",{name:"Tải mã QR"})).toHaveAttribute("href",/^data:image\/png/);
+    await qr.screenshot({animations:"disabled",path:info.outputPath("qr-"+width+".png")});
+    expect(await qr.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    await qr.getByLabel("Đóng chi tiết").click();
+  }
+});
+
 test("activity filters keep icons and arrows inside each field", async ({page}, info) => {
   await page.goto("/quyen-quan-tri-admin");
   await loginOwner(page);

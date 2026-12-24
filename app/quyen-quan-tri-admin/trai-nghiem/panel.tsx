@@ -263,7 +263,7 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
     <div id="experiences" className="xp xp-stack xp-catalog">
       {links}
       {filter}
-      <Table columns={["STT","Hoạt động","Đăng ký","Chưa làm","Đã nộp","Chờ chấm","Đã chấm","Hoàn thành","Mentor","Trạng thái","Thao tác"]}>
+      <Table columns={["STT","Hoạt động","Đăng ký","Đã nộp","Đã chấm","Hoàn thành","Trạng thái","Thao tác"]}>
         {items.slice(offset, offset + size).map(({ t, stat, assigned, status }, i) => (
           <tr key={t.id}>
             <td>{offset+i+1}</td>
@@ -271,14 +271,13 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
               <Link className="xp-title" href={url({ xp: t.id })}>{t.title}</Link>
               <div className="xp-meta"><span data-group={t.group}>Cụm {t.group}</span>{t.id==="digital" ? "Chấm tự động" : "Mentor chấm"}</div>
             </td>
-            {Object.entries({people:"Đăng ký",untouched:"Chưa làm",submitted:"Đã nộp",waiting:"Chờ chấm",graded:"Đã chấm"}).map(([k,label])=>(
-              <td key={k} className="xp-count" data-label={label} data-pending={k==="waiting" && !!stat?.waiting}>{stat?.[k] ?? 0}</td>
+            {Object.entries({people:"Đăng ký",submitted:"Đã nộp",graded:"Đã chấm"}).map(([k,label])=>(
+              <td key={k} className="xp-count" data-label={label}>{stat?.[k] ?? 0}</td>
             ))}
             <td className="xp-rate" data-label="Hoàn thành">
               <progress aria-label="Hoàn thành" value={Number(stat?.complete||0)} max={Number(stat?.people||1)}/>
               {Math.round(Number(stat?.complete||0)*100/Number(stat?.people||1))}%
             </td>
-            <td className="xp-mentors" data-label="Mentor">{assigned.map(m=>m.label).join(", ") || "—"}</td>
             <td><span className="xp-state" data-open={status==="Đang mở"}>{status}</span></td>
             <td>
               <div className="xp-row-actions">

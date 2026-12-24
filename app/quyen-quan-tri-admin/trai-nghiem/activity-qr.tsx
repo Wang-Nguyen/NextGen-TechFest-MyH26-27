@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, QrCode } from "lucide-react";
+import { Download, ExternalLink, QrCode, ScanLine } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useRef, useState } from "react";
 import { accessDestination } from "@/lib/access-context";
@@ -19,12 +19,20 @@ function Code({ id }: { id: string }) {
   }, [path]);
   return (
     <div className="xp-qr">
-      {failed ? <p role="alert">Không thể tạo mã QR.</p> :
-        <canvas ref={canvas} aria-label="Mã QR nộp bài" />}
-      {image && <a className="festival-button filled" download={"nop-bai-" + id + ".png"} href={image}>
-        <Download size={17} aria-hidden /> Tải mã QR
-      </a>}
-      <a href={path} target="_blank" rel="noreferrer">Mở liên kết nộp bài</a>
+      {failed ? <p role="alert">Không thể tạo mã QR.</p> : (
+        <div className="xp-qr-frame">
+          <canvas ref={canvas} aria-label="Mã QR nộp bài" />
+          <span><ScanLine size={18} aria-hidden />Quét mã để nộp bài</span>
+        </div>
+      )}
+      <div className="xp-qr-actions">
+        {image && <a download={"nop-bai-" + id + ".png"} href={image}>
+          <Download size={17} aria-hidden />Tải mã QR
+        </a>}
+        <a href={path} target="_blank" rel="noreferrer" aria-label="Mở liên kết nộp bài">
+          <ExternalLink size={17} aria-hidden />Mở liên kết
+        </a>
+      </div>
     </div>
   );
 }
