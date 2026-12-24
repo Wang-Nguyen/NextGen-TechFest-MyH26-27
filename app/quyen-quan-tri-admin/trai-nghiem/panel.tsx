@@ -1,5 +1,6 @@
 import { UsersRound, BriefcaseBusiness, ChevronLeft, ChevronRight, Download, ListChecks, Monitor, Search, SlidersHorizontal, RotateCcw } from "lucide-react";
 import "./activity-list.css";
+import { ChevronDown, Layers, ListFilter, UserRound, type LucideIcon } from "lucide-react";
 import ActivityQR from "./activity-qr";
 import Form from "next/form";
 import Link from "next/link";
@@ -12,6 +13,14 @@ import { clusters, stages, registrationStatus } from "@/lib/experience-model";
 import { listPeople, activityStats, missingRoster, pageOf, size, type Filters } from "@/lib/experience-list";
 import { AssignMentors, QuizDraft, Settings, ReviewButton } from "./editor";
 import "../../trai-nghiem/experience.css";
+
+function FilterField({ icon: Icon, children }: { icon: LucideIcon; children: React.ReactNode }) {
+  return <span className="xp-select">
+    <Icon size={17} aria-hidden />
+    {children}
+    <ChevronDown size={16} aria-hidden />
+  </span>;
+}
 
 function search(f: Filters) {
   const query = new URLSearchParams({ m: "experiences" });
@@ -108,14 +117,17 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
         defaultValue={f.find}
         placeholder={selected ? "Tên, mã, trường…" : "Tìm tên hoạt động…"}
       /></label>
-      <label className="xp-mentor-filter">{selected && <span>Mentor</span>}<select name="mentor" aria-label="Lọc Mentor" defaultValue={f.mentor}>
+      <label className="xp-mentor-filter">{selected && <span>Mentor</span>}
+      <FilterField icon={UserRound}>
+      <select name="mentor" aria-label="Lọc Mentor" defaultValue={f.mentor}>
         <option value="">Tất cả Mentor</option>
         {Array.from(new Map(assignments.map((m) => [String(m.id), m.label]))).map(([id, name]) => (
           <option key={id} value={id}>
             {name}
           </option>
         ))}
-      </select></label>
+      </select>
+      </FilterField></label>
       {selected ? (
         <>
           <input type="hidden" name="xp" value={selected.id} />
@@ -144,6 +156,7 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
         </>
       ) : (
         <>
+          <FilterField icon={Layers}>
           <select name="group" aria-label="Lọc cụm" defaultValue={f.group}>
             <option value="">Cả ba cụm</option>
             {Object.keys(clusters).map((g) => (
@@ -152,12 +165,15 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
               </option>
             ))}
           </select>
+          </FilterField>
+          <FilterField icon={ListFilter}>
           <select name="stage" defaultValue={f.stage} aria-label="Đăng ký">
             <option value="">Mọi trạng thái</option>
             {["Đang mở", "Chưa mở", "Hết hạn đăng ký", "Hết suất", "Đã kết thúc"].map((x) => (
               <option key={x}>{x}</option>
             ))}
           </select>
+          </FilterField>
         </>
       )}
       {(selected || f.find || f.mentor || f.stage || f.group || f.result || f.from || f.to) &&

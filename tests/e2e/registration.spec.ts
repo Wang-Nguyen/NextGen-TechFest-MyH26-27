@@ -124,6 +124,31 @@ test("manages mentors from the directory and opens registrations separately", as
   await expect(row).toHaveCount(0);
 });
 
+test("activity filters keep icons and arrows inside each field", async ({page}, info) => {
+  await page.goto("/quyen-quan-tri-admin");
+  await loginOwner(page);
+  await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
+  await page.goto("/quyen-quan-tri-admin?m=experiences");
+  const filters = page.locator(".xp-filters");
+  await expect(filters.locator("select")).toHaveCount(3);
+  for (const width of [1366,375]) {
+    await page.setViewportSize({width,height:850});
+    await filters.screenshot({animations:"disabled",path:info.outputPath("filters-"+width+".png")});
+    expect(await filters.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    for (const field of await filters.locator("select").all()) {
+      expect(await field.evaluate(el=>{
+        const box=el.getBoundingClientRect();
+        const icons=el.parentElement!.querySelectorAll("svg");
+        return icons.length===2 && icons[0].getBoundingClientRect().left>=box.left+10 &&
+          icons[1].getBoundingClientRect().right<=box.right-10;
+      })).toBe(true);
+    }
+  }
+  await filters.locator("select[name=group]").selectOption("B");
+  await filters.getByRole("button",{name:"Lọc",exact:true}).click();
+  await expect(page).toHaveURL(/group=B/);
+});
+
 test("assessment header actions fit their labels on desktop and mobile", async ({page}, info) => {
   await page.goto("/quyen-quan-tri-admin");
   await loginOwner(page);
