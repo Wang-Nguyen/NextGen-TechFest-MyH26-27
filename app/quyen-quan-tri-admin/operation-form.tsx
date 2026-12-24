@@ -33,7 +33,8 @@ const confirmations: Record<string, { message: string; actionLabel: string }> = 
   archive: { message: "Bài viết sẽ được gỡ khỏi các trang công khai. Bạn có muốn lưu trữ?", actionLabel: "Xác nhận lưu trữ" },
 };
 
-export default function OperationForm({ module, operation, label, children, record, version, editorial = false, confirmation: prompt, buttonTone, buttonIcon, iconOnly = false, onSuccess, onCancel, cancelHref, cancelLabel = "Quay lại", successHref, showCancel = Boolean(children), submitDisabled = false, extraAction, actionHeading }: {
+export default function OperationForm({ module, operation, label, children, record, version, editorial = false, confirmation: prompt, buttonTone, buttonIcon, iconOnly = false, onSuccess, onResult, onCancel, cancelHref, cancelLabel = "Quay lại", successHref, showCancel = Boolean(children), submitDisabled = false, extraAction, actionHeading }: {
+  onResult?: (result: Result) => void;
   module: Module; operation: string; label: string; children?: ReactNode; record?: string; version?: number; editorial?: boolean;
   confirmation?: { message: string; actionLabel: string }; buttonTone?: "success" | "danger"; buttonIcon?: ReactNode; iconOnly?: boolean; onSuccess?: () => void;
   onCancel?: () => void; cancelHref?: string; cancelLabel?: string; successHref?: string; showCancel?: boolean; submitDisabled?: boolean;
@@ -61,7 +62,8 @@ export default function OperationForm({ module, operation, label, children, reco
       if (successHref) router.replace(successHref);
     }
     setShowFieldError(true);
-    setShowResult(true);
+    onResult?.(result);
+    setShowResult(!onResult);
     return result;
   }, { ok: false, message: "" });
   function submitForm(element: HTMLFormElement) {

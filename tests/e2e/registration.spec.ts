@@ -3026,6 +3026,40 @@ test("admin hides site configuration and displays operations at mobile widths",a
   }
 });
 
+test("staff action errors leave account rows aligned", async ({page}, info)=>{
+  const root="/quyen-quan-tri-admin";
+  await page.goto(root);
+  await loginOwner(page);
+  await expect(page.getByRole("heading",{name:"Tổng quan"})).toBeVisible();
+  const db=new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  const account=randomUUID();
+  try {
+    db.prepare("INSERT INTO ops_staff VALUES(?,?,?,?,'super',NULL,1)").run(account,account,"Test Admin",await hashPassword(randomUUID()));
+    db.prepare("INSERT INTO ops_super_admins(staff_id,totp_secret,approved_at) VALUES(?,?,1)").run(account,"A".repeat(32));
+    await page.goto(root+"?m=staff");
+    const row=page.getByRole("row").filter({hasText:"Test Admin"});
+    const alert=page.locator(".staff-notice");
+    for(const [width,label] of [[1366,"Khóa"],[375,"Xóa"]] as const){
+      await page.setViewportSize({width,height:850});
+      const button=row.getByRole("button",{name:label,exact:true});
+      await button.scrollIntoViewIfNeeded();
+      const before=await row.boundingBox();
+      await button.click();
+      if(label==="Xóa") await page.getByRole("dialog").getByRole("button",{name:"Xóa tài khoản"}).click();
+      await expect(alert).toContainText("Super Admin cuối cùng",{timeout:10000});
+      await expect(row.locator(".form-error")).toHaveCount(0);
+      expect((await row.boundingBox())!.height).toBe(before!.height);
+      await alert.screenshot({animations:"disabled",path:info.outputPath("notice-"+width+".png")});
+      await alert.getByLabel("Đóng thông báo").click();
+      await expect(alert).toHaveCount(0);
+    }
+  } finally {
+    db.prepare("DELETE FROM ops_super_admins WHERE staff_id=?").run(account);
+    db.prepare("DELETE FROM ops_staff WHERE id=?").run(account);
+    db.close();
+  }
+});
+
 test("school zone creation and manager assignment restrict the next login", async ({page}, testInfo)=>{
   const root="/quyen-quan-tri-admin";
   await page.goto(root);

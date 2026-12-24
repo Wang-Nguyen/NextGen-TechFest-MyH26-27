@@ -1,6 +1,7 @@
 "use client";
 
 import QRCode from "qrcode";
+import { CircleAlert } from "lucide-react";
 import { Eye, EyeOff, QrCode, UserPlus, Check, ChevronDown, Copy, KeyRound, Link2, LockKeyhole, LockKeyholeOpen, Pencil, Plus, Search, ShieldCheck, Trash2, UsersRound, X } from "lucide-react";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { paginate } from "@/lib/admin-pagination";
@@ -228,10 +229,10 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
   const dialog = useRef<HTMLDialogElement>(null);
   const editDialog = useRef<HTMLDialogElement>(null);
   const [revision,setRevision]=useState(0);
-  const [success,setSuccess]=useState("");
+  const [notice,setNotice]=useState<{ok:boolean; message:string}>();
   function closed(modal:HTMLDialogElement,editing:boolean){
     if(!modal.open && modal.returnValue==="saved") {
-      setSuccess(editing?"Đã cập nhật tài khoản.":"Đã tạo tài khoản quản trị.");
+      setNotice({ok:true,message:editing?"Đã cập nhật tài khoản.":"Đã tạo tài khoản quản trị."});
       modal.returnValue="";
     }
     if(editing) setEditingId(undefined);
@@ -251,12 +252,15 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
         <span className="admin-intro-icon"><UsersRound size={22} aria-hidden="true" /></span>
         <div><h1>Quản lý tài khoản quản trị</h1></div>
       </div>
-      <button type="button" className="admin-primary" onClick={() => {setSuccess("");dialog.current?.showModal();}}>
+      <button type="button" className="admin-primary" onClick={() => {setNotice(undefined);dialog.current?.showModal();}}>
         <Plus size={19} aria-hidden="true" />Thêm tài khoản
       </button>
     </section>
-    {success && <div role="status" className="staff-success"><Check size={18}/>{success}
-      <button type="button" aria-label="Đóng thông báo" onClick={()=>setSuccess("")}><X size={17}/></button></div>}
+    {notice?.message && <div className={`staff-notice ${notice.ok ? "staff-success" : "staff-error"}`}>
+      {notice.ok ? <Check size={20} aria-hidden /> : <CircleAlert size={20} aria-hidden />}
+      <span role={notice.ok ? "status" : "alert"}>{notice.message}</span>
+      <button type="button" aria-label="Đóng thông báo" onClick={()=>setNotice(undefined)}><X size={17} aria-hidden /></button>
+    </div>}
     <div className="staff-extra-filters">
       <label className="ops-field">Trạng thái<select value={state} onChange={e=>{setState(e.target.value);setRequestedPage(1);}}>
         <option value="">Tất cả trạng thái</option>
@@ -307,16 +311,16 @@ export default function StaffDirectory({ accounts, roleLabels, children }: {
               {account.signInLink && <SchoolLink url={account.signInLink} />}
               <div className="admin-row-actions">
                 {account.edit && <button className="festival-button outlined" type="button" onClick={() => {
-                  setSuccess("");setEditingId(account.id);
+                  setNotice(undefined);setEditingId(account.id);
                   editDialog.current?.showModal();
                 }}><Pencil size={15} aria-hidden="true" /> Sửa</button>}
                 {account.operation &&
-                  <OperationForm key={account.operation} module="staff" operation={account.operation} record={account.id}
+                  <OperationForm key={account.operation} module="staff" operation={account.operation} record={account.id} onResult={setNotice}
                     label={operationLabels[account.operation]} buttonTone={account.operation === "disable" ? "danger" : "success"}
                     buttonIcon={account.operation === "disable" ? <LockKeyhole size={15} aria-hidden="true" /> :
                       account.operation === "enable" ? <LockKeyholeOpen size={15} aria-hidden="true" /> : <ShieldCheck size={15} aria-hidden="true" />} />}
                 {account.role!=="administrator" && account.edit && <OperationForm module="staff" operation="delete" record={account.id} label="Xóa" buttonTone="danger" buttonIcon={<Trash2 size={15} aria-hidden="true" />}
-                  confirmation={{ message: `Xóa tài khoản “${account.name}” và kết thúc các phiên đăng nhập của tài khoản này?`, actionLabel: "Xóa tài khoản" }} />}
+                  onResult={setNotice} confirmation={{ message: `Xóa tài khoản “${account.name}” và kết thúc các phiên đăng nhập của tài khoản này?`, actionLabel: "Xóa tài khoản" }} />}
                 {!account.signInLink && !account.operation && !account.edit && "—"}
               </div>
             </td>
