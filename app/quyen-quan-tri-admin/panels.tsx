@@ -621,16 +621,16 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
       <Table tableClassName="school-directory-table" heads={["Trường hoặc đơn vị", ...(isAdministrator(v) ? ["Tài khoản phụ trách"] : []), "Số đoàn", "Suất đã cấp", ...(canManageUnits ? ["Thao tác"] : [])]} count={schools.length}>
         {schools.map(row => <tr key={row.id} role="row"><td role="cell" className="school-directory-name">{row.label}</td>
           {isAdministrator(v) && <td role="cell" className="school-directory-creator"><span className="school-directory-mobile-label">Tài khoản phụ trách</span>{row.manager || row.creator || "Chưa ghi nhận"}</td>}
-          <td role="cell"><span className="school-directory-mobile-label">Số đoàn</span>{schoolTotals.get(s(row.id))?.groups ?? 0}</td>
-          <td role="cell"><span className="school-directory-mobile-label">Suất đã cấp</span>{schoolTotals.get(s(row.id))?.issued ?? 0}</td>
+          <td role="cell"><span className="school-directory-mobile-label">Số đoàn</span>{row.group_count ?? schoolTotals.get(s(row.id))?.groups ?? 0}</td>
+          <td role="cell"><span className="school-directory-mobile-label">Suất đã cấp</span>{row.issued_count ?? schoolTotals.get(s(row.id))?.issued ?? 0}</td>
           {canManageUnits && <td role="cell" className="school-directory-actions">
             <div className="admin-row-actions">
               {Boolean(row.editable) && <SchoolNameDialog schoolId={s(row.id)} label={s(row.label)} />}
-              {Boolean(row.editable) && !row.deletion_status && <OperationForm module="schools" operation="school-delete" record={s(row.id)} label="Xóa"
+              {isSuperAdmin(v) && <OperationForm submitDisabled={Boolean(row.deletion_status)} module="schools" operation="school-delete" record={s(row.id)} label="Xóa"
                 buttonTone="danger" buttonIcon={<Trash2 size={14} aria-hidden="true" />}
                 confirmation={{ message: `Xóa “${row.label}” khỏi danh sách trường và đơn vị?`, actionLabel: "Xác nhận xóa" }} />}
             </div>
-            {!row.editable ? <span>Chỉ xem</span> : row.deletion_status && <p className="school-directory-delete-note"><LockKeyhole size={13} aria-hidden="true" />
+            {!row.editable ? <span>Chỉ xem</span> : isSuperAdmin(v) && row.deletion_status && <p className="school-directory-delete-note"><LockKeyhole size={13} aria-hidden="true" />
               {row.deletion_status === "delegation" ? "Còn đoàn đã đăng ký" : "Đang gắn với tài khoản hoặc phạm vi quản lý"}
             </p>}
           </td>}

@@ -1624,7 +1624,7 @@ test("admin can close and delete an unused delegation and rename and delete its 
   await page.goto(`${path}?m=schools`);
   const schoolRow = page.getByRole("row").filter({ has: page.getByRole("cell", { name: school, exact: true }) });
   await expect(schoolRow.getByText("Còn đoàn đã đăng ký")).toBeVisible();
-  await expect(schoolRow.getByRole("button", { name: "Xóa", exact: true })).toHaveCount(0);
+  await expect(schoolRow.getByRole("button", { name: "Xóa", exact: true })).toBeDisabled();
   const delegation = page.getByRole("row").filter({ hasText: school }).filter({ hasText: "Ngày hội kiểm thử" });
   const viewDelegation = delegation.getByRole("button", { name: /^Xem chi tiết đoàn/ });
   const delegationDetails = delegation.getByRole("dialog", { name: "Chi tiết đoàn", exact: true });

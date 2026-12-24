@@ -578,6 +578,9 @@ const schoolDeletionStatus = `CASE
 
 export function schoolsFor(viewer: Viewer) {
   if (!can(viewer,"schools")) return [];
+  const totals = isSuperAdmin(viewer) ? `,
+    (SELECT COUNT(*) FROM ops_groups g WHERE g.school_id=h.id) AS group_count,
+    (SELECT COUNT(*) FROM ops_roster r JOIN ops_groups g ON g.id=r.group_id WHERE g.school_id=h.id) AS issued_count` : "";
   const creator = isAdministrator(viewer) ? `,(SELECT manager.username FROM ops_zone_schools member
     JOIN ops_staff manager ON manager.scope=member.zone_id AND manager.active=1
     WHERE member.school_id=h.id AND manager.role IN ('super','administrator')
@@ -586,7 +589,7 @@ export function schoolsFor(viewer: Viewer) {
     WHEN 'administrator' THEN ? WHEN 'bootstrap' THEN ? ELSE log.actor END)
     FROM ops_audit log LEFT JOIN ops_staff a ON a.id=log.actor
     WHERE log.target=h.id AND log.action='schools.school' ORDER BY log.recorded LIMIT 1) AS creator` : "";
-  return rows(`SELECT h.id,h.label,CASE WHEN ? IN ('super','administrator') OR ?=(SELECT actor FROM ops_audit WHERE target=h.id AND action='schools.school' ORDER BY id LIMIT 1) THEN 1 ELSE 0 END AS editable,${schoolDeletionStatus} AS deletion_status${creator} FROM ops_schools h
+  return rows(`SELECT h.id,h.label,CASE WHEN ? IN ('super','administrator') OR ?=(SELECT actor FROM ops_audit WHERE target=h.id AND action='schools.school' ORDER BY id LIMIT 1) THEN 1 ELSE 0 END AS editable,${schoolDeletionStatus} AS deletion_status${creator}${totals} FROM ops_schools h
     WHERE ${scopeFilter("h.id","school")} ORDER BY h.rowid DESC`,
     viewer.role,viewer.id,...(creator ? [ownerUsername,configuredAdmin("super")?.username ?? "Super Admin"] : []),schoolScope(viewer));
 }
@@ -1591,7 +1594,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         break;
       }
       case "schools/school-delete": {
-        requireRule(globalOperator(viewer));
+        requireRule(isSuperAdmin(viewer));
         target = text("id", 64);
         const school = one(`SELECT ${schoolDeletionStatus} AS deletion_status FROM ops_schools h WHERE h.id=?`, target);
         requireRule(school, "Không tìm thấy trường hoặc đơn vị.");

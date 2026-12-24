@@ -666,9 +666,10 @@ describe("festival operations", () => {
     await operate("schools", "school-edit", { id: "school", label: "Trường B" });
     expect(rows("SELECT school_id FROM ops_groups WHERE id='group'")).toEqual([{ school_id: "school" }]);
     expect(rows("SELECT label FROM ops_schools WHERE id='school'")).toEqual([{ label: "Trường B" }]);
-    await expect(operate("schools", "school-delete", { id: "school" })).rejects.toThrow("còn đoàn đã đăng ký");
+    await expect(operate("schools", "school-delete", { id: "school" }, root)).rejects.toThrow("còn đoàn đã đăng ký");
     await operate("schools", "delete", { id: "group" });
-    await expect(operate("schools", "school-delete", { id: "school" })).resolves.toBe("Đã xóa trường hoặc đơn vị.");
+    await expect(operate("schools", "school-delete", { id: "school" })).rejects.toThrow("không có quyền");
+    await expect(operate("schools", "school-delete", { id: "school" }, root)).resolves.toBe("Đã xóa trường hoặc đơn vị.");
     expect(rows("SELECT id FROM ops_schools")).toHaveLength(0);
   });
 });
