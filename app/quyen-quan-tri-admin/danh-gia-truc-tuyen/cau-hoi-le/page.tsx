@@ -68,7 +68,7 @@ export default async function AssessmentBank({ searchParams }: {
         <button className="festival-button filled admin-button-refined" type="submit"><SlidersHorizontal size={16} aria-hidden />Lọc</button>
       </form>
       {filtered && <Link className="definition-clear" href={`${base}?loai=${track}`}>Xóa bộ lọc</Link>}
-      {data.items.length ? <ul className="assessment-admin-list bank-list">{data.items.map(({ id, question }) => <li key={id}>
+      {data.items.length ? <ul className="assessment-admin-list bank-list">{data.items.map(({ id, question, editable }) => <li key={id}>
         <details><summary><ChevronDown size={17} aria-hidden /><span>{question.prompt}
           <small>{questionTypes[question.type]} · {groupName(question.group, track)} · {question.difficulty ? levels[question.difficulty] : "Chưa phân độ khó"}</small>
         </span></summary>
@@ -80,9 +80,9 @@ export default async function AssessmentBank({ searchParams }: {
           {question.explanation && <p>{question.explanation}</p>}
         </details>
         <div className="assessment-admin-links">
-          {!archived && <Link className="festival-button outlined admin-button-compact" href={`${pageHref(data.page)}&sua=${id}#soan-cau-hoi`}>Sửa</Link>}
+          {editable && !archived && <Link className="festival-button outlined admin-button-compact" href={`${pageHref(data.page)}&sua=${id}#soan-cau-hoi`}>Sửa</Link>}
           {!archived && <AdminAssessmentForm operation="archive-question" id={id} label="Lưu trữ" confirmation="Lưu trữ câu hỏi này?" />}
-          <AdminAssessmentForm operation="delete-question" id={id} label="Xóa" confirmation="Xóa câu hỏi chưa từng dùng trong bộ đề?" />
+          {editable && <AdminAssessmentForm operation="delete-question" id={id} label="Xóa" confirmation="Xóa câu hỏi chưa từng dùng trong bộ đề?" />}
         </div>
       </li>)}</ul> : <div className="definition-empty"><ListChecks size={22} aria-hidden />
         {filtered ? "Không có câu hỏi phù hợp với bộ lọc." : `Chưa có câu hỏi cho bài ${trackLabel}. Thêm câu hỏi hoặc nhập từ Excel để bắt đầu.`}

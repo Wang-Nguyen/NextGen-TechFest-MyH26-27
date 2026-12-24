@@ -1344,3 +1344,26 @@ it.each(["super","operations"] as const)("limits the %s directory to assigned an
     expect(schoolsFor(staff)).toEqual([]);
   }
 });
+
+it("separates viewing from ownership across operators and rejects mixed bulk deletion",async()=>{
+  const creator:Viewer={...admin,role:"super",id:"creator"};
+  const peer:Viewer={...creator,id:"peer"};
+  await operate("schools","school",{label:"Trường A"},creator);
+  const id=String(rows("SELECT id FROM ops_schools WHERE label='Trường A'")[0].id);
+  for(const role of ["operations","super"] as const) {
+    const viewer={...peer,role};
+    await expect(operate("schools","school-edit",{id,label:"Trường B"},viewer)).rejects.toThrow();
+    await expect(operate("schools","school-delete",{id},viewer)).rejects.toThrow();
+  }
+  await operate("schools","school-edit",{id,label:"Trường C"},creator);
+  await operate("schools","school-edit",{id,label:"Trường D"},admin);
+  await operate("content","category-add",{categoryName:"Tin A"},creator);
+  await operate("content","category-add",{categoryName:"Tin B"},peer);
+  const form=new FormData();
+  form.set("operation","category-delete-many");
+  for(const name of ["Tin B","Tin A"]) form.append("selectedId",articleCategories().find(item=>item.name===name)!.id);
+  await expect(perform(peer,"content",form,"smtp")).rejects.toThrow();
+  expect(articleCategories().filter(item=>["Tin A","Tin B"].includes(item.name))).toHaveLength(2);
+  await perform(admin,"content",form,"smtp");
+  expect(articleCategories().filter(item=>["Tin A","Tin B"].includes(item.name))).toHaveLength(0);
+});

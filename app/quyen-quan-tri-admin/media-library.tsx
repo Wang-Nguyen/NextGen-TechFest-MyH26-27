@@ -73,8 +73,9 @@ export default function MediaLibrary({ files, manager, editor }: { files: Item[]
   const pages = Math.max(1, Math.ceil(matches.length / pageSize));
   const current = Math.min(pages, page);
   const visible = matches.slice((current - 1) * pageSize, current * pageSize);
-  const all = visible.length > 0 && visible.every(item => selected.includes(item.id));
-  const editable = manager || (!!editor && editor === detail?.author);
+  const selectable = visible.filter(file=>manager && (!editor || file.author===editor));
+  const all = selectable.length > 0 && selectable.every(item => selected.includes(item.id));
+  const editable = (manager && !editor) || (!!editor && editor === detail?.author);
   const reset = () => { setPage(1); setSelected([]); setNotice(""); };
   const close = () => { if (!busy) { setDetail(undefined); setNotice(""); } };
   const ask = (ids: string[]) => { setDeleting(ids); setNotice(""); };
@@ -179,9 +180,9 @@ export default function MediaLibrary({ files, manager, editor }: { files: Item[]
     <section className="ops-block" aria-label="Danh sách tệp">
       <div className="ops-block-toolbar">
         <h2 className="ops-block-heading"><span><FileText size={19} aria-hidden /></span>Danh sách tệp ({matches.length})</h2>
-        {manager && visible.length > 0 && <div className="ml-actions">
-          <label className="ml-option"><input type="checkbox" checked={all} onChange={() => setSelected(all ? selected.filter(id => !visible.some(file => file.id === id))
-            : [...new Set([...selected, ...visible.map(item => item.id)])])} />Chọn tất cả trang này</label>
+        {manager && (selectable.length > 0 || selected.length > 0) && <div className="ml-actions">
+          <label className="ml-option"><input type="checkbox" checked={all} onChange={() => setSelected(all ? selected.filter(id => !selectable.some(file => file.id === id))
+            : [...new Set([...selected, ...selectable.map(item => item.id)])])} />Chọn tất cả trang này</label>
           {selected.length > 0 && <>
             <button className="festival-button outlined" onClick={() => setSelected([])}>Bỏ chọn</button>
             <button className="festival-button outlined ml-danger" onClick={() => ask(selected)}><Trash2 size={16} />Xóa đã chọn ({selected.length})</button>
@@ -200,7 +201,7 @@ export default function MediaLibrary({ files, manager, editor }: { files: Item[]
               {item.resource && <span className="ml-resource">Tài nguyên</span>}
             </span>
           </button>
-          {manager && <input type="checkbox" className="ml-check" disabled={!ready} aria-label={`Chọn tệp ${item.name}`} checked={checked}
+          {selectable.includes(item) && <input type="checkbox" className="ml-check" disabled={!ready} aria-label={`Chọn tệp ${item.name}`} checked={checked}
             onChange={() => setSelected(checked ? selected.filter(id => id !== item.id) : [...selected, item.id])} />}
         </article>;
       })}</div>
@@ -228,7 +229,7 @@ export default function MediaLibrary({ files, manager, editor }: { files: Item[]
         <footer>
           <a className="festival-button outlined" href={url(detail)} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />Mở tệp</a>
           <a className="festival-button outlined" href={url(detail) + "?download=1"} download><Download size={16} />Tải xuống</a>
-          {manager && <button type="button" className="festival-button outlined ml-danger" disabled={busy} onClick={() => ask([detail.id])}><Trash2 size={16} />Xóa tệp</button>}
+          {manager && editable && <button type="button" className="festival-button outlined ml-danger" disabled={busy} onClick={() => ask([detail.id])}><Trash2 size={16} />Xóa tệp</button>}
           <button className="festival-button outlined ml-clear ops-back-action" type="button" onClick={close}><ArrowLeft size={16}/>Trở lại</button>
           {editable && <button className="festival-button filled" disabled={busy}><Save size={16} />Lưu thay đổi</button>}
         </footer>

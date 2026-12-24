@@ -287,7 +287,7 @@ export function assignReviewer(actor: Actor, id: string, reviewer: string) {
 
 function requireVersionAccess(actor: Actor, id?: string) {
   if (actor.role !== "administrator" && id)
-    rule(!one("SELECT 1 FROM ops_assessment_versions WHERE id=? AND author='administrator'",id),"Bạn không có quyền với bộ đề này.");
+    rule(one("SELECT 1 FROM ops_assessment_versions WHERE id=? AND author=?",id,actor.id),"Bạn không có quyền với bộ đề này.");
 }
 
 // Historically question imports logged only the track. Keep unattributed questions private.
@@ -472,11 +472,11 @@ export function assessmentVersions(actor: Actor) {
 export function assessmentVersion(id: string, actor: Actor, review = false) {
   const row = one("SELECT * FROM ops_assessment_versions WHERE id=?", id);
   if (!row) return;
-  const reviewOnly = actor.role!=="administrator" && row.author==="administrator";
-  if (reviewOnly && !(review && row.state==="draft" && assignedReviewer(id)===actor.id)) return;
+  const reviewOnly = actor.role!=="administrator" && row.author!==actor.id;
+  if (reviewOnly && row.author==="administrator" && !(review && row.state==="draft" && assignedReviewer(id)===actor.id)) return;
   const definition = definitionFor(row);
   const fromBank = new Set(all("SELECT question_id FROM ops_assessment_question_use WHERE version_id=?", id).map(item => String(item.question_id)));
-  return { id, reviewOnly, author:String(row.author), version: Number(row.version), state: String(row.state), definition,
+  return { id, reviewOnly, delegated:reviewOnly && row.author==="administrator", author:String(row.author), version: Number(row.version), state: String(row.state), definition,
     bankIds: definition.questions.map(question => question.id).filter(questionId => fromBank.has(questionId)) };
 }
 
@@ -544,13 +544,13 @@ export function bankQuestions(track: AssessmentTrack, search = "", page = 1, arc
     ${group ? `AND ${json("group")}=?` : ""} ${difficulty ? `AND ${json("difficulty")}=?` : ""}`;
   const total = Number(one(`SELECT COUNT(*) AS count ${where}`, ...args)?.count);
   const pageNumber = Math.min(Number.isSafeInteger(page) ? Math.max(1, page) : 1, Math.max(1, Math.ceil(total / size)));
-  const items = all(`SELECT id,body ${where} ORDER BY updated_at DESC,id LIMIT ? OFFSET ?`, ...args, size, (pageNumber - 1) * size)
-    .map(row => ({ id: String(row.id), question: parse<AssessmentDefinition["questions"][number]>(row.body) }));
+  const items = all(`SELECT id,body,(SELECT actor FROM ops_audit WHERE target=ops_assessment_questions.id AND action='assessment.question-create' ORDER BY id LIMIT 1) AS creator ${where} ORDER BY updated_at DESC,id LIMIT ? OFFSET ?`, ...args, size, (pageNumber - 1) * size)
+    .map(row => ({ id: String(row.id), editable:actor.role==="administrator" || row.creator===actor.id, question: parse<AssessmentDefinition["questions"][number]>(row.body) }));
   return { items, total, page: pageNumber };
 }
 
 export function bankQuestion(id: string, actor: Actor) {
-  const row = one(`SELECT id,track,body,archived_at FROM ops_assessment_questions WHERE id=? AND ${questionFilter(actor)}`, id);
+  const row = one(`SELECT id,track,body,archived_at FROM ops_assessment_questions WHERE id=? AND ${questionFilter(actor)} AND (?=1 OR ?=(SELECT actor FROM ops_audit WHERE target=ops_assessment_questions.id AND action='assessment.question-create' ORDER BY id LIMIT 1))`, id, Number(actor.role==="administrator"),actor.id);
   return row && { id, track: row.track as AssessmentTrack, body: String(row.body), archived: row.archived_at !== null };
 }
 

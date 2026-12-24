@@ -44,13 +44,38 @@ afterEach(() => {
   rmSync(directory, { recursive: true });
 });
 
-function createMentor(name: string, specialty: string) {
+it("limits foreign mentor profiles to viewing even for privileged operators",()=>{
+  const creator:Viewer={...admin,role:"super",id:"creator"};
+  const id=createMentor("QuangND","IT",creator);
+  expect(createSlot(id,"09:00","10:00")).toBe(true);
+  const slot=String(mentorSlots(id)[0].id);
+  for(const role of ["super","operations"] as const){
+    const viewer={...creator,role,id:"another"};
+    expect(mentorList(viewer).find(m=>m.id===id)?.editable).toBe(0);
+    const form=new FormData();
+    form.set("id",slot);
+    form.set("action","remove");
+    expect(manageMentor(viewer,form)).toBe(false);
+    form.set("id",id);
+    for(const action of ["hide","delete","edit"]){
+      form.set("action",action);
+      expect(manageMentor(viewer,form)).toBe(false);
+    }
+  }
+  expect(mentorList(creator)[0].editable).toBe(1);
+  const form=new FormData();
+  form.set("id",id);
+  form.set("action","delete");
+  expect(manageMentor(admin,form)).toBe(true);
+});
+
+function createMentor(name: string, specialty: string, viewer=admin) {
   const form = new FormData();
   form.set("action", "create");
   form.set("name", name);
   form.set("specialty", specialty);
   form.set("bio", `${name} giới thiệu chuyên môn.`);
-  expect(manageMentor(admin, form, Buffer.from("photo").toString("base64"))).toBe(true);
+  expect(manageMentor(viewer, form, Buffer.from("photo").toString("base64"))).toBe(true);
   return mentorList().find(mentor => mentor.name === name)!.id as string;
 }
 

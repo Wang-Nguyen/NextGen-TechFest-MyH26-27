@@ -12,7 +12,7 @@ import { Trash2 } from "lucide-react";
 export default async function DocumentBank() {
   const viewer = await assessmentAdmin();
   if (!viewer) notFound();
-  const documents = rows(`SELECT b.id,b.title,b.track,b.version,b.questions,b.published_at,
+  const documents = rows(`SELECT b.author,b.id,b.title,b.track,b.version,b.questions,b.published_at,
     CASE WHEN b.document IS NULL THEN 0 ELSE 1 END AS pdf, k.bank_id, ${assessmentBankStatus} AS status
     FROM ops_banks b LEFT JOIN ops_bank_answer_keys k ON k.bank_id=b.id WHERE ${visibleResource(viewer,"banks","b.id")} ORDER BY b.rowid DESC`);
   return <>
@@ -42,7 +42,7 @@ export default async function DocumentBank() {
             <td><div className="review-icons">
               {Boolean(Number(item.pdf)) && <a href={`${adminPath}/bai-danh-gia/${item.id}/tai-ve`} aria-label="Tải PDF" title="Tải PDF"><Download size={18} aria-hidden /></a>}
               <Link href={href} title="Xem đề và thiết lập tự chấm" aria-label="Xem đề và thiết lập tự chấm"><ClipboardCheck size={18} aria-hidden /></Link>
-              {hasAdminAccess(viewer) && <OperationForm iconOnly operation="bank-delete" module="tests" record={String(item.id)} label="Xóa đề tài liệu"
+              {hasAdminAccess(viewer) && (viewer.role==="administrator" || item.author===viewer.id) && <OperationForm iconOnly operation="bank-delete" module="tests" record={String(item.id)} label="Xóa đề tài liệu"
                 buttonIcon={<Trash2 size={18} aria-hidden />} buttonTone="danger"
                 confirmation={{ actionLabel: "Xóa đề", message: `Xóa vĩnh viễn “${item.title}” cùng tài liệu và đáp án? Các bản trực tuyến đã tạo vẫn được giữ.` }} />}
             </div></td>

@@ -54,8 +54,8 @@ export default function MentorPanel({ filters, viewer }: { viewer: import("@/lib
               <td>{reserved}</td>
               <td><div className="mentor-row-actions">
                 <Link href={`${path}?view=1`} title="Xem hồ sơ" aria-label={`Xem ${mentor.name}`}><Eye size={17}/></Link>
-                <Link href={path} title="Sửa hồ sơ và lịch" aria-label={`Sửa ${mentor.name}`}><Pencil size={16}/></Link>
-                <DeleteMentor id={id} name={String(mentor.name)} booked={reserved > 0}/>
+                {!!mentor.editable && <><Link href={path} title="Sửa hồ sơ và lịch" aria-label={`Sửa ${mentor.name}`}><Pencil size={16}/></Link>
+                <DeleteMentor id={id} name={String(mentor.name)} booked={reserved > 0}/></>}
               </div></td>
             </tr>;
           })}</tbody>

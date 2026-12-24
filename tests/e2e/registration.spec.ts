@@ -3331,3 +3331,46 @@ test("all staff roles have scoped navigation and restricted report downloads", a
     }
   } finally {database.close();}
 });
+
+for(const role of ["super","operations"]) test(role+" can only view another mentor profile", async ({page})=>{
+  const root="/quyen-quan-tri-admin";
+  await page.goto(root);
+  await loginOwner(page);
+  await expect(page.getByRole("heading",{name:"Tổng quan"})).toBeVisible();
+  await page.context().clearCookies();
+  const db=new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  const user=randomUUID(), password=randomUUID(), id=randomUUID(), owner=randomUUID();
+  try {
+    db.prepare("INSERT INTO ops_staff VALUES(?,?,?,?,?,NULL,1)").run(user,user,"Viewer",await hashPassword(password),role);
+    db.prepare("INSERT INTO ops_super_admins(staff_id,totp_secret,approved_at) VALUES(?,?,1)").run(user,"A".repeat(32));
+    db.prepare("INSERT INTO ops_staff VALUES(?,?,?,'x','mentor',NULL,1)").run(owner,owner,"Mentor");
+    db.prepare("INSERT INTO ops_mentors(id,name,specialty,bio,photo) VALUES(?,?,'IT','Mentor IT','AA==')").run(id,"Mentor "+id.slice(0,6));
+    db.prepare("INSERT INTO ops_mentor_owners(account,mentor) VALUES(?,?)").run(owner,id);
+    const staff=page;
+    await staff.goto(root);
+    const counter=Buffer.alloc(8);
+    counter.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)));
+    const mac=createHmac("sha1",Buffer.alloc(20)).update(counter).digest();
+    await staff.fill("[name=username]",user);
+    await staff.fill("[name=password]",password);
+    await staff.fill("[name=code]",String((mac.readUInt32BE(mac[19]&15)&0x7fffffff)%1000000).padStart(6,"0"));
+    await staff.getByRole("button",{name:"Đăng nhập",exact:true}).click();
+    await expect(staff.getByRole("heading",{name:"Tổng quan"})).toBeVisible();
+    for(const width of [1366,375]){
+      await page.setViewportSize({width,height:820});
+      await page.goto(root+"?m=mentor");
+      const actions=page.locator(".mentor-row-actions").filter({has:page.locator('a[href*="'+id+'"]')});
+      await expect(actions.locator("a,button")).toHaveCount(1);
+      await expect(actions.locator("a")).toHaveAttribute("title","Xem hồ sơ");
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      await page.goto(root+"/mentor/"+id);
+      await expect(page.locator(".mentor-read-bio")).toBeVisible();
+      await expect(page.locator(".mentor-route form,.mentor-route a[href*='them-gio']")).toHaveCount(0);
+      await expect(page.getByText("Sửa hồ sơ",{exact:true})).toHaveCount(0);
+    }
+  } finally {
+    db.prepare("DELETE FROM ops_mentor_owners WHERE mentor=?").run(id);
+    db.prepare("DELETE FROM ops_mentors WHERE id=?").run(id);
+    db.close();
+  }
+});

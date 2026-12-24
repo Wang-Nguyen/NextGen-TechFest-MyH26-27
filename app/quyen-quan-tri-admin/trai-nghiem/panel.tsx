@@ -5,7 +5,7 @@ import ActivityQR from "./activity-qr";
 import Form from "next/form";
 import Link from "next/link";
 import { adminPath } from "@/lib/admin-path";
-import { visibleResource, globalOperator, rows, type Viewer } from "@/lib/admin-operations";
+import { ownsResource, visibleResource, globalOperator, rows, type Viewer } from "@/lib/admin-operations";
 
 import { schoolScope, scopeFilter } from "@/lib/admin-operations";
 import { allowed, catalog, mentors, quizOptions } from "@/lib/experience";
@@ -190,7 +190,7 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
           <h3>{selected.title} · {f.stage === "submitted" ? "Danh sách bài nộp" : "Người tham gia"}</h3>
           <div className="xp-list-actions">
             <a className="xp-export" href={adminPath + "/trai-nghiem/xlsx?" + search(f)}><Download size={16}/>Xuất Excel theo bộ lọc</a>
-            {manager && selected.id !== "digital" && <AssignMentors task={selected}
+            {manager && ownsResource(v,"experiences",selected.id) && selected.id !== "digital" && <AssignMentors task={selected}
             assigned={assignments.map(m => String(m.id))}
             people={mentors(selected.site,v).map(m => ({id:String(m.id), name:String(m.label), detail:String(m.username)}))} />}
           </div>
@@ -284,7 +284,7 @@ export default function ExperiencePanel({ v, f }: { v: Viewer; f: Filters }) {
                 <ActivityQR id={t.id} title={t.title} group={t.group} />
                 <Link className="xp-submissions" title="Danh sách bài nộp" aria-label={"Danh sách bài nộp · " + t.title}
                   href={url({ xp:t.id, stage:"submitted" })}><UsersRound size={17} aria-hidden /></Link>
-                {manager && (
+                {manager && ownsResource(v,"experiences",t.id) && (
                   <Settings
                     task={t}
                     mentors={pool.get(t.site)!}

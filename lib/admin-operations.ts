@@ -486,6 +486,7 @@ const protectedIds = {
   contests: "SELECT target FROM ops_audit WHERE action='contests.track' AND role='administrator' UNION SELECT track_id FROM ops_track_approvals WHERE author='administrator'",
   schools: "SELECT target FROM ops_audit WHERE action='schools.school' AND role='administrator'",
   groups: "SELECT target FROM ops_audit WHERE action='schools.group' AND role='administrator'",
+  participants: "SELECT target FROM ops_audit WHERE action='participants.invite' AND role='administrator'",
   staff: "SELECT target FROM ops_audit WHERE action='staff.add' AND role='administrator'",
   articles: "SELECT id FROM ops_content WHERE author='administrator'",
   media: "SELECT id FROM ops_media_library WHERE author='administrator'",
@@ -499,6 +500,35 @@ const protectedIds = {
 } as const;
 type Resource = keyof typeof protectedIds;
 
+// Ownership is independent of visibility. Unattributed records are read-only.
+const firstCreator = (action:string) =>
+  "SELECT actor FROM ops_audit WHERE action='"+action+"' AND target=? ORDER BY id LIMIT 1";
+export const mentorOwnerSql = "COALESCE((SELECT account FROM ops_mentor_owners WHERE mentor=m.id),(SELECT actor FROM ops_audit WHERE action='mentor.create' AND target=m.id ORDER BY id LIMIT 1))";
+const owners = {
+  events: "SELECT author FROM ops_site_versions WHERE site_id=? AND version=1",
+  contests: firstCreator("contests.track"),
+  schools: firstCreator("schools.school"),
+  groups: firstCreator("schools.group"),
+  categories: firstCreator("content.category-add"),
+  participants: firstCreator("participants.invite"),
+  staff: firstCreator("staff.add"),
+  articles: "SELECT author FROM ops_content WHERE id=?",
+  media: "SELECT author FROM ops_media_library WHERE id=?",
+  banks: "SELECT author FROM ops_banks WHERE id=?",
+  versions: "SELECT author FROM ops_assessment_versions WHERE id=?",
+  entries: "SELECT author FROM ops_contest_submissions WHERE entry_id=? AND version=1",
+  incidents: "SELECT reporter FROM ops_incidents WHERE id=?",
+  experiences: firstCreator("experience.configure"),
+  mentors: "SELECT "+mentorOwnerSql+" FROM ops_mentors m WHERE m.id=?",
+} satisfies Record<Resource,string>;
+
+export function ownsResource(v: Pick<Viewer,"id"|"role">, kind:Resource, id:string) {
+  if (v.role==="administrator") return true;
+  const owner=one("SELECT ("+owners[kind]+") AS owner",id)?.owner;
+  // Built-in activities start without an author until their first configuration.
+  return owner===v.id || (kind==="experiences" && owner==null);
+}
+
 // Column expressions are fixed by the calling query. User-supplied IDs are bound separately.
 export function visibleResource(viewer: Pick<Viewer,"role">, resource: Resource, column: string) {
   return viewer.role === "administrator" ? "1=1" : column+" NOT IN ("+protectedIds[resource]+")";
@@ -506,6 +536,11 @@ export function visibleResource(viewer: Pick<Viewer,"role">, resource: Resource,
 
 export function protectedResource(viewer: Pick<Viewer,"role">, resource: Resource, id: string) {
   return viewer.role !== "administrator" && !!id && !!one("SELECT 1 WHERE ? IN ("+protectedIds[resource]+")",id);
+}
+
+export function canModerateArticle(v:Viewer,id:string) {
+  return isAdministrator(v) || v.role==="approver" || ownsResource(v,"articles",id) ||
+    !!one("SELECT 1 FROM ops_content_reviewers WHERE content_id=? AND reviewer_id=?",id,v.id);
 }
 
 export function directoryScope(viewer: Viewer) {
@@ -539,9 +574,9 @@ export function schoolsFor(viewer: Viewer) {
     WHEN 'administrator' THEN ? WHEN 'bootstrap' THEN ? ELSE log.actor END)
     FROM ops_audit log LEFT JOIN ops_staff a ON a.id=log.actor
     WHERE log.target=h.id AND log.action='schools.school' ORDER BY log.recorded LIMIT 1) AS creator` : "";
-  return rows(`SELECT h.id,h.label,CASE WHEN ${visibleResource(viewer,"schools","h.id")} THEN 1 ELSE 0 END AS editable,${schoolDeletionStatus} AS deletion_status${creator} FROM ops_schools h
+  return rows(`SELECT h.id,h.label,CASE WHEN ?='administrator' OR ?=(SELECT actor FROM ops_audit WHERE target=h.id AND action='schools.school' ORDER BY id LIMIT 1) THEN 1 ELSE 0 END AS editable,${schoolDeletionStatus} AS deletion_status${creator} FROM ops_schools h
     WHERE ${scopeFilter("h.id","school")} ORDER BY h.rowid DESC`,
-    ...(creator ? [ownerUsername,configuredAdmin("super")?.username ?? "Super Admin"] : []),schoolScope(viewer));
+    viewer.role,viewer.id,...(creator ? [ownerUsername,configuredAdmin("super")?.username ?? "Super Admin"] : []),schoolScope(viewer));
 }
 
 function requireParticipantUnit(viewer: Viewer, email: string) {
@@ -1229,6 +1264,18 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
     if (!isAdministrator(viewer)) {
       const key = (field="id") => String(form.get(field) ?? "").trim();
       const guard = (kind: Resource, value = key()) => requireRule(!protectedResource(viewer,kind,value));
+      const own = (kind:Resource, value=key()) => requireRule(ownsResource(viewer,kind,value),"Bạn chỉ được xem nội dung của tài khoản khác.");
+      if (module==="events" && key()) own("events");
+      if (module==="sites") own("events",key("site"));
+      if (module==="schools" && operation.startsWith("school-")) own("schools");
+      if (module==="schools" && ["approve","close","delete"].includes(operation)) own("groups");
+      if (module==="staff" && key()) own("staff");
+      if (module==="reports" && operation==="resolve") own("incidents");
+      if (module==="tests" && (operation.startsWith("bank-") || operation==="approve")) own("banks");
+      if (module==="tests" && operation==="link-event") own("events",key("site"));
+      if (module==="contests" && ["track-edit","track-submit","track-approve","track-review","track-publish","schedule-publication","cancel-publication","delete","end"].includes(operation)) own("contests");
+      if (module==="contests" && operation==="revise") own("entries");
+      if (module==="contests" && ["assign","unassign","approve","publish"].includes(operation)) own("entries",key("entry"));
       if (module==="events") guard("events");
       if (module==="sites") guard("events",key("site"));
       if (module==="schools") {
@@ -1237,6 +1284,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       }
       if (module==="staff") guard("staff");
       if (module==="participants") {
+        if (operation!=="delete") own("participants",key().toLowerCase());
         const filter=participantFilter(directoryScope(viewer));
         requireRule(one("SELECT 1 FROM registrations WHERE email=?"+filter.sql,key().toLowerCase(),...filter.args));
       }
@@ -1248,7 +1296,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       }
       if (module==="tests") {
         if (["profile-transfer","release"].includes(operation))
-          requireRule(!one("SELECT 1 FROM ops_profiles WHERE member_id=? AND author='administrator'",key()));
+          requireRule(one("SELECT 1 FROM ops_profiles WHERE member_id=? AND author=?",key(),viewer.id));
         guard("banks");
         if (operation==="link-event") {
           guard("events",key("site"));
@@ -1267,6 +1315,11 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       }
       if (module==="content" && !work) {
         const kind = operation.startsWith("category-") ? "categories" : operation.startsWith("media-") ? "media" : "articles";
+        if (["approve","return","publish"].includes(operation)) requireRule(canModerateArticle(viewer,key()));
+        else {
+          if (key()) own(kind);
+          for (const value of form.getAll("selectedId")) own(kind,String(value).trim());
+        }
         guard(kind);
         for (const value of form.getAll("selectedId")) guard(kind,String(value));
         for (const value of form.getAll("category")) guard("categories",String(value));
@@ -1656,7 +1709,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         const kind = text("kind", 8);
         requireRule(kind === "events" || kind === "contests");
         target = text("id", 80);
-        requireRule(!protectedResource(viewer,kind,target));
+        requireRule(ownsResource(viewer,kind,target));
         const email = text("email", 254);
         requireRule(isValidEmail(email));
         const [program] = kind === "events" ? publishedSites(target) : publishedTracks(target);

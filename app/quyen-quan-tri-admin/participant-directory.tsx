@@ -10,7 +10,7 @@ import { adminListPageSize } from "@/lib/admin-pagination";
 import { fields, type Registration } from "@/lib/registration";
 import OperationForm from "./operation-form";
 
-type Participant = Registration & { verifiedAt: number; lockedAt: number | null; googleLinked: 0 | 1 };
+type Participant = Registration & { editable:boolean; verifiedAt: number; lockedAt: number | null; googleLinked: 0 | 1 };
 const dateTime = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short",
 });
@@ -93,10 +93,10 @@ export default function ParticipantDirectory({ entries, today, canDelete, total,
             </td>
             <td role="cell" className="admin-details-cell">
               <div className="participant-row-actions">
-                <button className="admin-icon-button" type="button" aria-haspopup="dialog" title="Sửa tài khoản"
+                {entry.editable ? <button className="admin-icon-button" type="button" aria-haspopup="dialog" title="Sửa tài khoản"
                   aria-label={`Sửa tài khoản ${entry.email}`} onClick={() => open(entry.email)}>
                   <Pencil size={18} aria-hidden="true" />
-                </button>
+                </button> : <span>Chỉ xem</span>}
                 {canDelete && <OperationForm module="participants" operation="delete" record={entry.email} label="Xóa tài khoản"
                   buttonTone="danger" iconOnly buttonIcon={<Trash2 size={18} aria-hidden="true" />}
                   confirmation={{ message: `Xóa vĩnh viễn tài khoản ${entry.email} cùng các đơn đăng ký, lượt check-in và kết quả đánh giá gắn với tài khoản? Email và mã học sinh có thể dùng để đăng ký lại.`,

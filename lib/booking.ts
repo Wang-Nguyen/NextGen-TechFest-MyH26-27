@@ -1,4 +1,4 @@
-import { visibleResource, protectedResource } from "./admin-operations";
+import { visibleResource, ownsResource, mentorOwnerSql } from "./admin-operations";
 import { permitted } from "./access-policy";
 import { randomUUID } from "node:crypto";
 import { rows, audit, hasAdminAccess, publishedSites, type Viewer } from "./admin-operations";
@@ -19,7 +19,11 @@ function transaction<T>(fn:()=>T) {
   }
 }
 export function mentorList(viewer?:Viewer){
-  return rows(`SELECT id,name,specialty,bio,visible FROM ops_mentors WHERE ${viewer ? visibleResource(viewer,"mentors","id") : "1=1"} ORDER BY name,id`);
+  if (!viewer) return rows("SELECT id,name,specialty,bio,visible FROM ops_mentors ORDER BY name,id");
+  return rows(`SELECT m.id,m.name,m.specialty,m.bio,m.visible,
+    CASE WHEN ?='administrator' OR (?='super' AND ?=${mentorOwnerSql}) THEN 1 ELSE 0 END AS editable
+    FROM ops_mentors m WHERE ${visibleResource(viewer,"mentors","m.id")} ORDER BY m.name,m.id`,
+    viewer.role,viewer.role,viewer.id);
 }
 export function ownMentor(viewer: Viewer) {
   return rows(`SELECT m.id,m.name,m.specialty,m.bio,m.visible FROM ops_mentors m
@@ -130,7 +134,7 @@ export function manageMentor(viewer:Viewer, form:FormData,photo="",self=false){
     const id=action==="create" ? randomUUID() : input("id");
     const parent = action==="stop-repeat" ? rows("SELECT mentor FROM ops_mentor_patterns WHERE id=?",id)[0]?.mentor
       : ["remove","confirm","done"].includes(action) ? rows("SELECT mentor FROM ops_mentor_slots WHERE id=?",id)[0]?.mentor : id;
-    if (parent && protectedResource(viewer,"mentors",String(parent))) return false;
+    if (action!=="create" && (!parent || !ownsResource(viewer,"mentors",String(parent)))) return false;
     if(action==="stop-repeat"){
       const pattern=rows("SELECT mentor FROM ops_mentor_patterns WHERE id=?",id)[0];
       if(!pattern || (self && pattern.mentor!==own?.id)) return false;

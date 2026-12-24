@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { SQLInputValue } from "node:sqlite";
 import sharp from "sharp";
 import { db } from "./store";
-import { protectedResource, visibleResource, rows, audit, globalOperator, schoolScope, scopeFilter, profileMentors, type Viewer } from "./admin-operations";
+import { ownsResource, protectedResource, visibleResource, rows, audit, globalOperator, schoolScope, scopeFilter, profileMentors, type Viewer } from "./admin-operations";
 
 import {
   tasks,
@@ -122,7 +122,7 @@ export function quizOptions(v?: Viewer) {
     .map((row) => ({ id: String(row.id), title: String(row.title) }));
 }
 export function changeListing(v: Viewer, id: string, revision: number, operation: "publish" | "hide" | "delete") {
-  check(globalOperator(v) && !protectedResource(v,"experiences",id));
+  check(globalOperator(v) && ownsResource(v,"experiences",id));
   check(["publish", "hide", "delete"].includes(operation));
   transaction(() => {
     const t = taskById(id);
@@ -164,7 +164,7 @@ function replaceMentors(v: Viewer, id: string, ids: string[]) {
 }
 
 export function assignMentors(v: Viewer, id: string, f: FormData) {
-  check(globalOperator(v) && id !== "digital" && !protectedResource(v,"experiences",id));
+  check(globalOperator(v) && id !== "digital" && ownsResource(v,"experiences",id));
   transaction(() => {
     const task = taskById(id);
     check(task.revision === number(f, "revision", 1e9), "Hoạt động đã thay đổi. Hãy tải lại.");
@@ -178,7 +178,7 @@ export function assignMentors(v: Viewer, id: string, f: FormData) {
 }
 
 export function configure(v: Viewer, id: string, f: FormData) {
-  check(globalOperator(v) && !protectedResource(v,"experiences",id));
+  check(globalOperator(v) && ownsResource(v,"experiences",id));
   return transaction(() => {
     const t = taskById(id);
     ensureTask(t);
@@ -542,7 +542,7 @@ export function grade(v: Viewer, id: string, f: FormData) {
   return transaction(() => {
     const w = getWork(id),
       t = taskById(w.activity);
-    check(!w.released && ["sent", "grading", "graded"].includes(w.state) && allowed(v, t,id));
+    check(!w.released && ["sent", "grading", "graded"].includes(w.state) && (!globalOperator(v) || ownsResource(v,"experiences",t.id)) && allowed(v, t,id));
     if (f.has("configRevision"))
       check(number(f, "configRevision", 1e9) === t.revision, "Tiêu chí đã thay đổi. Vui lòng tải lại.");
     check(w.revision === number(f, "revision", 1e9), "Bài đã thay đổi. Hãy mở lại trước khi chấm.");

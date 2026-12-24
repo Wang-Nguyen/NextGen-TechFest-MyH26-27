@@ -24,9 +24,9 @@ export default async function OnlineVersion({ params }: {
     <h1>{version.definition.title}</h1>
     <div className="assessment-admin-links">
       <Link className="festival-button outlined" href={onlineAdminPath+"/"+id+"/cau-hoi"}>Xem câu hỏi và đáp án</Link>
-      <AdminAssessmentForm operation="state" id={id} label="Công bố" primary confirmation="Công bố bộ đề đã thẩm định?">
+      {version.delegated && <AdminAssessmentForm operation="state" id={id} label="Công bố" primary confirmation="Công bố bộ đề đã thẩm định?">
         <input type="hidden" name="state" value="published" />
-      </AdminAssessmentForm>
+      </AdminAssessmentForm>}
     </div>
   </section>;
   const data = onlineAssessmentDashboard(id, verificationMode());

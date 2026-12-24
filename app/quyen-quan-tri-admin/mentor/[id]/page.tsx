@@ -20,12 +20,12 @@ export default async function ManageMentorPage({ params, searchParams }: {
   searchParams: Promise<{ result?: string; view?: string }>;
 }) {
   const { id } = await params;
-  const viewer = await operator();
+  const viewer = await operator(false,true);
   if (!viewer) redirect(`${adminPath}?m=mentor`);
   const mentor = mentorList(viewer).find(item => String(item.id) === id);
   if (!mentor) notFound();
   const { result, view } = await searchParams;
-  const readOnly = view === "1";
+  const readOnly = view === "1" || !mentor.editable;
   const slots = readOnly ? mentorSlots().filter(slot => slot.mentor === id) : [];
   const notice = result === "ok" ? "Đã lưu thay đổi." :
     result === "photo" ? "Ảnh cần là JPG, PNG hoặc WebP và không vượt quá 5 MB." :
@@ -41,8 +41,8 @@ export default async function ManageMentorPage({ params, searchParams }: {
           <div><div className="mentor-name"><h1>{mentor.name}</h1>
             <span className="admin-status" data-active={!!mentor.visible}>{mentor.visible ? "Công khai" : "Đang ẩn"}</span>
           </div><p>{mentor.specialty}</p></div>
-          {readOnly ? <Link className="admin-primary" href={`${adminPath}/mentor/${encodeURIComponent(id)}`}><Pencil size={16}/>Sửa hồ sơ</Link> :
-            <MentorStatusForm mentor={mentor}/>}
+          {!!mentor.editable && (readOnly ? <Link className="admin-primary" href={`${adminPath}/mentor/${encodeURIComponent(id)}`}><Pencil size={16}/>Sửa hồ sơ</Link> :
+            <MentorStatusForm mentor={mentor}/>)}
         </div>
       </header>
       {notice && <p className={`mentor-notice${result === "ok" ? "" : " is-error"}`} role="status">{notice}</p>}
@@ -54,9 +54,9 @@ export default async function ManageMentorPage({ params, searchParams }: {
       {readOnly ? <section className="mentor-section">
         <div className="mentor-section-heading">
           <h2><CalendarDays size={19}/>Khung giờ tư vấn</h2>
-          <Link className="festival-button outlined admin-button-compact" href={`${adminPath}/mentor/${encodeURIComponent(id)}#them-gio`}>
+          {!!mentor.editable && <Link className="festival-button outlined admin-button-compact" href={`${adminPath}/mentor/${encodeURIComponent(id)}#them-gio`}>
             <CalendarPlus size={16}/>Thêm giờ
-          </Link>
+          </Link>}
         </div>
         {slots.length ? <div className="mentor-slot-list">{slots.map(slot => <div key={slot.id} className="mentor-slot-row">
           <div className="mentor-slot-time"><strong>{slotTime(slot)}</strong><span><MapPin size={14}/>{slot.venue}</span></div>
