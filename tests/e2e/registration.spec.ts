@@ -468,7 +468,7 @@ async function loginOwner(page:Page){
   const passwordHash=await hashPassword(password);
   const db=new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
   try {
-    db.prepare("INSERT OR REPLACE INTO admin_owner_settings VALUES('administrator','QuangND',?,?)")
+    db.prepare("INSERT OR REPLACE INTO admin_owner_settings VALUES('administrator','ADMIN01',?,?)")
       .run(passwordHash,"A".repeat(32));
     // Each isolated test installs a fresh owner credential in the Playwright database.
     if(db.prepare("SELECT 1 FROM sqlite_schema WHERE name='ops_totp'").get()){
@@ -3289,7 +3289,7 @@ test("all staff roles have scoped navigation and restricted report downloads", a
   await expect(page.getByRole("heading",{name:"Tổng quan"})).toBeVisible();
   await page.goto(root+"?m=staff");
   await expect(page.locator(".staff-extra-filters")).toBeVisible();
-  await expect(page.getByRole("button",{name:"Thêm tài khoản",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Thêm tài khoản",exact:true})).toBeVisible();
   const password=randomUUID(), encoded=await hashPassword(password);
   const database=new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
   try {
@@ -3383,7 +3383,8 @@ test("Super Admin manages accounts and Admin has operational access only",async 
   await page.goto(root+"?m=staff");
   await expect(page.locator("nav a[href$='?m=staff']").first()).toBeVisible();
   await expect(page.locator(".staff-extra-filters")).toBeVisible();
-  await expect(page.getByRole("button",{name:"Thêm tài khoản",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Thêm tài khoản",exact:true})).toBeVisible();
+  await expect(page.locator("tbody tr").filter({hasText:"Tài khoản của bạn"}).locator(".admin-role-badge")).toHaveText("Super Admin");
   await page.context().clearCookies();
   const db=new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
   const user=randomUUID(),password=randomUUID();
@@ -3463,8 +3464,8 @@ test("Super Admin manages accounts and Admin has operational access only",async 
       await page.setViewportSize({width,height:820});
       await expect(own).toContainText("Super Test");
       await expect(own.getByRole("button",{name:/Xóa|Khóa/})).toHaveCount(0);
-      const owner=page.locator("tbody tr").filter({has:page.locator('[data-role="administrator"]')});
-      await expect(owner).toContainText("Admin");
+      const owner=page.locator("tbody tr").filter({hasText:"ADMIN01"});
+      await expect(owner).toContainText("Super Admin");
       await expect(owner.getByRole("button",{name:"Sửa",exact:true})).toBeVisible();
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     }

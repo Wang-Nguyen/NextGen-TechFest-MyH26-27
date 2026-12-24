@@ -25,7 +25,7 @@ export function enrollOwner(session:string|undefined, key:string, code:unknown) 
     db().prepare("INSERT INTO admin_authenticators(email,secret,last_tick,recovery_codes) VALUES(?,?,?,?)")
       .run(administratorEmail,secret,tick,"[]");
     if(!redeemTotp("administrator",tick)) return;
-    audit({ id:"administrator",name:"QuangND",role:"administrator",scope:null },"auth.enroll","administrator");
+    audit({ id:"administrator",name:"ADMIN01",role:"super",scope:null },"auth.enroll","administrator");
     return startAdminSession("administrator");
   });
 }
@@ -36,7 +36,7 @@ function loginAccount(username:string) {
     if(account?.username.toLowerCase()!==username.toLowerCase()) continue;
     if(!account.active) return;
     const credentials=adminCredentials(kind);
-    return {id:account.id, role:kind, name:account.label, kind, passwordHash:credentials.passwordHash,
+    return {id:account.id, role:account.role, name:account.label, kind, passwordHash:credentials.passwordHash,
       totpSecret:kind==="administrator" ? ownerAuthenticator() : credentials.totpSecret};
   }
   const staff=staffAccount(username);
@@ -56,7 +56,7 @@ export async function signInWithTotp(username:string,password:unknown,code:unkno
     const tick=totpTick(current.totpSecret,code);
     if(tick===undefined || !redeemTotp(current.id,tick)) return;
     if(!current.kind) return startStaffSession(current.id);
-    audit({id:current.id,name:current.name,role:current.kind,scope:null},"auth.login",current.id);
+    audit({id:current.id,name:current.name,role:current.role,scope:null},"auth.login",current.id);
     return startAdminSession(current.kind);
   });
 }

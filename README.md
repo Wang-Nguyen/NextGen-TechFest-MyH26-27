@@ -117,7 +117,7 @@ Trong **Google Auth Platform**, thiết lập **Audience → External** và tạ
 | **Admin** (`administrator`) | Nghiệp vụ | Quản lý chương trình, trường, học sinh, đánh giá, duyệt nội dung và báo cáo. |
 | **Agency** (`editor`) | Nội dung cá nhân | Tạo, sửa bản nháp, tải media và gửi duyệt. |
 
-ADMIN01 là Admin. Để khởi tạo Super Admin trên môi trường mới, cấu hình tài khoản riêng bằng `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` và `ADMIN_TOTP_SECRET`. Super Admin mới tạo trên giao diện cần được phê duyệt. Hệ thống chặn tự xóa, tự hạ quyền và khóa Super Admin cuối cùng.
+ADMIN01 là Super Admin. Để khởi tạo Super Admin trên môi trường mới, cấu hình tài khoản riêng bằng `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` và `ADMIN_TOTP_SECRET`. Super Admin mới tạo trên giao diện cần được phê duyệt. Hệ thống chặn tự xóa, tự hạ quyền và khóa Super Admin cuối cùng.
 
 Các mã vai trò cũ được giữ để đối chiếu lịch sử. Tài khoản thuộc vai trò đã ngừng sử dụng không đăng nhập được. Super Admin có thể chuyển tài khoản đó sang một vai trò đang hoạt động. Việc đổi vai trò kết thúc phiên nhân sự cũ.
 

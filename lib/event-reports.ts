@@ -10,7 +10,7 @@ export function generateEventReports(now=Date.now()){
     return {site,finished};
   }).filter(({site,finished})=>!done.has(site.id) && finished<=now);
   if(!due.length) return 0;
-  const owner={id:"administrator",name:"Quản trị viên",role:"administrator" as const,scope:null};
+  const owner={id:"administrator",name:"ADMIN01",role:"super" as const,scope:null};
   const conn=db();
   conn.exec("BEGIN IMMEDIATE");
   try {

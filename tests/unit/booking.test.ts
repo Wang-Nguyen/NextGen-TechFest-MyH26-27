@@ -195,13 +195,13 @@ it("activates owner TOTP after verification and consumes codes once",async()=>{
   const session=startAdminSession("administrator");
   const key="A".repeat(32);
   expect(enrollOwner(session,key,"invalid")).toBeUndefined();
-  expect(adminViewer(session)).toEqual(expect.objectContaining({role:"administrator"}));
+  expect(adminViewer(session)).toEqual(expect.objectContaining({role:"super"}));
   const token=enrollOwner(session,key,codeAt(now));
-  expect(adminViewer(token)?.role).toBe("administrator");
+  expect(adminViewer(token)?.role).toBe("super");
   expect(adminViewer(session)).toBeUndefined();
   expect(await signInWithTotp(ownerUsername,password,codeAt(now))).toBeUndefined();
   vi.mocked(Date.now).mockReturnValue(now+30000);
-  expect(adminViewer(await signInWithTotp(ownerUsername,password,codeAt(now+30000)))?.role).toBe("administrator");
+  expect(adminViewer(await signInWithTotp(ownerUsername,password,codeAt(now+30000)))?.role).toBe("super");
 });
 
 it("uses the configured ADMIN01 authenticator without email login",async()=>{
@@ -212,7 +212,7 @@ it("uses the configured ADMIN01 authenticator without email login",async()=>{
   expect(await signInWithTotp("ADMIN01","",codeAt(now))).toBeUndefined();
   expect(await signInWithTotp("ADMIN01","wrong",codeAt(now))).toBeUndefined();
   expect(await signInWithTotp("ADMIN01",password,"invalid")).toBeUndefined();
-  expect(adminViewer(await signInWithTotp("ADMIN01",password,codeAt(now)))?.role).toBe("administrator");
+  expect(adminViewer(await signInWithTotp("ADMIN01",password,codeAt(now)))?.role).toBe("super");
 });
 
 it("checks active status and TOTP for regular staff and requires Super Admin approval",async()=>{
@@ -333,7 +333,7 @@ it("only lets the owner rotate credentials, and never partially applies invalid 
   vi.mocked(Date.now).mockReturnValue(later);
   expect(await signInWithTotp("ADMIN01",password,codeAt(later,255))).toBeUndefined();
   expect(await signInWithTotp("ADMIN01","different-password",codeAt(later))).toBeUndefined();
-  expect(adminViewer(await signInWithTotp("ADMIN01","different-password",codeAt(later,255)))?.role).toBe("administrator");
+  expect(adminViewer(await signInWithTotp("ADMIN01","different-password",codeAt(later,255)))?.role).toBe("super");
 },30000);
 
 it("recovers staff TOTP once and revokes existing sessions",async()=>{

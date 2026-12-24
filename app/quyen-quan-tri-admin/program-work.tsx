@@ -12,7 +12,7 @@ function people(accounts: ReturnType<typeof workStaff>) {
 }
 
 export function WorkAccess({ viewer, snapshot }: { viewer: Viewer; snapshot?: string }) {
-  const staff = people(workAccessAccounts(viewer).filter(p => p.role !== "administrator"));
+  const staff = people(workAccessAccounts(viewer).filter(p => p.role !== "super"));
   const grants: [string,string][] = snapshot ? JSON.parse(snapshot).grants : [];
   const initial = (role: string) => grants.filter(([permission]) => permission === role).map(([,id]) => id);
   return <div className="work-permissions">

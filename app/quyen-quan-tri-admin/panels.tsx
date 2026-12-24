@@ -1579,7 +1579,7 @@ function Staff({ v }: { v: Viewer }) {
 
     const account = configuredAdmin(role);
     if (account) accounts.push({
-      id: account.id, name: account.label, username: account.username, role, scope: "Toàn hệ thống",
+      id: account.id, name: account.label, username: account.username, role:account.role, scope: "Toàn hệ thống",
       status: account.active ? "active" : "locked",
       operation: role === "super" && mayManageSuper && account.id!==v.id ? (account.active ? "disable" : "enable") : undefined,
       edit: role === "administrator" && mayManageSuper ? <StaffAccountForm record={account.id}>

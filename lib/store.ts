@@ -458,8 +458,8 @@ function adminCredentialVersion(kind: AdminSessionKind) {
   if (kind === "administrator") {
     const credentials=adminCredentials(kind);
     const key=ownerAuthenticator(credentials);
-    if(key) return hash(JSON.stringify(["owner-password-totp",key,credentials.passwordHash]));
-    return hash(JSON.stringify(["owner-pending-totp",credentials.passwordHash]));
+    if(key) return hash(JSON.stringify(["owner-super-password-totp",key,credentials.passwordHash]));
+    return hash(JSON.stringify(["owner-super-pending-totp",credentials.passwordHash]));
   }
   const { username, passwordHash, password, totpSecret } = adminCredentials(kind);
   const credentials = ["password-totp",username, passwordHash || password, totpSecret, process.env.APP_URL];

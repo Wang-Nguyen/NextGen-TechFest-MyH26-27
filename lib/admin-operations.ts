@@ -17,7 +17,7 @@ import { assessmentChoices, assessmentLetters, recognizedQuestionLimit, assessme
 import { readAdminWorkbook, type WorkbookLayout } from "./admin-workbook";
 import { encodeAssessmentMcq } from "./assessment-mcq";
 import { assessmentPdfText, parseAssessmentText, readAssessmentDocx } from "./assessment-docx";
-import { participantFilter, adminCredentials, ownerSettings, ownerUsername, administratorEmail, adminSessionKind, clearParticipantAccountAccess, db, hash, newToken, participantSearch, revokeAdminSessions, sessionDuration, type AdminSessionKind } from "./store";
+import { participantFilter, ownerAuthenticator, adminCredentials, ownerSettings, ownerUsername, administratorEmail, adminSessionKind, clearParticipantAccountAccess, db, hash, newToken, participantSearch, revokeAdminSessions, sessionDuration, type AdminSessionKind } from "./store";
 import { isValidEmail, normalizePhone, readRegistration, type DeliveryMode } from "./registration";
 import { normalizeTotpSecret } from "./totp";
 
@@ -406,14 +406,15 @@ export const rows = (sql: string, ...values: SQLInputValue[]) => storage().prepa
 const one = (sql: string, ...values: SQLInputValue[]) => storage().prepare(sql).get(...values) as Row | undefined;
 const run = (sql: string, ...values: SQLInputValue[]) => storage().prepare(sql).run(...values);
 
+// Session kind selects a credential source. Both configured accounts have the Super Admin role.
 export function configuredAdmin(kind: AdminSessionKind) {
-  if (kind === "administrator") return { id: "administrator", username: ownerUsername, label: ownerSettings()?.label ?? ownerUsername, active: true };
+  if (kind === "administrator") return { id: "administrator", role:"super" as const, username: ownerUsername, label: ownerSettings()?.label ?? ownerUsername, active: true };
   const { username, passwordHash, password, totpSecret } = adminCredentials(kind);
   if (!username || !(passwordHash || password || totpSecret)) return;
   const override = one("SELECT label,deleted FROM ops_bootstrap_admin_overrides WHERE username=?", username);
   if (override?.deleted) return;
   const active = !one("SELECT 1 FROM ops_locked_bootstrap_admins WHERE username=?", username);
-  return { id: "bootstrap", username, label: String(override?.label ?? username), active };
+  return { id: "bootstrap", role:"super" as const, username, label: String(override?.label ?? username), active };
 }
 
 export function adminViewer(token?: string): Viewer | undefined {
@@ -421,7 +422,7 @@ export function adminViewer(token?: string): Viewer | undefined {
   const kind = adminSessionKind(token);
   if (kind) {
     const account = configuredAdmin(kind);
-    if (account?.active) return { id: account.id, name: account.label, role: kind, scope: null };
+    if (account?.active) return { id: account.id, name: account.label, role: account.role, scope: null };
     return;
   }
   const row = one(`SELECT a.id,a.label,a.role,a.scope FROM ops_staff_sessions s
@@ -935,7 +936,7 @@ export function workAccessAccounts(viewer: Viewer) {
     for (const role of ["super", "administrator"] as const) {
       if (role === "administrator" && !isAdministrator(viewer)) continue;
       const account = configuredAdmin(role);
-      if (account?.active) accounts.push({id:account.id, label:account.label, username:account.username, role});
+      if (account?.active) accounts.push({id:account.id, label:account.label, username:account.username, role:account.role});
     }
   }
   return accounts.filter(person => {
@@ -1383,6 +1384,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       const bootstrap=configuredAdmin("super");
       const enabled=rows("SELECT s.id FROM ops_staff s JOIN ops_super_admins a ON a.staff_id=s.id WHERE s.active=1 AND s.role='super' AND a.approved_at IS NOT NULL").map(r=>r.id);
       if(bootstrap?.active) enabled.push(bootstrap.id);
+      if(ownerAuthenticator() && adminCredentials("administrator").passwordHash) enabled.push("administrator");
       requireRule(!enabled.includes(key) || enabled.length>1,"Không thể khóa hoặc xóa Super Admin cuối cùng đang hoạt động.");
     }
     let target: string = id;

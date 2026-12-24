@@ -1218,7 +1218,8 @@ it("revokes sessions after zone changes and rejects retired staff roles", async 
 it("lists eligible work accounts and saves administrator selections", async () => {
   database.prepare("INSERT INTO ops_staff(id,username,label,role,password_hash,active) VALUES('locked','locked','Locked','mentor','x',0),('limited','limited','Limited','judge','x',1)").run();
   database.prepare("INSERT INTO ops_role_restrictions(role,capability) VALUES('judge','delegate')").run();
-  const ids = workAccessAccounts(admin).map(account => account.id);
+  const ids = workAccessAccounts(root).map(account => account.id);
+  expect(workAccessAccounts({...admin,role:"super"}).some(person=>person.id===admin.id)).toBe(false);
   expect(ids).toContain(admin.id);
   expect(ids).not.toContain("locked");
   expect(ids).not.toContain("limited");
