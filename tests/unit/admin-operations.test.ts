@@ -1396,3 +1396,13 @@ it("shares program previews within the Super Admin department without transferri
   await expect(operate("events","delete",{id:event},viewer)).rejects.toThrow();
   await expect(operate("contests","delete",{id:"track"},viewer)).rejects.toThrow();
 });
+
+it("removes a locked mentor with active assignments without deleting the activity",async()=>{
+  addStaff("retired","mentor",null,false);
+  database.exec(`INSERT INTO ops_experiences(id,config) VALUES('verify','{}');
+    INSERT INTO ops_experience_mentors VALUES('verify','retired');`);
+  await operate("staff","delete",{id:"retired"});
+  expect(rows("SELECT id FROM ops_staff WHERE id='retired'")).toHaveLength(0);
+  expect(rows("SELECT mentor FROM ops_experience_mentors WHERE mentor='retired'")).toHaveLength(0);
+  expect(rows("SELECT id FROM ops_experiences WHERE id='verify'")).toHaveLength(1);
+});

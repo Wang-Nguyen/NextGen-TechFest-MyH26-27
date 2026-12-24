@@ -2418,6 +2418,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         } else {
           run(`DELETE FROM ops_assignments WHERE judge_id=? AND NOT EXISTS (
             SELECT 1 FROM ops_marks WHERE ops_marks.entry_id=ops_assignments.entry_id AND ops_marks.judge_id=ops_assignments.judge_id)`, target);
+          run("DELETE FROM ops_experience_mentors WHERE mentor=?", target);
           run("DELETE FROM ops_content_reviewers WHERE reviewer_id=?", target);
           run("DELETE FROM ops_staff_sessions WHERE staff_id=?", target);
           run("DELETE FROM ops_super_admins WHERE staff_id=?", target);
