@@ -3382,6 +3382,16 @@ test("staff directory shows self and read-only Admin to Super Admin",async ({pag
   await page.goto(root+"?m=staff");
   for(const width of [1366,375]){
     await page.setViewportSize({width,height:720});
+    const arrows=page.locator(".staff-extra-filters .ops-select-control > svg");
+    await expect(arrows).toHaveCount(2);
+    for(const arrow of await arrows.all()){
+      const offset=await arrow.evaluate(el=>{
+        const field=el.parentElement!.querySelector("select")!.getBoundingClientRect();
+        const icon=el.getBoundingClientRect();
+        return [Math.round(field.right-icon.right),Math.round(icon.top+icon.height/2-field.top-field.height/2)];
+      });
+      expect(offset).toEqual([16,0]);
+    }
     const filter=page.getByLabel("Lọc vai trò",{exact:true});
     await filter.click();
     await expect(filter).toHaveJSProperty("tagName","SELECT");

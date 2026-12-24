@@ -239,6 +239,8 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .ops-empty p { margin:0; font-size:.9rem; }
 .admin-content .ops-field :is(input,textarea,select) { background: var(--admin-field-bg); border-color: var(--admin-field-line); min-width:0; width:100%; }
 .admin-content .ops-field :is(input,textarea,select):focus { border-color:light-dark(#5c70d4, #96a9f5); background: var(--admin-surface); outline:2px solid light-dark(#dce5ff, #8c9ef03c); outline-offset:1px; }
+.staff-extra-filters .ops-select-control > svg { inset-inline-end: 16px; }
+.staff-extra-filters .ops-select-control > select { padding-inline-end: 44px; text-overflow: ellipsis; }
 .ops-select-control { position: relative; display: grid; min-width: 0; }
 .ops-select-control select { appearance: none; padding-inline-end: 38px; }
 .ops-select-control svg { position: absolute; inset-inline-end: 14px; inset-block-start: 50%; translate: 0 -50%; pointer-events: none; }
@@ -370,6 +372,7 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
     color: var(--admin-ink);
     box-shadow: 0 10px 24px light-dark(#1a264026, #0006);
   }
+  .staff-extra-filters .ops-select-control > select::picker(select),
   .admin-staff-filters .admin-role-filter > select::picker(select) {
     position-area: block-end span-inline-end;
     position-try-fallbacks: none;

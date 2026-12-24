@@ -263,14 +263,14 @@ export default function StaffDirectory({ accounts, roleLabels, children, viewerI
       <button type="button" aria-label="Đóng thông báo" onClick={()=>setNotice(undefined)}><X size={17} aria-hidden /></button>
     </div>}
     <div className="staff-extra-filters">
-      <label className="ops-field">Trạng thái<select value={state} onChange={e=>{setState(e.target.value);setRequestedPage(1);}}>
+      <label className="ops-field">Trạng thái<span className="ops-select-control"><select value={state} onChange={e=>{setState(e.target.value);setRequestedPage(1);}}>
         <option value="">Tất cả trạng thái</option>
         {Object.entries(statusLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}
-      </select></label>
-      <label className="ops-field">Phạm vi quản lý<select value={area} onChange={e=>{setArea(e.target.value);setRequestedPage(1);}}>
+      </select><ChevronDown size={16} aria-hidden="true" /></span></label>
+      <label className="ops-field">Phạm vi quản lý<span className="ops-select-control"><select value={area} onChange={e=>{setArea(e.target.value);setRequestedPage(1);}}>
         <option value="">Tất cả phạm vi</option>
         {[...new Set(accounts.map(r=>r.scope))].map(value=><option key={value}>{value}</option>)}
-      </select></label>
+      </select><ChevronDown size={16} aria-hidden="true" /></span></label>
     </div>
     <div className="admin-directory-toolbar admin-staff-filters">
       <label className="admin-directory-input">
