@@ -2105,8 +2105,22 @@ test("admin uploads and publishes an assessment document without a separate revi
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
   await expect(page.getByRole("link", { name: "Tải đề bài PDF" })).toHaveAttribute("href", `${publicPath}/tai-ve`, { timeout: 15_000 });
   expect(await (await request.get(`${publicPath}/tai-ve`)).body()).toEqual(pdf);
-  await page.goto("/");
-  await expect(page.locator(".home-assessment").getByRole("link", { name: /^Kiểm tra năng lực/ }).first()).toHaveAttribute("href", publicPath);
+  // The home card prefers online quizzes. Exercise the document fallback even
+  // when an earlier test published a digital quiz in the shared test database.
+  const db = new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  try {
+    const quizzes = db.prepare(`UPDATE ops_assessment_versions SET state='closed'
+      WHERE track='digital' AND state='published' RETURNING id`).all();
+    try {
+      await page.goto("/");
+      await expect(page.locator(".home-assessment").getByRole("link", { name: /^Kiểm tra năng lực/ }).first()).toHaveAttribute("href", publicPath);
+    } finally {
+      const restore = db.prepare("UPDATE ops_assessment_versions SET state='published' WHERE id=?");
+      for (const quiz of quizzes) restore.run(quiz.id);
+    }
+  } finally {
+    db.close();
+  }
   await page.goto(`${admin}?m=tests`);
   const actions = assessment.locator(".assessment-actions");
   const buttons = await actions.locator("a:visible, button[aria-label]:visible").evaluateAll(nodes => nodes.map(node => {

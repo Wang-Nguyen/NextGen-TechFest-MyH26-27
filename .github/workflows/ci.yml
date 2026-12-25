@@ -38,5 +38,8 @@ jobs:
         env:
           TECHFEST_TEST_POSTGRES_URL: postgresql://postgres:techfest-test@127.0.0.1:5432/postgres
       - run: npm run build
+        env:
+          APP_URL: https://techfest.example.org
+      - run: node tools/check-cpanel.mjs
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
