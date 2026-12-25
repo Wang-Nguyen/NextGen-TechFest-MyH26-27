@@ -8,7 +8,7 @@ Thẻ chương trình hiển thị số lượt đăng ký. Khối **Phản hồ
 
 Sau khi công bố chương trình, Admin bấm biểu tượng **Hiện QR chương trình** trên thẻ thông tin để mở và trình chiếu mã **Check-in** hoặc **Check-out**. Hai mã chỉ hiện trong Admin. Người tham gia có thể mở camera điện thoại hoặc chọn **Quét QR check-in/check-out** trên trang chi tiết công khai, và cần có đúng mã đã được Admin mở. Người chưa đăng nhập được dẫn qua Google rồi quay lại để ghi nhận điểm danh. Tài khoản chưa đăng ký chương trình cũng có thể tự điểm danh và lần quét lặp giữ nguyên thời điểm đã ghi.
 
-Dự án dùng **Next.js 16 (App Router), React và TypeScript**. Mặc định ứng dụng dùng SQLite qua `node:sqlite` và có thể dùng PostgreSQL trên Railway. Yêu cầu **Node.js 24 trở lên**. Email xác nhận hỗ trợ SMTP qua Nodemailer và HTTPS API của Brevo, Resend, Mailjet.
+Dự án dùng **Next.js 16 (App Router), React và TypeScript**. Mặc định ứng dụng dùng SQLite qua `node:sqlite` và có thể dùng PostgreSQL trên Railway. Yêu cầu **Node.js 22.24.x hoặc 24.x**. Email xác nhận hỗ trợ SMTP qua Nodemailer và HTTPS API của Brevo, Resend, Mailjet.
 
 ## Mục lục
 
@@ -17,6 +17,7 @@ Dự án dùng **Next.js 16 (App Router), React và TypeScript**. Mặc định 
 - [Phân quyền và vận hành](#tài-khoản-và-quyền-quản-trị)
 - [Gửi email](#gửi-email)
 - [Bảo mật và dữ liệu cá nhân](#bảo-mật-và-dữ-liệu-cá-nhân)
+- [CloudZone và cPanel](#cloudzone-và-cpanel)
 - [Triển khai trên Railway](#triển-khai-trên-railway)
 - [Cây thư mục](#cây-thư-mục)
 - [ERD SQLite](#erd-của-cơ-sở-dữ-liệu-sqlite)
@@ -182,9 +183,18 @@ SMTP, Brevo, Resend và Mailjet dùng chung chế độ dữ liệu gửi thật
 | Truy cập dữ liệu | Server Actions và đường dẫn xuất báo cáo kiểm tra phiên, vai trò và phạm vi. Cổng công khai đọc chương trình và kết quả đã công bố. Nhật ký ghi các thao tác vận hành. |
 | Xử lý dữ liệu | Phiên bản chấp thuận và thời điểm xác nhận được ghi trong `registration_consents`. Dữ liệu người tham gia, phản hồi, hồ sơ và tệp thư thử nằm trong môi trường vận hành tương ứng. |
 
+## CloudZone và cPanel
+
+1. Tạo ứng dụng Node.js 22.24.0 ở chế độ Production, dùng nhánh `deploy/cloudzone-node22` trong thư mục riêng ngoài public_html. Nếu gói dùng Passenger, chọn startup file `app.js`. Giữ nguyên dữ liệu và bản triển khai cũ để có thể quay lại.
+2. Đặt `APP_URL=https://nextgen-techfest.ap.vn` trong cPanel trước khi build và khi chạy để bật HSTS. Thử nghiệm trên miền phụ có HTTPS riêng trước khi chuyển DNS. Dùng đúng URL của môi trường đang thử và đăng ký callback Google tại `/auth/google/callback`.
+3. Đặt `DATABASE_PATH` thành đường dẫn tuyệt đối ngoài thư mục triển khai và ngoài web root, ví dụ `/home/USER/private/techfest.sqlite`. Thư mục phải ghi được. Thử bằng cơ sở dữ liệu mới hoặc bản sao lưu nhất quán. Để trống `TECHFEST_DATABASE_URL` khi dùng SQLite. Nếu dùng PostgreSQL, xem quy trình nhập dữ liệu trước khi khởi động.
+4. Điền cấu hình email, SMS, OAuth, quản trị và cron theo `.env.example`. Chỉ đặt `CPANEL_TRUST_REAL_IP=1` sau khi xác nhận proxy luôn ghi đè `X-Real-IP` bằng IP thực và không thể truy cập trực tiếp máy chủ ứng dụng. Cấu hình `ADMIN_ALLOWED_IPS` cho mạng quản trị. Mặc định app.js loại bỏ header này và chặn quản trị.
+5. Trong môi trường Node của cPanel, cài cả devDependencies để build. Dùng `npm ci --include=dev` trong thư mục build sạch. Nếu cPanel quản lý node_modules bằng liên kết, dùng trình cài gói của hosting để bảo toàn liên kết. Chạy `npm run build` rồi Restart Application. Không sao chép node_modules từ Windows.
+6. Kiểm tra chứng chỉ, chuyển hướng HTTP sang HTTPS, HSTS, đăng ký, Google, SMS, TOTP, giới hạn IP, QR và email. Khởi động lại để kiểm tra dữ liệu còn nguyên. Sao lưu trước khi chuyển sang dữ liệu thật vì ứng dụng có thể tự nâng cấp schema.
+
 ## Triển khai trên Railway
 
-1. Kết nối repository GitHub với dịch vụ Railway và chọn nhánh `master`. Dùng Node.js 24 trở lên và chạy `npm run build` khi build. [Lệnh build và start trên Railway](https://docs.railway.com/builds/build-and-start-commands)
+1. Kết nối repository GitHub với dịch vụ Railway và chọn nhánh `master`. Dùng Node.js 24.x và chạy `npm run build` khi build. [Lệnh build và start trên Railway](https://docs.railway.com/builds/build-and-start-commands)
 2. Mặc định Railway dùng `npm start`. Nếu dịch vụ có **Start Command** tùy chỉnh, đặt giá trị thành `npm start`. Next.js lắng nghe trên `0.0.0.0` và dùng `PORT` do Railway cấp. Bật public networking và đặt `APP_URL` theo URL bên ngoài, ví dụ `https://nextgen-techfest.up.railway.app`. [Start Command](https://docs.railway.com/deployments/start-command) · [Public Networking](https://docs.railway.com/networking/public-networking)
 3. Gắn volume có quyền ghi tại `/data` và đặt `DATABASE_PATH=/data/techfest.sqlite`. Ứng dụng tự tạo cấu trúc SQLite khi chạy. Nếu đã có dữ liệu, sao lưu trước khi thay đổi đường dẫn hoặc chuyển volume. [Volume trên Railway](https://docs.railway.com/volumes)
 
