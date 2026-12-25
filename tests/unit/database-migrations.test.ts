@@ -206,6 +206,9 @@ it.skipIf(!postgresTestUrl)("imports SQLite and restores missing PostgreSQL admi
   const connection = new Client({ connectionString: target.href });
   const concurrentConnection = new Client({ connectionString: target.href });
   seedPrograms(initializeSqlite());
+  const categories = Array.from({ length: 7 }, (_, index) => ({ id: `category-${index}` }));
+  const insertCategory = db().prepare("INSERT INTO ops_article_categories(id,name,name_key) VALUES(?,?,?)");
+  for (const { id } of categories) insertCategory.run(id, id, id);
   db().prepare("INSERT INTO ops_day_reminders VALUES(?,?,?,?)").run("0123456789abcdef0123456789abcdef","2027-01-01",1,2);
   closeSqlite();
   await management.connect();
@@ -243,7 +246,9 @@ it.skipIf(!postgresTestUrl)("imports SQLite and restores missing PostgreSQL admi
           DROP TABLE ops_program_qr;
           UPDATE techfest_schema SET version=14`);
         delete globals.techfestDb;
-        expect(rows("SELECT id FROM ops_article_categories ORDER BY rowid DESC")).toHaveLength(7);
+        const restored = rows("SELECT id FROM ops_article_categories ORDER BY rowid DESC");
+        expect(restored).toHaveLength(categories.length);
+        expect(restored).toEqual(expect.arrayContaining(categories));
         delete globals.techfestDb;
         expect(rows("SELECT version FROM techfest_schema")).toEqual([{ version: 24 }]);
         await connection.query(`CREATE UNIQUE INDEX ops_banks_published_track ON ops_banks(track) WHERE published_at IS NOT NULL;
