@@ -1,5 +1,6 @@
 // cPanel / Passenger entry point. Configure APP_URL in the hosting environment.
 const { createServer } = require("node:http");
+const { isIP } = require("node:net");
 const { isAbsolute } = require("node:path");
 
 process.chdir(__dirname);
@@ -19,9 +20,14 @@ async function start() {
   const app = next({ dev: false, dir: __dirname, port });
   await app.prepare();
   const handle = app.getRequestHandler();
-  const trustProxy = process.env.CPANEL_TRUST_REAL_IP === "1";
+  const trustProxy = process.env.CPANEL_TRUST_REAL_IP;
   createServer((req, res) => {
-    if (!trustProxy) delete req.headers["x-real-ip"];
+    if (trustProxy !== "1") delete req.headers["x-real-ip"];
+    if (trustProxy === "xff-last") {
+      // One trusted proxy appends its observed peer after any client-supplied entries.
+      const ip = req.headers["x-forwarded-for"]?.split(",").at(-1).trim();
+      if (ip && isIP(ip) && !ip.includes("%")) req.headers["x-real-ip"] = ip;
+    }
     return handle(req, res);
   }).listen(port, "127.0.0.1");
 }

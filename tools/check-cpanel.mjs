@@ -13,7 +13,7 @@ const database = join(directory, "test.sqlite");
 const port = "38417";
 const origin = "http://127.0.0.1:" + port;
 
-async function check(trusted) {
+async function check(mode) {
   const server = spawn(process.execPath, ["app.js"], {
     stdio: "inherit",
     env: {
@@ -23,7 +23,7 @@ async function check(trusted) {
       DATABASE_PATH: database,
       TECHFEST_DATABASE_URL: "",
       ADMIN_ALLOWED_IPS: "192.0.2.10",
-      CPANEL_TRUST_REAL_IP: trusted ? "1" : "0",
+      CPANEL_TRUST_REAL_IP: mode,
       MAIL_MODE: "preview",
     },
   });
@@ -45,7 +45,7 @@ async function check(trusted) {
     const db = new DatabaseSync(database);
     try {
       db.prepare("SELECT 1 FROM registrations LIMIT 1").get();
-      if (trusted) {
+      if (mode !== "0") {
         assert.equal(db.prepare("SELECT value FROM restart_check").get()?.value, 1);
       } else {
         db.exec("CREATE TABLE restart_check AS SELECT 1 AS value");
@@ -53,13 +53,20 @@ async function check(trusted) {
     } finally {
       db.close();
     }
-    const response = await fetch(origin + "/quyen-quan-tri-admin", {
-      headers: { "X-Real-IP": "192.0.2.10" },
-      redirect: "manual",
-      signal: AbortSignal.timeout(30000),
-    });
-    await response.text();
-    assert.equal(response.status, trusted ? 200 : 403);
+    async function checkAdmin(headers, status) {
+      const response = await fetch(origin + "/quyen-quan-tri-admin", {
+        headers, redirect: "manual", signal: AbortSignal.timeout(30000),
+      });
+      await response.text();
+      assert.equal(response.status, status);
+    }
+    await checkAdmin({ "X-Real-IP": "192.0.2.10" }, mode === "1" ? 200 : 403);
+    await checkAdmin({ "X-Forwarded-For": "192.0.2.11, 192.0.2.10" }, mode === "xff-last" ? 200 : 403);
+    if (mode === "xff-last") {
+      for (const last of ["192.0.2.11", "invalid", ""]) {
+        await checkAdmin({ "X-Real-IP": "192.0.2.10", "X-Forwarded-For": "192.0.2.10, " + last }, 403);
+      }
+    }
   } finally {
     server.kill();
     await closed;
@@ -67,8 +74,9 @@ async function check(trusted) {
 }
 
 try {
-  await check(false);
-  await check(true);
+  await check("0");
+  await check("1");
+  await check("xff-last");
 } finally {
   await rm(directory, { recursive: true, force: true, maxRetries: 3 });
 }
