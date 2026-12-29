@@ -1,5 +1,6 @@
 import { permitted, eligible, type Capability } from "./access-policy";
 import { defaults, navigation, publicPaths, type SiteOptions } from "./site-options";
+import { sameProgramUnit } from "./program-unit";
 import { accountSchema } from "./account-schema.cjs";
 import { assessmentSchema } from "./assessment-schema.cjs";
 import { bookingSchema } from "./booking-schema.cjs";
@@ -534,7 +535,7 @@ const programKinds: Partial<Record<Resource,string>> = {events:"events", contest
 
 export function viewerRoleLabel(viewer:Viewer) {
   const role=roles[viewer.directoryRole ?? viewer.role];
-  if (viewer.role!=="administrator") return role;
+  if (viewer.role!=="administrator" && viewer.role!=="editor") return role;
   const unit=programUnits(viewer)[0];
   return unit ? `${role} (${unit.label})` : role;
 }
@@ -555,26 +556,26 @@ export function unitDetails(viewer:Viewer,id:string) {
     ) p JOIN ops_program_units u ON u.program=p.id AND u.kind=p.kind
     WHERE u.school_id=? ORDER BY p.kind,p.title`,id);
   const accounts=rows(`SELECT a.id,a.username,a.label,a.active FROM ops_staff a
-    JOIN ops_staff_units u ON u.staff=a.id WHERE u.school_id=? AND a.role='administrator' ORDER BY a.label,a.username`,id);
+    JOIN ops_staff_units u ON u.staff=a.id WHERE u.school_id=? AND a.role IN ('administrator','editor') ORDER BY a.label,a.username`,id);
   return {unit,programs,accounts};
 }
 
 export function programUnits(viewer:Viewer) {
-  if (!isAdministrator(viewer)) return [];
+  if (!isAdministrator(viewer) && viewer.role!=="editor") return [];
   return rows(`SELECT id,label FROM ops_schools WHERE ?=1 OR id IN
     (SELECT school_id FROM ops_staff_units WHERE staff=?) ORDER BY label`,Number(isSuperAdmin(viewer)),viewer.id);
 }
 
 function outsideUnit(viewer:Pick<Viewer,"id"|"role">, kind:string, id:string) {
-  return viewer.role!=="super" && !!id && !!one(`SELECT 1 FROM ops_program_units
-    WHERE kind=? AND program=? AND school_id NOT IN (SELECT school_id FROM ops_staff_units WHERE staff=?)`,kind,id,viewer.id);
+  return viewer.role!=="super" && !!id && !!one(`SELECT 1 WHERE NOT (${sameProgramUnit("?","?","?")})`,kind,id,viewer.id);
 }
 
 function saveStaffUnit(viewer:Viewer, staff:string, role:string, form:FormData) {
   requireRule(isSuperAdmin(viewer));
-  if (role==="administrator" && !form.has("staffUnit")) return;
+  const eligible=role==="administrator" || role==="editor";
+  if (eligible && !form.has("staffUnit")) return;
   const unit=String(form.get("staffUnit") ?? "");
-  if (unit) requireRule(role==="administrator" && one("SELECT 1 FROM ops_schools WHERE id=?",unit),"Chọn đơn vị hợp lệ cho tài khoản quản trị.");
+  if (unit) requireRule(eligible && one("SELECT 1 FROM ops_schools WHERE id=?",unit),"Chọn đơn vị hợp lệ cho tài khoản quản trị.","staffUnit");
   run("DELETE FROM ops_staff_units WHERE staff=?",staff);
   if (unit) run("INSERT INTO ops_staff_units VALUES(?,?)",staff,unit);
 }
@@ -594,8 +595,7 @@ export function visibleResource(viewer: Pick<Viewer,"role"|"id">, resource: Reso
   if (kind && viewer.role!=="super") {
     const restriction = viewer.role==="administrator" ? "" : " AND "+column+" NOT IN ("+protectedIds[resource]+")";
     const staff=viewer.id.replaceAll("'","''");
-    return `(${column} NOT IN (SELECT program FROM ops_program_units WHERE kind='${kind}'
-      AND school_id NOT IN (SELECT school_id FROM ops_staff_units WHERE staff='${staff}'))${restriction})`;
+    return `(${sameProgramUnit(`'${kind}'`,column,`'${staff}'`)}${restriction})`;
   }
   return viewer.role === "administrator" || viewer.role==="super" ? "1=1" : column+" NOT IN ("+protectedIds[resource]+")";
 }
@@ -1048,13 +1048,12 @@ export function workPrograms(viewer: Viewer) {
       (SELECT COUNT(*) FROM visible t WHERE t.kind=p.kind AND t.program=p.id AND t.status='submitted'
         AND t.assignee<>? AND (?=1 OR EXISTS (SELECT 1 FROM grants g WHERE g.kind=p.kind
           AND g.program=p.id AND g.permission='approve'))) AS pending
-    FROM (${workProgramsSql}) p WHERE (?=1 OR NOT EXISTS (SELECT 1 FROM ops_program_units u
-      WHERE u.kind=p.kind AND u.program=p.id AND u.school_id NOT IN (SELECT school_id FROM ops_staff_units WHERE staff=?)))
-      AND (?=1
+    FROM (${workProgramsSql}) p WHERE (?=1 OR ${sameProgramUnit("p.kind","p.id","?")})
+      AND (?=1 OR EXISTS (SELECT 1 FROM ops_staff_units WHERE staff=?)
       OR EXISTS (SELECT 1 FROM grants g WHERE g.kind=p.kind AND g.program=p.id)
       OR EXISTS (SELECT 1 FROM visible w WHERE w.kind=p.kind AND w.program=p.id AND w.assignee=?))
     ORDER BY mine DESC,pending DESC,p.kind,p.title,p.id`,
-    viewer.id,delegate,owner,viewer.scope,viewer.id,viewer.id,owner,Number(isSuperAdmin(viewer)),viewer.id,owner,viewer.id);
+    viewer.id,delegate,owner,viewer.scope,viewer.id,viewer.id,owner,Number(isSuperAdmin(viewer)),viewer.id,owner,viewer.id,viewer.id);
 }
 
 export function workPermissions(viewer: Viewer, kind: string, program: string) {
@@ -1457,7 +1456,8 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
     const record=String(form.get("id") ?? "").trim();
     const site=String(form.get("site") ?? "").trim();
     if (site) requireRule(!outsideUnit(viewer,"events",site));
-    if (module==="events" || module==="tests" || module==="contests")
+    if (module==="events" || (module==="tests" && (operation.startsWith("bank-") || operation==="approve"))
+      || (module==="contests" && (operation.startsWith("track-") || ["delete","end","schedule-publication","cancel-publication"].includes(operation))))
       requireRule(!outsideUnit(viewer,module,record));
     if (module==="contests") {
       requireRule(!outsideUnit(viewer,"contests",String(form.get("track") ?? "").trim()));
@@ -2673,7 +2673,8 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       }
     }
     const creating = (module==="events" && operation==="save") || (module==="contests" && operation==="track") || (module==="tests" && operation==="bank");
-    const unit = text("programUnit",64,false);
+    const requestedUnit = text("programUnit",64,false);
+    const unit = requestedUnit || (creating && target===id && !isSuperAdmin(viewer) ? String(programUnits(viewer)[0]?.id ?? "") : "");
     if (unit) {
       requireRule(creating && target===id && programUnits(viewer).some(u=>u.id===unit),"Đơn vị quản lý không hợp lệ.");
       run("INSERT INTO ops_program_units VALUES(?,?,?)",module,id,unit);

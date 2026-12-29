@@ -1281,7 +1281,7 @@ it("limits new unit programs to assigned admins and keeps legacy programs access
   await operate("events","save",{...event,programUnit:"u1","work-access-form":"1"},root);
   await operate("contests","track",{title:"Robot",deadline:"2099-06-03T13:30",quota:"2",programUnit:"u1"},root);
   await operate("tests","bank",{title:"Set",track:"career",questions:Array.from({length:12},(_,i)=>"Q "+i).join("\n"),programUnit:"u1"},root);
-  expect(workPrograms(alice)).toHaveLength(4);
+  expect(workPrograms(alice)).toHaveLength(3);
   expect(workPrograms(admin)).toHaveLength(1);
   const programs=rows("SELECT * FROM ops_program_units");
   expect(programs).toHaveLength(3);
@@ -1306,7 +1306,7 @@ it("limits new unit programs to assigned admins and keeps legacy programs access
   expect(assessmentVersion(online,alice)).toBeUndefined();
   expect(unitDetails(alice,"u1")).toBeUndefined();
   expect(unitDetails(root,"u1")?.programs).toHaveLength(4);
-  expect(workPrograms(alice)).toHaveLength(1);
+  expect(workPrograms(alice)).toHaveLength(0);
   expect(workPrograms(root)).toHaveLength(4);
 });
 

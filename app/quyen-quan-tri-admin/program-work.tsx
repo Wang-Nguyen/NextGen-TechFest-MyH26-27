@@ -17,7 +17,7 @@ export function ProgramUnitField({viewer}:{viewer:Viewer}) {
   if (!units.length) return null;
   return <label className="ops-field">Đơn vị quản lý
     <select name="programUnit" defaultValue={viewer.role==="administrator" ? String(units[0].id) : ""}>
-      <option value="">Không giới hạn theo đơn vị</option>
+      {viewer.role==="super" && <option value="">Không giới hạn theo đơn vị</option>}
       {units.map(unit=><option key={String(unit.id)} value={String(unit.id)}>{unit.label}</option>)}
     </select>
   </label>;

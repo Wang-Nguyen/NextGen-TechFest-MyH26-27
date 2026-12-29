@@ -36,19 +36,22 @@ export function StaffScopeFields({ units, unit, roles, defaultRole, defaultScope
   const retired=defaultRole && !roles.some(item=>item.value===defaultRole);
   return <>
     {defaultRole && <input type="hidden" name="originalScope" value={defaultScope} />}
-    {!roleLocked && <OperationField required className="staff-role-wide"><span>Vai trò</span>
+    {!roleLocked && <OperationField required className="staff-role-field"><span>Vai trò</span>
       <select name="role" required onChange={event=>setRole(event.target.value)} defaultValue={retired ? "" : defaultRole ?? initialRole}>
         {retired && <option value="" disabled>Chọn vai trò mới</option>}
         {roles.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
       </select>
       <OperationFieldError name="role" />
     </OperationField>}
-    {role==="administrator" && <label className="ops-field staff-role-wide">Đơn vị quản lý
-      <select name="staffUnit" defaultValue={unit || ""}>
-        <option value="">Chưa gán đơn vị</option>
-        {units.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}
+    {!roleLocked && <OperationField required={false} className="staff-unit-field"><span>Đơn vị</span>
+      <select name="staffUnit" disabled={role==="super"} defaultValue={unit || ""} key={role==="super" ? "global" : "unit"}>
+        {role==="super" ? <option value="">Toàn hệ thống</option> : <>
+          <option value="">Chưa gán đơn vị</option>
+          {units.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}
+        </>}
       </select>
-    </label>}
+      <OperationFieldError name="staffUnit" />
+    </OperationField>}
   </>;
 }
 

@@ -1,6 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 import type { SQLInputValue } from "node:sqlite";
 import { db } from "./store";
+import { sameProgramUnit } from "./program-unit";
 import { unitSchema } from "./account-schema.cjs";
 import { assessmentSchema } from "./assessment-schema.cjs";
 import { AssessmentError, validateDefinition, validateQuestion } from "./assessment-validation";
@@ -287,8 +288,7 @@ export function assignReviewer(actor: Actor, id: string, reviewer: string) {
 }
 
 function unitAllowsVersion(actor:Actor,id:string) {
-  return actor.role==="super" || !one(`SELECT 1 FROM ops_program_units WHERE kind='online' AND program=?
-    AND school_id NOT IN (SELECT school_id FROM ops_staff_units WHERE staff=?)`,id,actor.id);
+  return actor.role==="super" || !!one(`SELECT 1 WHERE ${sameProgramUnit("'online'","?","?")}`,id,actor.id);
 }
 
 function requireVersionAccess(actor: Actor, id?: string) {
@@ -342,7 +342,8 @@ export function saveOnlineDefinition(actor: Actor, value: unknown, source?: stri
     }
     for (const questionId of selected) write("INSERT INTO ops_assessment_question_use(question_id,version_id) VALUES(?,?)", questionId, id);
     if (!edit) {
-      const school=source ? one("SELECT school_id FROM ops_program_units WHERE kind='online' AND program=?",source)?.school_id : unit;
+      const school=source ? one("SELECT school_id FROM ops_program_units WHERE kind='online' AND program=?",source)?.school_id
+        : unit || (actor.role!=="super" ? one("SELECT school_id FROM ops_staff_units WHERE staff=?",actor.id)?.school_id : undefined);
       if (school) {
         rule(one(`SELECT 1 FROM ops_schools WHERE id=? AND (?=1 OR id IN
           (SELECT school_id FROM ops_staff_units WHERE staff=?))`,school,Number(actor.role==="super"),actor.id),"Đơn vị quản lý không hợp lệ.");
@@ -480,8 +481,7 @@ export function assessmentVersions(actor: Actor) {
   return all(`SELECT id,title,track,state,version,published_at,author,
     CASE WHEN EXISTS (SELECT 1 FROM ops_audit WHERE target=v.id AND action='assessment.hide') THEN 1 ELSE 0 END AS hidden
     FROM ops_assessment_versions v
-    WHERE (?=1 OR v.id NOT IN (SELECT program FROM ops_program_units WHERE kind='online'
-      AND school_id NOT IN (SELECT school_id FROM ops_staff_units WHERE staff=?)))
+    WHERE (?=1 OR ${sameProgramUnit("'online'","v.id","?")})
       AND (?=1 OR v.author<>'administrator' OR (v.state='draft' AND ?=(
       SELECT a.target FROM ops_audit a WHERE a.role IN ('super','administrator') AND a.action='assessment.reviewer.' || v.id
       ORDER BY a.id DESC LIMIT 1)))
