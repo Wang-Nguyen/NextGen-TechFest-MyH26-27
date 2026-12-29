@@ -8,7 +8,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ClipboardCheck, ListChecks, UsersRound } from "lucide-react";
 import { programId } from "@/lib/access-context";
-import { adminViewer, canManageProgramAttendance, canReadProgramResponses, isSuperAdmin, roles } from "@/lib/admin-operations";
+import { adminViewer, canManageProgramAttendance, canReadProgramResponses, isSuperAdmin, viewerRoleLabel } from "@/lib/admin-operations";
 import { isMailPreview } from "@/lib/mail";
 import { adminCookieName } from "@/lib/store";
 import AdminWorkspace from "../../../admin-workspace";
@@ -29,7 +29,7 @@ export default async function ProgramManagementPage({ params }: { params: Promis
   if (!program) notFound();
   const color = adminNavigation[kind].color;
 
-  return <AdminWorkspace name={viewer.name} role={roles[viewer.role]} title={moduleTitles[kind]} current={kind}
+  return <AdminWorkspace name={viewer.name} role={viewerRoleLabel(viewer)} title={moduleTitles[kind]} current={kind}
     links={adminModuleLinks(viewer)} mailPreview={isSuperAdmin(viewer) && isMailPreview()}>
     <div className="ops-program-detail" data-color={color}>
       <div className="admin-page-intro ops-module-intro">
@@ -42,8 +42,8 @@ export default async function ProgramManagementPage({ params }: { params: Promis
                 <ListChecks size={18} aria-hidden="true" /> Công việc
               </Link>}
             {canReadProgramResponses(viewer, kind, id) &&
-              <Link className="festival-button outlined program-icon" aria-label="Danh sách đăng ký" title="Danh sách đăng ký" prefetch={false} href={programManagementPath(kind, id) + "/phan-hoi"}>
-                <UsersRound size={17} aria-hidden="true" />
+              <Link className="festival-button outlined" aria-label="Danh sách đăng ký" title="Danh sách đăng ký" prefetch={false} href={programManagementPath(kind, id) + "/phan-hoi"}>
+                <UsersRound size={17} aria-hidden="true" /> Đăng ký
               </Link>}
             {canManageProgramAttendance(viewer, kind, id) &&
               <Link className="festival-button outlined" prefetch={false} href={programManagementPath(kind, id) + "/diem-danh"}>

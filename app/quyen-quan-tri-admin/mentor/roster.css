@@ -1,18 +1,18 @@
 .consultation-roster { display:grid; gap:18px; container:roster / inline-size; min-width:0; grid-template-columns:minmax(0,1fr); }
 .consultation-roster header,.consultation-roster h2,.consultation-roster nav,.roster-assign label { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:0; }
 .consultation-roster header { justify-content:space-between; }
-.consultation-roster h2 svg { color:#7052dc; }
-.roster-filter,.roster-assign { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:8px; }
+.consultation-roster h2 svg { color:var(--admin-icon-ink); }
+.roster-filter,.roster-assign { display:grid; grid-template-columns:minmax(0,1fr) minmax(185px,22%) auto; gap:8px; }
 .roster-assign { grid-template-columns:minmax(0,1fr) 44px; }
 .roster-assign label { grid-column:1/-1; font-size:.8rem; }
 .consultation-roster :is(input:not([type=checkbox],[type=hidden]),select,.festival-button) { min-height:44px; min-width:0; padding:8px 12px; font-size:.88rem; border-radius:10px; }
 .consultation-roster :is(input:not([type=checkbox],[type=hidden]),select) { border:1px solid var(--admin-line); background:var(--admin-surface); color:var(--admin-ink); width:100%; }
-.consultation-roster table { table-layout:fixed; width:100%; border:1px solid var(--admin-line); border-collapse:separate; border-spacing:0; border-radius:14px; overflow:hidden; }
+.consultation-roster table { table-layout:fixed; width:100%; border:1px solid var(--admin-line); border-collapse:separate; border-spacing:0; border-radius:12px; overflow:hidden; }
 .consultation-roster :is(td,th) { padding:14px 12px; vertical-align:top; text-align:left; font-size:.85rem; white-space:normal; overflow-wrap:anywhere; }
-.consultation-roster th { background:light-dark(#edf2ff,#242846); }
+.consultation-roster th { background:var(--admin-field-bg); }
 .roster-grid { overflow-x:auto; border-radius:14px; }
 .roster-grid:focus-visible { outline:2px solid #6057dc; outline-offset:2px; }
-.roster-grid table { min-width:780px; }
+.roster-grid table { min-width:0; }
 .roster-grid th:first-child { width:60px; }
 .roster-grid th:nth-child(4) { width:17%; }
 .roster-grid th:last-child { width:28%; }
@@ -31,4 +31,30 @@
 @container roster (max-width:850px) {
  .roster-filter { grid-template-columns:minmax(0,1fr) auto; }
  .roster-filter input[type=search] { grid-column:1/-1; }
+}
+
+.admin-content .consultation-roster { border-radius:14px; box-shadow:none; }
+.admin-content .consultation-roster h2 { font-size:1.16rem; line-height:1.4; }
+.admin-content .consultation-roster :is(.festival-button, input[type=search], select) {
+  height:42px; min-height:42px; padding:0 14px; font-size:.9rem; border-radius:9px; box-shadow:none;
+}
+.admin-content .consultation-roster .festival-button.filled { background:light-dark(#204bb2,#244db4); color:white; }
+.admin-content .consultation-roster .festival-button.filled:hover { background:#153d93; }
+.roster-grid .roster-empty span { display:flex; align-items:center; flex-direction:column; gap:10px; margin:auto; padding-block:10px; }
+.roster-grid .roster-empty svg { color:var(--admin-icon-ink); }
+.consultation-roster tbody tr+tr td { border-top:1px solid var(--admin-line); }
+@container roster (max-width:760px) {
+  .roster-grid :is(table,tbody,tr,td) { display:block; width:100%; }
+  .roster-grid thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .roster-grid tbody tr { padding:14px; }
+  .roster-grid tbody tr+tr { border-top:1px solid var(--admin-line); }
+  .consultation-roster .roster-grid tbody td { border:0; padding:5px 0; text-align:start; }
+  .roster-grid tbody td:first-child:not(.roster-empty) { display:none; }
+  .roster-grid .roster-empty span { position:static; width:100%; padding-block:24px; }
+  .roster-grid td:nth-child(5)::before { content:"Mentor phụ trách"; display:block; font-weight:600; margin-bottom:8px; }
+
+}
+@container roster (max-width:410px) {
+  .consultation-roster header .festival-button { width:100%; }
+  .admin-content .consultation-roster .roster-filter :is(select,button) { padding:0 9px; font-size:.84rem; }
 }

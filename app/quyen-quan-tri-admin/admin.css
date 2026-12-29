@@ -580,17 +580,15 @@ body:has(.admin-workspace, .admin-login) > :is(.festival-header, .festival-foote
 .admin-details-meta dt { color: var(--admin-muted); font-size: .8rem; }
 .admin-details-meta dd { margin: 3px 0 0; }
 .admin-details-dialog > .admin-row-actions { margin-top: 16px; }
-.school-name-dialog { width: min(460px, calc(100% - 32px)); }
-.school-name-dialog .ops-editor-form { margin-top: 16px; }
+
 .admin-staff-dialog .ops-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 216px), 1fr)); }
 
 .school-directory-count { font-size: .85rem; }
 .admin-content .school-directory-table :is(th, td) { padding: 11px 14px; vertical-align: middle; }
 .school-directory-table:has(.school-directory-actions) :is(th, td):is(:nth-last-child(2),:nth-last-child(3)) { width: 7rem; text-align: center; font-variant-numeric: tabular-nums; }
-.school-directory-table:has(.school-directory-actions) :is(th, td):last-child { width: 14rem; }
+.school-directory-table:has(.school-directory-actions) :is(th, td):last-child { width: 9rem; }
 .school-directory-table :is(td.school-directory-name,td.school-directory-creator) { white-space: normal; overflow-wrap: anywhere; }
-.admin-content .admin-primary.unit-icon,
-.admin-content .school-directory-actions .admin-row-actions :is(button.admin-icon-action, .ops-submit > button.festival-button.admin-icon-action) {
+.admin-content .admin-primary.unit-icon {
   width: 44px;
   min-width: 44px;
   height: 44px;
@@ -2810,4 +2808,85 @@ dialog.delete-dialog {
   .ops-program-detail-heading .ops-program-head-actions { width:100%; }
   .ops-program-detail-heading .ops-program-head-actions a.festival-button:not(.program-icon) { flex:1; padding:6px 3px; gap:4px; font-size:.8rem; }
   .ops-program-detail-heading .ops-program-head-actions a:not(.program-icon) svg { display:none; }
+}
+
+/* Unit directory and detail */
+.admin-content .school-directory-actions .admin-row-actions :is(a.admin-icon-action,.ops-submit > button.festival-button.admin-icon-action) {
+  width:34px; min-width:34px; height:34px; min-height:34px; padding:0; border-radius:8px;
+}
+.school-directory-actions .admin-row-actions { gap:8px; flex-wrap:nowrap; align-items:center; }
+.school-directory-actions .admin-row-actions svg { width:16px; height:16px; }
+.school-directory-actions .ops-quick-form { margin:0; }
+#unit-directory .ops-block-toolbar { align-items:center; }
+#unit-directory .zone-actions .unit-icon { margin:0; }
+#unit-directory .school-directory-delete-note { font-size:.76rem; line-height:1.4; }
+@media(max-width:640px) {
+  #unit-directory .ops-block-toolbar { flex-wrap:nowrap; }
+  #unit-directory .ops-block-heading span,#unit-directory .school-directory-count { display:none; }
+  #unit-directory .school-directory-actions { width:auto; justify-self:end; grid-area:1/2; }
+  #unit-directory .school-directory-name { grid-row:1; align-self:center; padding-right:90px; }
+  #unit-directory .school-directory-creator { grid-row:2; }
+}
+.admin-content .admin-primary.unit-icon { border-radius:10px; box-shadow:none; background:var(--admin-icon-ink); color:var(--admin-surface); }
+.admin-user-text small { white-space:normal; overflow-wrap:anywhere; }
+.unit-page { display:grid; gap:16px; min-width:0; grid-template-columns:minmax(0,1fr); }
+.unit-page .admin-page-intro { justify-content:flex-start; align-items:center; gap:16px; }
+.unit-page h1 { overflow-wrap:anywhere; font-size:clamp(1.2rem,2vw,1.55rem); }
+.admin-content :is(.unit-page .ops-block,#them-don-vi,.ops-block:has(.school-directory-table)) {
+  margin:0; border-radius:14px; box-shadow:none; gap:16px; padding:clamp(16px,2vw,24px);
+}
+.admin-content :is(.unit-edit,#them-don-vi) .ops-form {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:12px;
+}
+.admin-content :is(.unit-edit,#them-don-vi) .ops-submit { display:flex; align-items:center; gap:8px; margin:0; }
+.admin-content :is(.unit-edit,#them-don-vi) :is(input:not([type=hidden]),.ops-submit .festival-button) {
+  height:42px; min-height:42px; border-radius:9px; box-shadow:none; font-size:.9rem;
+}
+.unit-page .unit-links { display:block; padding-block:0; }
+.unit-links nav { display:flex; gap:clamp(12px,3vw,28px); border-bottom:1px solid var(--admin-line); }
+.unit-links nav a { display:flex; gap:7px; padding:16px 0; align-items:center; color:var(--admin-muted); font-weight:650; border-bottom:2px solid transparent; }
+.unit-links nav a[aria-current] { color:var(--admin-icon-ink); border-color:currentColor; }
+.unit-links nav span,.consultation-roster h2 span { background:var(--admin-field-bg); border-radius:7px; padding:3px 7px; font-size:.8rem; color:var(--admin-muted); }
+.unit-links ul { padding:0; margin:0; list-style:none; }
+.unit-links li + li { border-top:1px solid var(--admin-line); }
+.unit-links li:not(:has(a)),.unit-links li a { display:flex; justify-content:space-between; align-items:center; padding:16px 0; gap:14px; overflow-wrap:anywhere; }
+.unit-links li a:hover { color:var(--admin-icon-ink); }
+.unit-links small { display:block; margin-top:4px; color:var(--admin-muted); }
+.unit-links li span { font-size:.86rem; flex:none; color:var(--admin-muted); }
+.unit-links .supporting { padding:28px 0; text-align:center; }
+.admin-content .unit-links.ops-block { padding-block:0; }
+
+/* Program editor and contest detail */
+.admin-content :is(.assessment-admin,.ops-program-create-form) .ops-editor-nav {
+  background:var(--admin-surface); padding:6px; border:1px solid var(--admin-line); border-radius:12px; gap:6px;
+}
+.admin-content :is(.assessment-admin,.ops-program-create-form) .ops-editor-nav button { min-height:40px; border-radius:8px; box-shadow:none; color:var(--admin-muted); }
+.admin-content :is(.assessment-admin,.ops-program-create-form) .ops-editor-nav button[aria-current] { color:var(--admin-icon-ink); background:light-dark(#e9f1ff,#21395c); border-color:transparent; }
+.admin-content :is(.assessment-admin,.ops-program-create-form) .ops-editor-form:has([name=programUnit]) > .ops-submit { border:0; margin:0; padding:0; }
+.admin-content :is(.assessment-admin,.ops-program-create-form) .ops-editor:has(.ops-editor-step:not([hidden]) [name=programUnit]) .ops-editor-navigation { display:none; }
+.admin-content :is(.assessment-admin,.ops-program-create-form) :is(.ops-editor-form > .ops-submit > .festival-button,.ops-editor-navigation button) { min-height:42px; padding:9px 18px; box-shadow:none; border-radius:9px; font-size:.9rem; }
+.admin-content .ops-program-detail .ops-program-detail-heading .ops-program-head-actions a.festival-button,
+.admin-content .ops-program-detail .ops-program-card .contest-controls :is(a.festival-button,.ops-form .ops-submit button.festival-button) {
+  height:40px; min-height:40px; border-radius:9px; padding:0 13px; box-shadow:none; gap:7px; font-size:.88rem;
+}
+.program-summary { flex:1 1 180px; min-width:0; }
+.program-summary p { margin:6px 0 0; font-size:.9rem; color:var(--admin-muted); overflow-wrap:anywhere; }
+.program-summary strong { margin-left:6px; color:var(--admin-ink); }
+.contest-rules { min-width:0; border-block:1px solid var(--admin-line); }
+.contest-rules summary { display:flex; align-items:center; gap:9px; padding:15px 0; font-weight:650; cursor:pointer; color:var(--admin-icon-ink); }
+.contest-rules summary::after { content:""; border:solid currentColor; border-width:0 2px 2px 0; width:7px; height:7px; margin-inline:auto 6px; transform:rotate(45deg); }
+.contest-rules[open] summary::after { transform:rotate(225deg); }
+.contest-rules p { white-space:pre-line; max-width:84ch; overflow-wrap:anywhere; font-size:.96rem; line-height:1.75; margin:0 0 20px; }
+.admin-content .ops-program-detail .ops-program-card .contest-controls { justify-content:flex-end; gap:10px; }
+.contest-controls .supporting { flex:1 1 210px; margin:0; }
+@media(max-width:760px) {
+  .admin-content :is(.unit-edit,#them-don-vi) .ops-form { grid-template-columns:minmax(0,1fr); }
+  .admin-content :is(.unit-edit,#them-don-vi) .ops-submit { justify-content:flex-end; }
+  .admin-content .school-directory-actions .admin-row-actions :is(a.admin-icon-action,.ops-submit > button.festival-button.admin-icon-action) { width:38px; height:38px; }
+  .unit-links nav a { font-size:.85rem; gap:5px; }
+  .unit-links nav svg { display:none; }
+  .admin-content .ops-program-detail .ops-program-detail-heading .ops-program-head-actions a.festival-button { flex:1 1 auto; padding:0 6px; font-size:.8rem; }
+  .admin-content .ops-program-detail .ops-program-card .contest-controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .contest-controls > :is(p,a) { grid-column:1/-1; }
+  .admin-content .contest-controls .ops-form .ops-submit button.festival-button { width:100%; padding:0 6px; }
 }

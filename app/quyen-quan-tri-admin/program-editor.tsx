@@ -62,7 +62,7 @@ export function ProgramEditor({ sections }: { sections: { title: string; icon: R
       {content}
     </section>)}
     <div className="ops-editor-navigation">
-      {active > 0 && <button type="button" onClick={() => setActive(active - 1)}><ChevronLeft size={16} /> Quay lại</button>}
+      {active > 0 && <button type="button" onClick={() => setActive(active - 1)}><ChevronLeft size={16} /> Bước trước</button>}
       {active < sections.length - 1 && <button type="button" onClick={() => setActive(active + 1)}>Tiếp theo <ChevronRight size={16} /></button>}
     </div>
   </div>;

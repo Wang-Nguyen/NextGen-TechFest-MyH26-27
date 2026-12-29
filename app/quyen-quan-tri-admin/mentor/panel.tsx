@@ -1,4 +1,4 @@
-import { Download, Save, Search, UsersRound } from "lucide-react";
+import { CalendarDays, Download, Save, Search, UsersRound } from "lucide-react";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { adminPath } from "@/lib/admin-path";
@@ -33,7 +33,7 @@ export default function MentorPanel({ filters, viewer }: { viewer: Viewer; filte
   const page=Math.min(pages,Math.max(1,Number.parseInt(filters.trang)||1));
   const url=(n:number)=>base+"&"+new URLSearchParams({q,status,trang:String(n)});
   return <section className="ops-block consultation-roster">
-    <header><h2><UsersRound size={20} aria-hidden />Người đặt lịch ({results.length})</h2>
+    <header><h2><UsersRound size={20} aria-hidden />Người đặt lịch <span>{results.length}</span></h2>
       <a className="festival-button outlined" href={adminPath+"/mentor/xlsx"}><Download size={16} aria-hidden />Xuất Excel</a>
     </header>
     <form action={adminPath} className="roster-filter">
@@ -57,8 +57,8 @@ export default function MentorPanel({ filters, viewer }: { viewer: Viewer; filte
           <th scope="col">Mentor phụ trách</th>
         </tr></thead>
         <tbody>
-          {!results.length && <tr><td colSpan={5} className="roster-empty"><span>
-            {q||status?"Không tìm thấy lịch phù hợp.":"Chưa có tài khoản đặt lịch."}
+          {!results.length && <tr><td colSpan={5} className="roster-empty"><span><CalendarDays size={24} aria-hidden/>
+            {q||status?"Không tìm thấy lịch phù hợp.":"Chưa có lịch hẹn."}
           </span></td></tr>}
           {results.slice((page-1)*25,page*25).map(({s,name,state},index)=><tr key={String(s.id)}>
           <td>{(page-1)*25+index+1}</td>

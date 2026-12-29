@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { ArrowUpRight, Inbox, RefreshCw } from "lucide-react";
-import { adminViewer, isSuperAdmin, roles } from "@/lib/admin-operations";
+import { adminViewer, isSuperAdmin, viewerRoleLabel } from "@/lib/admin-operations";
 import { isMailPreview } from "@/lib/mail";
 import { listMailPreviews } from "@/lib/mail-preview";
 import { adminCookieName } from "@/lib/store";
@@ -26,7 +26,7 @@ export default async function MailPreviewPage() {
   const messages = await listMailPreviews();
   const now = Date.now();
   return (
-    <AdminWorkspace name={viewer.name} role={roles[viewer.role]} title="Hộp thư thử" current="mail" links={adminModuleLinks(viewer)} mailPreview>
+    <AdminWorkspace name={viewer.name} role={viewerRoleLabel(viewer)} title="Hộp thư thử" current="mail" links={adminModuleLinks(viewer)} mailPreview>
       <div className="admin-page-intro ops-module-intro" data-color="mint">
         <div className="admin-intro-copy">
           <span className="admin-intro-icon"><Inbox size={22} aria-hidden="true" /></span>

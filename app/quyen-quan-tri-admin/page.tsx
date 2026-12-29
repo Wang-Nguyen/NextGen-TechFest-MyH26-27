@@ -9,7 +9,7 @@ import { forbidden, redirect } from "next/navigation";
 import { ShieldCheck, ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, ClipboardList, ClipboardCheck, Plus, Ticket, UsersRound } from "lucide-react";
 import { isMailPreview, verificationMode } from "@/lib/mail";
 import { articleSlug } from "@/lib/article-editorial";
-import { rows, directoryScope, adminViewer, workPrograms, audit, can, globalOperator, hasAdminAccess, isSuperAdmin, isAdministrator, reportFor, roles } from "@/lib/admin-operations";
+import { rows, directoryScope, adminViewer, workPrograms, audit, can, globalOperator, hasAdminAccess, isSuperAdmin, isAdministrator, reportFor, viewerRoleLabel } from "@/lib/admin-operations";
 import AdminLoginForm from "./login-form";
 import Enrollment from "./owner-enrollment";
 import { hasPasswordHash } from "@/lib/password";
@@ -135,7 +135,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     { label: "Đủ hai bài đánh giá", value: totals.complete, unit: "người", icon: BadgeCheck, color: "violet", module: "tests" },
   ] as const : [];
   return (
-    <AdminWorkspace name={viewer.name} role={roles[viewer.directoryRole ?? viewer.role]} title={title} current={current}
+    <AdminWorkspace name={viewer.name} role={viewerRoleLabel(viewer)} title={title} current={current}
       links={links} mailPreview={mayOpenMailPreview}>
       {!params.m && viewer.id==="administrator" && !ownerAuthenticator() && (hasPasswordHash(adminCredentials("administrator").passwordHash)
         ? <Enrollment username={ownerUsername}/>

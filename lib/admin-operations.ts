@@ -532,6 +532,33 @@ const owners = {
 
 const programKinds: Partial<Record<Resource,string>> = {events:"events", contests:"contests", banks:"tests", versions:"online"};
 
+export function viewerRoleLabel(viewer:Viewer) {
+  const role=roles[viewer.directoryRole ?? viewer.role];
+  if (viewer.role!=="administrator") return role;
+  const unit=programUnits(viewer)[0];
+  return unit ? `${role} (${unit.label})` : role;
+}
+
+// Keep existing unassigned directory entries accessible until a unit is assigned.
+export function directoryUnitScope(viewer:Viewer) {
+  if (viewer.role!=="administrator") return schoolScope(viewer);
+  return String(programUnits(viewer)[0]?.id ?? "unassigned:");
+}
+
+export function unitDetails(viewer:Viewer,id:string) {
+  if (!can(viewer,"schools") || !isAdministrator(viewer)) return;
+  const unit=one(`SELECT h.id,h.label FROM ops_schools h WHERE h.id=? AND ${scopeFilter("h.id","school")}`,id,directoryUnitScope(viewer));
+  if (!unit) return;
+  const programs=rows(`SELECT p.kind,p.id,p.title FROM (
+      ${workProgramsSql}
+      UNION ALL SELECT 'online',id,title,NULL,NULL FROM ops_assessment_versions WHERE state<>'archived'
+    ) p JOIN ops_program_units u ON u.program=p.id AND u.kind=p.kind
+    WHERE u.school_id=? ORDER BY p.kind,p.title`,id);
+  const accounts=rows(`SELECT a.id,a.username,a.label,a.active FROM ops_staff a
+    JOIN ops_staff_units u ON u.staff=a.id WHERE u.school_id=? AND a.role='administrator' ORDER BY a.label,a.username`,id);
+  return {unit,programs,accounts};
+}
+
 export function programUnits(viewer:Viewer) {
   if (!isAdministrator(viewer)) return [];
   return rows(`SELECT id,label FROM ops_schools WHERE ?=1 OR id IN
@@ -626,7 +653,7 @@ export function schoolsFor(viewer: Viewer) {
     WHERE log.target=h.id AND log.action='schools.school' ORDER BY log.recorded LIMIT 1) AS creator` : "";
   return rows(`SELECT h.id,h.label,CASE WHEN ? IN ('super','administrator') OR ?=(SELECT actor FROM ops_audit WHERE target=h.id AND action='schools.school' ORDER BY id LIMIT 1) THEN 1 ELSE 0 END AS editable,${schoolDeletionStatus} AS deletion_status${creator}${totals} FROM ops_schools h
     WHERE ${scopeFilter("h.id","school")} ORDER BY h.rowid DESC`,
-    viewer.role,viewer.id,...(creator ? [ownerUsername,configuredAdmin("super")?.username ?? "Super Admin"] : []),schoolScope(viewer));
+    viewer.role,viewer.id,...(creator ? [ownerUsername,configuredAdmin("super")?.username ?? "Super Admin"] : []),directoryUnitScope(viewer));
 }
 
 function requireParticipantUnit(viewer: Viewer, email: string) {
@@ -637,7 +664,7 @@ function requireParticipantUnit(viewer: Viewer, email: string) {
 }
 
 function requireUnit(viewer: Viewer, id: string) {
-  requireRule(one(`SELECT 1 FROM ops_schools h WHERE h.id=? AND ${scopeFilter("h.id","school")}`, id, schoolScope(viewer)),
+  requireRule(one(`SELECT 1 FROM ops_schools h WHERE h.id=? AND ${scopeFilter("h.id","school")}`, id, directoryUnitScope(viewer)),
     "Trường hoặc đơn vị ngoài phạm vi được giao.", "scope");
 }
 
@@ -652,7 +679,10 @@ export function scopeFilter(column: string, kind: ZoneKind = "site") {
   return `EXISTS (SELECT 1 FROM (SELECT CAST(? AS TEXT) AS scope_id) AS current_scope
     WHERE current_scope.scope_id IS NULL OR current_scope.scope_id=${column}
       OR ${kind === "site" ? `(current_scope.scope_id LIKE 'operator:%' AND ${column} NOT IN (${protectedIds.events})) OR` : ""}
-      ${kind === "school" ? `EXISTS (SELECT 1 FROM ops_audit creator WHERE creator.action='schools.school'
+      ${kind === "school" ? `(current_scope.scope_id='unassigned:'
+        AND ${column} NOT IN (SELECT school_id FROM ops_staff_units)
+        AND ${column} NOT IN (SELECT school_id FROM ops_program_units))
+        OR EXISTS (SELECT 1 FROM ops_audit creator WHERE creator.action='schools.school'
           AND creator.target=${column} AND 'manager:' || creator.actor=current_scope.scope_id)
         OR EXISTS (SELECT 1 FROM ops_staff manager WHERE 'manager:' || manager.id=current_scope.scope_id
           AND (manager.scope=${column} OR EXISTS(SELECT 1 FROM ops_zone_schools units

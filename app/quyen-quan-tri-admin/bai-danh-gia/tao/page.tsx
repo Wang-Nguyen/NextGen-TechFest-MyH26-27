@@ -1,7 +1,7 @@
 import AdminBackLink from "../../admin-back-link";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { adminViewer, globalOperator, isSuperAdmin, roles } from "@/lib/admin-operations";
+import { adminViewer, globalOperator, isSuperAdmin, viewerRoleLabel } from "@/lib/admin-operations";
 import { adminPath } from "@/lib/admin-path";
 import { isMailPreview } from "@/lib/mail";
 import { adminCookieName } from "@/lib/store";
@@ -20,7 +20,7 @@ export default async function AssessmentCreationPage() {
   if (!viewer) redirect(listPath);
   if (!globalOperator(viewer)) notFound();
 
-  return <AdminWorkspace name={viewer.name} role={roles[viewer.role]} title={moduleTitles.tests} current="tests"
+  return <AdminWorkspace name={viewer.name} role={viewerRoleLabel(viewer)} title={moduleTitles.tests} current="tests"
     links={adminModuleLinks(viewer)} mailPreview={isSuperAdmin(viewer) && isMailPreview()}>
     <div className="assessment-admin" data-color={adminNavigation.tests.color}>
       <AssessmentNavigation />

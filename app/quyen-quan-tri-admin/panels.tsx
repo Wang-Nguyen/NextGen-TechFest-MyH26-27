@@ -1,4 +1,4 @@
-import { programUnits, activeRoles, isSuperAdmin, departmentPrograms, canModerateArticle, ownsResource, directoryScope, visibleResource, protectedResource } from "@/lib/admin-operations";
+import { directoryUnitScope, programUnits, activeRoles, isSuperAdmin, departmentPrograms, canModerateArticle, ownsResource, directoryScope, visibleResource, protectedResource } from "@/lib/admin-operations";
 import { permitted } from "@/lib/access-policy";
 import { ProgramUnitField, WorkAccess } from "./program-work";
 import { canManageWorkAccess, workPrograms } from "@/lib/admin-operations";
@@ -27,7 +27,7 @@ import { verificationMode } from "@/lib/mail";
 import OperationForm from "./operation-form";
 import ProgramAttendanceScanner from "./program-attendance-scanner";
 import { showProgramQr } from "./program-attendance-action";
-import SchoolNameDialog from "./school-name-dialog";
+
 import RowDetailsDialog from "./row-details-dialog";
 import { staffPasswordMin, staffPasswordMax } from "@/lib/password";
 import StaffDirectory, { OwnerFields, StaffAccountForm, StaffPhone, StaffPassword, StaffScopeFields, StaffTotpField, type StaffAccount } from "./staff-directory";
@@ -271,7 +271,7 @@ function ProgramAction({ kind, id, title, action, version }: { kind: ProgramKind
   const ending = action === "end";
   return <OperationForm module={kind} record={id} version={version}
     operation={ending ? "end" : kind === "events" ? "publish" : "track-publish"}
-    label={ending ? "Kết thúc chương trình" : "Công khai chương trình"}
+    label={ending ? "Kết thúc" : "Công khai chương trình"}
     buttonIcon={ending ? <Square size={14} aria-hidden="true" /> : <Upload size={14} aria-hidden="true" />}
     buttonTone={ending ? "danger" : "success"}
     confirmation={{
@@ -384,7 +384,7 @@ function EventManagement({ v, r }: { v: Viewer; r: DataRow }) {
   return (
     <section className="ops-program-card">
       <div className="ops-program-head">
-        <h2 className="ops-program-title">{info.summary || r.label}</h2>
+        <ProgramSummary kind="events" id={id} summary={info.summary}/>
         <div className="ops-program-head-actions">
           {ops(v) && !ended && Number(r.has_live) === 1 &&
             <RegistrationQrDialog title={s(r.label)} label="Hiện QR chương trình" loadProgramImages={showProgramQr.bind(null, "events", id)} />}
@@ -433,7 +433,7 @@ export function ProgramCreationForm({ v, kind }: { v: Viewer; kind: "events" | "
   return <section className="ops-block ops-program-create-form" aria-label="Biểu mẫu tạo chương trình">
     <p className="supporting">{instructions}</p>
     <OperationForm editorial module={kind} operation={contest ? "track" : "save"}
-      label={contest ? "Lưu hạng mục nháp" : "Lưu ngày hội nháp"} cancelHref={`${adminPath}?m=${kind}`}>
+      label={contest ? "Lưu hạng mục nháp" : "Lưu ngày hội nháp"} showCancel={false} iconOnly={false}>
       <ProgramFields viewer={v} contest={contest} />
     </OperationForm>
   </section>;
@@ -596,7 +596,7 @@ function SchoolZones({ v, schools, zoneTab, zoneId }: { v: Viewer; schools: Data
 }
 
 function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
-  const scope=siteScope(v); const school=schoolScope(v);
+  const scope=siteScope(v); const school=directoryUnitScope(v);
   const canManageUnits = ops(v);
   const pupils=v.role==="school" && v.scope ? rosterFor(v) : [];
   const events=zoneEventAccess(v);
@@ -634,29 +634,31 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
     schoolTotals.set(id,totals);
   }
   return <>
-    {addingUnit && can(v,"schools") && <Block title="Thêm trường hoặc đơn vị" id="them-don-vi"
-      action={<AdminBackLink href={`${adminPath}?m=schools`} destination="danh sách trường và đơn vị" />}>
-      <OperationForm module="schools" operation="school" label="Lưu trường hoặc đơn vị" cancelHref={`${adminPath}?m=schools`}>
+    {addingUnit && can(v,"schools") && <Block title="Thêm trường hoặc đơn vị" id="them-don-vi">
+      <OperationForm module="schools" operation="school" label="Lưu đơn vị" buttonIcon={<Save size={16} aria-hidden/>}
+        cancelHref={`${adminPath}?m=schools`} successHref={`${adminPath}?m=schools`}>
         <Input name="label" label="Tên trường hoặc đơn vị" />
       </OperationForm>
     </Block>}
-    <Block title="Danh sách trường và đơn vị" action={<div className="zone-actions"><span className="supporting school-directory-count">{schools.length} mục</span>
+    <Block id="unit-directory" title="Danh sách trường và đơn vị" action={<div className="zone-actions"><span className="supporting school-directory-count">{schools.length} mục</span>
         {isSuperAdmin(v) && <Link className="admin-primary unit-icon" title="Vùng quản lý" aria-label="Vùng quản lý" href={adminPath+"?m=schools&view=vung"}><MapPinned size={18} aria-hidden/></Link>}</div>}>
       <Table tableClassName="school-directory-table" heads={["Trường hoặc đơn vị", ...(isAdministrator(v) ? ["Tài khoản phụ trách"] : []), "Số đoàn", "Suất đã cấp", ...(canManageUnits ? ["Thao tác"] : [])]} count={schools.length}>
         {schools.map(row => <tr key={row.id} role="row"><td role="cell" className="school-directory-name">{row.label}</td>
-          {isAdministrator(v) && <td role="cell" className="school-directory-creator"><span className="school-directory-mobile-label">Tài khoản phụ trách</span>{managersByUnit.get(s(row.id))?.join(", ") || row.manager || row.creator || "Chưa ghi nhận"}</td>}
+          {isAdministrator(v) && <td role="cell" className="school-directory-creator"><span className="school-directory-mobile-label">Tài khoản phụ trách</span>{managersByUnit.get(s(row.id))?.join(", ") || "Chưa gán"}
+            {isSuperAdmin(v) && row.deletion_status && <span className="school-directory-delete-note"><LockKeyhole size={13} aria-hidden/>
+              {row.deletion_status==="delegation" ? "Còn đoàn đã đăng ký" : "Đơn vị đang được sử dụng"}
+            </span>}
+          </td>}
           <td role="cell"><span className="school-directory-mobile-label">Số đoàn</span>{row.group_count ?? schoolTotals.get(s(row.id))?.groups ?? 0}</td>
           <td role="cell"><span className="school-directory-mobile-label">Suất đã cấp</span>{row.issued_count ?? schoolTotals.get(s(row.id))?.issued ?? 0}</td>
           {canManageUnits && <td role="cell" className="school-directory-actions">
             <div className="admin-row-actions">
-              {Boolean(row.editable) && <SchoolNameDialog schoolId={s(row.id)} label={s(row.label)} />}
+              {Boolean(row.editable) && <Link href={`${adminPath}/don-vi/${encodeURIComponent(s(row.id))}`} className="festival-button outlined admin-icon-action" title="Sửa" aria-label={`Sửa ${row.label}`}><Pencil size={16} aria-hidden/></Link>}
               {isSuperAdmin(v) && <OperationForm submitDisabled={Boolean(row.deletion_status)} module="schools" operation="school-delete" iconOnly record={s(row.id)} label="Xóa"
                 buttonTone="danger" buttonIcon={<Trash2 size={17} aria-hidden="true" />}
                 confirmation={{ message: `Xóa “${row.label}” khỏi danh sách trường và đơn vị?`, actionLabel: "Xác nhận xóa" }} />}
             </div>
-            {!row.editable ? <span>Chỉ xem</span> : isSuperAdmin(v) && row.deletion_status && <p className="school-directory-delete-note"><LockKeyhole size={13} aria-hidden="true" />
-              {row.deletion_status === "delegation" ? "Còn đoàn đã đăng ký" : "Đang gắn với tài khoản hoặc phạm vi quản lý"}
-            </p>}
+            {!row.editable && <span>Chỉ xem</span>}
           </td>}
         </tr>)}
       </Table>
@@ -766,7 +768,7 @@ function EventAttendance({ v, site, published }: { v: Viewer; site: string; publ
 export function AssessmentCreationForm({ viewer }: { viewer: Viewer }) {
   const direct = hasAdminAccess(viewer);
   return <OperationForm module="tests" operation="bank" label="Lưu"
-    buttonIcon={<Save size={16} aria-hidden />} editorial cancelHref={`${adminPath}?m=tests`}>
+    buttonIcon={<Save size={16} aria-hidden />} editorial showCancel={false}>
     <ProgramEditor sections={[{title:"Thông tin bài đánh giá",icon:<FileText size={15} aria-hidden/>,ownHeading:true,content:<>
     <DefinitionEditor initial="digital" settings={{ opensAt: "", closesAt: "" }} info={<>
       <label className="ops-field">Tên bộ đề<input name="title" placeholder="Ví dụ: Đánh giá năng lực số năm 2026" maxLength={160} required /></label>
@@ -901,6 +903,16 @@ function contestStatus(r: DataRow) {
   };
 }
 
+function ProgramSummary({kind,id,summary}:{kind:"events"|"contests";id:string;summary?:string}) {
+  const unit=rows(`SELECT h.label FROM ops_program_units u JOIN ops_schools h ON h.id=u.school_id
+    WHERE u.kind=? AND u.program=?`,kind,id)[0];
+  return <div className="program-summary">
+    <h2 className="ops-program-title">{kind==="events" ? "Thông tin ngày hội" : "Thông tin cuộc thi"}</h2>
+    {unit && <p>Đơn vị được gán <strong>{unit.label}</strong></p>}
+    {summary && <p>{summary}</p>}
+  </div>;
+}
+
 function ContestManagement({ v, r }: { v: Viewer; r: DataRow }) {
   const mayPublishDirectly = isAdministrator(v);
   const { info, draft, ended, published, scheduled, state, label, deadline } = contestStatus(r);
@@ -911,7 +923,7 @@ function ContestManagement({ v, r }: { v: Viewer; r: DataRow }) {
   return <>
     <section className="ops-program-card">
       <div className="ops-program-head">
-        <h2 className="ops-program-title">{info.summary || r.title}</h2>
+        <ProgramSummary kind="contests" id={id} summary={info.summary}/>
         <div className="ops-program-head-actions">
           {ops(v) && published && !ended &&
             <RegistrationQrDialog title={s(r.title)} label="Hiện QR chương trình" loadProgramImages={showProgramQr.bind(null, "contests", id)} />}
@@ -923,15 +935,15 @@ function ContestManagement({ v, r }: { v: Viewer; r: DataRow }) {
         ["Trạng thái", <span key="state" className="admin-status" data-program-state={state}>{label}</span>],
       ]} />
       {!ended && !r.approved_at && missing.length > 0 && <ProgramReadiness missing={missing} />}
-      {r.approved_at ? <details className="ops-edit">
-        <summary className="festival-button outlined program-icon" aria-label="Xem thể lệ đã duyệt" title="Xem thể lệ đã duyệt"><ClipboardCheck size={18} aria-hidden="true" /></summary>
-        <p className="ops-wrap">{r.rules}</p>
+      {r.approved_at ? <details className="contest-rules">
+        <summary><ClipboardCheck size={17} aria-hidden/>Thể lệ đã duyệt</summary>
+        <p>{r.rules}</p>
       </details> :
         !ended && !published && <ProgramEditDisclosure label="Chỉnh sửa nội dung và thể lệ">
           <OperationForm editorial module="contests" operation="track-edit" record={id} label="Lưu bản nháp"><ProgramFields viewer={v} contest row={r} /></OperationForm>
         </ProgramEditDisclosure>}
-      {published && <p className="supporting">Hạng mục đã công khai, không thể sửa.</p>}
-      <div className="admin-row-actions">
+      <div className="admin-row-actions contest-controls">
+        {published && <p className="supporting">Đã công bố nên không thể chỉnh sửa.</p>}
         {!published && <Link className="festival-button outlined program-icon" title="Xem trước hạng mục" aria-label="Xem trước hạng mục" prefetch={false} href={`${adminPath}/xem-truoc/cuoc-thi/${id}`}><Eye size={16} aria-hidden="true" /></Link>}
         {!mayPublishDirectly && !ended && draft && !missing.length && stillOpen &&
           <OperationForm module="contests" operation="track-submit" record={id} label="Gửi duyệt" buttonIcon={<Send size={14} aria-hidden="true" />} />}
@@ -941,7 +953,7 @@ function ContestManagement({ v, r }: { v: Viewer; r: DataRow }) {
           <><ProgramAction kind="contests" id={id} title={s(r.title)} action="publish" />
             {stillOpen && <ProgramPublicationSchedule kind="contests" id={id} scheduled={false} />}</>}
         {ops(v) && !ended && scheduled && <ProgramPublicationSchedule kind="contests" id={id} scheduled />}
-        {published && <Link className="festival-button outlined program-icon" title="Xem trang công khai" aria-label="Xem trang công khai" href={`/cuoc-thi/${id}`}><ArrowUpRight size={14} aria-hidden="true" /></Link>}
+        {published && <Link className="festival-button outlined" href={`/cuoc-thi/${id}`}><ArrowUpRight size={16} aria-hidden="true" />Xem trang công khai</Link>}
         {!ended && published && <ProgramAction kind="contests" id={id} title={s(r.title)} action="end" />}
         {mayPublishDirectly && <OperationForm module="contests" operation="delete" record={id}
           label="Xóa hạng mục" buttonTone="danger" buttonIcon={<Trash2 size={14} aria-hidden="true" />} confirmation={{
@@ -1592,7 +1604,7 @@ function Staff({ v }: { v: Viewer }) {
     const editable = mayManageSuper;
     return {
       id: s(r.id), name: s(r.label), email:mayManageSuper ? s(r.email) : "", username: s(r.username), needsKey: mayManageSuper && Boolean(r.needs_key), needsPassword: mayManageSuper && Boolean(r.needs_password), role: s(r.role),
-      scope: Object.hasOwn(activeRoles,s(r.role)) ? s(r.scope) || (r.role==="editor" ? "Nội dung" : "Toàn hệ thống") : "Đã ngừng sử dụng", status, operation,
+      scope: Object.hasOwn(activeRoles,s(r.role)) ? s(r.scope) || (r.role==="editor" ? "Nội dung" : r.role==="administrator" ? "Chưa gán đơn vị" : "Toàn hệ thống") : "Đã ngừng sử dụng", status, operation,
       edit: editable ? <StaffAccountForm record={s(r.id)}>
         <div className="ops-grid staff-account-fields">
           <Input name="label" label="Tên hiển thị" value={s(r.label)} />
