@@ -574,10 +574,10 @@ function saveStaffUnit(viewer:Viewer, staff:string, role:string, form:FormData) 
   requireRule(isSuperAdmin(viewer));
   const eligible=role==="administrator" || role==="editor";
   if (eligible && !form.has("staffUnit")) return;
-  const unit=String(form.get("staffUnit") ?? "");
-  if (unit) requireRule(eligible && one("SELECT 1 FROM ops_schools WHERE id=?",unit),"Chọn đơn vị hợp lệ cho tài khoản quản trị.","staffUnit");
+  const units=[...new Set(form.getAll("staffUnit").map(String).filter(Boolean))];
+  for (const unit of units) requireRule(eligible && one("SELECT 1 FROM ops_schools WHERE id=?",unit),"Chọn đơn vị hợp lệ cho tài khoản quản trị.","staffUnit");
   run("DELETE FROM ops_staff_units WHERE staff=?",staff);
-  if (unit) run("INSERT INTO ops_staff_units VALUES(?,?)",staff,unit);
+  for (const unit of units) run("INSERT INTO ops_staff_units VALUES(?,?)",staff,unit);
 }
 
 export function ownsResource(v: Pick<Viewer,"id"|"role">, kind:Resource, id:string) {

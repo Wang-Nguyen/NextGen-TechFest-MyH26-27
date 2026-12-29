@@ -33,6 +33,7 @@ export function StaffScopeFields({ units, unit, roles, defaultRole, defaultScope
   units: Option[]; unit?: string; roles: Option[]; initialRole?:string; defaultRole?: string; defaultScope?: string; roleLocked?: boolean;
 }) {
   const [role,setRole]=useState(defaultRole ?? initialRole);
+  const selectedUnits = unit ? unit.split(",").filter(Boolean) : [];
   const retired=defaultRole && !roles.some(item=>item.value===defaultRole);
   return <>
     {defaultRole && <input type="hidden" name="originalScope" value={defaultScope} />}
@@ -44,12 +45,10 @@ export function StaffScopeFields({ units, unit, roles, defaultRole, defaultScope
       <OperationFieldError name="role" />
     </OperationField>}
     {!roleLocked && <OperationField required={false} className="staff-unit-field"><span>Đơn vị</span>
-      <select name="staffUnit" disabled={role==="super"} defaultValue={unit || ""} key={role==="super" ? "global" : "unit"}>
-        {role==="super" ? <option value="">Toàn hệ thống</option> : <>
-          <option value="">Chưa gán đơn vị</option>
-          {units.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}
-        </>}
+      <select name="staffUnit" multiple disabled={role==="super"} defaultValue={role==="super" ? [] : selectedUnits} key={role==="super" ? "global" : unit} aria-describedby="staff-unit-help">
+        {role!=="super" && units.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}
       </select>
+      <small id="staff-unit-help">Có thể chọn nhiều đơn vị. Tài khoản chỉ truy cập các đơn vị đã chọn.</small>
       <OperationFieldError name="staffUnit" />
     </OperationField>}
   </>;

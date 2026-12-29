@@ -2396,13 +2396,16 @@ dialog.delete-dialog {
 .staff-editor .ops-editor-form { margin:0; padding:0; gap:0; border:0; box-shadow:none; background:none; }
 .staff-editor .ops-editor-form > .ops-form-controls { padding:20px var(--staff-pad); }
 .staff-editor .staff-account-fields { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
-.staff-editor .staff-role-field, .staff-editor .staff-unit-field { grid-column:auto; }
+.staff-editor .staff-role-field { grid-column:span 1; }
+.staff-editor .staff-unit-field { grid-column:span 1; }
 .staff-editor .ops-field { min-width:0; display:grid; gap:6px; }
 .staff-editor .ops-field > :is(label,span) { font-size:.87rem; font-weight:650; color:var(--admin-ink); }
 .staff-editor .ops-field :is(input,select) {
   min-width:0; width:100%; min-height:44px; padding:10px 12px; border-radius:10px;
   color:var(--admin-ink); border:1px solid var(--admin-field-line); background:var(--admin-field-bg); font-size:.88rem;
 }
+.staff-editor .staff-unit-field select[multiple] { min-height:108px; padding-block:6px; }
+.staff-editor .staff-unit-field small { color:var(--admin-muted); font-weight:400; line-height:1.4; }
 .staff-editor .ops-field :is(input,select):focus { outline:2px solid var(--admin-blue); outline-offset:1px; }
 .staff-editor .staff-scope-note { grid-column:1/-1; }
 .staff-editor .staff-scope, .staff-editor .staff-scope-note { order:1; }

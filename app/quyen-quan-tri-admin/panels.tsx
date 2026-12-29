@@ -1581,13 +1581,14 @@ function Content({ v, category, article, query = "", state }: {
 function Staff({ v }: { v: Viewer }) {
   const mayManageSuper = isSuperAdmin(v);
   const units = programUnits(v).map(unit=>({value:s(unit.id),label:s(unit.label)}));
-  const people=rows(`SELECT a.id,a.username,a.label,a.role,a.active,a.scope AS scope_id,u.school_id AS staff_unit, (SELECT email FROM ops_contacts WHERE account=a.id) AS email,COALESCE(unit.label,'Vùng · ' || z.label,s.label,h.label) AS scope,
+  const people=rows(`SELECT a.id,a.username,a.label,a.role,a.active,a.scope AS scope_id,group_concat(DISTINCT u.school_id) AS staff_units, (SELECT email FROM ops_contacts WHERE account=a.id) AS email,COALESCE(group_concat(DISTINCT unit.label), 'Vùng · ' || z.label,s.label,h.label) AS scope,
     a.role='super' AND p.approved_at IS NULL AS pending, p.staff_id IS NULL AS needs_key, a.password_hash NOT LIKE 'scrypt-v1:%' AS needs_password
     FROM ops_staff a LEFT JOIN ops_super_admins p ON p.staff_id=a.id
     LEFT JOIN ops_staff_units u ON u.staff=a.id LEFT JOIN ops_schools unit ON unit.id=u.school_id
     LEFT JOIN ops_sites s ON s.id=a.scope LEFT JOIN ops_schools h ON h.id=a.scope
     LEFT JOIN ops_zones z ON z.id=a.scope
     WHERE ?=1 OR a.role IN ('super','administrator','editor')
+    GROUP BY a.id,a.username,a.label,a.role,a.active,a.scope,p.approved_at,p.staff_id,a.password_hash,s.label,h.label,z.label
     ORDER BY COALESCE((SELECT MAX(log.recorded) FROM ops_audit log WHERE log.target=a.id AND log.action LIKE 'staff.%'),a.rowid) DESC,a.rowid DESC`,
     Number(mayManageSuper));
   const regularRoles = fixed(Object.entries(activeRoles));
@@ -1609,7 +1610,7 @@ function Staff({ v }: { v: Viewer }) {
         <div className="ops-grid staff-account-fields">
           <Input name="label" label="Tên hiển thị" value={s(r.label)} />
           <Input name="username" label="Tên đăng nhập" value={s(r.username)} maxLength={64} />
-          <StaffScopeFields units={units} unit={s(r.staff_unit)} roles={regularRoles} defaultRole={s(r.role)} defaultScope={s(r.scope_id)} roleLocked={r.id===v.id} />
+          <StaffScopeFields units={units} unit={s(r.staff_units)} roles={regularRoles} defaultRole={s(r.role)} defaultScope={s(r.scope_id)} roleLocked={r.id===v.id} />
           <StaffPassword required={Boolean(r.needs_password)} min={staffPasswordMin} max={staffPasswordMax}/>
           <StaffTotpField editing required={Boolean(r.needs_key)}/>
         </div>
