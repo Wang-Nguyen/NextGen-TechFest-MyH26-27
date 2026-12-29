@@ -46,7 +46,8 @@ export async function recoverPassword(step:string, form:FormData) {
   const fresh=newToken();
   const options={httpOnly:true, secure:appUrl().protocol==="https:", sameSite:"strict" as const, path:adminPath, maxAge:600};
   if(step==="send") {
-    await requestReset(phone,token || fresh);
+    const message=await requestReset(phone,token || fresh);
+    if(message) return message;
     jar.set(recoveryCookie,token || fresh,options);
     return "";
   }

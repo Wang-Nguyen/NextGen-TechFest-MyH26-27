@@ -95,3 +95,22 @@
 @media (prefers-reduced-motion: reduce) {
   .assessment-question-content { animation: none; }
 }
+
+.festival-page.assessment-player,.festival-page.assessment-finish { background:#f6f7ff; --page-accent:#3924cc; --page-soft:#eeeaff; }
+.assessment-player .assessment-player-header,.assessment-player .tile,.assessment-finish .container > .tile {
+  background:white; border:1px solid #e0e2f6; border-radius:18px; box-shadow:0 5px 24px #27147606;
+}
+.assessment-player .assessment-player-header { padding:clamp(14px,2vw,26px); }
+.assessment-player .assessment-question-top > span,.assessment-player .assessment-timer { color:#3420c2; font-weight:700; }
+.assessment-player .assessment-option { min-height:48px; border-radius:10px; }
+.assessment-player .assessment-option:hover { border-color:#8c7ae8; }
+.assessment-player .assessment-navigator nav button { min-height:40px; }
+.assessment-complete { text-align:center; padding:clamp(44px,6vw,90px) 18px; }
+.assessment-complete svg { color:#452cde; fill:white; }
+.assessment-complete h1 { text-wrap:balance; color:#21128d; margin:18px 0 28px; font-size:clamp(1.6rem,3vw,3rem); text-transform:uppercase; }
+.assessment-finish .container > .tile { padding:clamp(18px,3vw,38px); }
+.assessment-finish .tile h2 { color:#29209d; margin-top:0; }
+@media(min-width:1000px) {
+  .assessment-player .assessment-player-grid { grid-template-columns:minmax(0, 2.35fr) minmax(285px,1fr); gap:24px; }
+  .assessment-player .assessment-navigator nav { grid-template-columns:repeat(5,minmax(0,1fr)); }
+}

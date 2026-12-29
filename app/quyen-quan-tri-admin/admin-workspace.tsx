@@ -11,7 +11,7 @@ import { AdminThemeToggle } from "./admin-theme";
 
 type ModuleLink = { key: AdminModule; label: string };
 const sections: { title: string; modules: AdminModule[] }[] = [
-  { title: "Vận hành chương trình", modules: ["events", "contests", "schools", "tests", "experiences", "my-mentor", "mentor"] },
+  { title: "Vận hành chương trình", modules: ["events", "contests", "schools", "tests", "experiences", "mentor"] },
   { title: "Bài viết và báo cáo", modules: ["news-categories", "content", "media", "news-review", "reports"] },
   { title: "Hệ thống", modules: ["participants", "staff", "audit"] },
 ];
@@ -32,7 +32,7 @@ export default function AdminWorkspace({ name, role, title, current, links, mail
   function navLink(key: keyof typeof navigation, label: string, href: string) {
     const { icon: Icon, color } = navigation[key];
     return <Link href={href} prefetch={false} title={label} aria-label={label} aria-current={(current ?? "overview") === key ? "page" : undefined}
-      data-color={color} onClick={navigateFromMenu} key={key}>
+      data-color={color} data-module={key} onClick={navigateFromMenu} key={key}>
       <span className="admin-nav-icon" aria-hidden="true"><Icon /></span>
       <span className="admin-nav-label">{label}</span>
     </Link>;

@@ -23,19 +23,60 @@
   --page: var(--tf-paper);
 }
 
-.site-content :is(.festival-page, .profile-page, .account-auth), body .site-news {
-  --profile-edge: var(--tf-line);
-  --profile-muted: var(--tf-muted);
-  --account-edge: var(--tf-line);
+body .site-news {
   background: radial-gradient(ellipse 75% 420px at 12% 0, #e5ebff, transparent), var(--tf-paper);
   color: var(--tf-ink);
 }
-.site-content .festival-page .section-title h2, .site-news .site-news-heading h2 {
+.site-content :is(.festival-page, .profile-page, .account-auth) {
+  --tf-brand: linear-gradient(105deg, #0711d5, #8426eb);
+  --tf-ink: #011459;
+  --tf-accent: #0046dd;
+  --tf-soft: #ebf1ff;
+  --tf-line: #d5e1fa;
+  --tf-shadow: 0 3px 12px #01145909;
+  --page-ink: var(--tf-ink);
+  --page-muted: var(--tf-muted);
+  --page-edge: var(--tf-line);
+  --page-soft: var(--tf-paper);
+  --page-accent: var(--tf-accent);
+  --account-muted: var(--tf-muted);
+  --profile-edge: var(--tf-line);
+  --profile-muted: var(--tf-muted);
+  --account-edge: var(--tf-line);
+  background: white;
+  color: var(--tf-ink);
+}
+.site-news .site-news-heading h2 {
   letter-spacing: -.035em;
   text-wrap: balance;
   line-height: 1.24;
 }
-.site-content .festival-page .section-title h2::before, .site-news .site-news-heading h2::before {
+.site-content .festival-page :is(.section.container, .section > .container, .booking-content, .news-feed, .xp-back) {
+  width: min(89%, 1420px);
+  max-width: none;
+}
+.site-content :is(.profile-page, .account-auth) {
+  background: var(--tf-paper);
+}
+.site-content .festival-page :is(.motion-header h1, .section-title h2, .booking-section-heading h2, .news-section-title) {
+  color: var(--tf-ink);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+.site-content .festival-page .festival-callout .section-title h2 {
+  color: inherit;
+}
+.site-content .festival-page .motion-header h1 {
+  font-size: clamp(1.875rem, 3.7vw, 4rem);
+  text-transform: uppercase;
+}
+.site-content .festival-page .motion-header {
+  --page-accent: var(--tf-accent);
+}
+
+.site-news .site-news-heading h2::before {
   content: "";
   display: block;
   width: 52px;
@@ -45,9 +86,13 @@
   background: var(--tf-brand);
 }
 
-.site-content :is(.festival-page, .profile-page, .account-auth) :is(.tile, .program-list-card, .profile-card, .account-auth-layout, .faq-list details, .xp-task, .assessment-card) {
+.site-content :is(.festival-page, .profile-page, .account-auth) :is(
+  .tile, .program-list-card, .profile-card, .account-auth-layout, .faq-list details,
+  .xp-task, .assessment-card, .booking-my-card, .booking-mentor-card, .booking-empty,
+  .privacy-nav
+) {
   border-color: var(--tf-line);
-  border-radius: 20px;
+  border-radius: 16px;
   box-shadow: var(--tf-shadow);
 }
 .site-content .profile-page .profile-banner, .admin-theme .admin-login .admin-login-brand {
@@ -59,12 +104,8 @@
     url("/techfest/techfest-stage-workshop.webp") center / cover, #081552;
 }
 .site-content .account-auth .account-auth-layout {
-  box-shadow: 0 20px 60px -20px #1930ac45;
+  border: 1px solid var(--tf-line);
   overflow: hidden;
-}
-.site-content .festival-page .faq-list details[open] {
-  border-color: #a3abff;
-  box-shadow: inset 4px 0 var(--tf-accent), var(--tf-shadow);
 }
 body .news-list-item > a {
   border-radius: 14px;
@@ -82,86 +123,217 @@ body .news-list-item > a:is(:hover,:focus-visible) h3 {
   outline-offset: 2px;
   box-shadow: 0 0 0 6px #4937ed12;
 }
-body .festival-header .festival-button.filled,
-.site-content :is(.festival-page, .account-auth, .profile-page) :is(.festival-button.filled, .button.primary),
-.admin-theme :is(.admin-workspace, .admin-login) .admin-primary:not(:disabled),
-.admin-theme .admin-sidebar .admin-brand-icon {
+body .festival-header .festival-button.filled {
   background: var(--tf-brand);
   color: white;
   border-color: transparent;
   border-radius: 12px;
   box-shadow: 0 6px 16px -6px #3125d966;
 }
+.site-content :is(.festival-page, .profile-page, .account-auth) :is(
+  input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=hidden],[type=color]),
+  select, textarea, .festival-button, .button.primary, .button.secondary
+) {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  border-radius: 8px;
+}
+.site-content :is(.festival-page, .profile-page, .account-auth) :is(.festival-button, .button.primary, .button.secondary) {
+  padding: 10px 18px;
+  font-size: .9375rem;
+  line-height: 1.45;
+  font-weight: 600;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.site-content :is(.festival-page, .account-auth, .profile-page) :is(.festival-button.filled, .button.primary) {
+  background: var(--tf-brand);
+  color: white;
+  border-color: transparent;
+  box-shadow: none;
+}
 .site-content :is(.festival-page, .account-auth, .profile-page) .festival-button.outlined {
-  border-radius: 12px;
+  border-color: #aec3f4;
+  background: white;
+  color: var(--tf-accent);
 }
-
-/* Retain native light/dark selection as well as the staff theme switch. */
-.admin-theme :is(.admin-workspace, .admin-login) {
-  --admin-bg: light-dark(var(--tf-paper), #10142a);
-  --admin-surface: light-dark(white, #1b203b);
-  --admin-overlay: light-dark(white, #232945);
-  --admin-ink: light-dark(var(--tf-ink), #f3f5ff);
-  --admin-muted: light-dark(var(--tf-muted), #bfc7e5);
-  --admin-line: light-dark(var(--tf-line), #353d60);
-  --admin-blue: light-dark(var(--tf-accent), #becaff);
-  --admin-primary: light-dark(#3430bf, #5148ca);
-  --admin-primary-hover: light-dark(#252095, #6157d4);
-  --admin-hover: light-dark(var(--tf-soft), #2c3356);
-  --admin-field-line: light-dark(#ccd4ef, #566089);
-  --admin-field-bg: light-dark(#fafbff, #191e36);
-  --admin-shadow: 0 8px 25px -12px light-dark(#23277814, #04081b55);
-  --admin-radius: 16px;
+.site-content :is(.festival-page, .profile-page, .account-auth) .festival-button.outlined:hover {
+  background: var(--tf-soft);
 }
-.admin-theme .admin-login {
-  background: radial-gradient(ellipse at left top, #546eff29, transparent 54%),
-    radial-gradient(ellipse at right bottom, #9235ff20, transparent 55%), var(--admin-bg);
-}
-.admin-theme .admin-login .admin-login-card {
-  border: 1px solid var(--admin-line);
-  border-radius: 24px;
-  box-shadow: 0 20px 65px -20px #19246747;
-}
-.admin-theme .admin-side-navigation a[aria-current="page"] {
-  background: var(--admin-hover);
-  color: var(--admin-blue);
-  box-shadow: inset 3px 0 currentColor;
-}
-.admin-theme .admin-workspace .admin-topbar {
-  border-bottom: 1px solid var(--admin-line);
-  box-shadow: 0 4px 20px #07165808;
-}
-.admin-theme .admin-workspace :is(.ops-block, .admin-overview-metric) {
-  border-radius: var(--admin-radius);
-  border-color: var(--admin-line);
-  box-shadow: var(--admin-shadow);
-}
-.admin-theme .admin-workspace table thead th {
-  background-color: var(--admin-hover);
-  color: var(--admin-ink);
-}
-.admin-theme .admin-workspace tbody tr:hover {
-  background-color: var(--admin-hover);
+.site-content .profile-page :is(.profile-empty, .profile-assessment-result, .setup-sms),
+.site-content .account-auth .account-auth-icon {
+  background: var(--tf-soft);
+  border-color: var(--tf-line);
+  color: var(--tf-ink);
 }
 
 @media (hover:hover) and (prefers-reduced-motion:no-preference) {
-  .site-content :is(.festival-page, .profile-page, .account-auth) :is(.program-list-card, a.tile, .festival-button, .button.primary),
-  .admin-theme :is(.admin-primary, .admin-side-navigation a) {
+  .site-content :is(.festival-page, .profile-page, .account-auth) :is(.program-list-card, a.tile, .festival-button, .button.primary) {
     transition: transform .22s ease, box-shadow .22s ease, filter .22s ease, background-color .22s ease;
   }
   .site-content .festival-page :is(.program-list-card, a.tile):hover {
-    transform: translateY(-4px);
-    box-shadow: 0 18px 40px -16px #202b7e45;
+    border-color: var(--tf-accent);
   }
   .site-content :is(.festival-page, .profile-page, .account-auth) :is(.festival-button, .button.primary):enabled:hover,
-  .site-content .festival-page a.festival-button:hover,
-  .admin-theme .admin-primary:enabled:hover {
-    transform: translateY(-2px);
-    filter: brightness(1.09);
+  .site-content .festival-page a.festival-button:hover {
+    filter: brightness(.95);
   }
 }
 @media (max-width: 640px) {
   .site-content :is(.festival-page, .profile-page, .account-auth) :is(input, select, textarea) { font-size: 1rem; }
-  .site-content :is(.festival-page, .profile-page, .account-auth) .festival-button { min-height: 44px; }
+  .site-content :is(.festival-page, .profile-page, .account-auth) :is(.action-row, .profile-program-actions, .setup-actions) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .site-content :is(.festival-page, .profile-page, .account-auth) :is(.action-row, .profile-program-actions, .setup-actions) .festival-button {
+    width: 100%;
+  }
   .frame-footer .frame-links nav a { padding-block: 6px; line-height: 1.5; }
+}
+
+/* Public content shares the typography of the About page. */
+.site-content .festival-page :is(.section > .section-title, .festival-split > .section-title, .booking-section-heading) h2 {
+  width: fit-content;
+  max-width: 100%;
+  text-transform: uppercase;
+  font-size: clamp(1.625rem, 3.15vw, 3.5rem);
+  line-height: 1.35;
+}
+@supports (background-clip: text) {
+  @media (forced-colors: none) {
+    .site-content .festival-page :is(.section > .section-title, .festival-split > .section-title, .booking-section-heading) h2 {
+      background: var(--tf-brand);
+      background-clip: text;
+      color: transparent;
+    }
+  }
+}
+.site-content .festival-page .section.tint {
+  background: #f1f6ff;
+  border: 0;
+}
+.site-content .festival-page .faq-list details {
+  background: white;
+  border-radius: 12px;
+  box-shadow: none;
+}
+.site-content .festival-page .faq-list details[open] {
+  box-shadow: none;
+  border-color: var(--tf-accent);
+}
+
+@keyframes participant-enter {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-content :is(.festival-page .motion-header .action-row, .account-auth-layout, .profile-page .profile-banner, .guide-journey li, .festival-page .faq-list details[open] > p) {
+    animation: participant-enter .48s cubic-bezier(.2,.7,.3,1) backwards;
+  }
+  .site-content .guide-journey li:nth-child(2) { animation-delay: 80ms; }
+  .site-content .guide-journey li:nth-child(3) { animation-delay: 160ms; }
+  .site-content .guide-journey li:nth-child(4) { animation-delay: 240ms; }
+  .site-content .guide-journey li:nth-child(5) { animation-delay: 320ms; }
+  .site-content .festival-page :is(.resource-arrow, .booking-mentor-photo, .festival-button svg) {
+    transition: transform .24s ease;
+  }
+  .site-content .festival-page .resource-links a:is(:hover,:focus-visible) .resource-arrow {
+    transform: translate(3px,-3px);
+  }
+  .site-content .festival-page :is(.booking-mentor-card:focus-within .booking-mentor-photo, .booking-mentor-card:hover .booking-mentor-photo) {
+    transform: scale(1.08);
+  }
+  .site-content .festival-page .action-row a[href^="#"]:hover svg {
+    transform: translateY(3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-content :is(.festival-page, .account-auth, .profile-page) :is([data-parallax-copy], [data-page-intro]) {
+    animation: none !important;
+  }
+}
+
+.site-content .festival-page :is(.program-directory-grid, .program-directory-footer, .assessment-category-grid) {
+  max-width: none;
+}
+.site-content .festival-page .program-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.site-content .festival-page .program-search input { width: 100%; }
+.site-content .festival-page .program-search .festival-button { padding-inline: 14px; }
+@media (max-width: 430px) {
+  .site-content .festival-page .program-search { grid-template-columns: minmax(0, 1fr); }
+  .site-content .festival-page .program-search .festival-button { width: 100%; }
+}
+.site-content .festival-page .festival-callout { background: var(--tf-stage); }
+.festival-page .file-directory { display: grid; gap: 12px; }
+.file-row, .festival-page .file-directory > p, .festival-page .news-empty {
+  padding: clamp(16px, 2.2vw, 28px);
+  border-radius: 14px;
+  background: var(--tf-paper);
+  color: var(--tf-muted);
+  margin: 0;
+}
+.file-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.file-name { color: var(--tf-ink); overflow-wrap: anywhere; font-weight: 600; text-underline-offset: 4px; }
+.file-name:hover { color: var(--tf-accent); }
+.festival-page .school-tasks { counter-reset: school; }
+.festival-page .school-tasks .tile { counter-increment: school; }
+.festival-page .school-tasks .tile::before {
+  content: counter(school, decimal-leading-zero);
+  float: right;
+  color: #53668e;
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.site-content .festival-page .booking-empty {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr);
+  gap: 6px 20px;
+  padding: clamp(18px, 3vw, 38px);
+  align-items: center;
+  text-align: left;
+  background: var(--tf-paper);
+  box-shadow: none;
+  border: 0;
+}
+.site-content .booking-empty > svg { grid-row: span 2; color: var(--tf-accent); background: white; margin: 0; }
+.site-content .booking-empty :is(p,h2) { max-width: none; margin: 0; }
+.site-content .booking-empty h2 { font-size: clamp(1.1rem, 2vw, 1.5rem); color: var(--tf-ink); }
+.site-content .booking-how li { box-shadow: none; border-color: var(--tf-line); }
+.site-content .account-auth.techfest-login {
+  background: linear-gradient(120deg,#f5faff,#e4eeff);
+  min-height: min(75svh, 800px);
+}
+.site-content .techfest-login .account-auth-layout { box-shadow: 0 16px 48px -24px #1538754d; }
+.site-content .techfest-login .google-sign-in-button { min-height: 48px; border-radius: 10px; }
+.site-content .profile-page .profile-shortcuts a:is(:focus-visible,:hover) { background: var(--tf-soft); color: var(--tf-accent); }
+.site-content .profile-page .profile-banner-actions .button { border-radius: 8px; min-height: 44px; }
+.site-content .festival-page :is(.xp-cluster > summary, .privacy-nav a, .file-name):focus-visible {
+  outline: 3px solid var(--tf-accent);
+  outline-offset: 4px;
+}
+.site-content .festival-page :is(.section[id],.booking-content,.privacy-topic) { scroll-margin-top: 100px; }
+@media (max-width: 600px) {
+  .site-content .festival-page .booking-empty { grid-template-columns: 1fr; gap: 12px; }
+  .site-content .booking-empty > svg { grid-row: auto; width: 48px; height: 48px; padding: 10px; }
+  .file-row .festival-button { width: 100%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-content :is(.profile-shortcuts a,.google-sign-in-button,.privacy-nav a,.festival-page .festival-button) {
+    transition: background-color .18s, border-color .18s, transform .18s, filter .18s;
+  }
+  .site-content :is(.google-sign-in-button,.festival-page .festival-button):active { transform: scale(.98); }
+  .site-content :is(.profile-shortcuts a,.privacy-nav a):hover { transform: translateX(3px); }
 }

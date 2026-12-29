@@ -8,6 +8,7 @@ import { adminCookieName } from "@/lib/store";
 import AdminWorkspace from "../../../../admin-workspace";
 import AdminBackLink from "../../../../admin-back-link";
 import { adminModuleLinks, moduleTitles, programManagementPath } from "../../../../panels";
+import { adminNavigation } from "../../../../admin-navigation";
 import ProgramWork from "../../../../program-work";
 import { workKinds, type WorkKind } from "../../../../work-path";
 
@@ -25,7 +26,12 @@ export default async function WorkPage({ params }: { params: Promise<{kind:strin
   const back = kind !== "tests" && isAdministrator(viewer) ? programManagementPath(kind,id) : `${adminPath}?m=${kind}`;
   return <AdminWorkspace name={viewer.name} role={roles[viewer.role]} title={"Công việc · " + moduleTitles[kind]}
     current={kind} links={adminModuleLinks(viewer)} mailPreview={isSuperAdmin(viewer) && isMailPreview()}>
-    <AdminBackLink href={back} destination={moduleTitles[kind]} />
-    <ProgramWork viewer={viewer} current={current} />
+    <div id="cong-viec" className="ops-program-detail" data-color={adminNavigation[kind].color}>
+      <div className="admin-page-intro ops-module-intro">
+        <AdminBackLink href={back} destination={moduleTitles[kind]} />
+        <h1>{current.title}</h1>
+      </div>
+      <ProgramWork viewer={viewer} current={current} />
+    </div>
   </AdminWorkspace>;
 }

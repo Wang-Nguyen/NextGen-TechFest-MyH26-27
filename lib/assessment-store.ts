@@ -1,6 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 import type { SQLInputValue } from "node:sqlite";
 import { db } from "./store";
+import { unitSchema } from "./account-schema.cjs";
 import { assessmentSchema } from "./assessment-schema.cjs";
 import { AssessmentError, validateDefinition, validateQuestion } from "./assessment-validation";
 import { isAnswer, publicQuestion, type AssessmentDefinition, type AssessmentTrack, type DraftState, type PublicQuestion } from "./assessment-model";
@@ -15,7 +16,7 @@ let initialized: ReturnType<typeof db> | undefined;
 function storage() {
   const connection = db();
   if (connection !== initialized && !process.env.TECHFEST_DATABASE_URL) {
-    connection.exec(assessmentSchema());
+    connection.exec(assessmentSchema()+unitSchema);
     initialized = connection;
   }
   return connection;
@@ -285,7 +286,13 @@ export function assignReviewer(actor: Actor, id: string, reviewer: string) {
   });
 }
 
+function unitAllowsVersion(actor:Actor,id:string) {
+  return actor.role==="super" || !one(`SELECT 1 FROM ops_program_units WHERE kind='online' AND program=?
+    AND school_id NOT IN (SELECT school_id FROM ops_staff_units WHERE staff=?)`,id,actor.id);
+}
+
 function requireVersionAccess(actor: Actor, id?: string) {
+  if (id) rule(unitAllowsVersion(actor,id),"Bạn không có quyền với bộ đề này.");
   if (!["super","administrator"].includes(actor.role) && id)
     rule(one("SELECT 1 FROM ops_assessment_versions WHERE id=? AND author=?",id,actor.id),"Bạn không có quyền với bộ đề này.");
 }
@@ -300,7 +307,7 @@ function recordAudit(actor: Actor, action: string, target: string) {
   write("INSERT INTO ops_audit(recorded,actor,role,action,target) VALUES(?,?,?,?,?)", Date.now(), actor.id, actor.role, action, target);
 }
 
-export function saveOnlineDefinition(actor: Actor, value: unknown, source?: string, edit?: string, bankIds: string[] = [], demo = false) {
+export function saveOnlineDefinition(actor: Actor, value: unknown, source?: string, edit?: string, bankIds: string[] = [], demo = false, unit = "") {
   rule(value && typeof value === "object" && "track" in value && (value.track === "digital" || value.track === "career"), "Loại bài đánh giá không hợp lệ.");
   const track = value.track;
   return withWrite(() => {
@@ -334,6 +341,14 @@ export function saveOnlineDefinition(actor: Actor, value: unknown, source?: stri
         VALUES(?,?,?,?,?,?,'draft',?,?)`, id, family, version, definition.title, definition.track, JSON.stringify(definition), actor.id, Date.now());
     }
     for (const questionId of selected) write("INSERT INTO ops_assessment_question_use(question_id,version_id) VALUES(?,?)", questionId, id);
+    if (!edit) {
+      const school=source ? one("SELECT school_id FROM ops_program_units WHERE kind='online' AND program=?",source)?.school_id : unit;
+      if (school) {
+        rule(one(`SELECT 1 FROM ops_schools WHERE id=? AND (?=1 OR id IN
+          (SELECT school_id FROM ops_staff_units WHERE staff=?))`,school,Number(actor.role==="super"),actor.id),"Đơn vị quản lý không hợp lệ.");
+        write("INSERT INTO ops_program_units VALUES('online',?,?)",id,school);
+      }
+    }
     recordAudit(actor, edit ? "assessment.edit" : "assessment.create", id);
     return id;
   });
@@ -350,6 +365,7 @@ export function setOnlineState(actor: Actor, id: string, state: string) {
     rule(row, "Không tìm thấy bộ đề.");
     const delegated = row.author==="administrator" && row.state==="draft" && state==="published" &&
       ["super","operations"].includes(actor.role) && assignedReviewer(id)===actor.id;
+    rule(unitAllowsVersion(actor,id),"Bạn không có quyền với bộ đề này.");
     if (!delegated) requireVersionAccess(actor,id);
     const transitions: Record<string, string[]> = { draft: ["published", "archived"], published: ["closed"], closed: ["archived"], archived: [] };
     rule(transitions[String(row.state)].includes(state), "Chuyển trạng thái không hợp lệ.");
@@ -445,6 +461,7 @@ export function deleteOnlineVersion(actor: Actor, id: string) {
     write("DELETE FROM ops_assessment_grants WHERE version_id=?", id);
     rule(write("DELETE FROM ops_assessment_versions WHERE id=? AND published_at IS NULL AND state IN ('draft','archived')", id).changes,
       "Không thể xóa phiên bản đã công bố hoặc không còn tồn tại.");
+    write("DELETE FROM ops_program_units WHERE kind='online' AND program=?",id);
     recordAudit(actor, "assessment.delete", id);
   });
 }
@@ -463,15 +480,17 @@ export function assessmentVersions(actor: Actor) {
   return all(`SELECT id,title,track,state,version,published_at,author,
     CASE WHEN EXISTS (SELECT 1 FROM ops_audit WHERE target=v.id AND action='assessment.hide') THEN 1 ELSE 0 END AS hidden
     FROM ops_assessment_versions v
-    WHERE ?=1 OR v.author<>'administrator' OR (v.state='draft' AND ?=(
+    WHERE (?=1 OR v.id NOT IN (SELECT program FROM ops_program_units WHERE kind='online'
+      AND school_id NOT IN (SELECT school_id FROM ops_staff_units WHERE staff=?)))
+      AND (?=1 OR v.author<>'administrator' OR (v.state='draft' AND ?=(
       SELECT a.target FROM ops_audit a WHERE a.role IN ('super','administrator') AND a.action='assessment.reviewer.' || v.id
-      ORDER BY a.id DESC LIMIT 1))
-    ORDER BY created_at DESC,id`,Number(!restricted),actor.id);
+      ORDER BY a.id DESC LIMIT 1)))
+    ORDER BY created_at DESC,id`,Number(actor.role==="super"),actor.id,Number(!restricted),actor.id);
 }
 
 export function assessmentVersion(id: string, actor: Actor, review = false) {
   const row = one("SELECT * FROM ops_assessment_versions WHERE id=?", id);
-  if (!row) return;
+  if (!row || !unitAllowsVersion(actor,id)) return;
   const reviewOnly = !["super","administrator"].includes(actor.role) && row.author!==actor.id;
   if (reviewOnly && row.author==="administrator" && !(review && row.state==="draft" && assignedReviewer(id)===actor.id)) return;
   const definition = definitionFor(row);

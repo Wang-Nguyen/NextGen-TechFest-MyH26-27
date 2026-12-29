@@ -1,8 +1,10 @@
-import HomeBanner from "../home-banner";
+import Link from "next/link";
+import { JourneyHeader } from "../journey";
 import { publicSeo } from "@/lib/public-seo";
 import { redirect } from "next/navigation";
-import { CalendarCheck, CalendarClock, CalendarDays, CircleAlert, Clock3, MapPin, UserRoundSearch, UsersRound } from "lucide-react";
-import { mentorList, publicSlots, reserve, slotTime } from "@/lib/booking";
+import { CalendarCheck, CalendarDays, CircleAlert } from "lucide-react";
+import { publicSlots, reserve, slotTime } from "@/lib/booking";
+import { consultationList, consultationOptions, requestConsultation } from "@/lib/consultations";
 import { currentParticipant } from "@/lib/participant-access";
 import { CancelBooking, Directory } from "./directory";
 import "./booking.css";
@@ -14,100 +16,60 @@ async function book(form: FormData) {
   "use server";
   const user = await currentParticipant();
   if (!user) redirect(login);
-  const cancel = form.get("action") === "cancel";
-  const ok = reserve(String(form.get("slot")), user.email, cancel, String(form.get("previous")??""));
-  const result = ok && form.has("previous") ? "moved" : cancel ? (ok ? "cancel" : "cancel-failed") : (ok ? "ok" : "busy");
-  redirect(`/dat-lich?result=${result}#booking-content`);
+  const id=String(form.get("slot")??"");
+  const cancel=form.get("action")==="cancel";
+  const previous=String(form.get("previous")??"");
+  const ok=cancel && id.startsWith("legacy:")
+    ? reserve(id.slice(7),user.email,true)
+    : requestConsultation(user.email,id,cancel?id:previous,cancel);
+  const result=!ok?"busy":cancel?"cancel":previous?"moved":"ok";
+  redirect("/dat-lich?result="+result+"#booking-content");
 }
 
-export default async function BookingPage({ searchParams }: { searchParams: Promise<{ result?: string }> }) {
-  const user = await currentParticipant();
-  const { result } = await searchParams;
-  const slots = publicSlots(user?.email ?? "");
-  const mentors = mentorList();
-  const mine = slots.filter(slot => slot.mine);
-  const visible = mentors.filter(mentor => mentor.visible).map(m => ({
-    id: String(m.id), name: String(m.name), specialty: String(m.specialty), bio: String(m.bio),
-  }));
-  const available = slots.filter(s => !s.mine && !mine.some(m =>
-    Number(m.starts) < Number(s.ends) && Number(m.ends) > Number(s.starts)
-  )).map(s => ({
-    id: String(s.id), mentor: String(s.mentor), venue: String(s.venue), time: slotTime(s),
-    day: new Date(Number(s.starts)).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }),
-  }));
-  const warning = result === "busy" || result === "cancel-failed";
-  const resultText = result==="moved" ? "Bạn đã đổi lịch tư vấn thành công." : result === "ok" && mine.length ? "Đặt lịch thành công. Bạn có thể xem thông tin bên dưới." :
-    result === "cancel" ? "Bạn đã hủy lịch hẹn." :
-    result === "cancel-failed" ? "Không thể hủy lịch. Buổi tư vấn có thể đã bắt đầu hoặc lịch đã thay đổi." :
-    result === "busy" ? "Khung giờ này không còn phù hợp. Vui lòng chọn giờ khác." : "";
+const messages:Record<string,string>={
+  moved:"Đã đổi lịch tư vấn.",ok:"Đặt lịch thành công.",cancel:"Đã hủy lịch hẹn.",
+  busy:"Lịch không còn trống hoặc trùng giờ đã đặt. Hãy kiểm tra lại lịch hẹn."
+};
 
+export default async function BookingPage({ searchParams }: { searchParams: Promise<{ result?: string;doi?:string }> }) {
+  const user=await currentParticipant();
+  const {result,doi}=await searchParams;
+  const mine=user?consultationList(user.email):[];
+  const legacy=user?publicSlots(user.email).filter(s=>s.mine):[];
+  const previous=mine.find(s=>s.id===doi&&!s.done);
+  const slots=consultationOptions().filter(s=>!mine.some(m=>m.id!==previous?.id && m.starts===s.starts) &&
+    !legacy.some(m=>Number(m.starts)<=s.starts && Number(m.ends)>s.starts));
+  const notice=result&&Object.hasOwn(messages,result)?messages[result]:null;
   return <main className="festival-page booking-page">
-    <section className="booking-hero motion-header">
-      <HomeBanner />
-      <div className="container booking-hero-inner">
-        <div>
-          <span className="booking-eyebrow"><UsersRound size={18}/>Tư vấn 1:1</span>
-          <h1>Đặt lịch <span>Mentor</span></h1>
-          <p>Gặp gỡ chuyên gia, trao đổi về ý tưởng và tìm hướng đi cho dự án của bạn.</p>
-          <span className="booking-zone"><Clock3 size={16}/>Giờ Việt Nam (GMT+7)</span>
-        </div>
-
-      </div>
-    </section>
+    <div className="journey-sky">
+      <JourneyHeader label="Đặt lịch Mentor" title="Chọn thời gian trải nghiệm của bạn" calendar
+        description="Gặp gỡ Mentor và trao đổi trực tiếp tại ngày hội.">
+        <Link href="#booking-content" className="festival-button filled"><CalendarDays size={18} aria-hidden />Xem lịch</Link>
+        {!user && <Link href={login} className="festival-button outlined">Đăng nhập</Link>}
+      </JourneyHeader>
+    </div>
     <div className="container booking-content" id="booking-content">
-      {resultText && <p className={`booking-notice${warning ? " is-warning" : ""}`} role="status">
-        {warning ? <CircleAlert/> : <CalendarCheck/>}{resultText}
+      {notice && <p className={"booking-notice"+(result==="busy"?" is-warning":"")} role="status">
+        {result==="busy"?<CircleAlert/>:<CalendarCheck/>}{notice}
       </p>}
-      {!!mine.length && <section aria-labelledby="booking-my-title">
-        <div className="booking-section-heading">
-          <h2 id="booking-my-title">Lịch hẹn của bạn</h2><span>{mine.length} buổi</span>
+      {(mine.length+legacy.length)>0 && <section>
+        <h2>Lịch hẹn của bạn</h2>
+        <div className="booking-my-grid">
+          {mine.map(s=><article className="booking-my-card" key={String(s.id)}>
+            <div><strong>{s.activity}</strong><p>{s.event_name} · {s.venue}</p><p>{slotTime(s)}</p>
+              <p>{s.done?"Đã tư vấn":s.assigned?"Mentor: "+s.assigned:"Chờ BTC phân công"}</p></div>
+            {!s.done && <><Link href={"/dat-lich?doi="+s.id+"#booking-form"}>Đổi lịch</Link>
+              <CancelBooking book={book} id={String(s.id)} description={slotTime(s)}/></>}
+          </article>)}
+          {legacy.map(s=><article className="booking-my-card" key={String(s.id)}>
+            <div><strong>Lịch tư vấn đã đặt</strong><p>{s.venue} · {slotTime(s)}</p></div>
+            {!!s.can_cancel && <CancelBooking book={book} id={"legacy:"+s.id} description={slotTime(s)}/>}
+          </article>)}
         </div>
-        <div className="booking-my-grid">{mine.map(slot => {
-          const name = mentors.find(mentor => mentor.id === slot.mentor)?.name ?? "Mentor";
-          return <article className="booking-my-card" key={slot.id}>
-            <div>
-              <span className="booking-upcoming">{slot.consultation==="done" ? "Đã tư vấn" : !slot.can_cancel ? "Đang diễn ra" : slot.consultation ? "Đã xác nhận" : "Chờ xác nhận"}</span>
-              <h3>{name}</h3>
-              <p><CalendarDays size={16}/>{slotTime(slot)}</p>
-              <p><MapPin size={16}/>{slot.venue}</p>
-            </div>
-            {!!slot.can_cancel && <details className="booking-change"><summary>Đổi lịch</summary>
-              <form action={book}>
-                <input type="hidden" name="previous" value={String(slot.id)}/>
-                <label>Khung giờ mới<select name="slot" required defaultValue="">
-                  <option value="" disabled>Chọn lịch mới</option>
-                  {slots.filter(other=>!other.mine && other.mentor===slot.mentor && !mine.some(m=>m.id!==slot.id &&
-                    Number(m.starts)<Number(other.ends) && Number(m.ends)>Number(other.starts))).map(other=>
-                    <option key={other.id} value={String(other.id)}>{slotTime(other)} · {other.venue}</option>)}
-                </select></label>
-                <button className="festival-button filled">Xác nhận đổi lịch</button>
-              </form>
-            </details>}
-            {!!slot.can_cancel && <CancelBooking book={book} id={String(slot.id)} description={`${name} vào ${slotTime(slot)}`}/>}
-          </article>;
-        })}</div>
       </section>}
-      {visible.length ? <Directory mentors={visible} slots={available} login={user ? null : login} book={book}/> :
-        <section className="booking-empty">
-          <CalendarClock size={36}/>
-          <h2>Danh sách Mentor đang được cập nhật</h2>
-          <p>Hồ sơ chuyên gia và khung giờ tư vấn sẽ xuất hiện tại đây khi ban tổ chức mở lịch.</p>
-        </section>}
-      <section className="booking-how">
-        <h2>Cách đặt lịch</h2>
-        <ol>
-          {[
-            { Icon: UserRoundSearch, title: "Chọn Mentor", text: "Tìm theo tên hoặc chuyên môn." },
-            { Icon: CalendarDays, title: "Xem lịch tư vấn", text: "Xem giờ trống và địa điểm tư vấn." },
-            { Icon: CalendarCheck, title: "Xác nhận đặt lịch", text: "Đăng nhập, chọn giờ và xác nhận." },
-          ].map(({ Icon, title, text }, index) => (
-            <li key={title}>
-              <span className="booking-step-icon"><Icon size={23} aria-hidden /></span>
-              <div><small>Bước {index + 1}</small><h3>{title}</h3><p>{text}</p></div>
-            </li>
-          ))}
-        </ol>
-      </section>
+      {previous && <p className="booking-notice">Đổi lịch {slotTime(previous)} <Link href="/dat-lich#booking-content">Bỏ đổi</Link></p>}
+      <Directory defaultMonth={new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Ho_Chi_Minh"}).slice(0,7)} key={String(previous?.id??"new")} slots={slots} login={login} book={book} previous={String(previous?.id??"")}
+        user={user?{name:user.lastName+" "+user.firstName,email:user.email,phone:user.phone}:null}/>
     </div>
   </main>;
 }

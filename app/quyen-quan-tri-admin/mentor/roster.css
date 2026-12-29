@@ -1,0 +1,34 @@
+.consultation-roster { display:grid; gap:18px; container:roster / inline-size; min-width:0; grid-template-columns:minmax(0,1fr); }
+.consultation-roster header,.consultation-roster h2,.consultation-roster nav,.roster-assign label { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:0; }
+.consultation-roster header { justify-content:space-between; }
+.consultation-roster h2 svg { color:#7052dc; }
+.roster-filter,.roster-assign { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:8px; }
+.roster-assign { grid-template-columns:minmax(0,1fr) 44px; }
+.roster-assign label { grid-column:1/-1; font-size:.8rem; }
+.consultation-roster :is(input:not([type=checkbox],[type=hidden]),select,.festival-button) { min-height:44px; min-width:0; padding:8px 12px; font-size:.88rem; border-radius:10px; }
+.consultation-roster :is(input:not([type=checkbox],[type=hidden]),select) { border:1px solid var(--admin-line); background:var(--admin-surface); color:var(--admin-ink); width:100%; }
+.consultation-roster table { table-layout:fixed; width:100%; border:1px solid var(--admin-line); border-collapse:separate; border-spacing:0; border-radius:14px; overflow:hidden; }
+.consultation-roster :is(td,th) { padding:14px 12px; vertical-align:top; text-align:left; font-size:.85rem; white-space:normal; overflow-wrap:anywhere; }
+.consultation-roster th { background:light-dark(#edf2ff,#242846); }
+.roster-grid { overflow-x:auto; border-radius:14px; }
+.roster-grid:focus-visible { outline:2px solid #6057dc; outline-offset:2px; }
+.roster-grid table { min-width:780px; }
+.roster-grid th:first-child { width:60px; }
+.roster-grid th:nth-child(4) { width:17%; }
+.roster-grid th:last-child { width:28%; }
+.admin-content .roster-grid :is(th,td) { border:0; padding:13px 12px; vertical-align:middle; }
+.admin-content .roster-grid :is(th,td)+:is(th,td) { border-left:1px solid var(--admin-line); }
+.admin-content .roster-grid tbody td { border-top:1px solid var(--admin-line); }
+.admin-content .roster-grid :is(th,td):is(:first-child,:nth-child(4)) { text-align:center; }
+.admin-content .consultation-roster .roster-grid td.roster-empty {
+  padding:32px 12px; font-weight:400; color:var(--admin-muted);
+}
+.roster-grid .roster-empty span { position:sticky; left:12px; display:block; width:min(100%, calc(100cqi - 24px)); margin:0; }
+.consultation-roster td>span { display:block; margin-top:5px; color:var(--admin-muted); }
+.consultation-roster td .roster-state { display:inline-block; border-radius:14px; font-size:.75rem; font-weight:700; color:#864006; background:#fff1d7; padding:6px 10px; }
+.consultation-roster td [data-state=assigned] { background:#eaf0ff; color:#2643b3; }
+.consultation-roster td [data-state=done] { background:#ddf9ed; color:#006444; }
+@container roster (max-width:850px) {
+ .roster-filter { grid-template-columns:minmax(0,1fr) auto; }
+ .roster-filter input[type=search] { grid-column:1/-1; }
+}

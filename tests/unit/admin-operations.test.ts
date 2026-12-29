@@ -1230,6 +1230,78 @@ it("lists eligible work accounts and saves administrator selections", async () =
   expect(database.prepare("SELECT staff,permission FROM ops_work_access").all()).toEqual([{staff:admin.id,permission:"approve"}]);
 });
 
+it("lets administrators delegate contest work without changing protected grants", async () => {
+  database.prepare("INSERT INTO ops_staff(id,username,label,role,password_hash,active) VALUES('lead','lead','Lead','mentor','x',1)").run();
+  const lead: Viewer = { ...admin, role:"mentor", id:"lead" };
+  const track = { title:"Robot", quota:"12", deadline:"2099-06-03T12:00", "work-access-form":"1", "work-assign":"lead" };
+  await expect(operate("contests","track",track,{...admin,role:"operations",id:"operator"})).rejects.toThrow();
+  expect(workPrograms(admin)).toHaveLength(0);
+  await operate("contests","track",track,admin);
+  const kind = "contests", program = String(workPrograms(admin)[0].id);
+  expect(workPermissions(lead,kind,program)).toEqual({assign:true,approve:false});
+  expect(() => workAccessSnapshot(lead,kind,program)).toThrow();
+  expect(() => workAccessSnapshot({...admin,revoked:["delegate"]},kind,program)).toThrow();
+  database.prepare("INSERT INTO ops_work_access VALUES(?,?,?,?)").run(kind,program,admin.id,"approve");
+  const update = {kind,program,snapshot:workAccessSnapshot(admin,kind,program),"work-approve":"lead"};
+  await expect(operate("content","work-permissions",update,lead)).rejects.toThrow();
+  await expect(operate("content","work-permissions",{...update,"work-assign":admin.id},admin)).rejects.toThrow();
+  await operate("content","work-permissions",update,admin);
+  expect(workPermissions(lead,kind,program)).toEqual({assign:false,approve:true});
+  expect(database.prepare("SELECT 1 FROM ops_work_access WHERE staff=? AND program=?").get(admin.id,program)).toBeTruthy();
+  await expect(operate("content","work-permissions",update,admin)).rejects.toThrow("Phân quyền đã thay đổi");
+});
+
+it("allows active administrators to receive tasks and submit results for independent review", async () => {
+  database.prepare("INSERT INTO ops_staff(id,username,label,role,password_hash,active) VALUES('manager','manager','Manager','administrator','x',1),('locked','locked','Locked','administrator','x',0)").run();
+  const manager: Viewer = {...admin, id:"manager"};
+  await operate("events","save",{label:"Ngày hội",venue:"Hội trường",day:"2099-06-03",capacity:"10","work-access-form":"1"},admin);
+  const program = String(workPrograms(admin)[0].id);
+  const job = {kind:"events",program,assignee:manager.id,task:"Kiểm tra danh sách"};
+  await expect(operate("content","work-assign",{...job,assignee:"locked"},admin)).rejects.toThrow();
+  expect(workStaff({...admin,role:"mentor"}).some(p=>p.id===manager.id)).toBe(false);
+  await operate("content","work-assign",job,admin);
+  const task = () => programTasks(manager,"events",program)[0];
+  const entry = {program,kind:"events",id:String(task().id)};
+  await operate("content","work-submit",{...entry,result:"Đã kiểm tra"},manager);
+  const review = {...entry,updated:String(task().updated)};
+  await expect(operate("content","work-approve",review,manager)).rejects.toThrow();
+  await operate("content","work-approve",review,admin);
+  expect(task().status).toBe("approved");
+});
+
+it("limits new unit programs to assigned admins and keeps legacy programs accessible",async()=>{
+  database.exec(`INSERT INTO ops_schools VALUES('u1','One'),('u2','Two');
+    INSERT INTO ops_staff VALUES('alice','alice','Alice','x','administrator',NULL,1)`);
+  const alice={...admin,id:"alice"};
+  const account={id:"alice",label:"Alice",username:"alice",role:"administrator",staffUnit:"u1"};
+  await expect(operate("staff","edit",account,admin)).rejects.toThrow();
+  await operate("staff","edit",account,root);
+  const event={label:"Day",venue:"Hall",day:"2099-06-03",capacity:"10"};
+  await operate("events","save",event,root);
+  await operate("events","save",{...event,programUnit:"u1","work-access-form":"1"},root);
+  await operate("contests","track",{title:"Robot",deadline:"2099-06-03T13:30",quota:"2",programUnit:"u1"},root);
+  await operate("tests","bank",{title:"Set",track:"career",questions:Array.from({length:12},(_,i)=>"Q "+i).join("\n"),programUnit:"u1"},root);
+  expect(workPrograms(alice)).toHaveLength(4);
+  expect(workPrograms(admin)).toHaveLength(1);
+  const programs=rows("SELECT * FROM ops_program_units");
+  expect(programs).toHaveLength(3);
+  const online=saveOnlineDefinition(root,experienceQuestions[0],undefined,undefined,[],false,"u1");
+  expect(assessmentVersion(online,alice)).toBeDefined();
+  expect(assessmentVersions(admin)).toHaveLength(0);
+  expect(()=>renameOnlineVersion(admin,online,"Denied")).toThrow();
+  const id=String(programs.find(p=>p.kind==="events")!.program);
+  expect(programPreview(admin,"ngay-hoi",id)).toBeUndefined();
+  expect(programPreview(alice,"ngay-hoi",id)?.label).toBe("Day");
+  await expect(operate("events","save",{...event,id},admin)).rejects.toThrow();
+  await expect(operate("events","save",{...event,programUnit:"u2"},alice)).rejects.toThrow();
+  await expect(operate("contests","delete",{id:String(programs.find(p=>p.kind==="contests")!.program)},admin)).rejects.toThrow();
+  await expect(operate("tests","bank-delete",{id:String(programs.find(p=>p.kind==="tests")!.program)},admin)).rejects.toThrow();
+  await operate("staff","edit",{...account,staffUnit:"u2"},root);
+  expect(assessmentVersion(online,alice)).toBeUndefined();
+  expect(workPrograms(alice)).toHaveLength(1);
+  expect(workPrograms(root)).toHaveLength(4);
+});
+
 it("scopes work delegation, corrections and independent approvals to each program", async () => {
   for (const person of ["lead","worker","reviewer","other"]) {
     database.prepare("INSERT INTO ops_staff(id,username,label,role,password_hash,active) VALUES(?,?,?,'mentor','x',1)").run(person,person,person);
@@ -1240,7 +1312,7 @@ it("scopes work delegation, corrections and independent approvals to each progra
   await expect(operate("events","save",{...event,...grants,"work-assign":"participant@example.com"},root)).rejects.toThrow();
   expect(workPrograms(admin)).toHaveLength(0);
   await operate("events","save",{...event,...grants},root);
-  await expect(operate("contests","track",{title:"Robot",deadline:"2099-06-03T13:30",quota:"2",...grants})).rejects.toThrow();
+  await expect(operate("contests","track",{title:"Robot",deadline:"2099-06-03T13:30",quota:"2",...grants},staff("lead"))).rejects.toThrow();
   await expect(operate("tests","bank",{title:"Đề",track:"career",questions:Array.from({length:12},(_,i)=>"Câu "+i).join("\n"),...grants})).rejects.toThrow();
   expect(workPrograms(staff("lead"))).toHaveLength(1);
   expect(workPrograms(staff("other"))).toHaveLength(0);

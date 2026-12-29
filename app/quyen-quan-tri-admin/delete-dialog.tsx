@@ -53,6 +53,7 @@ export function RemoveDraftItem({ label, onRemove, disabled, showText }: {
   const dialog = useRef<HTMLDialogElement>(null);
   return <>
     <button type="button" className={showText ? "festival-button outlined admin-button-refined" : "ops-remove"}
+      data-tone={showText ? "danger" : undefined}
       disabled={disabled} aria-label={label} aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
       <Trash2 size={17} aria-hidden="true" />{showText && " Xóa câu"}
     </button>

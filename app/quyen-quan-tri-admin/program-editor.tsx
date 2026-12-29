@@ -4,10 +4,21 @@ import { RemoveDraftItem } from "./delete-dialog";
 
 import { useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import { programSchedule, type ScheduleItem } from "@/lib/program-editorial";
+import { programWordError, programSchedule, type ScheduleItem } from "@/lib/program-editorial";
 import ProgramPicker from "./program-picker";
 import ProgramTimeInput from "./program-time-input";
 import { OperationErrorContext, OperationField, OperationFieldError } from "./operation-field-error";
+
+export function ProgramLongText({ name, label, value, placeholder }: {
+  name: string; label: string; value: string; placeholder?: string;
+}) {
+  return <OperationField required={false}>
+    <span>{label}</span>
+    <textarea name={name} defaultValue={value} rows={4} placeholder={placeholder}
+      onInput={({ currentTarget }) => currentTarget.setCustomValidity(programWordError(currentTarget.value))} />
+    <OperationFieldError name={name} />
+  </OperationField>;
+}
 
 export function ProgramEditor({ sections }: { sections: { title: string; icon: ReactNode; content: ReactNode; ownHeading?: boolean }[] }) {
   const [active, setActive] = useState(0);

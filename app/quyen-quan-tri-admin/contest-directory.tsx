@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Eye, Filter, Search } from "lucide-react";
+import { ChevronDown, ClipboardCheck, Eye, Filter, Search } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { adminListPageSize, paginate } from "@/lib/admin-pagination";
@@ -14,8 +14,9 @@ export type ContestDirectoryItem = {
   state: string;
   status: string;
   href: string;
+  workHref?: string;
 };
-const headings = ["STT", "Hạng mục thi", "Hạn nộp", "Suất chung kết", "Trạng thái", "Chi tiết"];
+const headings = ["STT", "Hạng mục thi", "Hạn nộp", "Suất chung kết", "Trạng thái", "Thao tác"];
 
 function fold(value: string) {
   return value.toLocaleLowerCase("vi").normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d");
@@ -40,7 +41,7 @@ export default function ContestDirectory({ items }: { items: ContestDirectoryIte
             setRequestedPage(1);
           }} />
       </label>
-      <label className="admin-directory-input admin-role-filter">
+      <label className="admin-directory-input admin-role-filter" data-filtered={!!status || undefined}>
         <Filter size={17} aria-hidden="true" />
         <select aria-label="Lọc trạng thái" value={status} onChange={event => {
           setStatus(event.target.value);
@@ -65,8 +66,12 @@ export default function ContestDirectory({ items }: { items: ContestDirectoryIte
             <span className="admin-status" data-program-state={item.state}>{item.status}</span>
           </td>
           <td className="ops-program-list-action" role="cell">
-            <Link className="admin-icon-button admin-details-trigger" href={item.href} prefetch={false}
-              aria-label={`Xem chi tiết hạng mục ${item.title}`} title="Xem chi tiết"><Eye size={19} aria-hidden="true" /></Link>
+            <div className="contest-actions">
+              {item.workHref && <Link className="admin-icon-button" href={item.workHref} prefetch={false}
+                aria-label={`Công việc · ${item.title}`} title="Công việc"><ClipboardCheck size={19} aria-hidden /></Link>}
+              <Link className="admin-icon-button admin-details-trigger" href={item.href} prefetch={false}
+                aria-label={`Xem chi tiết hạng mục ${item.title}`} title="Xem chi tiết"><Eye size={19} aria-hidden="true" /></Link>
+            </div>
           </td>
         </tr>)}</tbody>
       </table>

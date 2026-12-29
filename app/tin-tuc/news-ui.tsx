@@ -1,4 +1,4 @@
-import HomeBanner from "../home-banner";
+import SectionArtwork from "../section-artwork";
 import { ArrowUpRight, ChevronRight } from "lucide-react";
 import NewsRows from "../news-rows";
 import Link from "next/link";
@@ -28,11 +28,10 @@ export function NewsMasthead({ title, categories, activeId }: {
   title: string; categories: NewsCategory[]; activeId?: string;
 }) {
   return <header className="news-masthead motion-header">
-    <HomeBanner />
+    <SectionArtwork fullWidth image="event" />
     <div className="container news-wrap">
       {activeId && <NewsBreadcrumb><span aria-current="page">{title}</span></NewsBreadcrumb>}
       <h1>{title}</h1>
-      {!activeId && <p>Thông báo và tài liệu chính thức từ Ban tổ chức TechFest.</p>}
       <nav className="news-sections site-news-categories" aria-label="Chuyên mục tin tức">
         <Link href="/tin-tuc" aria-current={!activeId ? "page" : undefined}>Tất cả tin</Link>
         {categories.map(category => <Link key={category.id} href={`/tin-tuc/chuyen-muc/${category.id}`}

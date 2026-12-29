@@ -29,19 +29,26 @@ const statusLabels = { active: "Đang hoạt động", pending: "Chờ duyệt",
 const operationLabels = { approve: "Duyệt tài khoản", disable: "Khóa", enable: "Mở khóa" };
 
 type Option = { value: string; label: string };
-export function StaffScopeFields({ roles, defaultRole, defaultScope = "", roleLocked = false, initialRole }: {
-  roles: Option[]; initialRole?:string; defaultRole?: string; defaultScope?: string; roleLocked?: boolean;
+export function StaffScopeFields({ units, unit, roles, defaultRole, defaultScope = "", roleLocked = false, initialRole }: {
+  units: Option[]; unit?: string; roles: Option[]; initialRole?:string; defaultRole?: string; defaultScope?: string; roleLocked?: boolean;
 }) {
+  const [role,setRole]=useState(defaultRole ?? initialRole);
   const retired=defaultRole && !roles.some(item=>item.value===defaultRole);
   return <>
     {defaultRole && <input type="hidden" name="originalScope" value={defaultScope} />}
     {!roleLocked && <OperationField required className="staff-role-wide"><span>Vai trò</span>
-      <select name="role" required defaultValue={retired ? "" : defaultRole ?? initialRole}>
+      <select name="role" required onChange={event=>setRole(event.target.value)} defaultValue={retired ? "" : defaultRole ?? initialRole}>
         {retired && <option value="" disabled>Chọn vai trò mới</option>}
         {roles.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
       </select>
       <OperationFieldError name="role" />
     </OperationField>}
+    {role==="administrator" && <label className="ops-field staff-role-wide">Đơn vị quản lý
+      <select name="staffUnit" defaultValue={unit || ""}>
+        <option value="">Chưa gán đơn vị</option>
+        {units.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}
+      </select>
+    </label>}
   </>;
 }
 

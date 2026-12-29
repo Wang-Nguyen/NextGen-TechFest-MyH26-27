@@ -30,9 +30,10 @@ function challenge(phone:string,nonce:string) {
 }
 
 export async function requestReset(phone:string,nonce:string) {
-  if(!allowAdminReset(phone)) return;
+  if(!allowAdminReset(phone)) return "Đã đạt giới hạn yêu cầu gửi mã. Vui lòng thử lại sau.";
   const current=challenge(phone,nonce);
-  if(current) await sendSms(current.session,phone);
+  if(!current) return "Không tìm thấy tài khoản quản trị liên kết với số điện thoại này. Vui lòng kiểm tra lại số.";
+  return sendSms(current.session,phone);
 }
 
 export async function verifyReset(phone:string,nonce:string,code:string,fresh:string) {

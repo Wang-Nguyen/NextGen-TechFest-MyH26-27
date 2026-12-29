@@ -1,82 +1,156 @@
-/* Shared fallback for public pages until they have individual artwork. */
 .festival-page .motion-header {
-  --page-accent: #2433ca;
+  --page-accent: var(--tf-accent);
   isolation: isolate;
   position: relative;
   overflow: hidden;
   display: grid;
   align-items: center;
-  min-height: clamp(360px, 34vw, 600px);
-  padding-block: clamp(40px, 4vw, 75px);
-  color: #031654;
-  background: linear-gradient(110deg, #eff9ff, #cbe9ff);
+  padding: clamp(48px, 5vw, 84px) 0;
+  min-height: clamp(370px, 32vw, 530px);
+  background: linear-gradient(115deg, #f4faff, #e4f1ff 55%, #c6deff);
+  color: var(--tf-ink);
 }
-.motion-header .home-stage-art {
-  position: absolute;
-  inset: 0 0 0 24%;
-  pointer-events: none;
-  z-index: -1;
-  mask-image: linear-gradient(to right, transparent, black 48%);
-}
-.festival-page .motion-header .home-stage-photos {
-  position: absolute;
-  inset: 0;
-  mask: none;
-  opacity: 1;
-  filter: none;
-}
-.motion-header .home-stage-photos :is(img,video) {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: right center;
-}
-.motion-header video { opacity: 0; }
-.motion-header video[data-ready=true] { opacity: 1; }
 .festival-page .motion-header > .container {
   width: min(89%, 1420px);
   max-width: none;
   padding-block: 0;
   display: block;
 }
-.motion-header :is(.interior-hero-copy,.booking-hero-inner>div,.privacy-hero-inner>div:first-child),
-.motion-header.news-masthead .news-wrap > * { max-width: 50%; }
-.motion-header .privacy-hero-icon { display: none; }
-.festival-page .motion-header :is(h1,.breadcrumb a,.news-breadcrumb a) { color: #061858; }
-.festival-page .motion-header h1 {
-  font-size: clamp(2rem, 4.05vw, 4.4rem);
-  letter-spacing: -.045em;
-  line-height: 1.13;
-  overflow-wrap: anywhere;
-  text-wrap: balance;
-}
+.motion-header :is(.interior-hero-copy,.booking-hero-inner>div),
+.motion-header.news-masthead .news-wrap > * { max-width: 49%; }
+.festival-page .motion-header :is(h1,.breadcrumb a,.news-breadcrumb a) { color: var(--tf-ink); }
+.festival-page .motion-header h1 { margin: 0; overflow-wrap: anywhere; }
+.festival-page .booking-hero h1 { margin-block: 12px; }
 .festival-page .motion-header :is(.breadcrumb,.news-breadcrumb,p,.booking-zone) { color: #223758; }
-.festival-page .motion-header :is(.breadcrumb [aria-current],.booking-eyebrow,h1 span) { color: #2936c1; }
-.festival-page .motion-header .festival-button:is(.filled,.program-registration-action) {
-  background: linear-gradient(105deg,#101ace,#8c21ed);
-  color: white;
-  border-color: transparent;
+.festival-page .motion-header :is(.breadcrumb [aria-current],.booking-eyebrow,h1 span) { color: #2434bb; }
+.festival-page .motion-header :is(a,button):focus-visible { outline: 3px solid #1726c5; outline-offset: 4px; }
+
+/* The slanted photo edge echoes the X of NextGen. */
+.section-artwork {
+  position: absolute;
+  inset: 10% max(5.5%, (100% - 1420px) / 2) 10% auto;
+  width: min(43%, 680px);
+  z-index: -1;
 }
-.festival-page .motion-header .festival-button.outlined {
-  color: #081a55;
-  background: #fff;
-  border-color: #98aefb;
+.section-artwork::before, .section-artwork::after {
+  content: "";
+  position: absolute;
+  border-radius: 24px;
 }
-.festival-page .motion-header .festival-button:hover { box-shadow: 0 6px 18px #1836c52b; }
-.festival-page .motion-header :is(a,button):focus-visible { outline-color: #1726c5; }
+.section-artwork::before {
+  inset: 6% 2% -3% 10%;
+  background: var(--tf-brand);
+  transform: rotate(2deg);
+}
+.section-artwork::after {
+  inset: -6% -4% auto auto;
+  width: 21%;
+  height: 25%;
+  background: radial-gradient(circle, #1657c8 1.5px, transparent 2px) 0 0/13px 13px;
+  z-index: -1;
+}
+.section-artwork img {
+  object-fit: cover;
+  border-radius: 22px;
+  clip-path: polygon(10% 0,100% 0,100% 100%,0 100%);
+}
+.festival-page .motion-header.privacy-hero {
+  min-height: 0;
+  padding-block: clamp(32px,4vw,64px);
+}
+.festival-page .privacy-hero > .privacy-container {
+  display: grid;
+  max-width: 1100px;
+}
+.festival-page .privacy-hero-icon {
+  background: white;
+  color: var(--tf-accent);
+  border-color: var(--tf-line);
+  transform: rotate(6deg);
+}
+.festival-page .news-sections a {
+  min-height: 44px;
+  border: 1px solid #b1c6f4;
+  border-radius: 9px;
+  color: var(--tf-ink);
+  background: white;
+  padding: 9px 14px;
+  overflow-wrap: anywhere;
+}
+.festival-page .news-sections a:is([aria-current],:hover) { color: white; background: var(--tf-accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .section-artwork { animation: art-arrival .65s cubic-bezier(.16,1,.3,1) backwards; }
+  .festival-page .news-sections a { transition: color .18s, background-color .18s; }
+}
+@keyframes art-arrival {
+  from { opacity: .3; transform: translateX(22px) scale(.98); }
+}
 @media (max-width: 820px) {
   .festival-page .motion-header {
-    background: linear-gradient(#f3faff,#a6dcff);
-    padding: 32px 0 56vw;
     min-height: 0;
+    padding: 32px 0;
+    gap: 24px;
   }
-  .motion-header .home-stage-art {
-    inset: auto 0 0;
-    height: 57vw;
-    mask-image: linear-gradient(transparent, black 18%);
+  .section-artwork {
+    position: relative;
+    inset: auto;
+    width: 89%;
+    margin-inline: auto;
+    height: clamp(156px, 46vw, 310px);
+    order: 1;
   }
-  .motion-header :is(.interior-hero-copy,.booking-hero-inner>div,.privacy-hero-inner>div:first-child),
+  .section-artwork img { clip-path: none; border-radius: 16px; }
+  .motion-header :is(.interior-hero-copy,.booking-hero-inner>div),
   .motion-header.news-masthead .news-wrap > * { max-width: none; }
+}
+
+/* Full-width photography for guide and news. */
+.banner-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #071747;
+}
+.banner-backdrop img { object-fit: cover; object-position: center 45%; }
+.banner-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, #04133bf7 4%, #092069e8 37%, #102768a6 55%, #101d521a 82%),
+              linear-gradient(0deg, #20116470, transparent 50%);
+}
+.festival-page .motion-header:has(> .banner-backdrop) {
+  color: white;
+  & :is(h1, p, .breadcrumb, .news-breadcrumb, .breadcrumb a, .news-breadcrumb a, [aria-current="page"]) { color: white; }
+  & :focus-visible { outline-color: #fff; }
+  &::after {
+    content: "";
+    position: absolute;
+    inset: auto 2% 6% auto;
+    width: 128px;
+    height: 64px;
+    background: radial-gradient(circle, #fff9 1.4px, transparent 2px) 0 0/13px 13px;
+    pointer-events: none;
+  }
+}
+@media (max-width: 820px) {
+  .festival-page .motion-header:has(> .banner-backdrop) {
+    padding-top: clamp(135px, 34vw, 235px);
+    &::after { display: none; }
+  }
+  .banner-backdrop img { object-position: center 30%; }
+  .banner-backdrop::after {
+    background: linear-gradient(180deg, #07174718, #081950e8 clamp(138px, 34vw, 235px), #071747 100%);
+  }
+}
+.motion-header.news-masthead .news-wrap > .news-sections {
+  max-width: none;
+}
+@media (max-width: 600px) {
+  .motion-header.news-masthead .news-wrap > .news-sections {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    & a { justify-content: center; }
+    & a:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+  }
 }

@@ -63,32 +63,6 @@
   text-wrap: pretty;
 }
 
-.festival-page-sections {
-  background: var(--festival-lavender);
-  border-bottom: 1px solid var(--page-edge);
-}
-.festival-page-sections .container {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-}
-.festival-page-sections a {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  min-height: 54px;
-  padding: 9px clamp(7px, 2vw, 20px);
-  color: var(--festival-type);
-  font-size: clamp(.78rem, 1.3vw, .9rem);
-  font-weight: 700;
-  text-decoration: none;
-}
-.festival-page-sections a + a { border-inline-start: 1px solid var(--page-edge); }
-.festival-page-sections a:hover { color: var(--page-accent); background: #fff; }
-.festival-page-sections a:focus-visible { outline-offset: -3px; }
-.festival-page-sections svg { flex: none; color: var(--page-accent); }
-
 .festival-page .section { padding-block: clamp(42px, 6vw, 82px); }
 .festival-page .tint { background: var(--page-soft); border-block: 1px solid var(--page-edge); }
 .festival-page .section-title { margin-bottom: clamp(18px, 3vw, 30px); }

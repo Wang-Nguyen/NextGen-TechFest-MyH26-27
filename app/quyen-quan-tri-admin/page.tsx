@@ -27,7 +27,7 @@ const numberFormat = new Intl.NumberFormat("vi-VN");
 const percentFormat = new Intl.NumberFormat("vi-VN", { style: "percent", maximumFractionDigits: 1 });
 const shortcutOrder: AdminModule[] = ["events", "contests", "participants", "reports", "news-categories", "content", "media"];
 const moduleHeadings: Partial<Record<AdminModule, string>> = {
-  mentor: "Quản lý đặt lịch Mentor",
+  mentor: "Đặt lịch Mentor",
   events: "Quản lý ngày hội",
   contests: "Quản lý cuộc thi",
 };
@@ -115,7 +115,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const creatingUnit = current === "schools" && params.them === "don-vi" && can(viewer,"schools");
   const creatingCategory = current === "news-categories" && params.them === "danh-muc" && globalOperator(viewer);
   if (current === "tests" && params.bai === "tao" && globalOperator(viewer)) redirect(assessmentCreation.href);
-  const createAction = zonesPage || !fullModule ? null : current === "mentor" && hasAdminAccess(viewer) ? { label:"Thêm Mentor", href:`${adminPath}/mentor/tao` } :
+  const createAction = zonesPage || !fullModule ? null :
     (current === "events" || current === "contests") && globalOperator(viewer) ? programCreation[current] :
     current === "schools" && can(viewer,"schools") && !creatingUnit ? { label: "Thêm đơn vị", href: `${adminPath}?m=schools&them=don-vi#them-don-vi` } :
     current === "news-categories" && hasAdminAccess(viewer) && !creatingCategory
@@ -165,14 +165,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           {createAction && <Link className="admin-primary" href={createAction.href}>
             <Plus size={17} aria-hidden/>{createAction.label}
           </Link>}
-        </div> : current === "mentor" && createAction ? <div className="admin-overview-actions mentor-header-actions">
-          <Link className="admin-primary admin-overview-secondary" href={`${adminPath}/mentor/lich-hen`}>
-            <CalendarDays size={17} aria-hidden="true"/>Lịch đăng ký
-          </Link>
-          <Link className="admin-primary" href={createAction.href}>
-            <Plus size={17} aria-hidden="true"/>{createAction.label}
-          </Link>
-        </div> : createAction && <Link className="admin-primary ops-create-link" href={createAction.href}>
+        </div> : createAction && current==="schools" ? <Link className="admin-primary unit-icon" title={createAction.label} aria-label={createAction.label} href={createAction.href}>
+          <Plus size={18} aria-hidden/>
+        </Link> : createAction && <Link className="admin-primary ops-create-link" href={createAction.href}>
           <Plus size={16} aria-hidden="true" />{createAction.label}
         </Link>}
       </div>}

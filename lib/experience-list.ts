@@ -1,4 +1,4 @@
-import { isAdministrator, rows, globalOperator, scopeFilter, siteScope, schoolScope, can, type Viewer } from "./admin-operations";
+import { visibleResource, isAdministrator, rows, globalOperator, scopeFilter, siteScope, schoolScope, can, type Viewer } from "./admin-operations";
 import { workScope, allowed, catalog, check, taskById } from "./experience";
 import { stages, stamp } from "./experience-model";
 export type Filters = Record<string, string | undefined>;
@@ -120,7 +120,7 @@ export function missingRoster(v: Viewer, f: Filters) {
   const track = f.missing === "career" ? "career" : "digital";
   let from = ` FROM ops_roster r JOIN ops_groups g ON g.id=r.group_id JOIN ops_schools h ON g.school_id=h.id
     JOIN registrations u ON u.email=r.email JOIN ops_sites s ON s.id=r.site_id
-    WHERE r.site_id NOT IN (SELECT site_id FROM ops_removed_sites) AND ${scopeFilter("r.site_id")} AND ${scopeFilter("g.school_id", "school")}`;
+    WHERE ${visibleResource(v,"events","r.site_id")} AND r.site_id NOT IN (SELECT site_id FROM ops_removed_sites) AND ${scopeFilter("r.site_id")} AND ${scopeFilter("g.school_id", "school")}`;
   // The roster also covers assessments taken outside the optional digital activity.
   const digital = track === "digital" ? catalog().find(task => task.id === "digital") : null;
   const args = [siteScope(v), schoolScope(v)];

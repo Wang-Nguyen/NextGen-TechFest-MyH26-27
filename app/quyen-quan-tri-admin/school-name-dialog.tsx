@@ -20,8 +20,8 @@ export default function SchoolNameDialog({ schoolId, label }: { schoolId: string
   }
 
   return <>
-    <button type="button" className="festival-button outlined" aria-haspopup="dialog" onClick={showDialog}>
-      <Pencil size={14} aria-hidden="true" /> Sửa
+    <button type="button" className="festival-button outlined admin-icon-action" title="Sửa" aria-label="Sửa" aria-haspopup="dialog" onClick={showDialog}>
+      <Pencil size={17} aria-hidden="true" />
     </button>
     <dialog ref={dialog} className="admin-staff-dialog school-name-dialog" aria-labelledby={titleId} onClose={() => setOpen(false)}>
       <div className="admin-dialog-heading">

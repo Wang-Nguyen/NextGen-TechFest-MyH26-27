@@ -17,6 +17,7 @@ export default function Experiences({
   compact?: boolean;
   assessments?: boolean;
 }) {
+  const TaskHeading = assessments ? "h3" : "h2";
   const tasks = catalog().filter(t => !assessments || t.config.listed);
   if (!tasks.length) return null;
   const counts = new Map(
@@ -56,12 +57,14 @@ export default function Experiences({
   }));
   return (
     <section id={assessments ? "bai-thuc-hanh" : "chuong-trinh-noi-bat"} className="xp section container">
-      {!compact && <SectionTitle label="Thực hành tại TechFest" title={assessments ? "Bài đánh giá thực hành" : "Chương trình nổi bật"} />}
+      {!compact && assessments && <SectionTitle label="Thực hành tại TechFest" title="Bài đánh giá thực hành" />}
+      {!compact && !assessments && <div className="section-title"><h1>Hoạt động trải nghiệm</h1></div>}
       {compact && <Highlights activities={highlights} names={["AI & Năng lực số", "Robotics và Drone ảo", "Game và đồ họa số"]} />}
       {!compact && (["A", "B", "C"] as const).filter(group => tasks.some(t => t.group === group)).map((group) => (
         <details id={`cum-${group}`} key={group} className="xp-cluster" open>
           <summary>
-            Cụm {group} · {clusters[group]} <small>{tasks.filter((t) => t.group === group).length} hoạt động</small>
+            <Image src={`/techfest/prototype/${{ A: "ai", B: "robot", C: "maker" }[group]}.webp`} alt="" width={112} height={72} />
+            <span>Cụm {group} · {clusters[group]}</span> <small>{tasks.filter((t) => t.group === group).length} hoạt động</small>
           </summary>
           <div className="xp-cards">
             {tasks
@@ -72,25 +75,11 @@ export default function Experiences({
                 return (
                   <article id={"experience-" + t.id} key={t.id} className="xp-task">
                     <div>
-                      <Image
-                        src={"/techfest/prototype/" + { A: "ai", B: "robot", C: "maker" }[group] + ".webp"}
-                        alt=""
-                        width={360}
-                        height={150}
-                        style={{
-                          width: "100%",
-                          height: "auto",
-                          aspectRatio: "12/5",
-                          objectFit: "cover",
-                          borderRadius: 10,
-                          marginBottom: 12,
-                        }}
-                      />
                       <span className="xp-tag">
                         {c.mode === "solo" ? "Cá nhân" : c.mode === "both" ? "Cá nhân hoặc đội" : "Theo đội"} ·{" "}
                         {joined.has(t.id) ? "Đã đăng ký" : status}
                       </span>
-                      <h3>{t.title}</h3>
+                      <TaskHeading>{t.title}</TaskHeading>
                       <p>{c.instruction}</p>
                       <small>
                         {t.site ? "Cần suất tại " + sites.get(t.site) : "Dành cho thành viên TechFest"}

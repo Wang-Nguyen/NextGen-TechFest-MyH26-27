@@ -70,6 +70,7 @@ function AssessmentUpload() {
   const [items, setItems] = useState<(RecognizedQuestion & { key: number })[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const progress = useRef<HTMLDialogElement>(null);
   const reset = useRef<HTMLDialogElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const next = useRef(0);
@@ -82,14 +83,22 @@ function AssessmentUpload() {
     setBusy(true);
     setError("");
     try {
+      progress.current?.showModal();
       const result = await recognizeAssessment(data);
       if ("error" in result) return setError(result.error);
       setItems(result.questions.map(q => ({ ...q, key: next.current++ })));
     } catch {
       setError("Không kết nối được máy chủ. Vui lòng thử lại.");
-    } finally { setBusy(false); }
+    } finally {
+      progress.current?.close();
+      setBusy(false);
+    }
   }
   return <>
+    <dialog ref={progress} className="assessment-progress" aria-label="Đang nhận diện câu hỏi"
+      onCancel={event => event.preventDefault()}>
+      <span role="status">Đang nhận diện câu hỏi…</span>
+    </dialog>
     {!items.length ? <>
       <div inert={busy}>
         <AdminImportFile name="assessmentFile" label="Tệp đề bài"

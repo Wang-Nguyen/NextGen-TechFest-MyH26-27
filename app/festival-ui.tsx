@@ -1,5 +1,5 @@
-import HomeBanner from "./home-banner";
-import { ArrowDown, ArrowUpRight, CalendarDays, ChevronRight, Clock3, Compass, ListChecks, Monitor, MonitorCheck, Trophy } from "lucide-react";
+import SectionArtwork from "./section-artwork";
+import { ArrowUpRight, CalendarDays, ChevronRight, Clock3, Compass, ListChecks, Monitor, MonitorCheck, Trophy } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -15,14 +15,6 @@ export function SectionTitle({ label, title, text }: { label?: string; title: st
   </div>;
 }
 
-export function PageSections({ sections }: { sections: readonly (readonly [string, string])[] }) {
-  return <nav className="festival-page-sections" aria-label="Nội dung trên trang">
-    <div className="container">
-      {sections.map(([id, label]) => <a key={id} href={`#${id}`}>{label}<ArrowDown size={15} aria-hidden="true" /></a>)}
-    </div>
-  </nav>;
-}
-
 export function PrototypeImage({ name, className = "", sizes = "(max-width: 600px) 100vw, (max-width: 820px) 45vw, 390px", eager }: {
   name: PrototypeImageName; className?: string; sizes?: string; eager?: boolean;
 }) {
@@ -31,14 +23,14 @@ export function PrototypeImage({ name, className = "", sizes = "(max-width: 600p
   </figure>;
 }
 
-export function InteriorHero({ category, title, description, cover, hideImageOnMobile = false, children }: {
+export function InteriorHero({ category, title, description, image, cover, fullWidth, hideImageOnMobile = false, children }: {
   category: string; title: string; description: string; image?: PrototypeImageName;
-  cover?: { src: string; alt: string }; hideImageOnMobile?: boolean; children?: ReactNode;
+  cover?: { src: string; alt: string }; fullWidth?: boolean; hideImageOnMobile?: boolean; children?: ReactNode;
 }) {
   const photoClass = hideImageOnMobile ? "interior-photo mobile-text-only" : "interior-photo";
   const motion = !cover;
   return <section className={motion ? "interior-hero motion-header" : "interior-hero"}>
-    {motion && <HomeBanner />}
+    {motion && <SectionArtwork fullWidth={fullWidth} image={image} />}
     <div className={`container ${cover ? "interior-hero-grid" : ""}`}>
       <div className="interior-hero-copy" data-parallax-copy>
         <nav className="breadcrumb" aria-label="Đường dẫn trang"><Link href="/">Trang chủ</Link><ChevronRight size={14} aria-hidden="true" /><span aria-current="page">{category}</span></nav>

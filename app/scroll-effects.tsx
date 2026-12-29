@@ -21,6 +21,8 @@ export default function ScrollEffects() {
     if (inAdmin || pathname === "/") return;
     const content = document.getElementById("noi-dung");
     if (!content) return;
+    const participantPage = content.querySelector(".festival-page, .profile-page, .account-auth");
+    if (participantPage && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     const observed = new Set<Element>();
     const completed = new WeakSet<Element>();

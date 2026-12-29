@@ -6,7 +6,7 @@ import { editorialData, programSchedule, validProgramDay } from "./program-edito
 import { db } from "./store";
 import { verificationMode } from "./mail";
 
-function transaction<T>(fn:()=>T) {
+export function bookingTransaction<T>(fn:()=>T) {
   rows("SELECT 1");
   const connection=db();
   connection.exec("BEGIN IMMEDIATE");
@@ -53,7 +53,7 @@ export function recurringSlots(mentor:string){
 
 export function syncMentorDays(){
   if(!rows("SELECT 1 FROM ops_mentor_patterns LIMIT 1").length) return 0;
-  return transaction(()=>{
+  return bookingTransaction(()=>{
     const days=consultationDays();
     let created=0;
     const conn=db();
@@ -92,10 +92,10 @@ export function publicSlots(email:string){
 const clock=new Intl.DateTimeFormat("vi-VN",{timeZone:"Asia/Ho_Chi_Minh",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 export function slotTime(slot:ReturnType<typeof rows>[number]){
   const start=Number(slot.starts);
-  return new Date(start).toLocaleDateString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh"})+" · "+clock.format(start)+" – "+clock.format(Number(slot.ends));
+  return new Date(start).toLocaleDateString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh"})+" · "+clock.format(start)+(Number(slot.ends)>start ? " – "+clock.format(Number(slot.ends)) : "");
 }
 export function reserve(id:string,email:string,cancel=false,previous=""){
-  return transaction(()=>{
+  return bookingTransaction(()=>{
     const now=Date.now(), conn=db();
     const old=cancel?id:previous;
     if(old && !rows("SELECT 1 FROM ops_mentor_slots WHERE id=? AND participant=? AND starts>?",old,email,now).length) return false;
@@ -127,7 +127,7 @@ export function manageMentor(viewer:Viewer, form:FormData,photo="",self=false){
   const input=(key:string)=>String(form.get(key)??"").trim();
   const action=input("action");
   if(self && !["edit","create","remove","confirm","done","stop-repeat"].includes(action)) return false;
-  return transaction(()=>{
+  return bookingTransaction(()=>{
     const conn=db();
     const own=self ? ownMentor(viewer) : undefined;
     if(self && (action==="create" ? !!own : !own)) return false;

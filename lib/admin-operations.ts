@@ -24,7 +24,7 @@ import { normalizeTotpSecret } from "./totp";
 import { pageWindow } from "./admin-pagination";
 import { readAttendancePassCode, readPersonalCode, readProgramAttendanceCode, sharedAttendanceTarget, type SharedAttendanceTarget } from "./program-attendance-code";
 import { contestTeamRegistration, readTeamRegistration, type TeamRegistration } from "./team-registration";
-import { contestFields, contestFormats, editorialData, eventFields, eventRegistrationDeadline, localProgramDateTime, maxProgramCapacity, missingProgramFields, programRegistrationStatus, programSchedule, programTimePattern, registrationAnswerLimits, registrationQuestions, teamSizeError, validProgramDay, type ProgramKind } from "./program-editorial";
+import { programWordError, contestFields, contestFormats, editorialData, eventFields, eventRegistrationDeadline, localProgramDateTime, maxProgramCapacity, missingProgramFields, programRegistrationStatus, programSchedule, programTimePattern, registrationAnswerLimits, registrationQuestions, teamSizeError, validProgramDay, type ProgramKind } from "./program-editorial";
 
 export const roles = {
   super: "Super Admin",
@@ -530,7 +530,31 @@ const owners = {
   mentors: "SELECT "+mentorOwnerSql+" FROM ops_mentors m WHERE m.id=?",
 } satisfies Record<Resource,string>;
 
+const programKinds: Partial<Record<Resource,string>> = {events:"events", contests:"contests", banks:"tests", versions:"online"};
+
+export function programUnits(viewer:Viewer) {
+  if (!isAdministrator(viewer)) return [];
+  return rows(`SELECT id,label FROM ops_schools WHERE ?=1 OR id IN
+    (SELECT school_id FROM ops_staff_units WHERE staff=?) ORDER BY label`,Number(isSuperAdmin(viewer)),viewer.id);
+}
+
+function outsideUnit(viewer:Pick<Viewer,"id"|"role">, kind:string, id:string) {
+  return viewer.role!=="super" && !!id && !!one(`SELECT 1 FROM ops_program_units
+    WHERE kind=? AND program=? AND school_id NOT IN (SELECT school_id FROM ops_staff_units WHERE staff=?)`,kind,id,viewer.id);
+}
+
+function saveStaffUnit(viewer:Viewer, staff:string, role:string, form:FormData) {
+  requireRule(isSuperAdmin(viewer));
+  if (role==="administrator" && !form.has("staffUnit")) return;
+  const unit=String(form.get("staffUnit") ?? "");
+  if (unit) requireRule(role==="administrator" && one("SELECT 1 FROM ops_schools WHERE id=?",unit),"Chọn đơn vị hợp lệ cho tài khoản quản trị.");
+  run("DELETE FROM ops_staff_units WHERE staff=?",staff);
+  if (unit) run("INSERT INTO ops_staff_units VALUES(?,?)",staff,unit);
+}
+
 export function ownsResource(v: Pick<Viewer,"id"|"role">, kind:Resource, id:string) {
+  const kindKey=programKinds[kind];
+  if (kindKey && outsideUnit(v,kindKey,id)) return false;
   if (v.role==="administrator" || v.role==="super") return true;
   const owner=one("SELECT ("+owners[kind]+") AS owner",id)?.owner;
   // Built-in activities start without an author until their first configuration.
@@ -538,11 +562,20 @@ export function ownsResource(v: Pick<Viewer,"id"|"role">, kind:Resource, id:stri
 }
 
 // Column expressions are fixed by the calling query. User-supplied IDs are bound separately.
-export function visibleResource(viewer: Pick<Viewer,"role">, resource: Resource, column: string) {
+export function visibleResource(viewer: Pick<Viewer,"role"|"id">, resource: Resource, column: string) {
+  const kind=programKinds[resource];
+  if (kind && viewer.role!=="super") {
+    const restriction = viewer.role==="administrator" ? "" : " AND "+column+" NOT IN ("+protectedIds[resource]+")";
+    const staff=viewer.id.replaceAll("'","''");
+    return `(${column} NOT IN (SELECT program FROM ops_program_units WHERE kind='${kind}'
+      AND school_id NOT IN (SELECT school_id FROM ops_staff_units WHERE staff='${staff}'))${restriction})`;
+  }
   return viewer.role === "administrator" || viewer.role==="super" ? "1=1" : column+" NOT IN ("+protectedIds[resource]+")";
 }
 
-export function protectedResource(viewer: Pick<Viewer,"role">, resource: Resource, id: string) {
+export function protectedResource(viewer: Pick<Viewer,"role"|"id">, resource: Resource, id: string) {
+  const kind=programKinds[resource];
+  if (kind && outsideUnit(viewer,kind,id)) return true;
   return viewer.role !== "administrator" && viewer.role!=="super" && !!id && !!one("SELECT 1 WHERE ? IN ("+protectedIds[resource]+")",id);
 }
 
@@ -571,7 +604,9 @@ export const assessmentBankStatus = `CASE WHEN b.status='review' AND EXISTS (
 
 const schoolDeletionStatus = `CASE
   WHEN EXISTS (SELECT 1 FROM ops_groups WHERE school_id=h.id) THEN 'delegation'
-  WHEN EXISTS (SELECT 1 FROM ops_school_members WHERE school_id=h.id)
+  WHEN EXISTS (SELECT 1 FROM ops_staff_units WHERE school_id=h.id)
+    OR EXISTS (SELECT 1 FROM ops_program_units WHERE school_id=h.id)
+    OR EXISTS (SELECT 1 FROM ops_school_members WHERE school_id=h.id)
     OR EXISTS (SELECT 1 FROM ops_zone_schools WHERE school_id=h.id)
     OR EXISTS (SELECT 1 FROM ops_staff WHERE scope=h.id) THEN 'linked'
   END`;
@@ -662,7 +697,7 @@ function requireRule(condition: unknown, message = "Bạn không có quyền th�
 }
 
 function scopeAllowed(viewer: Viewer, site: string, school?: string) {
-  requireRule(matchesScope(siteScope(viewer), site));
+  requireRule(!outsideUnit(viewer,"events",site) && matchesScope(siteScope(viewer), site));
   if (school !== undefined) requireUnit(viewer,school);
   requireRule(zoneEventAccess(viewer)?.has(site) !== false);
 }
@@ -910,23 +945,37 @@ function resetScopeAccess(id: string) {
   run("UPDATE ops_notifications SET recipient=? WHERE recipient=?","archived:"+id,id);
 }
 
-export function workStaff(viewer: Viewer) {
+function eligibleUnitStaff(kind:string,program:string) {
+  const unit=one("SELECT school_id FROM ops_program_units WHERE kind=? AND program=?",kind,program);
+  if (!unit) return;
+  return new Set(rows("SELECT staff FROM ops_staff_units WHERE school_id=?",unit.school_id).map(r=>r.staff));
+}
+
+export function workStaff(viewer: Viewer, kind="",program="") {
+  const members=kind ? eligibleUnitStaff(kind,program) : undefined;
   return rows(`SELECT id,label,username,role,scope,
     (SELECT z.label FROM ops_zones z WHERE z.id=ops_staff.scope) AS zone_label
     FROM ops_staff WHERE active=1
     AND NOT EXISTS (SELECT 1 FROM ops_role_restrictions r
       WHERE r.capability='work' AND r.role=ops_staff.role)
-    AND (role NOT IN ('super','administrator','auditor') OR (role='super'
+    AND (role NOT IN ('super','auditor') OR (role='super'
       AND EXISTS (SELECT 1 FROM ops_super_admins a WHERE a.staff_id=ops_staff.id AND a.approved_at IS NOT NULL)))
     ORDER BY label,username`).filter(r => {
+      if (members && r.role!=="super" && !members.has(r.id)) return false;
       if (!Object.hasOwn(roles,String(r.role)) || !eligible(r.role as Role,"work")) return false;
+      if (r.role === "administrator") return isAdministrator(viewer) && r.id !== viewer.id;
       if (isAdministrator(viewer)) return true;
       if (r.role === "super" && !r.scope) return false;
       return r.id !== viewer.id && r.scope === viewer.scope;
     });
 }
 
-export function workAccessAccounts(viewer: Viewer) {
+export function canManageWorkAccess(viewer: Viewer) {
+  return isAdministrator(viewer) && permitted(viewer, "work") && permitted(viewer, "delegate");
+}
+
+export function workAccessAccounts(viewer: Viewer, kind="",program="") {
+  if (!canManageWorkAccess(viewer)) return [];
   const accounts = rows(`SELECT s.id,s.label,s.username,s.role,z.label AS zone_label
     FROM ops_staff s LEFT JOIN ops_zones z ON z.id=s.scope
     WHERE s.active=1 AND (s.role<>'super' OR EXISTS (
@@ -935,17 +984,16 @@ export function workAccessAccounts(viewer: Viewer) {
       WHERE r.role=s.role
         AND r.capability IN ('work','delegate'))
     ORDER BY s.label,s.username`);
-  if (hasAdminAccess(viewer)) {
-    for (const role of ["super", "administrator"] as const) {
-      if (role === "administrator" && !isAdministrator(viewer)) continue;
-      const account = configuredAdmin(role);
-      if (account?.active) accounts.push({id:account.id, label:account.label, username:account.username, role:account.role});
-    }
+  if (isSuperAdmin(viewer)) {
+    const account = configuredAdmin("administrator");
+    if (account?.active && account.id !== viewer.id) accounts.push({id:account.id, label:account.label, username:account.username, role:account.role});
   }
+  const members=kind ? eligibleUnitStaff(kind,program) : undefined;
   return accounts.filter(person => {
+    if (members && person.role!=="super" && !members.has(person.id)) return false;
     const role = person.role as Role;
-    if (role === "administrator") return isAdministrator(viewer);
-    if (role === "super") return hasAdminAccess(viewer) && person.id !== viewer.id;
+    if (role === "administrator") return isSuperAdmin(viewer) && person.id !== viewer.id;
+    if (role === "super") return isSuperAdmin(viewer) && person.id !== viewer.id;
     return person.id !== viewer.id && eligible(role, "delegate") && eligible(role, "work");
   });
 }
@@ -970,14 +1018,17 @@ export function workPrograms(viewer: Viewer) {
       (SELECT COUNT(*) FROM visible t WHERE t.kind=p.kind AND t.program=p.id AND t.status='submitted'
         AND t.assignee<>? AND (?=1 OR EXISTS (SELECT 1 FROM grants g WHERE g.kind=p.kind
           AND g.program=p.id AND g.permission='approve'))) AS pending
-    FROM (${workProgramsSql}) p WHERE ?=1
+    FROM (${workProgramsSql}) p WHERE (?=1 OR NOT EXISTS (SELECT 1 FROM ops_program_units u
+      WHERE u.kind=p.kind AND u.program=p.id AND u.school_id NOT IN (SELECT school_id FROM ops_staff_units WHERE staff=?)))
+      AND (?=1
       OR EXISTS (SELECT 1 FROM grants g WHERE g.kind=p.kind AND g.program=p.id)
-      OR EXISTS (SELECT 1 FROM visible w WHERE w.kind=p.kind AND w.program=p.id AND w.assignee=?)
+      OR EXISTS (SELECT 1 FROM visible w WHERE w.kind=p.kind AND w.program=p.id AND w.assignee=?))
     ORDER BY mine DESC,pending DESC,p.kind,p.title,p.id`,
-    viewer.id,delegate,owner,viewer.scope,viewer.id,viewer.id,owner,owner,viewer.id);
+    viewer.id,delegate,owner,viewer.scope,viewer.id,viewer.id,owner,Number(isSuperAdmin(viewer)),viewer.id,owner,viewer.id);
 }
 
 export function workPermissions(viewer: Viewer, kind: string, program: string) {
+  if (outsideUnit(viewer,kind,program)) return {assign:false,approve:false};
   const grants = rows("SELECT permission FROM ops_work_access WHERE kind=? AND program=? AND staff=?",kind,program,viewer.id);
   const allowed = (permission:string) => isAdministrator(viewer) || (permitted(viewer,"work") && permitted(viewer,"delegate") && grants.some(g=>g.permission===permission));
   return { assign:allowed("assign"), approve:allowed("approve") };
@@ -985,6 +1036,7 @@ export function workPermissions(viewer: Viewer, kind: string, program: string) {
 
 export function programTasks(viewer:Viewer, kind:string, program:string) {
   if (!permitted(viewer,"work")) return [];
+  if (outsideUnit(viewer,kind,program)) return [];
   const rights=workPermissions(viewer,kind,program);
   return rows(`SELECT w.*,a.label FROM ops_program_work w LEFT JOIN ops_staff a ON a.id=w.assignee
     WHERE w.kind=? AND w.program=? AND ${activeTask} AND (?=1 OR (${sameTaskScope}
@@ -1028,7 +1080,7 @@ export function zoneEventAccess(viewer: Viewer) {
 
 export function groupAccess(viewer: Viewer) {
   const events = zoneEventAccess(viewer);
-  if (!events) return {sql:"1=1",values:[]};
+  if (!events) return {sql:viewer.role==="administrator" ? visibleResource(viewer,"events","g.site_id") : "1=1",values:[]};
   if (!events.size) return {sql:"1=0",values:[]};
   return {
     sql: `g.site_id IN (${Array.from(events,()=>"?").join(",")})
@@ -1039,20 +1091,22 @@ export function groupAccess(viewer: Viewer) {
 }
 
 export function workAccessSnapshot(viewer: Viewer, kind: string, program: string) {
-  requireRule(isSuperAdmin(viewer));
+  requireRule(canManageWorkAccess(viewer));
+  requireRule(!outsideUnit(viewer,kind,program));
   const grants = rows("SELECT staff,permission FROM ops_work_access WHERE kind=? AND program=? ORDER BY permission,staff",kind,program);
   return JSON.stringify({ kind, program, grants: grants.map(g => [String(g.permission), String(g.staff)]) });
 }
 
 function saveWorkAccess(viewer: Viewer, kind: string, program: string, form: FormData) {
-  const staff = new Set(workAccessAccounts(viewer).map(r=>r.id));
+  requireRule(canManageWorkAccess(viewer));
+  const staff = new Set(workAccessAccounts(viewer,kind,program).map(r=>r.id));
   const parent = one(`SELECT title FROM (${workProgramsSql}) p WHERE kind=? AND id=?`,kind,program);
   requireRule(parent,"Không tìm thấy chương trình.");
   for (const permission of ["assign","approve"]) {
     const selected = new Set(form.getAll("work-"+permission).map(String));
     const previous = rows("SELECT staff FROM ops_work_access WHERE kind=? AND program=? AND permission=?",kind,program,permission);
     for (const id of selected) {
-      requireRule(staff.has(id), "Chỉ chọn tài khoản nhân sự đang hoạt động.");
+      requireRule(staff.has(id), "Chọn tài khoản đang hoạt động trong phạm vi chương trình.");
       requireRule(id!==viewer.id || isAdministrator(viewer),"Bạn không thể tự cấp quyền cho mình.");
       if (!previous.some(r=>r.staff===id)) {
         run("INSERT INTO ops_work_access VALUES(?,?,?,?)",kind,program,id,permission);
@@ -1060,7 +1114,8 @@ function saveWorkAccess(viewer: Viewer, kind: string, program: string, form: For
         audit(viewer,"work.grant."+permission,kind+"/"+program+"/"+id);
       }
     }
-    for (const row of previous) if (!selected.has(String(row.staff))) {
+    // Preserve grants outside the current administrator’s editable list.
+    for (const row of previous) if (staff.has(row.staff) && !selected.has(String(row.staff))) {
       run("DELETE FROM ops_work_access WHERE kind=? AND program=? AND staff=? AND permission=?",kind,program,row.staff,permission);
       audit(viewer,"work.revoke."+permission,kind+"/"+program+"/"+row.staff);
     }
@@ -1091,8 +1146,15 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
     });
     return [...new Set(ids)].sort();
   }
-  function editorial(fields: readonly (readonly [string, number])[], existing?: unknown) {
-    const values = Object.fromEntries(fields.map(([key, limit]) => [key, text(key,limit,false)]));
+  function editorial(fields: readonly (readonly [string, number | "words"])[], existing?: unknown) {
+    const values = Object.fromEntries(fields.map(([key, limit]) => {
+      if (limit !== "words") return [key, text(key, limit, false)];
+      const input = form.get(key);
+      const value = typeof input === "string" ? input.trim() : "";
+      const error = programWordError(value);
+      if (error) throw new RuleError(error, key);
+      return [key, value];
+    }));
     values.registrationMode = text("registrationMode", 8, false);
     requireRule(["", "external", "internal"].includes(values.registrationMode), "Chọn hình thức đăng ký hợp lệ.", "registrationMode");
     if (values.registrationMode === "internal") {
@@ -1361,7 +1423,24 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         for (const value of form.getAll("category")) guard("categories",String(value));
       }
     }
-    const staffState=(key:string)=>one("SELECT role,scope,active FROM ops_staff WHERE id=?",key);
+    // Enforce unit boundaries even for administrators with global module permissions.
+    const record=String(form.get("id") ?? "").trim();
+    const site=String(form.get("site") ?? "").trim();
+    if (site) requireRule(!outsideUnit(viewer,"events",site));
+    if (module==="events" || module==="tests" || module==="contests")
+      requireRule(!outsideUnit(viewer,module,record));
+    if (module==="contests") {
+      requireRule(!outsideUnit(viewer,"contests",String(form.get("track") ?? "").trim()));
+      const entry=String(form.get("entry") ?? "").trim();
+      for (const item of new Set([record,entry])) {
+        const track=item && one("SELECT track_id FROM ops_entries WHERE id=?",item);
+        if (track) requireRule(!outsideUnit(viewer,"contests",String(track.track_id)));
+      }
+    }
+    if (module==="tests" && operation==="link-event") {
+      for (const field of ["career","digital"]) requireRule(!outsideUnit(viewer,"online",String(form.get(field) ?? "").trim()));
+    }
+    const staffState=(key:string)=>one("SELECT role,scope,active,(SELECT school_id FROM ops_staff_units WHERE staff=ops_staff.id) AS unit FROM ops_staff WHERE id=?",key);
     const previousStaff=module==="staff" && operation!=="policy" ? staffState(String(form.get("id")??"")) : undefined;
     if (module==="staff" && !isAdministrator(viewer) && !["add","policy"].includes(operation)) {
       requireRule(previousStaff && previousStaff.role!=="super" && previousStaff.scope);
@@ -1900,6 +1979,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         requireRule(hasAdminAccess(viewer));
         target = text("id",64);
         requireRule(run("DELETE FROM ops_banks WHERE id=?", target).changes, "Bài đánh giá không còn tồn tại.");
+        run("DELETE FROM ops_program_units WHERE kind='tests' AND program=?",target);
         break;
       }
       case "tests/bank-unpublish": {
@@ -2149,7 +2229,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
       }
       case "content/work-permissions": {
         const kind = text("kind",16), program = text("program",64);
-        requireRule(isSuperAdmin(viewer) && workPrograms(viewer).some(p => p.kind === kind && p.id === program));
+        requireRule(canManageWorkAccess(viewer) && workPrograms(viewer).some(p => p.kind === kind && p.id === program));
         requireRule(form.get("snapshot") === workAccessSnapshot(viewer,kind,program),
           "Phân quyền đã thay đổi. Tải lại trang trước khi lưu.");
         saveWorkAccess(viewer,kind,program,form);
@@ -2168,7 +2248,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
           requireRule(rights.assign);
           requireRule(form.getAll("assignee").length === 1,"Chọn một người thực hiện.");
           const assignee=text("assignee",64), title=text("task",500);
-          requireRule(workStaff(viewer).some(r=>r.id===assignee),"Chọn nhân sự đang hoạt động.");
+          requireRule(workStaff(viewer,kind,program).some(r=>r.id===assignee),"Chọn nhân sự đang hoạt động.");
           run("INSERT INTO ops_program_work VALUES(?,?,?,?,?,?,'assigned','','',NULL,?)",id,kind,program,title,assignee,viewer.id,Date.now());
           notifyAccount(assignee,"Bạn có công việc mới trong "+parent.title+". Mở chương trình để xem công việc.");
         } else {
@@ -2182,13 +2262,13 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
             const reviewers=new Set(["administrator",...rows(`SELECT g.staff FROM ops_work_access g
               JOIN ops_staff a ON a.id=g.staff WHERE g.kind=? AND g.program=? AND g.permission='approve'
               AND a.active=1 AND ${sameTaskScope}`,kind,program,viewer.scope).map(r=>String(r.staff))]);
-            for(const recipient of reviewers) if(recipient!==viewer.id) notifyAccount(recipient,"Có công việc chờ duyệt trong "+parent.title+".");
+            for(const recipient of reviewers) if(recipient!==viewer.id && (recipient==="administrator" || !outsideUnit({id:recipient,role:"administrator"},kind,program))) notifyAccount(recipient,"Có công việc chờ duyệt trong "+parent.title+".");
           } else {
             requireRule(rights.approve && task.assignee!==viewer.id,"Bạn không có quyền duyệt hoặc đang duyệt công việc của chính mình.");
             const back=operation==="work-return";
             requireRule(run("UPDATE ops_program_work SET status=?,feedback=?,reviewer=?,updated=? WHERE id=? AND status='submitted' AND updated=?",
               back?"returned":"approved",back?text("feedback",1000):"",viewer.id,Date.now(),target,Number(text("updated",18))).changes,"Kết quả đã thay đổi. Vui lòng tải lại.");
-            notifyAccount(String(task.assignee),"Công việc trong "+parent.title+(back?" cần chỉnh sửa.":" đã được duyệt."));
+            if (!outsideUnit({id:String(task.assignee),role:"administrator"},kind,program)) notifyAccount(String(task.assignee),"Công việc trong "+parent.title+(back?" cần chỉnh sửa.":" đã được duyệt."));
           }
         }
         break;
@@ -2385,6 +2465,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         requireRule(!one("SELECT 1 FROM ops_staff_phones WHERE phone=? UNION ALL SELECT 1 FROM ops_owner_phone WHERE phone=?",sms.phone,sms.phone),
           "Số điện thoại đã liên kết với tài khoản khác.");
         run("INSERT INTO ops_staff_phones VALUES(?,?,?)", id, sms.phone, Date.now());
+        saveStaffUnit(viewer,id,role,form);
         if (secret) run("INSERT INTO ops_super_admins(staff_id,totp_secret) VALUES(?,?)", id, secret);
         break;
       }
@@ -2433,6 +2514,7 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
 
           run("UPDATE ops_staff SET username=?,label=?,role=?,scope=?,password_hash=COALESCE(?,password_hash) WHERE id=?",
             username, text("label"), role, scope || null, passwordHash ?? null, target);
+          saveStaffUnit(viewer,target,role,form);
           if (passwordHash) run("DELETE FROM ops_recovery WHERE staff_id=?",target);
           if (passwordHash || staff.username !== username || staff.role !== role || staff.scope !== (scope || null)) {
             run("DELETE FROM ops_staff_sessions WHERE staff_id=?", target);
@@ -2560,8 +2642,14 @@ export async function perform(viewer: Viewer, module: Module, form: FormData, mo
         }
       }
     }
+    const creating = (module==="events" && operation==="save") || (module==="contests" && operation==="track") || (module==="tests" && operation==="bank");
+    const unit = text("programUnit",64,false);
+    if (unit) {
+      requireRule(creating && target===id && programUnits(viewer).some(u=>u.id===unit),"Đơn vị quản lý không hợp lệ.");
+      run("INSERT INTO ops_program_units VALUES(?,?,?)",module,id,unit);
+    }
     if (form.has("work-access-form")) {
-      requireRule(module==="events" && operation==="save" && target===id && isSuperAdmin(viewer));
+      requireRule(creating && module!=="tests" && target===id && canManageWorkAccess(viewer));
       saveWorkAccess(viewer,module,target,form);
     }
     if ((image && !articleSave) || replacedContestCover) pruneUnusedProgramImages();

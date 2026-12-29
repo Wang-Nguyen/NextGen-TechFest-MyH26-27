@@ -78,7 +78,7 @@ export async function administerAssessment(_previous: { error?: string; message?
       const sample = assessmentDemos.find(item => item.track === form.get("track"));
       if (!sample || id) throw new AssessmentError("Chọn bộ đề mẫu hợp lệ.");
       const title = String(form.get("title") ?? "").trim() || sample.title;
-      destination = `${onlineAdminPath}/${saveOnlineDefinition(viewer, { ...sample, title })}`;
+      destination = `${onlineAdminPath}/${saveOnlineDefinition(viewer, { ...sample, title }, undefined, undefined, [], false, String(form.get("programUnit") ?? ""))}`;
     } else if (operation === "document") {
       if (!id) throw new AssessmentError("Chọn đề tài liệu.");
       const [doc] = rows(`SELECT b.track,b.settings,b.opens_at,b.closes_at FROM ops_banks b WHERE ${visibleResource(viewer,"banks","b.id")} AND b.id=? AND (${assessmentBankStatus})='approved'`, id);
@@ -90,7 +90,7 @@ export async function administerAssessment(_previous: { error?: string; message?
         ...definition, ...settings, minutes: definition.minutes,
         opensAt: doc.opens_at == null ? undefined : Number(doc.opens_at),
         closesAt: doc.closes_at == null ? undefined : Number(doc.closes_at),
-      })}`;
+      }, undefined, undefined, [], false, String(rows("SELECT school_id FROM ops_program_units WHERE kind='tests' AND program=?",id)[0]?.school_id ?? ""))}`;
     } else if (operation === "definition") {
       if (!id) throw new AssessmentError("Hãy tạo bộ đề từ tài liệu.");
       const content = json(form, "definition");

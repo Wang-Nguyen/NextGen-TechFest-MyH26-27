@@ -1,8 +1,10 @@
 import Experiences from "../trai-nghiem/catalog";
 import { currentParticipant } from "@/lib/participant-access";
 import { publicSeo } from "@/lib/public-seo";
-import { ArrowDown, ArrowUpRight, LockKeyhole } from "lucide-react";
-import { AssessmentCards, InteriorHero, SectionTitle } from "../festival-ui";
+import { ArrowDown, UserRound } from "lucide-react";
+import { AssessmentCards } from "../festival-ui";
+import Image from "next/image";
+import { JourneyHeader, JourneyFaq } from "../journey";
 import Link from "next/link";
 import { publishedAssessments } from "@/lib/admin-operations";
 import { onlineAssessmentCatalog } from "@/lib/assessment-store";
@@ -10,22 +12,44 @@ import { onlineAssessmentCatalog } from "@/lib/assessment-store";
 export function generateMetadata() { return { title: "Đánh giá năng lực", ...publicSeo("/danh-gia","Đánh giá năng lực") }; }
 export const dynamic = "force-dynamic";
 
+const benefits = [
+  ["Hiểu rõ điểm mạnh", "Nhận ra những kỹ năng bạn đã làm tốt."],
+  ["Khám phá kỹ năng", "Xác định kỹ năng số cần luyện tập thêm."],
+  ["Gợi ý nghề nghiệp", "Đối chiếu sở thích với các nhóm nghề."],
+  ["Định hướng tương lai", "Chọn hoạt động phù hợp để trải nghiệm."],
+];
+
 export default async function Assessments() {
-  return <main className="festival-page" data-theme="assessment">
-    <InteriorHero category="Đánh giá năng lực" title="Khám phá năng lực của chính bạn" description="Tìm hiểu năng lực số và sở thích nghề nghiệp qua các bài đánh giá. Học sinh đã check-in có thể nhận hồ sơ kết quả riêng tư." image="ai">
-      <Link href="#bai-danh-gia" className="festival-button filled">Xem các bài đánh giá <ArrowDown size={17} aria-hidden="true" /></Link>
-    </InteriorHero>
-    <section id="bai-danh-gia" className="section container">
-      <AssessmentCards published={publishedAssessments()} online={onlineAssessmentCatalog()} heading={<SectionTitle title="Các bài đánh giá"
-        text="Ban tổ chức hướng dẫn thực hiện các bài đánh giá tại điểm ngày hội. Kết quả được cập nhật trong hồ sơ cá nhân sau khi phát hành." />} />
-    </section>
+  const published = publishedAssessments();
+  const online = onlineAssessmentCatalog();
+  return <main className="festival-page assessment-landing" data-theme="assessment">
+    <div className="journey-sky">
+      <JourneyHeader label="Đánh giá năng lực" title="Hiểu mình hơn – Đi xa hơn"
+        description="Khám phá năng lực số và định hướng nghề nghiệp qua các bài đánh giá của TechFest.">
+        <Link href="#bai-danh-gia" className="festival-button filled">Chọn bài <ArrowDown size={17} aria-hidden /></Link>
+        <Link href="/tai-khoan#hanh-trinh-danh-gia" className="festival-button outlined"><UserRound size={17} aria-hidden />Hồ sơ</Link>
+      </JourneyHeader>
+      <section id="bai-danh-gia" className="container journey-tests" aria-label="Các bài đánh giá">
+        <AssessmentCards published={published} online={online} showSearch={published.length + online.length > 0}
+          heading={<h2 className="journey-list-title">Các bài đánh giá</h2>} />
+      </section>
+    </div>
     <Experiences assessments user={await currentParticipant()} />
-    <section className="section tint"><div className="container">
-      <div className="festival-callout">
-        <span className="icon-box"><LockKeyhole size={22} aria-hidden="true" /></span>
-        <SectionTitle title="Tiến độ và kết quả cá nhân" text="Năng lực số và nghề nghiệp có tiến độ riêng. Bạn có thể xem kết quả trong hồ sơ cá nhân khi Ban tổ chức công bố." />
-        <Link href="/tai-khoan" className="festival-button outlined">Đến hồ sơ cá nhân <ArrowUpRight size={17} aria-hidden="true" /></Link>
-      </div>
-    </div></section>
+    <section className="container journey-benefits">
+      <h2>Bạn nhận được gì?</h2>
+      <div>{benefits.map(([title,text],i) => <article key={title}>
+        <Image src={`/techfest/journey/benefit${i}.webp`} alt="" width={100} height={100} unoptimized />
+        <h3>{title}</h3><p>{text}</p>
+      </article>)}</div>
+    </section>
+    <section className="container journey-steps">
+      <h2>Hướng dẫn thực hiện</h2>
+      <ol>
+        <li><h3>Chọn bài đánh giá</h3><p>Chọn chủ đề bạn quan tâm.</p></li>
+        <li><h3>Hoàn thành bài</h3><p>Làm theo hướng dẫn và nộp bài.</p></li>
+        <li><h3>Xem kết quả</h3><p>Mở hồ sơ cá nhân sau khi Ban tổ chức công bố kết quả.</p></li>
+      </ol>
+    </section>
+    <JourneyFaq />
   </main>;
 }

@@ -1,7 +1,7 @@
-import { activeRoles, isSuperAdmin, departmentPrograms, canModerateArticle, ownsResource, directoryScope, visibleResource, protectedResource } from "@/lib/admin-operations";
+import { programUnits, activeRoles, isSuperAdmin, departmentPrograms, canModerateArticle, ownsResource, directoryScope, visibleResource, protectedResource } from "@/lib/admin-operations";
 import { permitted } from "@/lib/access-policy";
-import { WorkAccess } from "./program-work";
-import { workPrograms } from "@/lib/admin-operations";
+import { ProgramUnitField, WorkAccess } from "./program-work";
+import { canManageWorkAccess, workPrograms } from "@/lib/admin-operations";
 import { workPath } from "./work-path";
 import AdminBackLink from "./admin-back-link";
 import ZoneTools from "./zone-tools";
@@ -36,7 +36,7 @@ import ContestDirectory from "./contest-directory";
 import { todayInVietnam } from "@/lib/registration";
 import { countVerified, listVerified } from "@/lib/store";
 import { contestFields, contestFormats, defaultRegistrationQuestions, editorialData, eventFields, maxProgramCapacity, missingProgramFields, registrationQuestions, registrationQuestionTypes, type ProgramKind } from "@/lib/program-editorial";
-import { ProgramEditor, ScheduleEditor } from "./program-editor";
+import { ProgramEditor, ProgramLongText, ScheduleEditor } from "./program-editor";
 import ProgramPicker from "./program-picker";
 import ProgramTimeInput from "./program-time-input";
 import ProgramCoverInput from "./program-cover-input";
@@ -57,10 +57,9 @@ import CreateBlock from "./create-block";
 import { PaginatedItems, PaginatedTable } from "./paginated-list";
 import MediaLibrary from "./media-library";
 
-import { PersonalMentor } from "./mentor/management";
+
 import MentorPanel from "./mentor/panel";
 export const moduleTitles = {
-  "my-mentor": "Mentor",
   mentor: "Đặt lịch Mentor",
   events: "Ngày hội", schools: "Trường và Đơn vị", tests: "Đánh giá năng lực", experiences: "Hoạt động trải nghiệm",
   contests: "Cuộc thi", "news-categories": "Danh mục tin tức", content: "Bài viết", media: "Medias", "news-review": "Duyệt Tin", reports: "Báo cáo",
@@ -70,18 +69,16 @@ export const moduleTitles = {
 export function canViewAdminModule(v: Viewer, module: AdminModule) {
   if (module === "staff") return Object.hasOwn(activeRoles,v.role);
   if (module === "experiences") return can(v, "tests");
-  if (module === "my-mentor") return permitted(v,"mentor");
   if (module === "reports") return can(v,"reports");
   if (module === "content" || module === "media") return permitted(v,"author");
   if (module === "news-review") return permitted(v,"moderate");
-  if (module === "mentor") return ops(v);
+  if (module === "mentor") return hasAdminAccess(v);
   if (module === "news-categories") return hasAdminAccess(v);
   return can(v, module) || (module === "events" && v.role==="checkin" && permitted(v,"check"));
 }
 
 export function adminModuleLinks(v: Viewer, assigned = isAdministrator(v) ? [] : workPrograms(v)) {
   return (Object.keys(moduleTitles) as AdminModule[])
-    .filter(key => key !== "my-mentor" || !canViewAdminModule(v, "mentor"))
     .filter(key => canViewAdminModule(v, key) || assigned.some(p => p.kind === key))
     .map(key => ({ key, label: moduleTitles[key] }));
 }
@@ -150,11 +147,17 @@ function Select({label,name,items,required=true,emptyLabel,value=""}:{label:stri
 
 function ProgramFields({ viewer,row, contest=false }: { viewer:Viewer; row?:DataRow; contest?:boolean }) {
   const info=editorialData(row?.details);
-  const limits=new Map<string,number>(contest ? contestFields : eventFields);
+  const limits=new Map<string,number | "words">(contest ? contestFields : eventFields);
+  function characterLimit(name: string) {
+    const limit = limits.get(name);
+    return typeof limit === "number" ? limit : undefined;
+  }
   const field=(name:string,label:string,type="text")=><Input name={name} label={label} type={type}
-    value={info[name] || ""} required={false} maxLength={limits.get(name)} min={type==="number"?1:undefined} max={type==="number"?999:undefined} />;
-  const paragraph=(name:string,label:string,placeholder?:string)=><TextArea name={name} label={label} value={info[name] || ""}
-    required={false} maxLength={limits.get(name)} placeholder={placeholder} />;
+    value={info[name] || ""} required={false} maxLength={characterLimit(name)} min={type==="number"?1:undefined} max={type==="number"?999:undefined} />;
+  const paragraph=(name:string,label:string,placeholder?:string)=>limits.get(name) === "words" ?
+    <ProgramLongText name={name} label={label} value={info[name] || ""} placeholder={placeholder} /> :
+    <TextArea name={name} label={label} value={info[name] || ""}
+    required={false} maxLength={characterLimit(name)} placeholder={placeholder} />;
   const localDeadline=row?.deadline ? new Date(Number(row.deadline)+7*3_600_000).toISOString().slice(0,16) : "";
   return <ProgramEditor sections={[
     { title:"Thông tin chung", icon:<FileText size={15} aria-hidden="true" />, content:<>
@@ -216,7 +219,7 @@ function ProgramFields({ viewer,row, contest=false }: { viewer:Viewer; row?:Data
       <ProgramCoverInput current={info.coverUrl} alt={info.coverAlt} />
       {paragraph("contact","Đại diện hoặc kênh hỗ trợ công khai", "Ví dụ: tên bộ phận, email, số điện thoại và giờ hỗ trợ.")}
     </> },
-    ...(!contest && !row && isSuperAdmin(viewer) ? [{title:"Phân quyền công việc", icon:<FileText size={15} aria-hidden/>, content:<WorkAccess viewer={viewer}/>}] : []),
+    ...(!row && canManageWorkAccess(viewer) ? [{title:"Phân quyền công việc", icon:<ClipboardCheck size={15} aria-hidden/>, content:<WorkAccess viewer={viewer}/>}] : []),
   ]} />;
 }
 
@@ -296,9 +299,11 @@ function Metrics({ items }: { items:{ label:string; value:number; icon:LucideIco
 }
 
 function RowDisclosure({ label, icon: Icon, children }: { label: string; icon: LucideIcon; children: ReactNode }) {
+  const compact = label.split(" ").length > 3;
   return <details>
-    <summary className="festival-button outlined">
-      <Icon size={14} aria-hidden="true" /> {label} <ChevronDown size={13} className="row-action-chevron" aria-hidden="true" />
+    <summary className={compact ? "festival-button outlined program-icon" : "festival-button outlined"} title={label} aria-label={label}>
+      <Icon size={18} aria-hidden="true" /><span>{label}</span>
+      {!compact && <ChevronDown size={13} className="row-action-chevron" aria-hidden="true" />}
     </summary>
     {children}
   </details>;
@@ -318,7 +323,7 @@ function eventRows(v: Viewer, id?: string) {
     LEFT JOIN ops_site_editorial e ON e.site_id=v.site_id AND e.version=v.version
     LEFT JOIN ops_site_reviews a ON a.site_id=v.site_id AND a.version=v.version
     LEFT JOIN ops_program_endings p ON p.site_id=s.id
-    WHERE (${scopeFilter("s.id")} OR ${shared.sql}) AND (? IS NULL OR s.id=?) AND s.id NOT IN (SELECT site_id FROM ops_removed_sites)
+    WHERE ${visibleResource(v,"events","s.id")} AND (${scopeFilter("s.id")} OR ${shared.sql}) AND (? IS NULL OR s.id=?) AND s.id NOT IN (SELECT site_id FROM ops_removed_sites)
     AND (?=0 OR EXISTS(SELECT 1 FROM ops_groups g WHERE g.site_id=s.id AND ${scopeFilter("g.school_id", "school")}))
     ORDER BY COALESCE(p.ended_at,CASE WHEN COALESCE(v.saved_at,0)>COALESCE(NULLIF(live.published_at,0),first.saved_at,0)
       THEN v.saved_at ELSE COALESCE(NULLIF(live.published_at,0),first.saved_at,0) END) DESC,s.rowid DESC`,
@@ -342,11 +347,22 @@ export function programManagementPath(kind: ProgramKind, id: string) {
 
 function ProgramEditDisclosure({ label, children }: { label: string; children: ReactNode }) {
   return <details className="ops-edit">
-    <summary className="festival-button outlined">
-      <Pencil size={16} aria-hidden="true" /> {label} <ChevronDown className="ops-edit-chevron" size={16} aria-hidden="true" />
+    <summary className="festival-button outlined program-icon" title={label} aria-label={label}>
+      <Pencil size={18} aria-hidden="true" /><span>{label}</span>
     </summary>
     {children}
   </details>;
+}
+
+function ProgramFacts({ facts }: { facts: [string, ReactNode][] }) {
+  return <div className="program-facts">
+    <table aria-label="Thông tin chương trình">
+      <thead><tr>{facts.map(([name]) => <th key={name} scope="col">{name}</th>)}</tr></thead>
+      <tbody><tr>{facts.map(([name, value]) => <td key={name}>
+        <span aria-hidden="true">{name}</span><div>{value}</div>
+      </td>)}</tr></tbody>
+    </table>
+  </div>;
 }
 
 function ProgramCapacity({ registered, capacity }: { registered: number; capacity?: number }) {
@@ -370,21 +386,23 @@ function EventManagement({ v, r }: { v: Viewer; r: DataRow }) {
       <div className="ops-program-head">
         <h2 className="ops-program-title">{info.summary || r.label}</h2>
         <div className="ops-program-head-actions">
-          <span className="admin-status" data-program-state={state}>{label}</span>
           {ops(v) && !ended && Number(r.has_live) === 1 &&
             <RegistrationQrDialog title={s(r.label)} label="Hiện QR chương trình" loadProgramImages={showProgramQr.bind(null, "events", id)} />}
         </div>
       </div>
-      <p className="ops-program-meta"><CalendarDays size={16} aria-hidden="true" /> {r.day} <span>·</span> {r.venue}</p>
-      <ProgramCapacity registered={Number(r.registration_count)} capacity={Number(r.capacity)} />
+      <ProgramFacts facts={[
+        ["Ngày tổ chức", s(r.day).split("-").reverse().join("/")], ["Địa điểm", r.venue],
+        ["Đã đăng ký", <ProgramCapacity registered={Number(r.registration_count)} capacity={Number(r.capacity)} />],
+        ["Trạng thái", <span key="state" className="admin-status" data-program-state={state}>{label}</span>],
+      ]} />
       {!ended && draft && <ProgramReadiness missing={missing} />}
       {!ended && draft && <ProgramEditDisclosure label="Chỉnh sửa nội dung">
         <OperationForm editorial module="events" operation="save" record={id} label="Lưu bản nháp mới"><ProgramFields viewer={v} row={r} /></OperationForm>
       </ProgramEditDisclosure>}
       {Number(r.has_live) === 1 && <p className="supporting">Ngày hội đã công khai, không thể sửa.</p>}
       <div className="admin-row-actions" key={version}>
-        {(draft || scheduled) && <Link className="festival-button outlined" prefetch={false} href={`${adminPath}/xem-truoc/ngay-hoi/${id}`}><Eye size={16} aria-hidden="true" /> Xem trước bản nháp</Link>}
-        {r.has_live===1 && <Link className="festival-button outlined" href={`/ngay-hoi/${id}`}><ArrowUpRight size={14} aria-hidden="true" /> Xem trang công khai</Link>}
+        {(draft || scheduled) && <Link className="festival-button outlined program-icon" title="Xem trước bản nháp" aria-label="Xem trước bản nháp" prefetch={false} href={`${adminPath}/xem-truoc/ngay-hoi/${id}`}><Eye size={16} aria-hidden="true" /></Link>}
+        {r.has_live===1 && <Link className="festival-button outlined program-icon" title="Xem trang công khai" aria-label="Xem trang công khai" href={`/ngay-hoi/${id}`}><ArrowUpRight size={14} aria-hidden="true" /></Link>}
         {!mayPublishDirectly && !ended && draft && reviewState==="draft" && !missing.length &&
           <OperationForm module="events" operation="submit" record={id} version={version} label="Gửi duyệt" buttonIcon={<Send size={14} aria-hidden="true" />} />}
         {ops(v) && !ended && draft && reviewState==="review" && r.author!==v.id && r.submitted_by!==v.id &&
@@ -585,8 +603,14 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
   const access=groupAccess(v);
   const sites=v.role==="school" ? publishedSites().filter(row=>!row.ended_at && events?.has(String(row.id))!==false) :
     rows(`SELECT s.id,s.label FROM ops_sites s LEFT JOIN ops_program_endings p ON p.site_id=s.id
-      WHERE p.ended_at IS NULL AND ${scopeFilter("s.id")} ORDER BY s.day,s.label`,scope);
+      WHERE p.ended_at IS NULL AND ${visibleResource(v,"events","s.id")} AND ${scopeFilter("s.id")} ORDER BY s.day,s.label`,scope);
   const schools = schoolsFor(v);
+  const managersByUnit = new Map<string,string[]>();
+  if (isAdministrator(v)) for (const person of rows(`SELECT u.school_id,a.username FROM ops_staff_units u
+    JOIN ops_staff a ON a.id=u.staff WHERE a.active=1 ORDER BY a.username`)) {
+    const unit=s(person.school_id);
+    managersByUnit.set(unit,[...(managersByUnit.get(unit) ?? []),s(person.username)]);
+  }
   const shared=v.role==="super" && v.scope
     ? {sql:"(g.school_id=? OR g.school_id IN (SELECT school_id FROM ops_zone_schools WHERE zone_id=?))",values:[v.scope,v.scope]}
     : {sql:"1=0",values:[]};
@@ -617,17 +641,17 @@ function Schools({ v, addingUnit }: { v: Viewer; addingUnit?: boolean }) {
       </OperationForm>
     </Block>}
     <Block title="Danh sách trường và đơn vị" action={<div className="zone-actions"><span className="supporting school-directory-count">{schools.length} mục</span>
-        {isSuperAdmin(v) && <Link className="admin-primary" href={adminPath+"?m=schools&view=vung"}><MapPinned size={18} aria-hidden/>Vùng quản lý</Link>}</div>}>
+        {isSuperAdmin(v) && <Link className="admin-primary unit-icon" title="Vùng quản lý" aria-label="Vùng quản lý" href={adminPath+"?m=schools&view=vung"}><MapPinned size={18} aria-hidden/></Link>}</div>}>
       <Table tableClassName="school-directory-table" heads={["Trường hoặc đơn vị", ...(isAdministrator(v) ? ["Tài khoản phụ trách"] : []), "Số đoàn", "Suất đã cấp", ...(canManageUnits ? ["Thao tác"] : [])]} count={schools.length}>
         {schools.map(row => <tr key={row.id} role="row"><td role="cell" className="school-directory-name">{row.label}</td>
-          {isAdministrator(v) && <td role="cell" className="school-directory-creator"><span className="school-directory-mobile-label">Tài khoản phụ trách</span>{row.manager || row.creator || "Chưa ghi nhận"}</td>}
+          {isAdministrator(v) && <td role="cell" className="school-directory-creator"><span className="school-directory-mobile-label">Tài khoản phụ trách</span>{managersByUnit.get(s(row.id))?.join(", ") || row.manager || row.creator || "Chưa ghi nhận"}</td>}
           <td role="cell"><span className="school-directory-mobile-label">Số đoàn</span>{row.group_count ?? schoolTotals.get(s(row.id))?.groups ?? 0}</td>
           <td role="cell"><span className="school-directory-mobile-label">Suất đã cấp</span>{row.issued_count ?? schoolTotals.get(s(row.id))?.issued ?? 0}</td>
           {canManageUnits && <td role="cell" className="school-directory-actions">
             <div className="admin-row-actions">
               {Boolean(row.editable) && <SchoolNameDialog schoolId={s(row.id)} label={s(row.label)} />}
-              {isSuperAdmin(v) && <OperationForm submitDisabled={Boolean(row.deletion_status)} module="schools" operation="school-delete" record={s(row.id)} label="Xóa"
-                buttonTone="danger" buttonIcon={<Trash2 size={14} aria-hidden="true" />}
+              {isSuperAdmin(v) && <OperationForm submitDisabled={Boolean(row.deletion_status)} module="schools" operation="school-delete" iconOnly record={s(row.id)} label="Xóa"
+                buttonTone="danger" buttonIcon={<Trash2 size={17} aria-hidden="true" />}
                 confirmation={{ message: `Xóa “${row.label}” khỏi danh sách trường và đơn vị?`, actionLabel: "Xác nhận xóa" }} />}
             </div>
             {!row.editable ? <span>Chỉ xem</span> : isSuperAdmin(v) && row.deletion_status && <p className="school-directory-delete-note"><LockKeyhole size={13} aria-hidden="true" />
@@ -753,7 +777,7 @@ export function AssessmentCreationForm({ viewer }: { viewer: Viewer }) {
       <AssessmentQuestionTabs />
       {!direct && <p className="supporting">Sau khi lưu, bài đánh giá sẽ được gửi duyệt.</p>}
     </Block>
-    </>}]} />
+    </>}, ...(programUnits(viewer).length ? [{title:"Phân quyền",icon:<ClipboardCheck size={15} aria-hidden/>,content:<ProgramUnitField viewer={viewer}/>}] : [])]} />
   </OperationForm>;
 }
 
@@ -889,16 +913,18 @@ function ContestManagement({ v, r }: { v: Viewer; r: DataRow }) {
       <div className="ops-program-head">
         <h2 className="ops-program-title">{info.summary || r.title}</h2>
         <div className="ops-program-head-actions">
-          <span className="admin-status" data-program-state={state}>{label}</span>
           {ops(v) && published && !ended &&
             <RegistrationQrDialog title={s(r.title)} label="Hiện QR chương trình" loadProgramImages={showProgramQr.bind(null, "contests", id)} />}
         </div>
       </div>
-      <p className="ops-program-meta"><CalendarDays size={16} aria-hidden="true" /> {deadline} · {r.quota} suất chung kết</p>
-      <ProgramCapacity registered={Number(r.registration_count)} />
+      <ProgramFacts facts={[
+        ["Hạn nộp", deadline.replace(/^Hạn nộp /, "")], ["Suất chung kết", r.quota],
+        ["Đã đăng ký", <ProgramCapacity registered={Number(r.registration_count)} />],
+        ["Trạng thái", <span key="state" className="admin-status" data-program-state={state}>{label}</span>],
+      ]} />
       {!ended && !r.approved_at && missing.length > 0 && <ProgramReadiness missing={missing} />}
       {r.approved_at ? <details className="ops-edit">
-        <summary className="festival-button outlined admin-button-refined"><ClipboardCheck size={16} aria-hidden="true" /> Xem thể lệ đã duyệt</summary>
+        <summary className="festival-button outlined program-icon" aria-label="Xem thể lệ đã duyệt" title="Xem thể lệ đã duyệt"><ClipboardCheck size={18} aria-hidden="true" /></summary>
         <p className="ops-wrap">{r.rules}</p>
       </details> :
         !ended && !published && <ProgramEditDisclosure label="Chỉnh sửa nội dung và thể lệ">
@@ -906,7 +932,7 @@ function ContestManagement({ v, r }: { v: Viewer; r: DataRow }) {
         </ProgramEditDisclosure>}
       {published && <p className="supporting">Hạng mục đã công khai, không thể sửa.</p>}
       <div className="admin-row-actions">
-        {!published && <Link className="festival-button outlined" prefetch={false} href={`${adminPath}/xem-truoc/cuoc-thi/${id}`}><Eye size={16} aria-hidden="true" /> Xem trước hạng mục</Link>}
+        {!published && <Link className="festival-button outlined program-icon" title="Xem trước hạng mục" aria-label="Xem trước hạng mục" prefetch={false} href={`${adminPath}/xem-truoc/cuoc-thi/${id}`}><Eye size={16} aria-hidden="true" /></Link>}
         {!mayPublishDirectly && !ended && draft && !missing.length && stillOpen &&
           <OperationForm module="contests" operation="track-submit" record={id} label="Gửi duyệt" buttonIcon={<Send size={14} aria-hidden="true" />} />}
         {!ended && !draft && !missing.length && !r.approved_at && r.author && r.author!==v.id && stillOpen &&
@@ -915,7 +941,7 @@ function ContestManagement({ v, r }: { v: Viewer; r: DataRow }) {
           <><ProgramAction kind="contests" id={id} title={s(r.title)} action="publish" />
             {stillOpen && <ProgramPublicationSchedule kind="contests" id={id} scheduled={false} />}</>}
         {ops(v) && !ended && scheduled && <ProgramPublicationSchedule kind="contests" id={id} scheduled />}
-        {published && <Link className="festival-button outlined" href={`/cuoc-thi/${id}`}><ArrowUpRight size={14} aria-hidden="true" /> Xem trang công khai</Link>}
+        {published && <Link className="festival-button outlined program-icon" title="Xem trang công khai" aria-label="Xem trang công khai" href={`/cuoc-thi/${id}`}><ArrowUpRight size={14} aria-hidden="true" /></Link>}
         {!ended && published && <ProgramAction kind="contests" id={id} title={s(r.title)} action="end" />}
         {mayPublishDirectly && <OperationForm module="contests" operation="delete" record={id}
           label="Xóa hạng mục" buttonTone="danger" buttonIcon={<Trash2 size={14} aria-hidden="true" />} confirmation={{
@@ -1008,6 +1034,7 @@ function Contests({v}:{v:Viewer}) {
           return {
             id: s(r.id), title: s(r.title), quota: Number(r.quota), state, status: label, deadline,
             href: programManagementPath("contests", s(r.id)),
+            workHref: canManageWorkAccess(v) ? workPath("contests", s(r.id)) : undefined,
           };
         })} />}
       </Block>
@@ -1541,9 +1568,11 @@ function Content({ v, category, article, query = "", state }: {
 
 function Staff({ v }: { v: Viewer }) {
   const mayManageSuper = isSuperAdmin(v);
-  const people=rows(`SELECT a.id,a.username,a.label,a.role,a.active,a.scope AS scope_id, (SELECT email FROM ops_contacts WHERE account=a.id) AS email,COALESCE('Vùng · ' || z.label,s.label,h.label) AS scope,
+  const units = programUnits(v).map(unit=>({value:s(unit.id),label:s(unit.label)}));
+  const people=rows(`SELECT a.id,a.username,a.label,a.role,a.active,a.scope AS scope_id,u.school_id AS staff_unit, (SELECT email FROM ops_contacts WHERE account=a.id) AS email,COALESCE(unit.label,'Vùng · ' || z.label,s.label,h.label) AS scope,
     a.role='super' AND p.approved_at IS NULL AS pending, p.staff_id IS NULL AS needs_key, a.password_hash NOT LIKE 'scrypt-v1:%' AS needs_password
     FROM ops_staff a LEFT JOIN ops_super_admins p ON p.staff_id=a.id
+    LEFT JOIN ops_staff_units u ON u.staff=a.id LEFT JOIN ops_schools unit ON unit.id=u.school_id
     LEFT JOIN ops_sites s ON s.id=a.scope LEFT JOIN ops_schools h ON h.id=a.scope
     LEFT JOIN ops_zones z ON z.id=a.scope
     WHERE ?=1 OR a.role IN ('super','administrator','editor')
@@ -1568,7 +1597,7 @@ function Staff({ v }: { v: Viewer }) {
         <div className="ops-grid staff-account-fields">
           <Input name="label" label="Tên hiển thị" value={s(r.label)} />
           <Input name="username" label="Tên đăng nhập" value={s(r.username)} maxLength={64} />
-          <StaffScopeFields roles={regularRoles} defaultRole={s(r.role)} defaultScope={s(r.scope_id)} roleLocked={r.id===v.id} />
+          <StaffScopeFields units={units} unit={s(r.staff_unit)} roles={regularRoles} defaultRole={s(r.role)} defaultScope={s(r.scope_id)} roleLocked={r.id===v.id} />
           <StaffPassword required={Boolean(r.needs_password)} min={staffPasswordMin} max={staffPasswordMax}/>
           <StaffTotpField editing required={Boolean(r.needs_key)}/>
         </div>
@@ -1593,7 +1622,7 @@ function Staff({ v }: { v: Viewer }) {
   <StaffDirectory viewerId={v.id} accounts={accounts.sort((a,b)=>Number(b.id===v.id)-Number(a.id===v.id))} roleLabels={roleLabels}>
     {mayManageSuper && <StaffAccountForm><div className="ops-grid staff-account-fields">
         <Input name="label" label="Tên hiển thị" /><Input name="username" label="Tên đăng nhập" maxLength={64} />
-        <StaffScopeFields roles={regularRoles} initialRole="editor" />
+        <StaffScopeFields units={units} roles={regularRoles} initialRole="editor" />
         <StaffPassword required min={staffPasswordMin} max={staffPasswordMax}/>
         <StaffPhone />
         <StaffTotpField />
@@ -1704,8 +1733,7 @@ export default function Panel({ filters={}, v, module, page, query, category, ar
 }) {
   if(!canViewAdminModule(v,module)) return null;
   switch(module) {
-    case "my-mentor": return <PersonalMentor viewer={v} result={filters.result}/>;
-    case "mentor": return ops(v) ? <MentorPanel viewer={v} filters={filters}/> : null;
+    case "mentor": return hasAdminAccess(v) ? <MentorPanel viewer={v} filters={filters}/> : null;
     case "events": return <Events v={v}/>;
     case "schools": return zonesPage && isSuperAdmin(v) ? <SchoolZones v={v} zoneTab={zoneTab} zoneId={zoneId} schools={schoolsFor(v)} /> : <Schools v={v} addingUnit={addingUnit} />;
     case "experiences": return <section className="ops-block"><ExperiencePanel v={v} f={filters}/></section>;

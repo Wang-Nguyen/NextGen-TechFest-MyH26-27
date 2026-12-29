@@ -22,106 +22,50 @@ async function confirmBack(page: Page) {
   await page.getByRole("button", { name: "Xác nhận trở lại", exact: true }).click();
 }
 
-test("manages mentors from the directory and opens registrations separately", async ({ page }, testInfo) => {
-  const expect = test.expect.configure({ timeout: 30000 });
-  const admin = "/quyen-quan-tri-admin";
-  const directory = admin + "?m=mentor";
-  await page.goto(admin);
+test("participant books a published activity and BTC assigns an external Mentor",async({page})=>{
+  const root="/quyen-quan-tri-admin";
+  await page.goto(root);
   await loginOwner(page);
-  await expect(page.getByRole("heading", { name: "Tổng quan" })).toBeVisible();
-  const adminNav = page.getByRole("navigation", { name: "Chức năng quản trị" });
-  await expect(adminNav.getByRole("link", {name:"Mentor", exact:true})).toHaveCount(0);
-  await adminNav.getByRole("link", {name:"Đặt lịch Mentor", exact:true}).click();
-  await expect(page).toHaveURL(directory);
-  await page.getByRole("link", { name: "Lịch đăng ký", exact: true }).click();
-  await expect(page).toHaveURL(admin + "/mentor/lich-hen");
-  const backToMentors = page.getByRole("link", { name: "Trở lại quản lý Mentor" });
-  await expect(backToMentors).toHaveText("Trở lại");
-  await expect(backToMentors).toHaveCSS("border-top-style", "solid");
-  await backToMentors.click();
-  await confirmBack(page);
-  await expect(page).toHaveURL(directory);
-  await page.getByRole("link", { name: "Thêm Mentor" }).click();
-  await expect(page).toHaveURL(admin + "/mentor/tao");
-  const name = "Mentor An " + randomUUID().slice(0, 6);
-  await page.fill(".mentor-form [name=name]", name);
-  await page.fill("[name=specialty]", "Khởi nghiệp");
-  await page.fill("[name=bio]", "Hỗ trợ phát triển sản phẩm.");
-  await page.setInputFiles("[name=photo]", {
-    name: "avatar.png", mimeType: "image/png",
-    buffer: await sharp({ create: { width: 40, height: 40, channels: 3, background: "#4268ad" } }).png().toBuffer(),
-  });
-  await page.getByRole("button", { name: "Tạo hồ sơ Mentor" }).click();
-  await confirmSave(page);
-  const row = page.getByRole("row").filter({ hasText: name });
-  await expect(row).toBeVisible();
-  await expect(row.locator("img")).toHaveJSProperty("naturalWidth", 320);
-  for (const width of [375, 1280]) {
-    await page.setViewportSize({ width, height: 850 });
-    await expect(page.getByRole("link", { name: "Xem " + name })).toBeInViewport();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-    await page.screenshot({ path: testInfo.outputPath(`mentor-${width}.png`), animations: "disabled" });
+  await expect(page.getByRole("heading",{name:"Tổng quan"})).toBeVisible();
+  const db=new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  const id=randomUUID();
+  db.prepare("INSERT INTO ops_sites VALUES(?,?,'Hội trường','2098-04-17',10,'published')").run(id,'Ngày hội công nghệ');
+  db.prepare("INSERT INTO ops_site_versions(site_id,version,label,venue,day,capacity,published_at) VALUES(?,1,?,'Hội trường','2098-04-17',10,1)").run(id,'Ngày hội công nghệ');
+  const agenda=JSON.stringify(['09:00','10:00'].map(time=>({time,day:'2098-04-17',title:'Tư vấn nghề nghiệp',location:'Hội trường A'})));
+  db.prepare("INSERT INTO ops_site_editorial VALUES(?,1,?)").run(id,JSON.stringify({agenda}));db.close();
+  await page.goto('/dang-nhap');
+  await mockSignIn(page,{email:randomUUID()+'@gmail.com',objectId:randomUUID()});
+  await page.getByRole('button',{name:googleButton}).click();
+  await completeAccount(page);
+  await page.goto('/dat-lich');
+  await expect(page.locator(".slot-days")).toBeVisible();
+  while(!await page.locator('[aria-label="Ngày 17 tháng 4 năm 2098"]').count()){
+    await page.getByRole("button",{name:"Tháng tiếp theo"}).click({timeout:5000});
   }
-  await row.getByTitle("Xem hồ sơ").click();
-  await expect(page.locator(".mentor-read-bio")).toBeVisible();
-  await page.getByRole("link", { name: "Trở lại danh sách Mentor" }).click();
-  await confirmBack(page);
-  await expect(page).toHaveURL(directory);
-  await row.getByTitle("Sửa hồ sơ và lịch").click();
-  await expect(page.locator(".mentor-form [name=name]")).toHaveValue(name);
-  const schedule = page.locator(".mentor-slot-form");
-  const saveMentor = page.getByRole("button", { name: "Lưu", exact: true });
-  await expect(page.locator(".mentor-profile-form button[type=submit], .mentor-profile-form button:not([type])")).toHaveCount(1);
-  await schedule.locator("[name=day]").fill("2099-05-20");
-  await saveMentor.click();
-  await expect(schedule.locator("[name=start]")).toBeFocused();
-  await expect(page.locator(".delete-dialog[open]")).toHaveCount(0);
-  await schedule.locator("[name=start]").fill("09:00");
-  await schedule.locator("[name=end]").fill("10:00");
-  await schedule.locator("[name=venue]").fill("Phòng tư vấn");
-  await saveMentor.click();
-  const prompt = page.getByRole("dialog", { name: "Lưu hồ sơ Mentor?" });
-  for (const width of [1280, 375]) {
-    await page.setViewportSize({ width, height: 850 });
-    await expect(prompt).toHaveCSS("background-color", "rgb(255, 255, 255)");
-    await expect(prompt.locator(".delete-actions")).toHaveCSS("background-color", "rgb(255, 255, 255)");
-    await expect(prompt.getByRole("button", { name: "Xác nhận lưu" })).toHaveCSS("background-color", "rgb(65, 79, 160)");
-    await prompt.screenshot({ path: testInfo.outputPath(`confirm-slot-${width}.png`), animations: "disabled" });
-  }
-  await prompt.getByRole("button", { name: "Hủy" }).click();
-  await page.fill("[name=specialty]", "Thiết kế sản phẩm");
-  await expect(schedule.locator("[name=venue]")).toHaveValue("Phòng tư vấn");
-  await expect(page.locator(".mentor-form [name=specialty]")).toHaveValue("Thiết kế sản phẩm");
-  await page.getByRole("link", { name: "Trở lại", exact: true }).click();
-  await page.getByRole("button", { name: "Tiếp tục chỉnh sửa" }).click();
-  await expect(page.locator(".mentor-form [name=specialty]")).toHaveValue("Thiết kế sản phẩm");
-  await expect(schedule.locator("[name=venue]")).toHaveValue("Phòng tư vấn");
-  for (const width of [375, 1280]) {
-    await page.setViewportSize({ width, height: 850 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-    await page.screenshot({ path: testInfo.outputPath(`edit-mentor-${width}.png`), animations: "disabled", fullPage: true });
-  }
-  await saveMentor.click();
-  await confirmSave(page);
-  await expect(page.locator(".mentor-notice")).toContainText("Đã lưu");
-  await expect(page.locator(".mentor-slot-row")).toContainText("Phòng tư vấn");
-  await expect(schedule.locator("[name=day]")).toHaveValue("");
-  await page.fill(".mentor-profile-fields [name=bio]", "Cố vấn thiết kế sản phẩm.");
-  await saveMentor.click();
-  await Promise.all([
-    page.waitForResponse(response => response.request().method() === "POST" && response.url().includes("/mentor/")),
-    confirmSave(page),
-  ]);
-  await expect(page.locator(".mentor-slot-row")).toHaveCount(1);
-  await page.goto("/dat-lich");
-  const card = page.locator(".booking-mentor-card").filter({ hasText: name });
-  await expect(card).toContainText("Thiết kế sản phẩm");
-  await expect(card).toContainText("Cố vấn thiết kế sản phẩm.");
-  expect((await card.boundingBox())!.width).toBeLessThanOrEqual(360);
-  await page.goto(directory);
-  page.once("dialog", dialog => dialog.accept());
-  await row.getByRole("button", { name: "Xóa " + name }).click();
-  await expect(row).toHaveCount(0);
+  await page.locator('[aria-label="Ngày 17 tháng 4 năm 2098"]').first().click({timeout:6000});
+  await page.locator('.consultation-main select').selectOption({index:1});
+  await page.locator('.consultation-steps button').nth(1).click();
+  await page.locator('.consultation-main select').selectOption({index:1});
+  await page.getByText("09:00",{exact:true}).first().click();
+  await page.locator(".consultation-steps button").last().click();
+  await page.locator(".consultation-summary button").last().click();
+  await expect(page.locator('input[name=time]').first()).toBeChecked();
+
+  await page.locator('.consultation-actions .booking-submit').click();
+
+  await page.locator('.consultation-actions .booking-submit').click();
+  await expect(page.locator('.booking-my-card')).toContainText('Chờ BTC',{timeout:8000});
+  await page.goto(root+'?m=mentor');
+  await expect(page.locator('.roster-assign')).toHaveCount(1,{timeout:9000});
+  await page.locator('.roster-assign input[name=mentor]').fill('Trần Minh');
+  await page.locator('.roster-assign button').click();
+  await expect(page.getByText('Đã lưu phân công.')).toBeVisible({timeout:9000});
+  expect((await page.request.get(root+'/mentor/xlsx')).status()).toBe(200);
+  await page.goto('/dat-lich');
+  await expect(page.locator('.booking-my-card')).toContainText('Trần Minh');
+  page.once('dialog',d=>d.accept());
+  await page.locator('.booking-cancel-button').click();
+  await expect(page.locator('.booking-my-card')).toHaveCount(0,{timeout:8000});
 });
 
 test("activity summary and submission QR fit desktop and mobile", async ({page}, info) => {
@@ -2847,7 +2791,7 @@ test("experience photo upload, draft, review and release",async({page,browser,ba
   }finally{await staff.close();}
 });
 
-test("staff signs in with TOTP and sees only personal Mentor tools", async ({page},info)=>{
+test("mentor staff cannot access consultation assignments", async ({page},info)=>{
   const path="/quyen-quan-tri-admin";
   await page.goto(path);
   const database=new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
@@ -2880,41 +2824,41 @@ test("staff signs in with TOTP and sees only personal Mentor tools", async ({pag
   await input.fill(password);
   await page.fill("[name=code]",String(pin).padStart(6,"0"));
   await page.getByRole("button",{name:"Đăng nhập",exact:true}).click();
-  await expect(page.locator("nav a[href$='?m=my-mentor']")).toBeVisible({timeout:30000});
-  await expect(page.locator("a[href$='?m=mentor'], a[href$='?m=participants']")).toHaveCount(0);
-  await expect(page.locator("nav a[href$='?m=news-categories'], nav a[href$='?m=news-review']")).toHaveCount(0);
-  for (const key of ["news-review","news-categories"]) {
-    await page.goto(path+"?m="+key);
+  await expect(page.locator(".admin-totp [role=alert]")).toBeVisible();
+  await page.goto(path+"?m=mentor");
+  await expect(page.locator(".consultation-roster")).toHaveCount(0);
+  expect((await page.request.get(path+"/mentor/xlsx")).status()).toBe(403);
+});
+
+test("editor cannot access consultation roster or export",async({page})=>{
+  const root="/quyen-quan-tri-admin";
+  await page.goto(root);
+  const database=new DatabaseSync(process.env.PLAYWRIGHT_DATABASE!);
+  const user=randomUUID(),password=randomUUID();
+  try {
+    database.prepare("INSERT INTO ops_staff VALUES(?,?,?,?,?,?,1)").run(user,user,"Biên tập viên",await hashPassword(password),"editor",null);
+    database.prepare("INSERT INTO ops_super_admins(staff_id,totp_secret) VALUES(?,?)").run(user,"A".repeat(32));
+  } finally {database.close()}
+  const counter=Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)));
+  const mac=createHmac("sha1",Buffer.alloc(20)).update(counter).digest();
+  await page.fill("[name=username]",user);
+  await page.fill("[name=password]",password);
+  await page.fill("[name=code]",String((mac.readUInt32BE(mac[19]&15)&0x7fffffff)%1000000).padStart(6,"0"));
+  await page.getByRole("button",{name:"Đăng nhập",exact:true}).click();
+  await expect(page.locator("nav a[href$='?m=content']").first()).toBeVisible();
+  await expect(page.locator("nav a[href$='?m=mentor'],nav a[href$='?m=participants']")).toHaveCount(0);
+  for(const key of ["mentor","news-review","news-categories","reports"]){
+    await page.goto(root+"?m="+key);
     await expect(page.getByRole("alert").filter({hasText:"Bạn không có quyền"})).toBeVisible();
   }
-  await page.goto(path+"?m=reports");
-  await expect(page.getByText(/Bạn không có quyền truy cập mục này/)).toBeVisible();
-  expect((await page.request.get(path+"/bao-cao/csv")).status()).toBe(403);
-  await page.goto(path+"?m=content&bai=tao");
-  await expect(page.getByRole("radio",{name:"Xuất bản",exact:true})).toHaveCount(0);
-  await expect(page.getByText(/Bạn không có quyền truy cập mục này/)).toBeVisible();
-  await page.goto(path+"?m=my-mentor");
-  await expect(page.locator(".mentor-form [name=name]")).toHaveValue("Nhân sự");
-  await page.fill("[name=specialty]","Robot");
-  await page.fill("[name=bio]","Hỗ trợ dự án");
-  await page.setInputFiles("[name=photo]",{
-    name:"profile.png",mimeType:"image/png",
-    buffer:await sharp({create:{width:32,height:32,channels:3,background:"blue"}}).png().toBuffer()
-  });
-  await page.locator(".mentor-form button[value=create]").click();
-  await confirmSave(page);
-  await expect(page.locator(".mentor-notice")).toContainText("Đã lưu");
-  await page.goto(path+"?m=mentor");
-  await expect(page.locator(".mentor-admin")).toHaveCount(0);
-  await page.goto(path+"/mentor/lich-hen");
-  await expect(page).not.toHaveURL(path+"/mentor/lich-hen");
-  expect((await page.request.get(path+"/mentor/xlsx")).status()).toBe(403);
+  for(const url of ["/mentor/xlsx","/bao-cao/csv"]) expect((await page.request.get(root+url)).status()).toBe(403);
 });
 
 test("booking guide and activity controls adapt to the viewport", async ({page},info)=>{
   const path="/quyen-quan-tri-admin";
   await page.goto("/dat-lich");
-  const guide=page.locator(".booking-how");
+  const guide=page.locator(".consultation-steps");
   await expect(guide.locator("li")).toHaveCount(3);
   for(const width of [1500,375]){
     await page.setViewportSize({width,height:900});
@@ -3213,7 +3157,7 @@ test("program work is scoped to a program and assigns only selected people",asyn
     for(const path of ["/chuong-trinh/tao/ngay-hoi","/chuong-trinh/tao/cuoc-thi","/bai-danh-gia/tao"]) {
       await page.goto(root+path);
       const tab=page.getByRole("button",{name:"Phân quyền công việc"});
-      if(!path.endsWith("/ngay-hoi")) {
+      if(path.endsWith("/bai-danh-gia/tao")) {
         await expect(page.locator("main")).toBeVisible();
         await expect(tab).toHaveCount(0);
         continue;
@@ -3368,7 +3312,7 @@ test("all staff roles have scoped navigation and restricted report downloads", a
   } finally {database.close();}
 });
 
-for(const role of ["super","administrator"]) test(role+" can manage another mentor profile", async ({page})=>{
+for(const role of ["super","administrator"]) test(role+" can access booking roster without profile editing", async ({page})=>{
   const root="/quyen-quan-tri-admin";
   await page.goto(root);
   await loginOwner(page);
@@ -3395,12 +3339,11 @@ for(const role of ["super","administrator"]) test(role+" can manage another ment
     for(const width of [1366,375]){
       await page.setViewportSize({width,height:820});
       await page.goto(root+"?m=mentor");
-      const actions=page.locator(".mentor-row-actions").filter({has:page.locator('a[href*="'+id+'"]')});
-      await expect(actions.locator("a,button")).toHaveCount(3);
-      await expect(actions.locator("a").first()).toHaveAttribute("title","Xem hồ sơ");
-      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      await expect(page.locator(".consultation-roster")).toBeVisible();
+      await expect(page.getByRole("link",{name:"Thêm Mentor"})).toHaveCount(0);
       await page.goto(root+"/mentor/"+id);
-      await expect(page.locator(".mentor-form [name=name]")).toBeVisible();
+      await expect(page.locator(".consultation-roster")).toBeVisible();
+      await expect(page.locator(".mentor-form")).toHaveCount(0);
     }
   } finally {
     db.prepare("DELETE FROM ops_mentor_owners WHERE mentor=?").run(id);

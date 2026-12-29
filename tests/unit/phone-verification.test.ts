@@ -69,6 +69,11 @@ it("limits invalid codes and expires challenges", async () => {
   expect(fetch).toHaveBeenCalledTimes(6);
 });
 
+it("rejects an unlinked recovery number before contacting the SMS provider", async()=>{
+  await expect(requestReset(phone,"first")).resolves.toContain("Không tìm thấy tài khoản quản trị");
+  expect(fetch).not.toHaveBeenCalled();
+});
+
 it("binds staff password recovery to the browser and verified phone, and consumes it once", async()=>{
   rows("SELECT 1");
   const conn=db();
@@ -76,7 +81,7 @@ it("binds staff password recovery to the browser and verified phone, and consume
   conn.prepare("INSERT INTO ops_super_admins(staff_id,totp_secret) VALUES('a',?)").run("A".repeat(32));
   conn.prepare("INSERT INTO ops_staff_phones VALUES('a',?,?)").run(phone,Date.now());
   const old=startStaffSession("a");
-  await requestReset(phone,"first");
+  await expect(requestReset(phone,"first")).resolves.toBeUndefined();
   expect(await resetByPhone(phone,"first","new-password")).toBeUndefined();
   expect(await verifyReset(phone,"wrong","123456","second")).toBe(false);
   expect(await verifyReset(phone,"first","123456","second")).toBe(true);

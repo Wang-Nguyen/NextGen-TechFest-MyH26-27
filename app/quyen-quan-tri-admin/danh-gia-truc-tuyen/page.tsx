@@ -1,3 +1,4 @@
+import { ProgramUnitField } from "../program-work";
 import { Files, ListChecks, Plus } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -46,6 +47,7 @@ export default async function OnlineAssessmentAdmin() {
               <input name="title" maxLength={160} placeholder="Để trống để dùng tên mẫu" />
             </label>
 
+            <ProgramUnitField viewer={viewer}/>
           </AdminAssessmentForm>
         </RowDetailsDialog>
         <Link className="festival-button filled admin-button-refined" href={documentAssessmentCreation.href}>

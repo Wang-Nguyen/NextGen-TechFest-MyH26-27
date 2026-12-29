@@ -1,8 +1,21 @@
+export const programWordLimit = 50_000;
+
+export function programWordError(value: string) {
+  if (value.includes("\0")) return "Nội dung chứa ký tự không hợp lệ.";
+  if (value.length <= programWordLimit * 2) return "";
+  const words = /\S+/g;
+  let count = 0;
+  while (words.test(value)) {
+    if (++count > programWordLimit) return "Nhập tối đa 50.000 từ.";
+  }
+  return "";
+}
+
 export const eventFields = [
   ["summary", 240], ["description", 6000], ["organizer", 160], ["audience", 320],
-  ["agenda", 24000], ["participation", 3000], ["preparation", 3000], ["contact", 500],
+  ["agenda", 24000], ["participation", "words"], ["preparation", "words"], ["contact", 500],
   ["mapUrl", 1000], ["coverUrl", 1000], ["coverAlt", 160],
-  ["endDay", 10], ["coorganizers", 500], ["highlights", 3000],
+  ["endDay", 10], ["coorganizers", 500], ["highlights", "words"],
   ["registrationUrl", 1000], ["registrationClose", 16], ["fee", 9],
   ["accessibility", 2000], ["faq", 4000], ["documentUrl", 1000],
 ] as const;
@@ -10,9 +23,9 @@ export const eventFields = [
 export const contestFields = [
   ["summary", 240], ["description", 6000], ["organizer", 160], ["audience", 320],
   ["format", 12], ["teamMin", 3], ["teamMax", 3], ["milestones", 5000], ["submission", 4000],
-  ["rubric", 4000], ["prizes", 3000], ["contact", 500],
+  ["rubric", 4000], ["prizes", "words"], ["contact", 500],
   ["registrationUrl", 1000], ["rulesUrl", 1000], ["coverUrl", 1000], ["coverAlt", 160],
-  ["coorganizers", 500], ["theme", 3000], ["rounds", 24000], ["registrationOpen", 16],
+  ["coorganizers", 500], ["theme", "words"], ["rounds", 24000], ["registrationOpen", 16],
   ["registrationClose", 16], ["fee", 9], ["venue", 300], ["appeals", 2000],
   ["faq", 4000], ["documentUrl", 1000],
 ] as const;

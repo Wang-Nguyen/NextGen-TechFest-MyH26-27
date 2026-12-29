@@ -1,3 +1,4 @@
+import { consultationOptions, consultationList, requestConsultation, assignConsultation } from "../../lib/consultations";
 import { sendBookingMail } from "../../lib/booking-mail";
 import { changeStaffSecurity } from "../../lib/staff-security";
 import { createHmac } from "node:crypto";
@@ -406,4 +407,30 @@ it("moves an appointment atomically, sends one email and records consultation",a
   vi.mocked(Date.now).mockReturnValue(Number(mentorSlots()[1].starts));
   expect(manageMentor(admin,action)).toBe(true);
   expect(mentorSlots()[1].consultation).toBe("done");
+});
+
+it("books published activities without a mentor profile and protects assignments", async ()=>{
+  const email="student@example.com";
+  const site="test-event";
+  const day="2027-04-17";
+  database.prepare("INSERT INTO ops_sites VALUES(?,?,'Hall',?,1,'published')").run(site,"TechFest",day);
+  database.prepare("INSERT INTO ops_site_versions(site_id,version,label,venue,day,capacity,published_at) VALUES(?,1,?,'Hall',?,1,1)").run(site,"TechFest",day);
+  const agenda=JSON.stringify(["09:00","10:00"].map(time=>({day,time,title:"Robotics",location:"Hall A"})));
+  database.prepare("INSERT INTO ops_site_editorial VALUES(?,1,?)").run(site,JSON.stringify({agenda}));
+  const [a,b]=consultationOptions().filter(o=>o.site===site);
+  expect(requestConsultation(email,"forged")).toBe(false);
+  expect(requestConsultation(email,a.key)).toBe(true);
+  expect(requestConsultation(email,a.key)).toBe(false);
+  const id=String(consultationList(email)[0].id);
+  expect(assignConsultation({...admin,role:"mentor"},id,0,"Alice",false)).toBe(false);
+  expect(assignConsultation(admin,id,0,"Alice",false)).toBe(true);
+  expect(assignConsultation(admin,id,0,"Bob",false)).toBe(false);
+  expect(consultationList(email)[0].assigned).toBe("Alice");
+  expect(requestConsultation(email,b.key,id)).toBe(true);
+  expect(consultationList(email)).toHaveLength(1);
+  expect(consultationList(email)[0].starts).toBe(b.starts);
+  expect((await sendBookingMail()).sent).toBe(1);
+  expect(requestConsultation(email,"",String(consultationList(email)[0].id),true)).toBe(true);
+  expect(consultationList(email)).toHaveLength(0);
+  expect(consultationOptions().filter(o=>o.site===site)).toHaveLength(2);
 });

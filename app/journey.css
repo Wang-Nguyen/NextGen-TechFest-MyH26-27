@@ -1,0 +1,116 @@
+.journey-sky, .journey-faq {
+  isolation: isolate;
+  position: relative;
+  color: #111952;
+  background: linear-gradient(180deg,#fff 4%,#f3eeff 40%,#a884ff 76%,#6950ef);
+}
+.journey-sky::before, .journey-faq::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url("/techfest/journey/wave.svg") center bottom / 100% 72% no-repeat;
+  pointer-events: none;
+}
+.journey-header { text-align:center; padding-block: 24px 54px; }
+.journey-header .breadcrumb { justify-content:flex-start; margin:0 0 clamp(28px,4vw,62px); }
+.journey-header .breadcrumb a { color:#193dba; }
+.festival-page .journey-header .breadcrumb [aria-current] { color:#a53800; }
+.journey-header h1, .journey-benefits h2, .journey-steps h2, .journey-faq h2 {
+  margin:0 auto;
+  font-size:clamp(1.65rem,3.5vw,3.25rem);
+  font-weight:800;
+  line-height:1.23;
+  text-align:center;
+  text-wrap:balance;
+  letter-spacing:-.045em;
+  text-transform:uppercase;
+  color:#3220b5;
+  background:linear-gradient(105deg,#0036df 22%,#4010dc 52%,#8316da 78%);
+  background-clip:text;
+  -webkit-text-fill-color:transparent;
+}
+.journey-header > p { max-width:650px; margin:16px auto 0; line-height:1.65; font-size:clamp(1rem,1.35vw,1.2rem); text-wrap:balance; }
+.journey-header .action-row { display:flex; flex-wrap:wrap; justify-content:center; margin:30px auto 0; gap:12px; }
+.journey-header .festival-button { min-height:48px; min-width:144px; border-radius:10px; }
+.journey-header .festival-button.outlined { background:white; color:#152180; }
+.journey-tests { padding-bottom:clamp(38px,5vw,78px); scroll-margin-top:110px; }
+.journey-tests .program-directory-header { align-items:center; }
+.journey-tests .journey-list-title { margin:0; font-size:1.35rem; color:#161455; }
+.journey-tests .program-directory:not(:has(.program-search)) { text-align:center; }
+.journey-tests .program-directory:not(:has(.program-search)) .program-directory-header { display:none; }
+.journey-tests .program-directory-footer[data-empty] { color:#171051; margin:0 auto 16px; justify-content:center; }
+.journey-tests .program-directory-footer[data-empty] p { color:#171051; }
+.journey-tests .assessment-card.tile {
+  border:1px solid #fff; border-radius:22px; background:linear-gradient(120deg,#fffffffa,#f5f3ffea);
+  padding:clamp(20px,2.3vw,36px); box-shadow:0 12px 30px #3413851c;
+}
+.journey-tests .assessment-category-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:22px; }
+.journey-tests .assessment-category-grid .assessment-card h3 { margin:16px 0 8px; font-size:1.4rem; }
+.journey-tests .assessment-category-grid .assessment-card p { line-height:1.6; margin-bottom:0; }
+.journey-benefits,.journey-steps { padding-block:clamp(44px,6vw,94px); }
+.journey-benefits h2,.journey-steps h2,.journey-faq h2 { font-size:clamp(1.5rem,3vw,2.75rem); margin-bottom:clamp(26px,3.2vw,48px); }
+.journey-benefits > div,.journey-steps ol { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:20px; }
+.journey-benefits article { background:#eeeaff; text-align:center; padding:32px 18px; border-radius:22px; }
+.journey-benefits article:nth-child(2) { background:#e6f3ff; }
+.journey-benefits article:nth-child(3) { background:#fff2de; }
+.journey-benefits article:nth-child(4) { background:#e1faf4; }
+.journey-benefits img { object-fit:contain; width:clamp(68px,7vw,100px); height:clamp(68px,7vw,100px); margin:auto; }
+.journey-benefits h3,.journey-steps h3 { font-size:1.12rem; margin:18px 0 8px; color:#16183c; }
+.journey-benefits p,.journey-steps p { margin:0; font-size:.95rem; line-height:1.6; color:#424462; }
+.journey-steps { padding-top:0; }
+.journey-steps ol { position:relative; grid-template-columns:repeat(3,minmax(0,1fr)); padding:0; margin:0; list-style:none; text-align:center; counter-reset:step; }
+.journey-steps li { counter-increment:step; position:relative; }
+.journey-steps ol::before { content:""; position:absolute; top:23px; width:100%; height:3px; background:linear-gradient(90deg,#433dff,#7329e4); }
+.journey-steps li::before { display:grid; place-items:center; width:48px; height:48px; margin:auto; border-radius:50%; background:#422de7; color:white; font-weight:800; content:counter(step,decimal-leading-zero); }
+.journey-faq { padding-block:36px clamp(56px,6vw,92px); background:linear-gradient(white,#ede6ff 30%,#aa7cff 72%,#8995ff); }
+.journey-faq .faq-list { display:grid; gap:14px; max-width:1060px; margin:auto; border:0; }
+.journey-faq .faq-list details { padding:0 22px; background:#fff; border-radius:14px; border:1px solid #e3e6ff; }
+.journey-faq .faq-list details[open] { background:linear-gradient(105deg,#044bd4,#3714be); border-color:transparent; }
+.journey-faq .faq-list details[open] :is(summary,p),.journey-faq .faq-list details[open] summary::after { color:white; }
+.journey-faq .faq-list details p { margin:0; padding:0 4px 20px; line-height:1.65; }
+.booking-page .journey-sky { background:linear-gradient(#fff 5%,#f6f2ff 48%,#d4bdff 77%,#9771ff); }
+.booking-page .journey-header { padding-bottom:clamp(60px,7vw,106px); }
+.journey-calendar { display:block; width:min(76%,450px); height:auto; margin:0 auto 20px; mix-blend-mode:multiply; }
+.booking-page .booking-content { gap:24px; }
+.booking-page .booking-zone { margin:0; }
+.booking-page .booking-how ol { margin:0; }
+.booking-page .booking-how li { align-items:center; }
+.booking-page .booking-how h3 { margin:0; }
+.booking-page .home-join {
+  position:relative; isolation:isolate; text-align:center; color:white; background:#3016c4 url('/techfest/home/join.webp') center/cover;
+  width:min(90%,1280px); margin:0 auto clamp(48px,8vw,120px); padding:clamp(44px,5vw,80px) 12px; border-radius:32px;
+}
+.booking-page .home-join .join-art { position:absolute; inset:0; background:url('/techfest/home/join-icons.webp') center/contain no-repeat; z-index:-1; pointer-events:none; }
+.booking-page .home-join .container { display:block; width:min(65%,620px); }
+.booking-page .home-join h2 { color:white; font-size:clamp(1.55rem,3vw,2.8rem); line-height:1.3; text-transform:uppercase; text-wrap:balance; margin:18px 0 10px; }
+.booking-page .home-join p { color:white; }
+.booking-page .home-join .action-row { margin-top:28px; justify-content:center; }
+.festival-page.booking-page .home-join .festival-button.filled { background:white; color:#19217f; }
+@media(max-width:900px) {
+  .journey-benefits > div { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:640px) {
+  .journey-header .festival-button { min-width:0; flex:1 1 auto; padding-inline:10px; }
+  .journey-header { padding-bottom:30px; }
+  .journey-benefits > div,.journey-steps ol,.journey-tests .assessment-category-grid { grid-template-columns:minmax(0,1fr); gap:14px; }
+  .journey-benefits article { display:grid; grid-template-columns:68px 1fr; column-gap:16px; padding:18px 14px; text-align:left; }
+  .journey-benefits img { grid-row:span 2; }
+  .journey-benefits h3,.journey-steps h3 { margin:0 0 6px; }
+  .journey-steps ol { text-align:left; }
+  .journey-steps ol::before { left:23px; width:2px; height:calc(100% - 54px); }
+  .journey-steps li { padding-left:64px; min-height:54px; }
+  .journey-steps li::before { position:absolute; left:0; }
+  .journey-faq .faq-list details { padding-inline:12px; }
+  .booking-page .home-join .container { width:95%; }
+  .booking-page .home-join .join-art { display:none; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .journey-calendar { animation:journey-arrival .55s ease-out; }
+  .journey-benefits img { transition:transform .25s ease; }
+  .journey-benefits article:hover img { transform:translateY(-5px) rotate(-3deg); }
+  @keyframes journey-arrival { from { opacity:0; transform:translateY(12px); } }
+}
+@media(forced-colors:active) {
+  .journey-header h1,.journey-benefits h2,.journey-steps h2,.journey-faq h2 { -webkit-text-fill-color:currentColor; }
+}
