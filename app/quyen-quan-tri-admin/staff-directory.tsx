@@ -45,7 +45,7 @@ export function StaffScopeFields({ units, unit, roles, defaultRole, defaultScope
       <OperationFieldError name="role" />
     </OperationField>}
     {!roleLocked && <OperationField required={false} className="staff-unit-field"><span>Đơn vị</span>
-      <select name="staffUnit" multiple disabled={role==="super"} defaultValue={role==="super" ? [] : selectedUnits} key={role==="super" ? "global" : unit} aria-describedby="staff-unit-help">
+      <select name="staffUnit" multiple={role==="super"} disabled={role==="super"} defaultValue={role==="super" ? [] : selectedUnits.slice(0,1)} key={role+":"+unit} aria-describedby="staff-unit-help">
         {role!=="super" && units.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}
       </select>
       <small id="staff-unit-help">Có thể chọn nhiều đơn vị. Tài khoản chỉ truy cập các đơn vị đã chọn.</small>
@@ -354,7 +354,7 @@ export default function StaffDirectory({ accounts, roleLabels, children, viewerI
               <span><strong>{account.name}</strong>{account.id===viewerId && <><br/><small>Tài khoản của bạn</small></>}{account.email && <><br/><small>{account.email}</small></>}{account.needsPassword && <><br/><small>Cần cấp mật khẩu</small></>}{account.needsKey && <><br/><small>Cần cấp khóa TOTP</small></>}</span>
             </div></td>
             <td><span className="admin-role-badge" data-role={account.role}>{roleLabels[account.role]}</span></td>
-            <td>{account.scope}</td>
+            <td><div className="admin-unit-chips">{account.scope.split(",").map(unit => <span className="admin-unit-chip" key={unit.trim()}>{unit.trim()}</span>)}</div></td>
             <td><span className="admin-status" data-active={account.status === "active"} data-program-state={account.status === "pending" ? "review" : undefined}>{statusLabels[account.status]}</span></td>
             <td>
               {account.signInLink && <SchoolLink url={account.signInLink} />}

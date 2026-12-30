@@ -574,7 +574,7 @@ function saveStaffUnit(viewer:Viewer, staff:string, role:string, form:FormData) 
   requireRule(isSuperAdmin(viewer));
   const eligible=role==="administrator" || role==="editor";
   if (eligible && !form.has("staffUnit")) return;
-  const units=[...new Set(form.getAll("staffUnit").map(String).filter(Boolean))];
+  const units=[...new Set(form.getAll("staffUnit").map(String).filter(Boolean))].slice(0, role === "super" ? undefined : 1);
   for (const unit of units) requireRule(eligible && one("SELECT 1 FROM ops_schools WHERE id=?",unit),"Chọn đơn vị hợp lệ cho tài khoản quản trị.","staffUnit");
   run("DELETE FROM ops_staff_units WHERE staff=?",staff);
   for (const unit of units) run("INSERT INTO ops_staff_units VALUES(?,?)",staff,unit);
