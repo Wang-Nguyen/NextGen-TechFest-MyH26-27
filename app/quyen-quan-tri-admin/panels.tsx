@@ -1637,7 +1637,7 @@ function Staff({ v }: { v: Viewer }) {
         <Input name="label" label="Tên hiển thị" /><Input name="username" label="Tên đăng nhập" maxLength={64} />
         <StaffScopeFields units={units} roles={regularRoles} initialRole="editor" />
         <StaffPassword required min={staffPasswordMin} max={staffPasswordMax}/>
-        <StaffPhone />
+        <StaffPassword required min={staffPasswordMin} max={staffPasswordMax} name="confirmPassword" label="Xác nhận mật khẩu" hint="Nhập lại mật khẩu" />
         <StaffTotpField />
     </div></StaffAccountForm>}
   </StaffDirectory></>;
