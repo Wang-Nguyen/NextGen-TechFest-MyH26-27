@@ -1610,7 +1610,7 @@ function Staff({ v }: { v: Viewer }) {
         <div className="ops-grid staff-account-fields">
           <Input name="label" label="Tên hiển thị" value={s(r.label)} />
           <Input name="username" label="Tên đăng nhập" value={s(r.username)} maxLength={64} />
-          <StaffScopeFields units={units} unit={s(r.staff_units)} roles={regularRoles} defaultRole={s(r.role)} defaultScope={s(r.scope_id)} roleLocked={r.id===v.id} />
+          <StaffScopeFields units={units.filter(item => s(r.staff_units).split(",").includes(item.value))} unit={s(r.staff_units)} roles={regularRoles} defaultRole={s(r.role)} defaultScope={s(r.scope_id)} roleLocked={r.id===v.id} />
           <StaffPassword required={Boolean(r.needs_password)} min={staffPasswordMin} max={staffPasswordMax}/>
           <StaffTotpField editing required={Boolean(r.needs_key)}/>
         </div>

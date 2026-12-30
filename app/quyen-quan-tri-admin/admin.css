@@ -2405,6 +2405,10 @@ dialog.delete-dialog {
   color:var(--admin-ink); border:1px solid var(--admin-field-line); background:var(--admin-field-bg); font-size:.88rem;
 }
 .staff-editor .staff-unit-field select[multiple] { min-height:108px; padding-block:6px; }
+.staff-editor .staff-unit-field { grid-column:1/-1; gap:8px; padding:14px 16px 13px; border:1px solid light-dark(#d9e2f2,#3a4868); border-radius:14px; background:light-dark(#f5f8fd,#202b44); }
+.staff-editor .staff-unit-field > span { display:flex; align-items:center; gap:7px; }
+.staff-editor .staff-unit-field > span::before { content:""; width:7px; height:7px; border-radius:50%; background:var(--admin-blue); box-shadow:0 0 0 4px light-dark(#dce7ff,#334a7c); }
+.staff-editor .staff-unit-field select[multiple] { min-height:82px; background:var(--admin-surface); }
 .staff-editor .staff-unit-field small { color:var(--admin-muted); font-weight:400; line-height:1.4; }
 .staff-editor .ops-field :is(input,select):focus { outline:2px solid var(--admin-blue); outline-offset:1px; }
 .staff-editor .staff-scope-note { grid-column:1/-1; }
